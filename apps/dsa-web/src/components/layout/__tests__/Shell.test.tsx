@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '../../theme/ThemeProvider';
+import { useEffect } from 'react';
 import { Shell } from '../Shell';
+import { useShellSlot } from '../ShellSlotContext';
 
 const mockLogout = vi.fn().mockResolvedValue(undefined);
 
@@ -70,7 +72,7 @@ describe('Shell', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: '切换主题' })[0]);
 
-    expect(await screen.findByRole('menu', { name: '主题模式' })).toBeInTheDocument();
+    expect(await screen.findByRole('menu', { name: '盘面主题' })).toBeInTheDocument();
   });
 
   it('hides the desktop update entry outside Electron runtime', () => {
@@ -107,6 +109,92 @@ describe('Shell', () => {
     );
 
     expect(await screen.findByRole('button', { name: '桌面端更新' })).toBeInTheDocument();
+  });
+
+  it('renders the 84px icon rail with all ten routes on an opaque surface', () => {
+    render(
+      <MemoryRouter initialEntries={['/backtest']}>
+        <ThemeProvider>
+          <Shell>
+            <div>page content</div>
+          </Shell>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    const rail = screen.getByRole('complementary', { name: '桌面侧边导航' });
+    expect(rail).toHaveClass('w-[84px]', 'md:flex', 'bg-background', 'border-r');
+    expect(rail).toHaveAttribute('data-surface', 'card');
+    expect(rail.className).not.toMatch(/backdrop|shadow-/);
+    const nav = within(rail).getByRole('navigation', { name: '主导航' });
+    expect(within(nav).getAllByRole('link')).toHaveLength(10);
+    expect(within(nav).getByRole('link', { name: '回测' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: '首页' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('uses a five-target bottom tab bar instead of the menu button and drawer at phone widths', () => {
+    render(
+      <MemoryRouter initialEntries={['/settings']}>
+        <ThemeProvider>
+          <Shell>
+            <div>page content</div>
+          </Shell>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByRole('button', { name: '打开导航菜单' })).not.toBeInTheDocument();
+    const bar = screen.getByTestId('mobile-tab-bar');
+    expect(bar.parentElement).toHaveClass('md:hidden');
+    expect(within(bar).getAllByRole('link')).toHaveLength(4);
+    expect(within(bar).getByRole('button', { name: '更多' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('main')).toHaveClass('pb-[calc(4rem+env(safe-area-inset-bottom)+0.75rem)]', 'md:pb-4');
+  });
+
+  it('renders an opaque top bar with the page title, both market times and the switches', () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/backtest']}>
+        <ThemeProvider>
+          <Shell>
+            <div>page content</div>
+          </Shell>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    const topBar = screen.getByTestId('shell-top-bar');
+    expect(topBar).toHaveClass('h-[52px]', 'bg-background', 'border-b', 'border-border');
+    expect(topBar.className).not.toMatch(/backdrop|bg-background\//);
+    expect(within(topBar).getByText('回测')).toBeInTheDocument();
+    expect(container.querySelectorAll('header time')).toHaveLength(2);
+    expect(within(topBar).getByRole('group', { name: '市场时间' })).toBeInTheDocument();
+    expect(within(topBar).getByRole('button', { name: '切换主题' })).toBeInTheDocument();
+    expect(within(topBar).getByRole('button', { name: '切换界面语言' })).toBeInTheDocument();
+    expect(screen.queryByTestId('shell-top-bar-slot')).not.toBeInTheDocument();
+  });
+
+  it('renders page controls placed through the shell slot', () => {
+    const PageWithSlot = () => {
+      const { setSlot } = useShellSlot();
+      useEffect(() => {
+        setSlot(<button type="button">page action</button>);
+        return () => setSlot(null);
+      }, [setSlot]);
+      return <div>page content</div>;
+    };
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <ThemeProvider>
+          <Shell>
+            <PageWithSlot />
+          </Shell>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    expect(within(screen.getByTestId('shell-top-bar-slot')).getByRole('button', { name: 'page action' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('shell-top-bar')).getByText('首页')).toBeInTheDocument();
   });
 
   it('shows a confirmation dialog before logout', async () => {

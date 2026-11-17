@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { lazy } from 'react';
 import type React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -48,12 +48,14 @@ describe('RouteOutletBoundary', () => {
         </MemoryRouter>,
       );
 
-      expect(screen.getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
+      // The rail and the phone tab bar are both main navigation; only one is visible per width.
+      const rail = screen.getByRole('complementary', { name: '桌面侧边导航' });
+      expect(within(rail).getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
       expect(await screen.findByRole('heading', { name: '页面加载失败' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: '重新加载页面' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: '返回首页' })).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('link', { name: '持仓' }));
+      fireEvent.click(within(rail).getByRole('link', { name: '持仓' }));
 
       expect(await screen.findByTestId('portfolio-page')).toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: '页面加载失败' })).not.toBeInTheDocument();

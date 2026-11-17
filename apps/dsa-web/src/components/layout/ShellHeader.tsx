@@ -1,66 +1,60 @@
 import type React from 'react';
-import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { matchPath, useLocation } from 'react-router-dom';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { UiTextKey } from '../../i18n/uiText';
 import { UiLanguageToggle } from '../i18n/UiLanguageToggle';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { DesktopUpdateIndicator } from './DesktopUpdateIndicator';
+import { MarketClock } from './MarketClock';
+import { useShellSlotContent } from './ShellSlotContext';
 
-type ShellHeaderProps = {
-  collapsed: boolean;
-  onToggleSidebar: () => void;
-  onOpenMobileNav: () => void;
-};
+const ROUTE_TITLES: Array<{ path: string; end: boolean; title: UiTextKey }> = [
+  { path: '/', end: true, title: 'layout.route.home.title' },
+  { path: '/chat', end: false, title: 'layout.route.chat.title' },
+  { path: '/screening', end: false, title: 'layout.route.screening.title' },
+  { path: '/portfolio', end: false, title: 'layout.route.portfolio.title' },
+  { path: '/decision-signals', end: false, title: 'layout.route.decisionSignals.title' },
+  { path: '/backtest', end: false, title: 'layout.route.backtest.title' },
+  { path: '/alerts', end: false, title: 'layout.route.alerts.title' },
+  { path: '/data', end: false, title: 'layout.route.dataCenter.title' },
+  { path: '/usage', end: false, title: 'layout.route.usage.title' },
+  { path: '/settings', end: false, title: 'layout.route.settings.title' },
+];
 
-const TITLES: Record<string, { title: UiTextKey; description: UiTextKey }> = {
-  '/': { title: 'layout.route.home.title', description: 'layout.route.home.description' },
-  '/chat': { title: 'layout.route.chat.title', description: 'layout.route.chat.description' },
-  '/portfolio': { title: 'layout.route.portfolio.title', description: 'layout.route.portfolio.description' },
-  '/screening': { title: 'layout.route.screening.title', description: 'layout.route.screening.description' },
-  '/backtest': { title: 'layout.route.backtest.title', description: 'layout.route.backtest.description' },
-  '/alerts': { title: 'layout.route.alerts.title', description: 'layout.route.alerts.description' },
-  '/data': { title: 'layout.route.dataCenter.title', description: 'layout.route.dataCenter.description' },
-  '/usage': { title: 'layout.route.usage.title', description: 'layout.route.usage.description' },
-  '/settings': { title: 'layout.route.settings.title', description: 'layout.route.settings.description' },
-};
-
-export const ShellHeader: React.FC<ShellHeaderProps> = ({
-  collapsed,
-  onToggleSidebar,
-  onOpenMobileNav,
-}) => {
+/**
+ * Night desk top bar: page title, a page-owned slot, New York / Taipei time and the theme and
+ * language switches. Opaque, 52px tall, 1px --border bottom edge. Below 768px the clock is
+ * hidden and the switches live in the tab bar's 更多 sheet.
+ */
+export const ShellHeader: React.FC = () => {
   const location = useLocation();
   const { t } = useUiLanguage();
-  const current = TITLES[location.pathname];
+  const slot = useShellSlotContent();
+  const route = ROUTE_TITLES.find(({ path, end }) => matchPath({ path, end }, location.pathname));
+  const title = route ? t(route.title) : t('layout.appFallbackTitle');
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/60 bg-background/84 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 w-full max-w-[1680px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <button
-          type="button"
-          onClick={onOpenMobileNav}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border/70 bg-card/70 text-secondary-text transition-colors hover:bg-hover hover:text-foreground lg:hidden"
-          aria-label={t('layout.openNav')}
-        >
-          <Menu className="h-5 w-5" />
-        </button>
+    <header
+      data-surface="card"
+      data-testid="shell-top-bar"
+      className="sticky top-0 z-30 flex h-[52px] min-w-0 shrink-0 items-center gap-4 border-b border-border bg-background px-4 md:px-5"
+    >
+      <p className="flex min-w-0 shrink items-baseline gap-2 truncate text-base font-bold leading-none text-foreground md:text-xl">
+        <span className="font-mono text-xs font-semibold md:hidden" aria-hidden="true">DSA</span>
+        <span className="truncate">{title}</span>
+      </p>
 
-        <button
-          type="button"
-          onClick={onToggleSidebar}
-          className="hidden h-10 w-10 items-center justify-center rounded-xl border border-border/70 bg-card/70 text-secondary-text transition-colors hover:bg-hover hover:text-foreground lg:inline-flex"
-          aria-label={collapsed ? t('layout.expandSidebar') : t('layout.collapseSidebar')}
-        >
-          {collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
-        </button>
+      {slot ? <div className="flex min-w-0 items-center gap-2" data-testid="shell-top-bar-slot">{slot}</div> : null}
 
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-foreground">{current ? t(current.title) : t('layout.appFallbackTitle')}</p>
-          <p className="truncate text-xs text-secondary-text">{current ? t(current.description) : t('layout.appFallbackDescription')}</p>
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="hidden md:block">
+          <MarketClock />
         </div>
-
-        <UiLanguageToggle />
-        <ThemeToggle />
+        <DesktopUpdateIndicator />
+        <div className="hidden items-center gap-2 md:flex">
+          <UiLanguageToggle />
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

@@ -53,4 +53,6 @@ export const ZH_TW_UI_TEXT_KEY_OVERRIDES: Readonly<Record<string, string>> = {
   'language.option.zh': '简体',
   'language.option.zhTW': '繁體',
   'language.option.en': 'EN',
+  // 頂欄市場時鐘：規格寫「台北」，OpenCC twp 會轉成「臺北」
+  'layout.marketClock.taipei': '台北',
 };

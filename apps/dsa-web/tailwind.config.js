@@ -110,6 +110,11 @@ export default {
         '2xl': '16px',
         '3xl': '20px',
       },
+      fontFamily: {
+        sans: ['var(--font-sans-stack)'],
+        // tabular-nums for .font-mono is declared in index.css (@layer utilities) so computed font-variant-numeric carries it.
+        mono: ['var(--font-mono-stack)'],
+      },
       fontSize: {
         xxs: '10px',
         label: '11px',

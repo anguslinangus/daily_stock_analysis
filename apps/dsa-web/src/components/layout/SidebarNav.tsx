@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
-import { Activity, BarChart3, Bell, BriefcaseBusiness, Database, Gauge, Home, LogOut, MessageSquareQuote, Search, Settings2 } from 'lucide-react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { LogOut } from 'lucide-react';
+import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAgentChatStore } from '../../stores/agentChatStore';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
-import type { UiTextKey } from '../../i18n/uiText';
 import { cn } from '../../utils/cn';
-import { ConfirmDialog } from '../common/ConfirmDialog';
 import { StatusDot } from '../common/StatusDot';
 import { UiLanguageToggle } from '../i18n/UiLanguageToggle';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { LogoutConfirmDialog } from './LogoutConfirmDialog';
+import { NAV_ITEMS, type NavItem } from './navItems';
 
 type SidebarNavProps = {
   collapsed?: boolean;
@@ -17,117 +17,110 @@ type SidebarNavProps = {
   variant?: 'default' | 'rail';
 };
 
-type NavItem = {
-  key: string;
-  labelKey: UiTextKey;
-  to: string;
-  icon: React.ComponentType<{ className?: string }>;
-  exact?: boolean;
-  badge?: 'completion';
-};
-
-const NAV_ITEMS: NavItem[] = [
-  { key: 'home', labelKey: 'layout.nav.home', to: '/', icon: Home, exact: true },
-  { key: 'chat', labelKey: 'layout.nav.chat', to: '/chat', icon: MessageSquareQuote, badge: 'completion' },
-  { key: 'screening', labelKey: 'layout.nav.screening', to: '/screening', icon: Search },
-  { key: 'portfolio', labelKey: 'layout.nav.portfolio', to: '/portfolio', icon: BriefcaseBusiness },
-  { key: 'decision-signals', labelKey: 'layout.nav.decisionSignals', to: '/decision-signals', icon: Activity },
-  { key: 'backtest', labelKey: 'layout.nav.backtest', to: '/backtest', icon: BarChart3 },
-  { key: 'alerts', labelKey: 'layout.nav.alerts', to: '/alerts', icon: Bell },
-  { key: 'data', labelKey: 'layout.nav.dataCenter', to: '/data', icon: Database },
-  { key: 'usage', labelKey: 'layout.nav.usage', to: '/usage', icon: Gauge },
-  { key: 'settings', labelKey: 'layout.nav.settings', to: '/settings', icon: Settings2 },
-];
-
 export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNavigate, variant = 'default' }) => {
-  const { authEnabled, logout } = useAuth();
-  const location = useLocation();
+  const { authEnabled } = useAuth();
   const { t } = useUiLanguage();
   const completionBadge = useAgentChatStore((state) => state.completionBadge);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const isRail = variant === 'rail';
-  const itemBaseClass = cn(
-    'group relative flex h-[var(--nav-item-height)] w-full items-center overflow-hidden rounded-2xl border border-transparent text-sm leading-none text-secondary-text transition-all',
-    // Inset focus ring: the nav scroll container clips horizontally, so an outset outline would lose its sides.
-    'focus-visible:[outline-offset:-2px]',
-    isRail
-      ? 'justify-center gap-2.5 px-2'
-      : collapsed
-        ? 'justify-center px-0'
-        : 'gap-3 px-[var(--nav-item-padding-x)]'
+  // Rail item (night desk): 18px outline icon above an 11px label, muted at rest; the current
+  // route uses --foreground text and a 1px --primary line on the rail's right edge (::after).
+  const railItemClass = cn(
+    'relative flex w-full shrink-0 flex-col items-center justify-center gap-[3px] px-1 py-[9px] text-[11px] leading-tight text-muted-text transition-colors',
+    'hover:text-foreground focus-visible:[outline-offset:-2px]',
+    "after:pointer-events-none after:absolute after:inset-y-2 after:right-0 after:w-px after:content-['']",
   );
-  const itemInteractiveClass = cn(
-    itemBaseClass,
-    'hover:bg-[var(--nav-hover-bg)] hover:text-foreground'
-  );
-  const itemActiveClass = 'border-[var(--nav-active-border)] bg-[var(--nav-active-bg)] font-medium text-foreground';
-  const itemIconClass = cn(isRail ? 'h-[18px] w-[18px]' : 'h-5 w-5', 'shrink-0');
-  const itemLabelClass = cn('truncate', isRail ? 'text-center' : '');
+  const railItemActiveClass = 'text-foreground after:bg-primary';
+  const itemBaseClass = isRail
+    ? railItemClass
+    : cn(
+        'group relative flex h-[var(--nav-item-height)] w-full items-center overflow-hidden rounded-2xl border border-transparent text-sm leading-none text-secondary-text transition-all',
+        // Inset focus ring: the nav scroll container clips horizontally, so an outset outline would lose its sides.
+        'focus-visible:[outline-offset:-2px]',
+        collapsed ? 'justify-center px-0' : 'gap-3 px-[var(--nav-item-padding-x)]'
+      );
+  const itemInteractiveClass = isRail
+    ? itemBaseClass
+    : cn(itemBaseClass, 'hover:bg-[var(--nav-hover-bg)] hover:text-foreground');
+  const itemActiveClass = isRail
+    ? railItemActiveClass
+    : 'border-[var(--nav-active-border)] bg-[var(--nav-active-bg)] font-medium text-foreground';
+  const itemIconClass = cn(isRail ? 'h-[18px] w-[18px] [stroke-width:1.5]' : 'h-5 w-5', 'shrink-0');
+  // Label size sits on the span: the global `button { font: inherit }` rule in index.css overrides utility font sizes on buttons.
+  const itemLabelClass = cn('truncate', isRail ? 'max-w-full text-center text-[11px] leading-tight' : '');
+  const railNavItems = isRail ? NAV_ITEMS.filter((item) => item.key !== 'settings') : NAV_ITEMS;
+  const railSettingsItem = isRail ? NAV_ITEMS.find((item) => item.key === 'settings') : undefined;
+
+  const renderNavItem = ({ key, labelKey, to, icon: Icon, exact, badge }: NavItem) => {
+    const label = t(labelKey);
+    return (
+      <NavLink
+        key={key}
+        to={to}
+        end={exact}
+        onClick={onNavigate}
+        aria-label={label}
+        className={({ isActive }) =>
+          cn(
+            itemInteractiveClass,
+            'shrink-0',
+            isActive ? itemActiveClass : ''
+          )
+        }
+      >
+        {({ isActive }) => (
+          <>
+            <Icon className={cn(itemIconClass, !isRail && isActive ? 'text-[var(--nav-icon-active)]' : 'text-current')} />
+            {!collapsed ? <span className={itemLabelClass}>{label}</span> : null}
+            {badge === 'completion' && completionBadge ? (
+              <StatusDot
+                tone="info"
+                data-testid="chat-completion-badge"
+                className={cn(
+                  isRail
+                    ? 'absolute right-[calc(50%-15px)] top-[7px] border-2 border-background bg-foreground'
+                    : 'absolute right-3 border-2 border-background',
+                  collapsed ? 'right-2 top-2' : ''
+                )}
+                aria-label={t('layout.newChatMessage')}
+              />
+            ) : null}
+          </>
+        )}
+      </NavLink>
+    );
+  };
 
   return (
-    <div className={cn('flex min-h-0 w-full flex-col', isRail ? '' : 'h-full')}>
+    <div className={cn('flex min-h-0 w-full flex-col', isRail ? 'h-full' : 'h-full')}>
       <div
         className={cn(
           'flex shrink-0 items-center',
-          isRail ? 'mb-5 justify-center gap-2 pt-1' : 'mb-4 gap-2 px-1',
+          isRail ? 'mb-2.5 h-10 justify-center' : 'mb-4 gap-2 px-1',
           collapsed || isRail ? 'justify-center' : ''
         )}
       >
-        <div
-          className={cn(
-            'flex items-center justify-center bg-primary text-primary-foreground',
-            isRail ? 'h-9 w-9 rounded-[1rem]' : 'h-10 w-10 rounded-2xl'
-          )}
-        >
-          <BarChart3 className={cn(isRail ? 'h-[19px] w-[19px]' : 'h-5 w-5')} />
-        </div>
         {!collapsed ? (
-          <p className={cn('min-w-0 truncate font-semibold text-foreground', isRail ? 'text-[0.95rem] leading-none' : 'text-sm')}>DSA</p>
+          <p className={cn('min-w-0 truncate font-semibold text-foreground', isRail ? 'font-mono text-xs leading-none' : 'text-sm')}>DSA</p>
         ) : null}
       </div>
 
-      <nav className={cn('flex flex-col gap-1.5', isRail ? 'min-h-0 overflow-y-auto' : 'flex-1')} aria-label={t('layout.mainNav')}>
-        {NAV_ITEMS.map(({ key, labelKey, to, icon: Icon, exact, badge }) => {
-          const label = t(labelKey);
-          return (
-          <NavLink
-            key={key}
-            to={to}
-            end={exact}
-            onClick={onNavigate}
-            aria-label={label}
-            className={({ isActive }) =>
-              cn(
-                itemInteractiveClass,
-                'shrink-0',
-                isActive ? itemActiveClass : ''
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <Icon className={cn(itemIconClass, isActive ? 'text-[var(--nav-icon-active)]' : 'text-current')} />
-                {!collapsed ? <span className={itemLabelClass}>{label}</span> : null}
-                {badge === 'completion' && completionBadge ? (
-                  <StatusDot
-                    tone="info"
-                    data-testid="chat-completion-badge"
-                    className={cn(
-                      'absolute right-3 border-2 border-background',
-                      collapsed ? 'right-2 top-2' : ''
-                    )}
-                    aria-label={t('layout.newChatMessage')}
-                  />
-                ) : null}
-              </>
-            )}
-          </NavLink>
-        );
-        })}
-
+      <nav
+        className={cn('flex flex-col', isRail ? 'min-h-0 flex-1 gap-0.5 overflow-y-auto' : 'flex-1 gap-1.5')}
+        aria-label={t('layout.mainNav')}
+      >
+        {railNavItems.map(renderNavItem)}
+        {railSettingsItem ? (
+          <div className="mt-auto shrink-0 pt-2">
+            <div className="mx-auto mb-2 h-px w-5 bg-border" aria-hidden="true" />
+            {renderNavItem(railSettingsItem)}
+          </div>
+        ) : null}
       </nav>
 
-      <div className="mt-1.5 flex shrink-0 flex-col gap-1.5">
+      {/* Theme and language switches live in the top bar (≥768px) and the 更多 sheet (<768px); only the legacy drawer variant keeps them here. */}
+      {isRail ? null : (
+      <div className={cn('flex shrink-0 flex-col', 'mt-1.5 gap-1.5')}>
         <ThemeToggle
           variant={isRail ? 'rail' : 'nav'}
           collapsed={collapsed}
@@ -147,6 +140,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
           labelClassName={itemLabelClass}
         />
       </div>
+      )}
 
       {authEnabled ? (
         <button
@@ -155,7 +149,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
           className={cn(
             itemInteractiveClass,
             'shrink-0',
-            isRail ? 'mt-1.5' : 'mt-5'
+            isRail ? 'mt-0.5' : 'mt-5'
           )}
         >
           <LogOut className={itemIconClass} />
@@ -163,17 +157,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
         </button>
       ) : null}
 
-      <ConfirmDialog
+      <LogoutConfirmDialog
         isOpen={showLogoutConfirm}
-        title={t('layout.logoutTitle')}
-        message={t(/^\/settings\/?$/.test(location.pathname) ? 'layout.logoutSettingsMessage' : 'layout.logoutMessage')}
-        confirmText={t('layout.logoutConfirm')}
-        cancelText={t('common.cancel')}
-        isDanger
-        onConfirm={() => {
+        onConfirmed={() => {
           setShowLogoutConfirm(false);
           onNavigate?.();
-          void logout();
         }}
         onCancel={() => setShowLogoutConfirm(false)}
       />

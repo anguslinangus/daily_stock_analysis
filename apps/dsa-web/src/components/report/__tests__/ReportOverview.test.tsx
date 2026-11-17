@@ -395,6 +395,12 @@ describe('ReportOverview', () => {
       expect(screen.getByText('+1.50%').style.color).toBe('hsl(var(--market-up))');
     });
 
+    it('sets the price in tabular mono figures', () => {
+      renderWithChange(1.5);
+      expect(screen.getByTestId('report-overview-price')).toHaveClass('font-mono', 'tabular-nums');
+      expect(screen.getByText('+1.50%')).toHaveClass('font-mono', 'tabular-nums');
+    });
+
     it('leaves a zero change uncoloured', () => {
       renderWithChange(0);
       expect(screen.getByText('0.00%').style.color).toBe('');

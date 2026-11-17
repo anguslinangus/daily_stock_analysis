@@ -7,13 +7,10 @@
    ========================================= */
 :root {
   /* Typography */
-  font-family:
-    "Inter",
-    "SF Pro Display",
-    "Segoe UI",
-    system-ui,
-    -apple-system,
-    sans-serif;
+  /* Night desk typography: self-hosted Latin faces (src/styles/fonts.ts), CJK falls back to system faces. */
+  --font-sans-stack: "Public Sans", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+  --font-mono-stack: "IBM Plex Mono", "PingFang TC", "Microsoft JhengHei", ui-monospace, monospace;
+  font-family: var(--font-sans-stack);
   line-height: 1.5;
   font-weight: 400;
   font-synthesis: none;
@@ -23,42 +20,42 @@
 
   /* HSL tokens used by Tailwind-based components */
 
-  --background: 220 8% 97%;
-  --foreground: 220 15% 10%;
+  --background: 240 5% 96%;
+  --foreground: 240 6% 7%;
   --card: 0 0% 100%;
-  --card-foreground: 220 15% 10%;
+  --card-foreground: 240 6% 7%;
   --popover: 0 0% 100%;
-  --popover-foreground: 220 15% 10%;
-  --primary: 222 72% 47%;
+  --popover-foreground: 240 6% 7%;
+  --primary: 212 59% 45%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 220 8% 94%;
-  --secondary-foreground: 220 15% 10%;
-  --muted: 220 8% 94%;
-  --muted-foreground: 220 6% 42%;
-  --accent: 220 8% 93%;
-  --accent-foreground: 220 15% 10%;
-  --destructive: 0 72% 42%;
+  --secondary: 240 6% 93%;
+  --secondary-foreground: 240 6% 7%;
+  --muted: 240 6% 93%;
+  --muted-foreground: 225 4% 41%;
+  --accent: 240 6% 93%;
+  --accent-foreground: 240 6% 7%;
+  --destructive: 352 64% 47%;
   --destructive-foreground: 0 0% 100%;
-  --border: 220 8% 86%;
-  --input: 220 6% 54%;
-  --ring: 222 72% 47%;
-  --radius: 1rem;
+  --border: 240 6% 90%;
+  --input: 240 3% 54%;
+  --ring: 212 59% 45%;
+  --radius: 0.375rem;
   --elevated: 0 0% 100%;
-  --hover: 220 8% 93%;
-  --secondary-text: 220 8% 30%;
-  --muted-text: 220 6% 42%;
-  --primary-hover: 222 72% 41%;
-  --primary-active: 222 72% 36%;
-  --primary-text: 222 72% 47%;
-  --primary-subtle: 223 71% 96%;
+  --hover: 240 6% 93%;
+  --secondary-text: 225 5% 34%;
+  --muted-text: 225 4% 41%;
+  --primary-hover: 212 59% 40%;
+  --primary-active: 212 59% 36%;
+  --primary-text: 212 59% 40%;
+  --primary-subtle: 216 50% 96%;
   /* Market direction (green up / red down) — separate from status colors */
-  --market-up: 145 70% 27%;
-  --market-down: 0 72% 42%;
+  --market-up: 152 71% 27%;
+  --market-down: 352 64% 47%;
 
-  --color-success: 145 70% 27%;
-  --color-warning: 30 95% 33%;
-  --color-danger: 0 72% 42%;
-  --color-danger-alert-text: 0 72% 36%; /* Darker red for light mode */
+  --color-success: 152 71% 27%;
+  --color-warning: 39 100% 27%;
+  --color-danger: 352 64% 47%;
+  --color-danger-alert-text: 352 64% 40%; /* Darker red for light mode */
   --color-danger-alert-border: var(--color-danger);
   --color-danger-alert-bg: var(--color-danger);
   /* Tailwind-compatible accent colors (Light theme) */
@@ -167,18 +164,18 @@
   --home-prose-border-strong: hsl(var(--foreground) / 0.16);
   --home-prose-blockquote-border: hsl(var(--border));
   --home-prose-blockquote-bg: hsl(var(--secondary));
-  --home-panel-shadow: 0 14px 32px hsl(220 22% 34% / 0.08), 0 4px 10px hsl(220 18% 28% / 0.04);
-  --home-panel-shadow-hover: 0 18px 40px hsl(220 24% 32% / 0.12), 0 6px 16px hsl(220 20% 28% / 0.06);
+  --home-panel-shadow: 0 14px 32px hsl(0 0% 0% / 0.08), 0 4px 10px hsl(0 0% 0% / 0.04);
+  --home-panel-shadow-hover: 0 18px 40px hsl(0 0% 0% / 0.12), 0 6px 16px hsl(0 0% 0% / 0.06);
   --home-hero-border: hsl(var(--border));
-  --home-hero-shadow: 0 18px 44px hsl(220 24% 34% / 0.12), 0 8px 18px hsl(220 20% 30% / 0.06);
+  --home-hero-shadow: 0 18px 44px hsl(0 0% 0% / 0.12), 0 8px 18px hsl(0 0% 0% / 0.06);
   --home-rail-border: hsl(var(--border));
   --home-rail-bg: hsl(var(--card));
-  --home-rail-shadow: 0 14px 30px hsl(220 22% 34% / 0.09), 0 4px 10px hsl(220 18% 28% / 0.05);
+  --home-rail-shadow: 0 14px 30px hsl(0 0% 0% / 0.09), 0 4px 10px hsl(0 0% 0% / 0.05);
   --autocomplete-hover-bg: hsl(var(--hover));
 
   /* Shadows (using HSL format) */
-  --shadow-soft-card: 0 12px 24px hsl(220 20% 34% / 0.09), 0 3px 8px hsl(220 16% 28% / 0.05);
-  --shadow-soft-card-strong: 0 18px 34px hsl(220 20% 32% / 0.12), 0 6px 16px hsl(220 16% 28% / 0.07);
+  --shadow-soft-card: 0 12px 24px hsl(0 0% 0% / 0.09), 0 3px 8px hsl(0 0% 0% / 0.05);
+  --shadow-soft-card-strong: 0 18px 34px hsl(0 0% 0% / 0.12), 0 6px 16px hsl(0 0% 0% / 0.07);
   --settings-surface: hsl(var(--card));
   --settings-surface-hover: hsl(var(--hover));
   --settings-surface-strong: hsl(var(--card));
@@ -269,41 +266,41 @@
 }
 
 .dark {
-  --background: 220 6% 7%;
-  --foreground: 220 8% 93%;
-  --card: 220 5% 10%;
-  --card-foreground: 220 8% 93%;
-  --popover: 220 5% 13%;
-  --popover-foreground: 220 8% 93%;
-  --primary: 220 85% 64%;
-  --primary-foreground: 220 6% 7%;
-  --secondary: 220 5% 13%;
-  --secondary-foreground: 220 8% 93%;
-  --muted: 220 5% 13%;
-  --muted-foreground: 220 4% 60%;
-  --accent: 220 5% 16%;
-  --accent-foreground: 220 8% 93%;
-  --destructive: 0 75% 64%;
-  --destructive-foreground: 220 6% 7%;
-  --border: 220 5% 22%;
-  --input: 220 5% 42%;
-  --ring: 220 85% 64%;
-  --elevated: 220 5% 13%;
-  --hover: 220 5% 16%;
-  --secondary-text: 220 5% 72%;
-  --muted-text: 220 4% 60%;
-  --primary-hover: 220 85% 70%;
-  --primary-active: 220 85% 60%;
-  --primary-text: 220 85% 72%;
-  --primary-subtle: 220 27% 18%;
+  --background: 240 4% 9%;
+  --foreground: 240 5% 96%;
+  --card: 240 8% 7%;
+  --card-foreground: 240 5% 96%;
+  --popover: 240 4% 13%;
+  --popover-foreground: 240 5% 96%;
+  --primary: 213 63% 56%;
+  --primary-foreground: 240 4% 9%;
+  --secondary: 240 4% 13%;
+  --secondary-foreground: 240 5% 96%;
+  --muted: 240 4% 13%;
+  --muted-foreground: 225 4% 56%;
+  --accent: 240 4% 13%;
+  --accent-foreground: 240 5% 96%;
+  --destructive: 350 73% 62%;
+  --destructive-foreground: 240 4% 9%;
+  --border: 240 4% 14%;
+  --input: 240 4% 46%;
+  --ring: 213 63% 56%;
+  --elevated: 240 4% 13%;
+  --hover: 240 4% 13%;
+  --secondary-text: 225 5% 65%;
+  --muted-text: 225 4% 56%;
+  --primary-hover: 213 63% 62%;
+  --primary-active: 213 63% 54%;
+  --primary-text: 213 70% 72%;
+  --primary-subtle: 216 20% 15%;
   /* Market direction (green up / red down) — separate from status colors */
-  --market-up: 145 55% 48%;
-  --market-down: 0 75% 64%;
+  --market-up: 153 48% 47%;
+  --market-down: 350 73% 62%;
 
-  --color-success: 145 55% 48%;
-  --color-warning: 38 90% 56%;
-  --color-danger: 0 75% 64%;
-  --color-danger-alert-text: 0 75% 74%; /* Bright/light pink for dark mode */
+  --color-success: 153 48% 47%;
+  --color-warning: 39 67% 55%;
+  --color-danger: 350 73% 62%;
+  --color-danger-alert-text: 350 73% 72%; /* Bright/light pink for dark mode */
   --color-danger-alert-border: var(--color-danger);
   --color-danger-alert-bg: var(--color-danger);
   --autocomplete-hover-bg: hsl(var(--hover));
@@ -411,8 +408,8 @@
   --home-prose-blockquote-bg: hsl(var(--secondary));
 
   /* Shadows (Dark theme) */
-  --shadow-soft-card: 0 18px 48px hsl(215 25% 10% / 0.4);
-  --shadow-soft-card-strong: 0 24px 56px hsl(215 25% 10% / 0.5);
+  --shadow-soft-card: 0 18px 48px hsl(0 0% 0% / 0.4);
+  --shadow-soft-card-strong: 0 24px 56px hsl(0 0% 0% / 0.5);
   --settings-surface: hsl(0 0% 100% / 0.02);
   --settings-surface-hover: hsl(0 0% 100% / 0.05);
   --settings-surface-strong: hsl(var(--card) / 0.92);
@@ -531,6 +528,13 @@
 }
 
 @layer components {
+}
+
+/* Night desk: every mono figure is tabular so digits line up in columns. */
+@layer utilities {
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
 }
 /* ============ Circular Gauge ============ */
 /* Single hue: arc uses --primary, track uses --border. */
@@ -837,13 +841,13 @@
   animation-name: slideInFromBottomMd;
 }
 
-/* ============ Glassmorphism Panels ============ */
+/* ============ Panels (opaque; night desk removed the glass blur) ============ */
 .glass-panel {
-  @apply rounded-2xl border border-border/60 bg-card/70 shadow-soft-card backdrop-blur-md transition-all;
+  @apply rounded-[var(--radius)] border border-border bg-card transition-all;
 }
 
 .glass-panel-lg {
-  @apply rounded-3xl border border-border/60 bg-card/70 shadow-soft-card backdrop-blur-md transition-all;
+  @apply rounded-[var(--radius)] border border-border bg-card transition-all;
 }
 
 /* ============ Utilities ============ */
@@ -931,7 +935,7 @@ textarea {
   --terminal-card-shadow-hover: none;
   position: relative;
   overflow: hidden;
-  border-radius: 1rem;
+  border-radius: var(--radius);
   border: 1px solid var(--terminal-card-border);
   background: hsl(var(--card));
   box-shadow: var(--terminal-card-shadow);
@@ -1183,8 +1187,9 @@ textarea {
 }
 
 .chat-skill-checkbox:checked {
-  border-color: hsl(var(--primary));
-  background: hsl(var(--primary));
+  /* Night desk: checked state is an inverse neutral fill, never the selection hue. */
+  border-color: hsl(var(--foreground));
+  background: hsl(var(--foreground));
   box-shadow: inset 0 0 0 2px hsl(var(--card));
 }
 
@@ -1242,7 +1247,8 @@ textarea {
 .chat-progress-dot-thinking,
 .chat-progress-dot-tool,
 .chat-progress-dot-generating {
-  background: hsl(var(--primary));
+  /* Night desk: in-progress dots are neutral; the selection hue never fills a shape. */
+  background: hsl(var(--secondary-text));
 }
 
 .chat-progress-item-success {
@@ -1373,11 +1379,11 @@ textarea {
 }
 
 .home-trace-toggle > span:first-child {
-  color: hsl(var(--secondary-text) / 0.88);
+  color: hsl(var(--secondary-text));
 }
 
 .home-trace-pre-content {
-  color: hsl(var(--secondary-text) / 0.8);
+  color: hsl(var(--secondary-text));
 }
 
 .home-history-sentiment-badge {
@@ -1437,11 +1443,11 @@ textarea {
 }
 
 .dark .home-trace-toggle > span:first-child {
-  color: hsl(var(--secondary-text) / 0.88);
+  color: hsl(var(--secondary-text));
 }
 
 .dark .home-trace-pre-content {
-  color: hsl(var(--secondary-text) / 0.82);
+  color: hsl(var(--secondary-text));
 }
 
 .dark .home-history-sentiment-badge {
@@ -1532,19 +1538,19 @@ textarea {
 }
 
 .btn-primary {
-  border: 1px solid hsl(var(--primary));
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
+  border: 1px solid hsl(var(--foreground));
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
 }
 
 .btn-primary:hover {
-  border-color: hsl(var(--primary-hover));
-  background: hsl(var(--primary-hover));
+  border-color: hsl(var(--foreground) / 0.88);
+  background: hsl(var(--foreground) / 0.88);
 }
 
 .btn-primary:active {
-  border-color: hsl(var(--primary-active));
-  background: hsl(var(--primary-active));
+  border-color: hsl(var(--foreground) / 0.78);
+  background: hsl(var(--foreground) / 0.78);
 }
 
 .btn-secondary {
@@ -1647,19 +1653,19 @@ textarea {
 }
 
 .settings-button-primary {
-  border-color: hsl(var(--primary));
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
+  border-color: hsl(var(--foreground));
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
 }
 
 .settings-button-primary:hover {
-  border-color: hsl(var(--primary-hover));
-  background: hsl(var(--primary-hover));
+  border-color: hsl(var(--foreground) / 0.88);
+  background: hsl(var(--foreground) / 0.88);
 }
 
 .settings-button-primary:active {
-  border-color: hsl(var(--primary-active));
-  background: hsl(var(--primary-active));
+  border-color: hsl(var(--foreground) / 0.78);
+  background: hsl(var(--foreground) / 0.78);
 }
 
 .settings-button-secondary {
@@ -2031,7 +2037,7 @@ textarea {
 }
 
 .session-item.active .indicator {
-  background: hsl(var(--primary));
+  background: hsl(var(--foreground));
 }
 
 .session-item .content {
@@ -2052,29 +2058,30 @@ textarea {
   font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: hsl(var(--foreground) / 0.78);
+  color: hsl(var(--foreground));
   transition: color 0.2s ease;
 }
 
 .session-item.active .title {
-  color: hsl(var(--foreground) / 0.78);
+  color: hsl(var(--foreground));
 }
 
 .session-item:not(.active) .title {
-  color: hsl(var(--secondary-text) / 0.72);
+  /* Solid tokens, not alpha: keeps >= 4.5:1 on card, hover and primary-subtle in both themes. */
+  color: hsl(var(--secondary-text));
 }
 
 .session-item:not(.active):hover .title {
-  color: hsl(var(--foreground) / 0.8);
+  color: hsl(var(--foreground));
 }
 
 .session-item .meta {
   font-size: 0.6875rem;
-  color: hsl(var(--muted-text) / 0.78);
+  color: hsl(var(--muted-text));
 }
 
 .session-item.active .meta {
-  color: hsl(var(--muted-text) / 0.8);
+  color: hsl(var(--secondary-text));
 }
 
 .dark .chat-bubble-user {
@@ -2156,7 +2163,8 @@ textarea {
 }
 .backtest-metric-row .value {
   font-size: 0.875rem;
-  font-family: monospace;
+  font-family: var(--font-mono-stack);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: hsl(var(--foreground));
 }
@@ -2183,7 +2191,8 @@ textarea {
   border: 1px solid var(--backtest-border-dim);
   background: hsl(var(--elevated));
   font-size: 0.75rem;
-  font-family: monospace;
+  font-family: var(--font-mono-stack);
+  font-variant-numeric: tabular-nums;
 }
 .backtest-summary .label {
   color: var(--text-secondary-text);
@@ -2244,7 +2253,7 @@ textarea {
   transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 .backtest-force-btn.active .dot {
-  background: hsl(var(--primary));
+  background: hsl(var(--foreground));
 }
 
 .backtest-spinner {
@@ -2311,8 +2320,7 @@ textarea {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-secondary-text);
-  background: hsl(var(--elevated) / 0.94);
-  backdrop-filter: blur(12px);
+  background: hsl(var(--elevated));
   box-shadow: inset 0 -1px 0 var(--backtest-border-dim);
 }
 
@@ -2333,12 +2341,14 @@ textarea {
 }
 
 .backtest-table-code {
-  font-family: monospace;
+  font-family: var(--font-mono-stack);
+  font-variant-numeric: tabular-nums;
   color: hsl(var(--primary));
 }
 
 .backtest-table-return {
-  font-family: monospace;
+  font-family: var(--font-mono-stack);
+  font-variant-numeric: tabular-nums;
 }
 
 .backtest-table-row {

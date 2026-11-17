@@ -19,7 +19,7 @@ const variantMap: Record<NonNullable<SettingsAlertProps['variant']>, 'danger' | 
 };
 
 // Toasts share one neutral floating surface; the variant's semantic colour comes from the alert's own tone styles.
-const TOAST_PRESENTATION_STYLE = 'relative overflow-hidden bg-card/95 text-foreground shadow-soft-card-strong backdrop-blur-sm';
+const TOAST_PRESENTATION_STYLE = 'relative overflow-hidden bg-popover text-foreground shadow-[0_12px_28px_rgba(0,0,0,0.24)]';
 
 export const SettingsAlert: React.FC<SettingsAlertProps> = ({
   title,

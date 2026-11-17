@@ -1,0 +1,150 @@
+## MODIFIED Requirements
+
+### Requirement: Neutral surfaces with a single brand hue
+
+The web workbench SHALL render its page background, cards, popovers, hover states, borders, and text in neutral grays whose HSL saturation is at most 8%, in both the night theme (`<html class="dark">`, labelled 夜盤 in the UI) and the day theme (`<html class="light">`, labelled 日盤 in the UI). In the night theme the card surface (`--card`) SHALL be darker than the page background (`--background`); in the day theme the card surface SHALL be lighter than the page background. The theme SHALL define exactly one accent hue, the selection hue, exposed as the tokens `--primary`, `--primary-foreground`, `--primary-hover`, `--primary-active`, `--primary-text`, `--primary-subtle`, and `--ring` in both the `:root` and `.dark` blocks of `apps/dsa-web/src/index.css`. The selection hue SHALL lie within 205–220 degrees, and so SHALL NOT fall within 175–200 degrees (cyan) or 250–300 degrees (violet and purple). No rendered element on the home, report, chat, or settings views SHALL have a computed text, background, border, outline, fill, stroke, box-shadow, or background-image color whose hue falls within 175–200 or 250–300 degrees while its RGB channel spread (max minus min) is 40 or more.
+
+#### Scenario: Night home view has no cyan or purple
+
+- **WHEN** the home view with a stock report is rendered at 1440×900 in the night theme
+- **THEN** a scan of every element's computed colors finds zero colors in the 175–200 or 250–300 degree hue ranges with a channel spread of 40 or more
+
+#### Scenario: Selection tokens exist in both themes
+
+- **WHEN** the token test parses the `:root` and `.dark` blocks of `apps/dsa-web/src/index.css`
+- **THEN** both blocks define all seven selection tokens and the `--primary` hue is within 205–220 degrees
+
+#### Scenario: Card depth direction per theme
+
+- **WHEN** the token test compares the lightness of `--card` and `--background`
+- **THEN** `--card` is darker than `--background` in the `.dark` block and lighter than `--background` in the `:root` block
+
+##### Example: Surface and selection values
+
+| Theme | `--background` | `--card` | `--foreground` | `--primary` / `--ring` | `--primary-foreground` |
+| ----- | -------------- | -------- | -------------- | ---------------------- | ---------------------- |
+| night (`.dark`) | `240 4% 9%` | `240 8% 7%` | `240 5% 96%` | `213 63% 56%` | `240 4% 9%` |
+| day (`:root`) | `240 5% 96%` | `0 0% 100%` | `240 6% 7%` | `212 59% 45%` | `0 0% 100%` |
+
+### Requirement: WCAG AA contrast for theme tokens
+
+In each theme, foreground, secondary, and muted text tokens SHALL have a contrast ratio of at least 4.5:1 against `--background`, `--card`, and `--hover`. `--primary-foreground` SHALL have at least 4.5:1 against `--primary`, `--primary-hover`, and `--primary-active`. `--primary-text` SHALL have at least 4.5:1 against `--card` and `--primary-subtle`. `--background` SHALL have at least 4.5:1 against `--foreground`, because the inverse primary button draws background-colored text on a foreground-colored fill. `--success`, `--warning`, `--destructive`, `--market-up`, and `--market-down` SHALL each have at least 4.5:1 against `--card` and `--background`. `--input` (form control boundaries) SHALL have at least 3:1 against `--card` and `--background`. The token test SHALL compute these ratios from the HSL values in `apps/dsa-web/src/index.css` using the WCAG 2.x relative luminance formula.
+
+#### Scenario: Muted text passes in night theme
+
+- **WHEN** the token test computes `--muted-text` against `--hover` in the night theme
+- **THEN** the ratio is at least 4.5:1
+
+##### Example: Selected computed ratios
+
+| Pair | Night | Day |
+| ---- | ----- | --- |
+| `--foreground` / `--card` | 17.27 | 18.89 |
+| `--muted-text` / `--hover` | 4.88 | 4.83 |
+| `--primary-foreground` / `--primary-active` | 4.62 | 7.25 |
+| `--market-up` (green) / `--card` | 7.06 | 5.67 |
+| `--market-down` (red) / `--card` | 5.35 | 5.55 |
+| `--input` / `--background` | 3.72 | 3.29 |
+| `--ring` / `--background` | 4.95 | 4.74 |
+
+#### Scenario: A token edit that breaks contrast fails the test
+
+- **WHEN** a contributor changes the day `--input` to `240 3% 70%`
+- **THEN** the token test fails because the ratio against `--background` drops below 3:1
+
+### Requirement: Market direction and status colors are separate tokens
+
+The theme SHALL define `--market-up` and `--market-down` for signed financial values, separately from `--success`, `--warning`, and `--destructive` for system status. The web app SHALL use green-up, red-down coloring: `--market-up` SHALL be a green hue (130–160 degrees) and `--market-down` SHALL be a red hue (350–10 degrees) in both themes. Every colored signed price, change percentage, return, profit and loss, and up/down indicator SHALL use `--market-up` for positive values and `--market-down` for negative values; this covers the report overview change, the stock history trend drawer change, the screening hotspot leading-strength label, the backtest actual return column, the portfolio unrealized profit and loss amount and percentage, and the decision signal timeline bullish and defensive points. Zero or missing values SHALL NOT be colored with either market token. System status indicators (success and failure icons, win and loss counts, stop-loss and target-price labels, hit and miss rates) SHALL keep `--success` and `--destructive`. Values that are uncolored before this change SHALL remain uncolored.
+
+#### Scenario: PLTR negative change renders red
+
+- **WHEN** the PLTR report with a change of `-2.09%` is shown in either theme
+- **THEN** the change text's computed color equals `--market-down` and its hue is within 350–10 degrees
+
+#### Scenario: Positive change renders green
+
+- **WHEN** the report overview renders a change percentage of `1.5`
+- **THEN** the change text's color is `hsl(var(--market-up))` and the computed hue is within 130–160 degrees
+
+#### Scenario: Zero change is uncolored
+
+- **WHEN** the report overview renders a change percentage of `0`
+- **THEN** the change text has no market color applied
+
+#### Scenario: Backtest and portfolio use market tokens
+
+- **WHEN** the backtest table shows an actual return of `+3.2%` and the portfolio table shows an unrealized profit and loss of `-120`
+- **THEN** the return cell uses `--market-up` and the profit and loss cell uses `--market-down`
+
+##### Example: Market token values
+
+| Theme | `--market-up` (green) | `--market-down` (red) | up / card | down / card |
+| ----- | --------------------- | --------------------- | --------- | ----------- |
+| night | `153 48% 47%` | `350 73% 62%` | 7.06 | 5.35 |
+| day   | `152 71% 27%` | `352 64% 47%` | 5.67 | 5.55 |
+
+### Requirement: No glow or decorative gradients
+
+Rendered views SHALL NOT use glow effects: no box-shadow, drop-shadow, or blurred element whose color has an RGB channel spread of 40 or more. Rendered views SHALL NOT use gradients on backgrounds, buttons, cards, borders, or text. Rendered views SHALL NOT use translucent blurred surfaces: no element SHALL have a computed `backdrop-filter` other than `none`, and the application source under `apps/dsa-web/src` SHALL NOT contain `backdrop-blur` or `backdrop-filter`. Cards and panels at rest SHALL NOT cast a shadow; they SHALL be separated from the page by one lightness step and a 1px `--border` edge. Shadows SHALL be limited to floating elements (menus, popovers, tooltips, dialogs, drawers, the mobile tab bar sheet) and SHALL use black with low opacity. The application source under `apps/dsa-web/src`, excluding test files and the `:root` and `.dark` token blocks of `index.css`, SHALL NOT contain the legacy names or literals `cyan`, `purple`, `violet`, `fuchsia`, `indigo`, `glow`, `bg-gradient`, `primary-gradient`, `drop-shadow-[`, `rgba(0, 212, 255`, `#00d4ff`, `#a855f7`, `hsl(247 84%`, `hsl(190 100%`, or `hsl(193 100%`, nor quoted hex color literals; `apps/dsa-web/tests/ui_governance.test.ts` SHALL enforce this together with the `backdrop-blur` and `backdrop-filter` ban.
+
+#### Scenario: Settings view has no gradient, glow, or blur
+
+- **WHEN** the settings view is rendered in either theme
+- **THEN** no element's computed `background-image` contains `gradient`, no element's computed `box-shadow` contains a color with an RGB channel spread of 40 or more, and no element's computed `backdrop-filter` is other than `none`
+
+#### Scenario: Reintroducing a glow class fails governance
+
+- **WHEN** a source file under `apps/dsa-web/src` adds the class `shadow-glow-cyan`
+- **THEN** the governance test fails and names that file
+
+#### Scenario: Reintroducing a blur class fails governance
+
+- **WHEN** a source file under `apps/dsa-web/src` adds the class `backdrop-blur-sm`
+- **THEN** the governance test fails and names that file and line
+
+## REMOVED Requirements
+
+### Requirement: Brand color limited to actions, selection, focus, and primary data
+
+**Reason**: The night desk direction no longer fills any control with the accent hue. The primary action becomes an inverse neutral button, and selection is shown with a 1px line instead of a filled pill, so the rule that counts `--primary` background fills no longer describes the design.
+**Migration**: Replaced by the ADDED requirement "Selection hue limited to selection lines, focus, links, and the main data series". Components that fill a background with `--primary` move to the inverse neutral button style (`bg-foreground text-background`) or to a 1px `--primary` line.
+
+## ADDED Requirements
+
+### Requirement: Selection hue limited to selection lines, focus, links, and the main data series
+
+The selection hue (`--primary`) SHALL be used only for: the 1px line that marks the current navigation item, tab, range, or selected row; the focus indicator; text links; and the main data series of a chart. Within the application shell (icon rail, top bar, bottom tab bar and its 更多 sheet), the shared controls in `apps/dsa-web/src/components/common`, and the default state of the `/`, `/chat`, `/backtest`, and `/settings` views, no rendered element SHALL have a computed background color equal to `--primary` while at rest. Page-content accent chips, `bg-primary-subtle` and `bg-primary/N` tints, tab pills, and full-border selected cards inside page content are out of this change's scope and SHALL be migrated by the change `night-desk-report-workspace` (home view) and the changes `night-desk-pages-research` and `night-desk-pages-tools` (other pages). The primary action of a view SHALL be an inverse neutral button whose background is `--foreground` and whose text is `--background`. Secondary and outline buttons SHALL use neutral tokens with a `--input` border; ghost buttons SHALL have no visible border at rest and SHALL show a `--input` border on hover. The active navigation item SHALL use `--foreground` text, and its only accent SHALL be a 1px `--primary` line on the edge of the item.
+
+#### Scenario: No accent fills on the home view
+
+- **WHEN** the home view is rendered at 1440×900 in the night theme and in the day theme, in its default state
+- **THEN** zero elements in the shell, the shared controls, and the home view's default state have a computed background color equal to `--primary`
+
+#### Scenario: Primary action is inverse neutral
+
+- **WHEN** the Analyze button is rendered in either theme
+- **THEN** its computed background color equals `--foreground` and its text color equals `--background`
+
+#### Scenario: Active navigation item marked by a line
+
+- **WHEN** the user is on the home route at 1440×900
+- **THEN** the "首頁" rail item's text color equals `--foreground`, its background has an RGB channel spread under 40, and it shows a 1px line whose color equals `--primary`
+
+### Requirement: Night desk typography
+
+The web workbench SHALL set text in Public Sans. In this change, the figures of the shell market clock and the existing price and change elements (for example the report overview price and change) SHALL be set in IBM Plex Mono with `font-variant-numeric: tabular-nums`, and the `font-mono` utility SHALL itself emit `tabular-nums`; the sweep of every other numeric figure (scores, counts, table numbers) belongs to the changes `night-desk-report-workspace`, `night-desk-pages-research`, and `night-desk-pages-tools`. Both Latin families SHALL be bundled with the application from local font files, and rendering a view SHALL NOT request any font from `fonts.googleapis.com` or `fonts.gstatic.com`. Traditional Chinese text SHALL fall back to system faces in the order PingFang TC, Microsoft JhengHei, Noto Sans TC, and the generic `sans-serif`, and the application SHALL NOT bundle a CJK font file. Body text SHALL be at least 13px (the current body size is 14px). The 11px floor for supporting labels SHALL apply to the shell in this change and to page content in the later page changes.
+
+#### Scenario: Figures use the mono face
+
+- **WHEN** the report overview shows the price `167.99`
+- **THEN** the price element's computed `font-family` starts with `"IBM Plex Mono"` and its `font-variant-numeric` includes `tabular-nums`
+
+#### Scenario: No external font requests
+
+- **WHEN** the home view is loaded with network logging enabled
+- **THEN** no request goes to `fonts.googleapis.com` or `fonts.gstatic.com`, and `document.fonts.check('13px "Public Sans"')` returns true after load
+
+#### Scenario: CJK fallback order
+
+- **WHEN** the computed `font-family` of the body text is read
+- **THEN** it lists `Public Sans`, then `PingFang TC`, `Microsoft JhengHei`, `Noto Sans TC`, and ends with `sans-serif`

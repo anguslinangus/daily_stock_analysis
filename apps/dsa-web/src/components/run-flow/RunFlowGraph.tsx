@@ -735,7 +735,7 @@ export const RunFlowGraph: React.FC<RunFlowGraphProps> = ({
             return (
             <div
               key={lane.id}
-              className="absolute top-0 z-20 rounded-lg border border-subtle bg-base/75 px-3 py-2 text-xs font-medium text-secondary-text backdrop-blur-sm"
+              className="absolute top-0 z-20 rounded-lg border border-subtle bg-base px-3 py-2 text-xs font-medium text-secondary-text"
               style={{ left, width: metrics.nodeWidth }}
             >
               {lane.label}
@@ -773,7 +773,7 @@ export const RunFlowGraph: React.FC<RunFlowGraphProps> = ({
                   aria-label={t('runFlow.graph.nodeAria', { label: node.label, status: statusLabel })}
                   data-layout-lane={node.laneIndex}
                   data-layout-row={node.row}
-                  className={`box-border flex max-w-full min-w-0 flex-col items-start overflow-hidden rounded-lg border-2 text-left backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-primary/60 ${nodeDensityClass} ${nodeStateClass} ${
+                  className={`box-border flex max-w-full min-w-0 flex-col items-start overflow-hidden rounded-lg border-2 text-left transition-all hover:-translate-y-0.5 hover:border-primary/60 ${nodeDensityClass} ${nodeStateClass} ${
                     expandable ? 'pb-8' : ''
                   }`}
                   style={{ width: node.width, height: node.height }}

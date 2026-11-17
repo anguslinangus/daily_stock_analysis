@@ -34,7 +34,8 @@ export const SettingsCategoryNav: React.FC<SettingsCategoryNavProps> = ({
 
   return (
     <nav
-      className="h-full rounded-lg border settings-border bg-card/90 p-2 shadow-soft-card backdrop-blur-sm"
+      data-surface="card"
+      className="h-full rounded-lg border settings-border bg-card p-2"
       aria-label={t('settings.categoryNavTitle')}
     >
       <div className="hidden px-2 pb-3 pt-2 lg:block">

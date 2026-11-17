@@ -285,8 +285,9 @@ describe('HomePage', () => {
 
     const dashboard = await screen.findByTestId('home-dashboard');
     expect(dashboard).toBeInTheDocument();
-    expect(dashboard.className).toContain('h-[calc(100vh-5rem)]');
-    expect(dashboard.className).toContain('lg:h-[calc(100vh-2rem)]');
+    // Shell top bar (52px) + main padding + phone tab bar (64px + safe area) are subtracted.
+    expect(dashboard.className).toContain('h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))]');
+    expect(dashboard.className).toContain('md:h-[calc(100dvh-5.25rem)]');
     expect(dashboard.firstElementChild?.className).toContain('min-h-0');
     expect(dashboard.querySelector('.flex-1.flex.min-h-0.overflow-hidden')).toBeTruthy();
     expect(screen.getByTestId('home-dashboard-scroll')).toBeInTheDocument();
@@ -2511,7 +2512,11 @@ describe('HomePage', () => {
 
     const input = await screen.findByPlaceholderText('输入股票代码或名称，如 600519、贵州茅台、AAPL');
     fireEvent.change(input, { target: { value: '600519' } });
-    fireEvent.click(screen.getByRole('button', { name: '分析' }));
+    // Night desk: the analyze action is the inverse neutral .btn-primary, never a --primary fill.
+    const analyzeButton = screen.getByRole('button', { name: '分析' });
+    expect(analyzeButton).toHaveClass('btn-primary');
+    expect(analyzeButton.className).not.toMatch(/\bbg-primary\b/);
+    fireEvent.click(analyzeButton);
 
     await waitFor(() => {
       expect(screen.getByText(/股票 600519 正在分析中/)).toBeInTheDocument();

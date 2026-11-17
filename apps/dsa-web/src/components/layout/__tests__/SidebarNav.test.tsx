@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { SidebarNav } from '../SidebarNav';
 
@@ -118,8 +118,39 @@ describe('SidebarNav', () => {
     const nav = screen.getByRole('navigation', { name: '主导航' });
     expect(nav).toHaveClass('min-h-0', 'overflow-y-auto');
     expect(nav).not.toContainElement(screen.getByRole('button', { name: '退出' }));
-    expect(nav).not.toContainElement(screen.getByRole('button', { name: '切换主题' }));
+    // Theme and language switches moved to the top bar and the 更多 sheet.
+    expect(screen.queryByRole('button', { name: '切换主题' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: '设置' })).toHaveClass('shrink-0');
+  });
+
+  const RAIL_LABELS = ['首页', '问股', '选股', '持仓', 'AI 建议', '回测', '告警', '数据中心', '用量', '设置'];
+
+  it('lists all ten routes in the rail with settings last, marked by aria-current', () => {
+    render(<MemoryRouter initialEntries={['/']}><SidebarNav variant="rail" /></MemoryRouter>);
+
+    const nav = screen.getByRole('navigation', { name: '主导航' });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('aria-label'))).toEqual(RAIL_LABELS);
+    expect(within(nav).getByRole('link', { name: '首页' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: '首页' })).toHaveClass('text-foreground', 'after:bg-primary');
+    expect(within(nav).getByRole('link', { name: '回测' })).toHaveClass('text-muted-text');
+    expect(within(nav).getByRole('link', { name: '回测' })).not.toHaveClass('after:bg-primary');
+  });
+
+  it('moves aria-current and the selection line when the route changes', () => {
+    const GoBacktest = () => {
+      const navigate = useNavigate();
+      return <button type="button" onClick={() => navigate('/backtest')}>go backtest</button>;
+    };
+    render(<MemoryRouter initialEntries={['/']}><SidebarNav variant="rail" /><GoBacktest /></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole('button', { name: 'go backtest' }));
+
+    const nav = screen.getByRole('navigation', { name: '主导航' });
+    expect(within(nav).getByRole('link', { name: '回测' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: '回测' })).toHaveClass('after:bg-primary');
+    expect(within(nav).getByRole('link', { name: '首页' })).not.toHaveAttribute('aria-current');
+    expect(within(nav).getByRole('link', { name: '首页' })).not.toHaveClass('after:bg-primary');
   });
 
   it.each(['/settings?category=system', '/settings/'])(

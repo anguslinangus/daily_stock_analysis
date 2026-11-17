@@ -21,8 +21,9 @@ const BUTTON_SIZE_STYLES = {
 const ACTION_AI_STYLES = 'bg-[var(--home-action-ai-bg)] border border-[var(--home-action-ai-border)] text-[var(--home-action-ai-text)] hover:bg-[var(--home-action-ai-hover-bg)]';
 const ACTION_REPORT_STYLES = 'bg-[var(--home-action-report-bg)] border border-[var(--home-action-report-border)] text-[var(--home-action-report-text)] hover:bg-[var(--home-action-report-hover-bg)]';
 
-const PRIMARY_STYLES = 'border border-primary bg-primary text-primary-foreground hover:border-primary-hover hover:bg-primary-hover active:border-primary-active active:bg-primary-active';
-const NEUTRAL_STYLES = 'border border-border bg-card text-foreground hover:bg-hover';
+// Night desk: the primary action is an inverse neutral button; the selection hue never fills a control.
+const PRIMARY_STYLES = 'border border-foreground bg-foreground text-background hover:border-foreground/88 hover:bg-foreground/88 active:border-foreground/78 active:bg-foreground/78';
+const NEUTRAL_STYLES = 'border border-input bg-transparent text-foreground hover:bg-hover';
 
 const BUTTON_VARIANT_STYLES = {
   primary: PRIMARY_STYLES,
@@ -30,7 +31,7 @@ const BUTTON_VARIANT_STYLES = {
   'settings-primary': PRIMARY_STYLES,
   'settings-secondary': NEUTRAL_STYLES,
   outline: NEUTRAL_STYLES,
-  ghost: 'border border-transparent bg-transparent text-secondary-text hover:bg-hover hover:text-foreground',
+  ghost: 'border border-transparent bg-transparent text-secondary-text hover:border-input hover:bg-hover hover:text-foreground',
   danger: 'border border-danger bg-danger text-destructive-foreground hover:brightness-105',
   'danger-subtle': 'border border-danger/60 bg-danger/10 text-danger hover:bg-danger/15',
   'action-primary': ACTION_AI_STYLES,

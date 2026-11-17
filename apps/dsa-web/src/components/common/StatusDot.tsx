@@ -13,7 +13,8 @@ const TONE_STYLES: Record<StatusDotTone, string> = {
   success: 'bg-success',
   warning: 'bg-warning',
   danger: 'bg-danger',
-  info: 'bg-primary',
+  // Night desk: no shape is filled with the selection hue; info reads as a neutral foreground dot.
+  info: 'bg-foreground',
   neutral: 'bg-muted-text',
 };
 

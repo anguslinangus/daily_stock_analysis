@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [改进] Web 界面改为夜盘／日盘主题、图标轨与手机底部导航，移除半透明模糊（自托管 Public Sans / IBM Plex Mono 拉丁字型，主要按钮改为反白中性色）
 - [改进] Web 界面改为中性灰黑配色与单一品牌色（钴蓝），移除霓虹光晕与紫色渐层，焦点框统一并通过 WCAG AA 对比；涨跌颜色统一改为绿涨红跌（价格、涨跌幅、回测收益、持仓盈亏）
 - [改进] Web 报告资料状态改为顶部一行摘要（可展开明细，诊断码收进进阶）；首页设置提醒改为可暂时隐藏的单行提示并直达对应设置分类
 - [新功能] 新增台湾繁体中文：Web 界面新增 `zh-TW` 语言（台湾浏览器默认），`REPORT_LANGUAGE=zh-TW` 让 AI 报告、大盘复盘、通知与问股回复以台湾繁体与台湾金融用语输出；`zh`/`en`/`ko` 行为不变。

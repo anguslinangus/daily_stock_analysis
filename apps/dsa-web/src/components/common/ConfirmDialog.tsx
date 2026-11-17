@@ -37,7 +37,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   const dialog = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm transition-all"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 transition-all"
       onClick={() => {
         if (!cancelDisabled) {
           onCancel();
@@ -68,7 +68,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
               isDanger
                 ? 'bg-danger text-destructive-foreground hover:brightness-105'
-                : 'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active'
+                : 'bg-foreground text-background hover:bg-foreground/88 active:bg-foreground/78'
             } disabled:cursor-not-allowed disabled:opacity-60`}
           >
             {confirmText ?? t('common.confirm')}

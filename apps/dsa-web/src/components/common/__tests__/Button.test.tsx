@@ -27,6 +27,23 @@ describe('Button', () => {
     expect(screen.getByText('Saving')).toBeInTheDocument();
   });
 
+  it('renders the primary variant as an inverse neutral button without the selection hue', () => {
+    render(<Button>Analyze</Button>);
+
+    const button = screen.getByRole('button', { name: 'Analyze' });
+    expect(button).toHaveAttribute('data-variant', 'primary');
+    expect(button).toHaveClass('bg-foreground', 'text-background', 'border-foreground');
+    expect(button.className).not.toMatch(/\bbg-primary\b/);
+  });
+
+  it.each(['secondary', 'outline'] as const)('draws the %s variant with a neutral --input border', (variant) => {
+    render(<Button variant={variant}>Neutral</Button>);
+
+    const button = screen.getByRole('button', { name: 'Neutral' });
+    expect(button).toHaveClass('border-input', 'bg-transparent', 'text-foreground');
+    expect(button.className).not.toMatch(/\bbg-primary\b/);
+  });
+
   it('supports the danger-subtle variant', () => {
     render(<Button variant="danger-subtle">Bulk Delete</Button>);
 

@@ -202,7 +202,7 @@ export const SettingsHelpButton: React.FC<SettingsHelpButtonProps> = ({
 
       {open && typeof document !== 'undefined'
         ? createPortal(
-            <div className="fixed inset-0 z-[140] flex items-end bg-background/25 backdrop-blur-sm sm:items-center sm:justify-center">
+            <div className="fixed inset-0 z-[140] flex items-end bg-background/80 sm:items-center sm:justify-center">
               <button
                 type="button"
                 className="absolute inset-0 cursor-default"

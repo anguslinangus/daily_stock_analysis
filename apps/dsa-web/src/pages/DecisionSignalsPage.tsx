@@ -1598,7 +1598,7 @@ const DecisionSignalsPage: React.FC = () => {
 
       {statusUpdating ? (
         <InlineAlert
-          className="fixed bottom-5 right-5 z-[60] max-w-sm"
+          className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+0.75rem)] md:bottom-5 right-5 z-[60] max-w-sm"
           variant="info"
           title={t('common.processing')}
           message={t('decisionSignals.confirmStatusTitle')}

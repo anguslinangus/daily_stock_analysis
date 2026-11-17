@@ -120,6 +120,10 @@ type Pair = {
 // design.md「B. 對比表」
 const PAIRS: Pair[] = [
   { label: 'foreground / background', fg: 'foreground', bg: 'background', min: 4.5 },
+  // Inverse primary button draws --background text on a --foreground fill.
+  { label: 'background / foreground', fg: 'background', bg: 'foreground', min: 4.5 },
+  { label: 'secondary-text / background', fg: 'secondary-text', bg: 'background', min: 4.5 },
+  { label: 'secondary-text / hover', fg: 'secondary-text', bg: 'hover', min: 4.5 },
   { label: 'foreground / card', fg: 'foreground', bg: 'card', min: 4.5 },
   { label: 'foreground / hover', fg: 'foreground', bg: 'hover', min: 4.5 },
   { label: 'secondary-text / card', fg: 'secondary-text', bg: 'card', min: 4.5 },
@@ -141,6 +145,10 @@ const PAIRS: Pair[] = [
   { label: 'market-down / background', fg: 'market-down', bg: 'background', min: 4.5 },
   { label: 'success / card', fg: 'success', bg: 'card', min: 4.5 },
   { label: 'warning / card', fg: 'warning', bg: 'card', min: 4.5 },
+  { label: 'warning / background', fg: 'warning', bg: 'background', min: 4.5 },
+  { label: 'success / background', fg: 'success', bg: 'background', min: 4.5 },
+  { label: 'destructive / card', fg: 'destructive', bg: 'card', min: 4.5 },
+  { label: 'destructive / background', fg: 'destructive', bg: 'background', min: 4.5 },
   { label: 'danger / card', fg: 'danger', bg: 'card', min: 4.5 },
   { label: 'destructive-foreground / destructive', fg: 'destructive-foreground', bg: 'destructive', min: 4.5 },
   { label: 'market-down / market-down tint', fg: 'market-down', bg: 'card', min: 4.5, tint: { dark: 0.12, light: 0.08 } },
@@ -150,18 +158,29 @@ const PAIRS: Pair[] = [
 
 const THEMES: Theme[] = ['dark', 'light'];
 
-// spec.md「Example: Recommended brand values」與「Example: Market token values」
+// spec.md「Example: Surface and selection values」與「Example: Market token values」（夜盤 = .dark，日盤 = :root）
 const EXPECTED_TRIPLETS: Array<[Theme, string, string]> = [
-  ['dark', 'primary', '220 85% 64%'],
-  ['dark', 'primary-foreground', '220 6% 7%'],
-  ['dark', 'ring', '220 85% 64%'],
-  ['dark', 'market-up', '145 55% 48%'],
-  ['dark', 'market-down', '0 75% 64%'],
-  ['light', 'primary', '222 72% 47%'],
+  ['dark', 'background', '240 4% 9%'],
+  ['dark', 'card', '240 8% 7%'],
+  ['dark', 'foreground', '240 5% 96%'],
+  ['dark', 'primary', '213 63% 56%'],
+  ['dark', 'primary-foreground', '240 4% 9%'],
+  ['dark', 'ring', '213 63% 56%'],
+  ['dark', 'market-up', '153 48% 47%'],
+  ['dark', 'market-down', '350 73% 62%'],
+  ['light', 'background', '240 5% 96%'],
+  ['light', 'card', '0 0% 100%'],
+  ['light', 'foreground', '240 6% 7%'],
+  ['light', 'primary', '212 59% 45%'],
   ['light', 'primary-foreground', '0 0% 100%'],
-  ['light', 'ring', '222 72% 47%'],
-  ['light', 'market-up', '145 70% 27%'],
-  ['light', 'market-down', '0 72% 42%'],
+  ['light', 'ring', '212 59% 45%'],
+  ['light', 'market-up', '152 71% 27%'],
+  ['light', 'market-down', '352 64% 47%'],
+];
+
+const NEUTRAL_SURFACE_TOKENS = [
+  'background', 'card', 'popover', 'elevated', 'hover', 'secondary', 'muted', 'accent', 'border', 'input',
+  'foreground', 'secondary-text', 'muted-text',
 ];
 
 describe('theme palette tokens', () => {
@@ -181,6 +200,25 @@ describe('theme palette tokens', () => {
       expect(hue >= 175 && hue <= 200, `--${name} hue ${hue}`).toBe(false);
       expect(hue >= 250 && hue <= 300, `--${name} hue ${hue}`).toBe(false);
     }
+  });
+
+  it.each(THEMES)('keeps the %s selection hue within 205–220 degrees', (theme) => {
+    for (const name of ['primary', 'ring', 'primary-text', 'primary-hover', 'primary-active', 'primary-subtle']) {
+      const [hue] = triplet(theme, name);
+      expect(hue >= 205 && hue <= 220, `--${name} hue ${hue}`).toBe(true);
+    }
+  });
+
+  it.each(THEMES)('keeps %s surfaces and text neutral (saturation at most 8%)', (theme) => {
+    for (const name of NEUTRAL_SURFACE_TOKENS) {
+      const [, saturation] = triplet(theme, name);
+      expect(saturation, `--${name} saturation`).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it('draws night cards darker than the page and day cards lighter than the page', () => {
+    expect(triplet('dark', 'card')[2]).toBeLessThan(triplet('dark', 'background')[2]);
+    expect(triplet('light', 'card')[2]).toBeGreaterThan(triplet('light', 'background')[2]);
   });
 
   it.each(THEMES)('maps market-up to green and market-down to red in %s', (theme) => {
@@ -205,3 +243,32 @@ describe('theme palette tokens', () => {
     }
   }
 });
+
+describe('night desk typography and inverse primary action', () => {
+  const stack = (name: string) =>
+    (css.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1] ?? '').split(',').map((part) => part.trim().replace(/"/g, ''));
+
+  it('orders the body stack Public Sans → PingFang TC → Microsoft JhengHei → Noto Sans TC → … sans-serif', () => {
+    const body = stack('font-sans-stack');
+    expect(body.slice(0, 4)).toEqual(['Public Sans', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC']);
+    expect(body[body.length - 1]).toBe('sans-serif');
+  });
+
+  it('starts the figure stack with IBM Plex Mono and ends with monospace', () => {
+    const mono = stack('font-mono-stack');
+    expect(mono[0]).toBe('IBM Plex Mono');
+    expect(mono[mono.length - 1]).toBe('monospace');
+  });
+
+  it('makes .font-mono tabular', () => {
+    expect(css).toMatch(/\.font-mono\s*\{\s*font-variant-numeric:\s*tabular-nums;/);
+  });
+
+  it.each(['.btn-primary', '.settings-button-primary'])('draws %s as an inverse neutral button', (selector) => {
+    const block = css.match(new RegExp(`\\${selector} \\{([^}]*)\\}`))?.[1] ?? '';
+    expect(block).toContain('background: hsl(var(--foreground))');
+    expect(block).toContain('color: hsl(var(--background))');
+    expect(block).not.toContain('--primary');
+  });
+});
+

@@ -68,7 +68,7 @@ class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, RouteErrorBo
             : 'flex min-h-[60vh] items-center justify-center px-2 py-8'
         }
       >
-        <div className="w-full max-w-md rounded-2xl border border-border bg-card/94 p-6 text-center shadow-soft-card">
+        <div className="w-full max-w-md rounded-2xl border border-border bg-card/94 p-6 text-center">
           <h1 className="text-xl font-semibold text-foreground">{this.props.text.title}</h1>
           <p className="mt-3 text-sm leading-6 text-secondary-text">
             {this.props.text.description}

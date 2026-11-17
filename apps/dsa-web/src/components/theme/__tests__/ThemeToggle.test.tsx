@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 import { ThemeProvider } from '../ThemeProvider';
 import { ThemeToggle } from '../ThemeToggle';
 
@@ -29,9 +31,43 @@ describe('ThemeToggle', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '切换主题' }));
 
-    expect(await screen.findByRole('menu', { name: '主题模式' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitemradio', { name: '浅色' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitemradio', { name: '深色' })).toBeInTheDocument();
+    expect(await screen.findByRole('menu', { name: '盘面主题' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitemradio', { name: '日盘' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitemradio', { name: '夜盘' })).toBeInTheDocument();
     expect(screen.getByRole('menuitemradio', { name: '跟随系统' })).toBeInTheDocument();
+  });
+
+  describe.each([
+    ['en', 'Toggle theme', 'Night', 'Day', 'System'],
+    ['zh-TW', '切換主題', '夜盤', '日盤', '跟隨系統'],
+  ])('in %s', (language, toggleName, night, day, system) => {
+    afterEach(() => {
+      localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+      localStorage.removeItem('theme');
+    });
+
+    it('labels the night, day and system options and keeps the dark/light classes', async () => {
+      localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
+      render(
+        <UiLanguageProvider>
+          <ThemeProvider>
+            <ThemeToggle />
+          </ThemeProvider>
+        </UiLanguageProvider>
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: toggleName }));
+      expect(await screen.findByRole('menuitemradio', { name: night })).toBeInTheDocument();
+      expect(screen.getByRole('menuitemradio', { name: system })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('menuitemradio', { name: day }));
+      expect(document.documentElement).toHaveClass('light');
+      expect(localStorage.getItem('theme')).toBe('light');
+
+      fireEvent.click(screen.getByRole('button', { name: toggleName }));
+      fireEvent.click(screen.getByRole('menuitemradio', { name: night }));
+      expect(document.documentElement).toHaveClass('dark');
+      expect(localStorage.getItem('theme')).toBe('dark');
+    });
   });
 });
