@@ -188,7 +188,7 @@ export const MarketStructureCard: React.FC<MarketStructureCardProps> = ({ contex
     <Card padding="md" className="rounded-lg">
       <section aria-label={text.title}>
         <DashboardPanelHeader
-          leading={<Map className="h-4 w-4 text-cyan" aria-hidden="true" />}
+          leading={<Map className="h-4 w-4 text-secondary-text" aria-hidden="true" />}
           eyebrow={text.eyebrow}
           title={text.title}
           actions={
@@ -201,7 +201,7 @@ export const MarketStructureCard: React.FC<MarketStructureCardProps> = ({ contex
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <TrendingUp className="h-4 w-4 text-success" aria-hidden="true" />
+              <TrendingUp className="h-4 w-4 text-secondary-text" aria-hidden="true" />
               <span>{text.marketLayer}</span>
               <Badge variant={STATUS_VARIANT[marketTheme.status] || 'default'}>
                 {text.status[marketTheme.status] || marketTheme.status}
@@ -214,7 +214,7 @@ export const MarketStructureCard: React.FC<MarketStructureCardProps> = ({ contex
 
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <Map className="h-4 w-4 text-cyan" aria-hidden="true" />
+              <Map className="h-4 w-4 text-secondary-text" aria-hidden="true" />
               <span>{text.stockLayer}</span>
               <Badge variant={STATUS_VARIANT[stockPosition.status] || 'default'}>
                 {text.status[stockPosition.status] || stockPosition.status}

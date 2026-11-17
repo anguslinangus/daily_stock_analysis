@@ -18,17 +18,8 @@ const variantMap: Record<NonNullable<SettingsAlertProps['variant']>, 'danger' | 
   warning: 'warning',
 };
 
-const toastHighlightStyle = [
-  'relative overflow-hidden bg-card/95 text-foreground shadow-soft-card-strong backdrop-blur-sm',
-  'before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-1.5',
-  'before:bg-gradient-to-r before:from-cyan/80 before:via-primary/70 before:to-purple/70',
-].join(' ');
-
-const toastVariantStyles: Record<NonNullable<SettingsAlertProps['variant']>, string> = {
-  error: toastHighlightStyle,
-  success: toastHighlightStyle,
-  warning: toastHighlightStyle,
-};
+// Toasts share one neutral floating surface; the variant's semantic colour comes from the alert's own tone styles.
+const TOAST_PRESENTATION_STYLE = 'relative overflow-hidden bg-card/95 text-foreground shadow-soft-card-strong backdrop-blur-sm';
 
 export const SettingsAlert: React.FC<SettingsAlertProps> = ({
   title,
@@ -39,7 +30,7 @@ export const SettingsAlert: React.FC<SettingsAlertProps> = ({
   onAction,
   className = '',
 }) => {
-  const presentationClassName = presentation === 'toast' ? toastVariantStyles[variant] : '';
+  const presentationClassName = presentation === 'toast' ? TOAST_PRESENTATION_STYLE : '';
 
   return (
     <InlineAlert

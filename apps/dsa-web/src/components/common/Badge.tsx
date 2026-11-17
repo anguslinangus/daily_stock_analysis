@@ -7,7 +7,6 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   children: React.ReactNode;
   variant?: BadgeVariant;
   size?: 'sm' | 'md';
-  glow?: boolean;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -17,27 +16,17 @@ const variantStyles: Record<BadgeVariant, string> = {
   success: 'border-success/20 bg-success/10 text-success',
   warning: 'border-warning/20 bg-warning/10 text-warning',
   danger: 'border-danger/20 bg-danger/10 text-danger',
-  info: 'border-cyan/30 bg-cyan/12 text-cyan',
-  history: 'border-purple/20 bg-purple/10 text-purple',
-};
-
-const glowStyles: Record<BadgeVariant, string> = {
-  default: '',
-  success: 'shadow-success/20',
-  warning: 'shadow-warning/20',
-  danger: 'shadow-danger/20',
-  info: 'shadow-cyan/20',
-  history: 'shadow-purple/20',
+  info: 'border-border bg-hover text-secondary-text',
+  history: 'border-border bg-hover text-secondary-text',
 };
 
 /**
- * Badge component with multiple variants and optional glow styling.
+ * Badge component with neutral and semantic status variants.
  */
 export const Badge: React.FC<BadgeProps> = ({
   children,
   variant = 'default',
   size = 'sm',
-  glow = false,
   className = '',
   style,
   ...rest
@@ -52,7 +41,6 @@ export const Badge: React.FC<BadgeProps> = ({
         'inline-flex items-center gap-1 rounded-full border font-medium backdrop-blur-sm',
         sizeStyles,
         variantStyles[variant],
-        glow && `shadow-lg ${glowStyles[variant]}`,
         className,
       )}
     >

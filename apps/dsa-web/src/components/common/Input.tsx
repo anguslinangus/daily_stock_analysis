@@ -76,11 +76,12 @@ export const Input = ({
   };
 
   const leadingIcon = renderLeadingIcon();
+  // .input-surface reads its border from --input-surface-border (unlayered CSS beats utility classes),
+  // so the error state overrides that variable to keep a visible destructive border.
   const inputStyle = error
     ? {
       ...props.style,
-      ['--input-surface-border-focus' as string]: 'hsla(var(--destructive), 0.4)',
-      ['--input-surface-focus-ring' as string]: '0 0 0 4px hsla(var(--destructive), 0.1)',
+      ['--input-surface-border' as string]: 'hsl(var(--destructive))',
     }
     : props.style;
 
@@ -88,14 +89,14 @@ export const Input = ({
     <button
       type="button"
       className={cn(
-        'inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-all duration-200 focus:outline-none focus:ring-2',
+        'inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-all duration-200',
         isLoginAppearance
           ? visible
-            ? 'border-[var(--login-input-toggle-active-border)] bg-[var(--login-input-toggle-active-bg)] text-[var(--login-input-toggle-active-text)] shadow-[0_0_14px_var(--login-accent-glow)] focus:ring-[var(--login-input-toggle-ring)]'
-            : 'border-[var(--login-input-toggle-border)] bg-[var(--login-input-toggle-bg)] text-[var(--login-input-toggle-text)] hover:border-[var(--login-input-toggle-border-hover)] hover:bg-[var(--login-input-toggle-bg-hover)] hover:text-[var(--login-input-toggle-text-hover)] focus:ring-[var(--login-input-toggle-ring)]'
+            ? 'border-[var(--login-input-toggle-active-border)] bg-[var(--login-input-toggle-active-bg)] text-[var(--login-input-toggle-active-text)]'
+            : 'border-[var(--login-input-toggle-border)] bg-[var(--login-input-toggle-bg)] text-[var(--login-input-toggle-text)] hover:border-[var(--login-input-toggle-border-hover)] hover:bg-[var(--login-input-toggle-bg-hover)] hover:text-[var(--login-input-toggle-text-hover)]'
           : visible
-            ? 'border-warning/40 bg-warning/15 text-warning shadow-[0_0_10px_hsla(var(--warning),0.15)]'
-            : 'border-border/40 bg-muted/20 text-muted-text hover:border-warning/40 hover:text-warning hover:shadow-[0_0_10px_hsla(var(--warning),0.15)] focus:ring-primary/30'
+            ? 'border-warning/40 bg-warning/15 text-warning'
+            : 'border-border/40 bg-muted/20 text-muted-text hover:border-warning/40 hover:text-warning'
       )}
       onClick={() => {
         const nextVisible = !visible;
@@ -139,8 +140,7 @@ export const Input = ({
           style={inputStyle}
           data-appearance={appearance}
           className={cn(
-            'input-surface input-focus-glow h-11 w-full rounded-xl border bg-transparent px-4 text-sm transition-all',
-            'focus:outline-none',
+            'input-surface input-focus h-11 w-full rounded-xl border bg-transparent px-4 text-sm transition-all',
             isLoginAppearance ? 'input-appearance-login' : '',
             error ? 'border-danger/30' : '',
             leadingIcon ? 'pl-10' : '',

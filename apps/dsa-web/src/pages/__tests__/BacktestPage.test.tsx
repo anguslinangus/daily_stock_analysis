@@ -107,9 +107,9 @@ describe('BacktestPage', () => {
     const windowInput = screen.getByPlaceholderText('10');
 
     expect(filterInput).toHaveClass('input-surface');
-    expect(filterInput).toHaveClass('input-focus-glow');
+    expect(filterInput).toHaveClass('input-focus');
     expect(windowInput).toHaveClass('input-surface');
-    expect(windowInput).toHaveClass('input-focus-glow');
+    expect(windowInput).toHaveClass('input-focus');
 
     expect(await screen.findByText('盈利')).toBeInTheDocument();
     expect(screen.getByText('已完成')).toBeInTheDocument();
@@ -152,6 +152,29 @@ describe('BacktestPage', () => {
     const rowScope = within(resultRow as HTMLElement);
     expect(rowScope.getByText('观望')).toBeInTheDocument();
     expect(rowScope.getByText('继续持有')).toBeInTheDocument();
+  });
+
+  it('colours actual returns with market direction tokens (green up / red down)', async () => {
+    mockGetResults.mockResolvedValueOnce({
+      total: 3,
+      page: 1,
+      limit: 20,
+      items: [
+        { ...baseResultItem, analysisHistoryId: 201, code: '600001', actualReturnPct: 4.2, simulatedReturnPct: 0.5 },
+        { ...baseResultItem, analysisHistoryId: 202, code: '600002', actualReturnPct: -2.4, simulatedReturnPct: 0.5, actualMovement: 'down', outcome: 'loss' },
+        { ...baseResultItem, analysisHistoryId: 203, code: '600003', actualReturnPct: 0, simulatedReturnPct: 0.5, actualMovement: 'flat' },
+      ],
+    });
+
+    render(<BacktestPage />);
+
+    const upRow = (await screen.findByText('600001')).closest('tr') as HTMLElement;
+    const downRow = screen.getByText('600002').closest('tr') as HTMLElement;
+    expect(within(upRow).getByText('4.2%')).toHaveClass('text-market-up');
+    expect(within(downRow).getByText('-2.4%')).toHaveClass('text-market-down');
+    const flatCell = within(screen.getByText('600003').closest('tr') as HTMLElement).getByText('0.0%');
+    expect(flatCell).not.toHaveClass('text-market-up');
+    expect(flatCell).not.toHaveClass('text-market-down');
   });
 
   it('uses localized taxonomy labels before server labels in English UI mode', async () => {

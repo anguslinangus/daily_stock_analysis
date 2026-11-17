@@ -215,11 +215,6 @@ const ScoreBadge: React.FC<{ item?: StockBarItem }> = ({ item }) => {
       variant="default"
       size="sm"
       className="shrink-0 shadow-none text-[11px] font-semibold leading-none"
-      style={{
-        color,
-        borderColor: `${color}30`,
-        backgroundColor: `${color}10`,
-      }}
     >
       {operationLabel} {score}
     </Badge>
@@ -287,7 +282,7 @@ const WatchlistRowItem: React.FC<{
               ? t('watchlist.latestDetailUnavailableAria', { code: row.code })
             : t('watchlist.noLatestDetailAria', { code: row.code })}
         aria-describedby={signalDescriptionId}
-        className="grid min-w-0 cursor-pointer gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan/30"
+        className="grid min-w-0 cursor-pointer gap-2 rounded-lg text-left"
         onClick={handleOpenDetail}
       >
         <span id={signalDescriptionId} className="sr-only">
@@ -484,7 +479,7 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
             type="button"
             aria-pressed={selected}
             className={`h-8 rounded-lg px-2 text-xs font-medium transition-colors ${
-              selected ? 'bg-primary/15 text-primary shadow-inner' : 'text-secondary-text hover:bg-hover hover:text-foreground'
+              selected ? 'bg-primary-subtle text-primary-text' : 'text-secondary-text hover:bg-hover hover:text-foreground'
             }`}
             onClick={() => {
               setWorkspaceNotice(null);
@@ -633,7 +628,7 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
               className="mb-0"
               title={t('watchlist.todayTitle')}
               titleClassName="text-sm font-medium"
-              leading={<CalendarDays className="h-4 w-4 text-cyan" aria-hidden="true" />}
+              leading={<CalendarDays className="h-4 w-4 text-secondary-text" aria-hidden="true" />}
               actions={<span className="text-[11px] text-muted-text">{t('common.itemsCount', { count: todayItems.length })}</span>}
             />
             <div className="flex flex-wrap gap-1.5">

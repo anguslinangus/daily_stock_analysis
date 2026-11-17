@@ -6,11 +6,29 @@ type Particle = {
   vx: number;
   vy: number;
   radius: number;
-  color: string;
   baseAlpha: number;
 };
 
-const PARTICLE_COLORS = ['14, 165, 233', '16, 185, 129', '59, 130, 246', '139, 92, 246'];
+type ParticlePalette = {
+  /** Raw HSL triplet of --muted-text, used for particles and the pointer lines. */
+  particle: string;
+  /** Raw HSL triplet of --border, used for the particle mesh. */
+  line: string;
+};
+
+const FALLBACK_PALETTE: ParticlePalette = { particle: '220 4% 60%', line: '220 5% 22%' };
+
+/** Read theme tokens so the canvas follows the active light/dark theme without hard-coded colours. */
+function readPalette(): ParticlePalette {
+  if (typeof window === 'undefined') return FALLBACK_PALETTE;
+  const styles = getComputedStyle(document.documentElement);
+  return {
+    particle: styles.getPropertyValue('--muted-text').trim() || FALLBACK_PALETTE.particle,
+    line: styles.getPropertyValue('--border').trim() || FALLBACK_PALETTE.line,
+  };
+}
+
+const tokenColor = (triplet: string, alpha: number) => `hsl(${triplet} / ${alpha})`;
 
 function createParticle(canvas: HTMLCanvasElement): Particle {
   return {
@@ -19,7 +37,6 @@ function createParticle(canvas: HTMLCanvasElement): Particle {
     vx: (Math.random() - 0.5) * 0.5,
     vy: (Math.random() - 0.5) * 0.5,
     radius: Math.random() * 2.0 + 1.0,
-    color: PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)],
     baseAlpha: Math.random() * 0.6 + 0.2,
   };
 }
@@ -36,10 +53,10 @@ function updateParticle(particle: Particle, canvas: HTMLCanvasElement) {
   }
 }
 
-function drawParticle(ctx: CanvasRenderingContext2D, particle: Particle) {
+function drawParticle(ctx: CanvasRenderingContext2D, particle: Particle, palette: ParticlePalette) {
   ctx.beginPath();
   ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
-  ctx.fillStyle = `rgba(${particle.color}, ${particle.baseAlpha})`;
+  ctx.fillStyle = tokenColor(palette.particle, particle.baseAlpha);
   ctx.fill();
 }
 
@@ -55,6 +72,12 @@ export const ParticleBackground = () => {
     let animationFrameId: number;
     let particles: Particle[] = [];
     const mouse = { x: -1000, y: -1000 };
+    // Read theme tokens once, then only when <html>'s class (light/dark) changes.
+    let palette = readPalette();
+    const themeObserver = new MutationObserver(() => {
+      palette = readPalette();
+    });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
     const resize = () => {
       if (!canvas) return;
@@ -72,7 +95,7 @@ export const ParticleBackground = () => {
       }
     };
 
-    const drawLines = (c: CanvasRenderingContext2D) => {
+    const drawLines = (c: CanvasRenderingContext2D, palette: ParticlePalette) => {
       for (let i = 0; i < particles.length; i++) {
         const dxMouse = particles[i].x - mouse.x;
         const dyMouse = particles[i].y - mouse.y;
@@ -81,7 +104,7 @@ export const ParticleBackground = () => {
         if (distMouse > 0 && distMouse < 250) {
           c.beginPath();
           const opacity = 0.8 * (1 - distMouse / 250);
-          c.strokeStyle = `rgba(6, 182, 212, ${opacity})`;
+          c.strokeStyle = tokenColor(palette.particle, opacity);
           c.lineWidth = 2.0;
           c.moveTo(particles[i].x, particles[i].y);
           c.lineTo(mouse.x, mouse.y);
@@ -100,7 +123,7 @@ export const ParticleBackground = () => {
           if (dist < 150) {
             c.beginPath();
             const opacity = 0.3 * (1 - dist / 150);
-            c.strokeStyle = `rgba(255, 255, 255, ${opacity})`;
+            c.strokeStyle = tokenColor(palette.line, opacity);
             c.lineWidth = 0.8;
             c.moveTo(particles[i].x, particles[i].y);
             c.lineTo(particles[j].x, particles[j].y);
@@ -116,9 +139,9 @@ export const ParticleBackground = () => {
 
       particles.forEach((particle) => {
         updateParticle(particle, canvas);
-        drawParticle(ctx, particle);
+        drawParticle(ctx, particle, palette);
       });
-      drawLines(ctx);
+      drawLines(ctx, palette);
 
       animationFrameId = requestAnimationFrame(animate);
     };
@@ -144,6 +167,7 @@ export const ParticleBackground = () => {
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseout', handleMouseOut);
+      themeObserver.disconnect();
       cancelAnimationFrame(animationFrameId);
     };
   }, []);

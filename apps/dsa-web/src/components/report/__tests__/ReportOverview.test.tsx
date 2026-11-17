@@ -376,4 +376,28 @@ describe('ReportOverview', () => {
 
     expect(screen.getByText('自选')).toBeInTheDocument();
   });
+  describe('market direction colours (green up / red down)', () => {
+    const renderWithChange = (changePct: number) =>
+      render(
+        <ReportOverview
+          meta={{ ...baseMeta, stockName: 'Palantir', stockCode: 'PLTR', currentPrice: 151.23, changePct }}
+          summary={baseSummary}
+        />,
+      );
+
+    it('colours a negative change with --market-down', () => {
+      renderWithChange(-2.09);
+      expect(screen.getByText('-2.09%').style.color).toBe('hsl(var(--market-down))');
+    });
+
+    it('colours a positive change with --market-up', () => {
+      renderWithChange(1.5);
+      expect(screen.getByText('+1.50%').style.color).toBe('hsl(var(--market-up))');
+    });
+
+    it('leaves a zero change uncoloured', () => {
+      renderWithChange(0);
+      expect(screen.getByText('0.00%').style.color).toBe('');
+    });
+  });
 });

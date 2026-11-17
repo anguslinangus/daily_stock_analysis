@@ -179,4 +179,31 @@ describe('StockHistoryTrendDrawer', () => {
     expect(screen.getAllByText('Sell').length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText('买入')).not.toBeInTheDocument();
   });
+  it('colours positive changes with --market-up and negative changes with --market-down', () => {
+    const directionalItems: HistoryItem[] = [
+      { ...items[0], id: 11, queryId: 'q-up', changePct: 1.5 },
+      { ...items[0], id: 12, queryId: 'q-down', changePct: -2.09 },
+      { ...items[0], id: 13, queryId: 'q-flat', changePct: 0 },
+    ];
+    render(
+      <StockHistoryTrendDrawer
+        report={report}
+        items={directionalItems}
+        total={3}
+        hasMore={false}
+        isLoading={false}
+        isLoadingMore={false}
+        filters={{ range: 'all', model: 'all', sort: 'desc' }}
+        onClose={vi.fn()}
+        onRangeChange={vi.fn()}
+        onLoadMore={vi.fn()}
+        onSelectRecord={vi.fn()}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('+1.50%').style.color).toBe('hsl(var(--market-up))');
+    expect(screen.getByText('-2.09%').style.color).toBe('hsl(var(--market-down))');
+    expect(screen.getByText('0.00%').style.color).toBe('');
+  });
 });

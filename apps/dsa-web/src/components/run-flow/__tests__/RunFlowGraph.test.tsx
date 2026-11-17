@@ -517,16 +517,13 @@ describe('RunFlowGraph', () => {
 
     expect(screen.getByTestId('run-flow-node-request')).toHaveClass(
       'border-2',
-      'border-subtle/80',
-      'ring-1',
-      'ring-white/5',
+      'border-border',
+      'bg-elevated',
     );
     expect(screen.getByTestId('run-flow-node-news')).toHaveClass(
       'border-2',
-      'border-primary/85',
-      'bg-primary/8',
-      'ring-2',
-      'ring-primary/25',
+      'border-primary',
+      'bg-primary-subtle',
     );
   });
 
@@ -711,7 +708,7 @@ describe('RunFlowGraph', () => {
     const canvasMinHeight = parseFloat((groupBackground.parentElement as HTMLElement).style.minHeight);
     expect(canvasMinHeight).toBeGreaterThan(groupBackgroundBottom);
     expect(screen.getByTestId('run-flow-node-provider_realtime_tushare_1')).toHaveClass(
-      'bg-base/70',
+      'bg-base',
       'shadow-none',
     );
     expect(nodeStyleFor('run-flow-node-provider_realtime_tushare_1').width).toBe('244px');

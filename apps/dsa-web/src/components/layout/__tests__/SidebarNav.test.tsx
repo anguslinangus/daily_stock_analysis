@@ -35,6 +35,12 @@ describe('SidebarNav', () => {
     expect(hrefs.slice(0, 5)).toEqual(['/', '/chat', '/screening', '/portfolio', '/decision-signals']);
   });
 
+  it('insets the focus ring on nav links so the clipped nav container keeps all four sides', () => {
+    render(<MemoryRouter initialEntries={['/']}><SidebarNav /></MemoryRouter>);
+
+    expect(screen.getByRole('link', { name: '选股' })).toHaveClass('focus-visible:[outline-offset:-2px]');
+  });
+
   it('shows the shared completion badge only when chat completion is pending', () => {
     completionBadgeState.value = true;
 

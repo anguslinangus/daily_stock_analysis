@@ -60,10 +60,11 @@ function getActionFamily(action: DecisionAction): ActionFamily {
 }
 
 function getPointColor(family: ActionFamily, terminal: boolean): string {
-  if (terminal) return '#8a9099';
-  if (family === 'bullish') return '#16a34a';
-  if (family === 'defensive') return '#dc2626';
-  return '#0891b2';
+  // Market-direction tokens (green up / red down); neutral uses the brand hue.
+  if (terminal) return 'hsl(var(--muted-text))';
+  if (family === 'bullish') return 'hsl(var(--market-up))';
+  if (family === 'defensive') return 'hsl(var(--market-down))';
+  return 'hsl(var(--primary))';
 }
 
 export function getTimelinePointStyle(item: DecisionSignalItem): TimelinePointStyle {

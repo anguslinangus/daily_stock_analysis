@@ -50,14 +50,11 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
     >
       <div className="relative z-10 flex items-center gap-2.5">
         {isMarketReview ? (
-          <div className="w-1 h-8 rounded-full flex-shrink-0 bg-amber-400" style={{ boxShadow: '0 0 10px rgba(251,191,36,0.4)' }} />
+          <div className="w-1 h-8 rounded-full flex-shrink-0 bg-warning" />
         ) : sentimentColor ? (
           <div
             className="w-1 h-8 rounded-full flex-shrink-0"
-            style={{
-              backgroundColor: sentimentColor,
-              boxShadow: `0 0 10px ${sentimentColor}40`,
-            }}
+            style={{ backgroundColor: sentimentColor }}
           />
         ) : (
           <div className="w-1 h-8 rounded-full flex-shrink-0 bg-subtle" />
@@ -74,12 +71,7 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
                 <Badge
                   variant="default"
                   size="sm"
-                  className="shrink-0 shadow-none text-[10px] font-semibold leading-none"
-                  style={{
-                    color: '#f59e0b',
-                    borderColor: 'rgba(245,158,11,0.3)',
-                    backgroundColor: 'rgba(245,158,11,0.1)',
-                  }}
+                  className="shrink-0 shadow-none text-[10px] font-semibold leading-none border-warning/30 bg-warning/10 text-warning"
                 >
                   {t('stockBar.market')}
                 </Badge>
@@ -88,11 +80,6 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
                   variant="default"
                   size="sm"
                   className="home-history-sentiment-badge shrink-0 shadow-none text-[11px] font-semibold leading-none transition-opacity duration-200"
-                  style={{
-                    color: sentimentColor,
-                    borderColor: `${sentimentColor}30`,
-                    backgroundColor: `${sentimentColor}10`,
-                  }}
                 >
                   {operationLabel} {sentimentScore}
                 </Badge>

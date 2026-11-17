@@ -529,7 +529,7 @@ const SchedulerSettingsCard: React.FC<SchedulerSettingsCardProps> = ({
                 <label className="flex items-start gap-3">
                   <input
                     type="checkbox"
-                    className="mt-1 h-4 w-4 rounded border-border text-cyan focus:ring-cyan/20"
+                    className="mt-1 h-4 w-4 rounded border-input accent-[hsl(var(--primary))]"
                     checked={displayedScheduleEnabled}
                     data-testid="scheduler-enabled-checkbox"
                     disabled={disabled || !scheduleEnabledItem?.schema?.isEditable}
@@ -561,7 +561,7 @@ const SchedulerSettingsCard: React.FC<SchedulerSettingsCardProps> = ({
                       type="time"
                       value={SCHEDULE_TIME_PATTERN.test(time) ? time : ''}
                       aria-label={t('settings.schedulerTimeInputAria', { index: index + 1 })}
-                      className="h-9 w-[8.75rem] rounded-lg border-none bg-transparent px-2 text-sm font-medium text-foreground outline-none transition focus:bg-background/60 focus:ring-2 focus:ring-cyan/20"
+                      className="h-9 w-[8.75rem] rounded-lg border-none bg-transparent px-2 text-sm font-medium text-foreground transition focus:bg-background/60"
                       disabled={disabled}
                       onChange={(event) => {
                         const nextTimes = scheduleTimes.map((currentTime, currentIndex) => (
@@ -1390,7 +1390,7 @@ const SettingsPage: React.FC = () => {
                     <p className="mt-1 text-xs leading-6 text-muted-text">
                       {t('settings.screeningSummary')}
                     </p>
-                    <p className="mt-2 text-xs leading-6 text-amber-700 dark:text-amber-300">
+                    <p className="mt-2 text-xs leading-6 text-warning">
                       {t('settings.screeningRisk')}
                     </p>
                   </div>
@@ -1524,7 +1524,7 @@ const SettingsPage: React.FC = () => {
                   </div>
                 ) : null}
                 {WEB_BUILD_INFO.isFallbackVersion ? (
-                  <p className="text-xs leading-6 text-amber-700 dark:text-amber-300">
+                  <p className="text-xs leading-6 text-warning">
                     {t('settings.fallbackVersionWarning')}
                   </p>
                 ) : null}
@@ -1538,7 +1538,7 @@ const SettingsPage: React.FC = () => {
               >
                 <div className="space-y-4">
                   {!isEnvBackupAllowed ? (
-                    <p className="text-xs leading-6 text-amber-700 dark:text-amber-300">
+                    <p className="text-xs leading-6 text-warning">
                       {t('settings.disabledAuthBackupWarning')}
                     </p>
                   ) : null}

@@ -456,7 +456,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
 
   return (
     <div className={`animate-fade-in space-y-4 pb-8 ${className}`}>
-      <Card variant="gradient" padding="md" className="home-report-hero text-left">
+      <Card variant="default" padding="md" className="home-report-hero text-left">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="mb-2 inline-flex items-center gap-2 text-xs font-semibold text-secondary-text">

@@ -354,6 +354,29 @@ describe('PortfolioPage FX refresh', () => {
     expect(getRisk).toHaveBeenCalledWith({ accountId: undefined, costMethod: 'fifo', includeRealtime: false });
   });
 
+  it('colours unrealized PnL with market direction tokens and leaves zero uncoloured', async () => {
+    getSnapshot.mockImplementation(async ({ accountId }: { accountId?: number } = {}) => makeSnapshot({
+      accountId,
+      positions: [
+        makePosition({ symbol: '600001', unrealizedPnlBase: 100, unrealizedPnlPct: 6.67 }),
+        makePosition({ symbol: '600002', unrealizedPnlBase: -80, unrealizedPnlPct: -5.33 }),
+        makePosition({ symbol: '600003', unrealizedPnlBase: 0, unrealizedPnlPct: 0 }),
+      ],
+    }));
+
+    render(<PortfolioPage />);
+    await waitForInitialLoad();
+
+    const cellsWith = (symbol: string, className: string) => {
+      const row = screen.getAllByText(symbol).map((node) => node.closest('tr')).find(Boolean) as HTMLElement;
+      return Array.from(row.querySelectorAll('td')).filter((cell) => cell.classList.contains(className));
+    };
+    await waitFor(() => expect(cellsWith('600001', 'text-market-up')).toHaveLength(2));
+    expect(cellsWith('600002', 'text-market-down')).toHaveLength(2);
+    expect(cellsWith('600003', 'text-muted-text')).toHaveLength(2);
+    expect(cellsWith('600003', 'text-market-up')).toHaveLength(0);
+  });
+
   it('renders stale FX status with a manual refresh button', async () => {
     render(<PortfolioPage />);
 
@@ -1895,7 +1918,7 @@ describe('PortfolioPage FX refresh', () => {
 
     const hkRowCells = within(hkRow as HTMLTableRowElement).getAllByRole('cell');
     const aaplRowCells = within(aaplRow as HTMLTableRowElement).getAllByRole('cell');
-    expect(hkRowCells.at(-3)).toHaveClass('text-success');
+    expect(hkRowCells.at(-3)).toHaveClass('text-market-up');
     expect(aaplRowCells.at(-3)).toHaveClass('text-secondary');
   });
 

@@ -64,7 +64,7 @@ function HelpList({ items }: { items?: string[] }) {
     <ul className="space-y-1.5 text-sm leading-6 text-secondary-text">
       {items.map((item) => (
         <li className="flex gap-2" key={item}>
-          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan/70" />
+          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-text" />
           <span>{item}</span>
         </li>
       ))}
@@ -189,7 +189,7 @@ export const SettingsHelpButton: React.FC<SettingsHelpButtonProps> = ({
           <button
             ref={buttonRef}
             type="button"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-muted-text transition-colors hover:border-[var(--settings-border)] hover:bg-[var(--settings-surface-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan/15"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-muted-text transition-colors hover:border-[var(--settings-border)] hover:bg-[var(--settings-surface-hover)] hover:text-foreground"
             aria-label={helpButtonLabel}
             aria-expanded={open}
             aria-controls={open ? titleId : undefined}
@@ -221,8 +221,7 @@ export const SettingsHelpButton: React.FC<SettingsHelpButtonProps> = ({
                   'sm:max-w-2xl sm:rounded-2xl',
                 )}
               >
-                <div className="h-1 w-full bg-gradient-to-r from-cyan/80 via-primary/70 to-purple/70" />
-                <div className="flex items-start justify-between gap-4 border-b border-border/60 px-5 py-4">
+                                <div className="flex items-start justify-between gap-4 border-b border-border/60 px-5 py-4">
                   <div className="min-w-0">
                     {showFieldKey ? (
                       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-text">
@@ -240,7 +239,7 @@ export const SettingsHelpButton: React.FC<SettingsHelpButtonProps> = ({
                     ref={closeButtonRef}
                     type="button"
                     onClick={() => setOpen(false)}
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-card/80 text-secondary-text transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan/15"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-card/80 text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
                     aria-label={t('settings.helpClose')}
                   >
                     <X aria-hidden="true" className="h-4 w-4" />

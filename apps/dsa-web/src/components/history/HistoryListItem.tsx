@@ -61,10 +61,7 @@ export const HistoryListItem: React.FC<HistoryListItemProps> = ({
           {sentimentColor && (
             <div
               className="w-1 h-8 rounded-full flex-shrink-0"
-              style={{
-                backgroundColor: sentimentColor,
-                boxShadow: `0 0 10px ${sentimentColor}40`,
-              }}
+              style={{ backgroundColor: sentimentColor }}
             />
           )}
           <div className="flex-1 min-w-0">
@@ -80,11 +77,6 @@ export const HistoryListItem: React.FC<HistoryListItemProps> = ({
                     variant="default"
                     size="sm"
                     className="home-history-sentiment-badge shrink-0 shadow-none text-[11px] font-semibold leading-none transition-opacity duration-200"
-                    style={{
-                      color: sentimentColor,
-                      borderColor: `${sentimentColor}30`,
-                      backgroundColor: `${sentimentColor}10`,
-                    }}
                   >
                     {operationLabel} {item.sentimentScore}
                   </Badge>

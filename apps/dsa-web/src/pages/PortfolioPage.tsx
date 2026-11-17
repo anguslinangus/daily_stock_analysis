@@ -54,7 +54,15 @@ import { areStockCodesEquivalent, normalizeStockCode } from '../utils/stockCode'
 import { parseDecisionSignalDate } from '../utils/decisionSignalTime';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../utils/decisionAction';
 
-const PIE_COLORS = ['#00d4ff', '#00ff88', '#ffaa00', '#ff7a45', '#7f8cff', '#ff4466'];
+// Single-hue chart: brand colour for the largest slice, then five neutral steps (slices are rendered largest first).
+const PIE_COLORS = [
+  'hsl(var(--primary))',
+  'hsl(var(--secondary-text))',
+  'hsl(var(--muted-text))',
+  'hsl(var(--input))',
+  'hsl(var(--muted-text) / 0.55)',
+  'hsl(var(--muted-text) / 0.3)',
+];
 const UNCLASSIFIED_SECTOR = 'UNCLASSIFIED';
 const DEFAULT_PAGE_SIZE = 20;
 const PORTFOLIO_SIGNAL_LOOKUP_CONCURRENCY = 6;
@@ -98,10 +106,10 @@ type FxRefreshContext = {
 };
 
 const PORTFOLIO_INPUT_CLASS =
-  'input-surface input-focus-glow h-11 w-full rounded-xl border bg-transparent px-4 text-sm transition-all focus:outline-none disabled:cursor-not-allowed disabled:opacity-60';
+  'input-surface input-focus h-11 w-full rounded-xl border bg-transparent px-4 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60';
 const PORTFOLIO_SELECT_CLASS = `${PORTFOLIO_INPUT_CLASS} appearance-none pr-10`;
 const PORTFOLIO_FILE_PICKER_CLASS =
-  'input-surface input-focus-glow flex h-11 w-full cursor-pointer items-center justify-center rounded-xl border bg-transparent px-4 text-sm transition-all focus:outline-none disabled:cursor-not-allowed disabled:opacity-60';
+  'input-surface input-focus flex h-11 w-full cursor-pointer items-center justify-center rounded-xl border bg-transparent px-4 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60';
 
 type RiskDashboardText = typeof PORTFOLIO_RISK_DASHBOARD_TEXT[UiLanguage];
 type PortfolioRiskFlagTone = 'success' | 'warning' | 'danger' | 'neutral';
@@ -488,7 +496,7 @@ const PortfolioExposureList: React.FC<{
             </div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-border/60">
               <div
-                className="h-full rounded-full bg-cyan"
+                className="h-full rounded-full bg-primary"
                 style={{ width: `${Math.min(100, Math.max(0, row.weightPct))}%` }}
               />
             </div>
@@ -1016,6 +1024,11 @@ const PortfolioPage: React.FC = () => {
 
   const concentrationPieData = sectorPieData.length > 0 ? sectorPieData : positionFallbackPieData;
   const concentrationMode = sectorPieData.length > 0 ? 'sector' : 'position';
+  // Largest slice first so it takes the brand colour; the rest step through neutral greys.
+  const sortedConcentrationPieData = useMemo(
+    () => [...concentrationPieData].sort((a, b) => b.value - a.value),
+    [concentrationPieData],
+  );
 
   const handleTradeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1417,7 +1430,7 @@ const PortfolioPage: React.FC = () => {
                   type="button"
                   onClick={openAccountDeleteDialog}
                   disabled={!canDeleteSelectedAccount}
-                  className="btn-secondary text-sm flex-1 border-red-400/40 text-red-100 hover:bg-red-500/15 disabled:border-white/10 disabled:text-secondary"
+                  className="btn-secondary text-sm flex-1 border-danger/40 text-danger hover:bg-danger/10 disabled:border-border disabled:text-muted-text"
                 >
                   {accountDeleteLoading ? text.deletingAccount : text.deleteAccount}
                 </button>
@@ -1540,19 +1553,19 @@ const PortfolioPage: React.FC = () => {
       ) : null}
 
       <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-        <Card variant="gradient" padding="md">
+        <Card variant="default" padding="md">
           <p className="text-xs text-secondary">{text.totalEquity}</p>
           <p className="mt-1 text-xl font-semibold text-foreground">{formatMoney(snapshot?.totalEquity, snapshot?.currency || 'CNY')}</p>
         </Card>
-        <Card variant="gradient" padding="md">
+        <Card variant="default" padding="md">
           <p className="text-xs text-secondary">{text.totalMarketValue}</p>
           <p className="mt-1 text-xl font-semibold text-foreground">{formatMoney(snapshot?.totalMarketValue, snapshot?.currency || 'CNY')}</p>
         </Card>
-        <Card variant="gradient" padding="md">
+        <Card variant="default" padding="md">
           <p className="text-xs text-secondary">{text.totalCash}</p>
           <p className="mt-1 text-xl font-semibold text-foreground">{formatMoney(snapshot?.totalCash, snapshot?.currency || 'CNY')}</p>
         </Card>
-        <Card variant="gradient" padding="md">
+        <Card variant="default" padding="md">
           <div className="flex items-start justify-between gap-3">
             <p className="text-xs text-secondary">{text.fxStatus}</p>
             <button
@@ -1584,7 +1597,7 @@ const PortfolioPage: React.FC = () => {
         <Card padding="md">
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-cyan" />
+              <ShieldCheck className="h-4 w-4 text-secondary-text" />
               <h2 className="text-sm font-semibold text-foreground">{riskDashboardText.title}</h2>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs text-secondary">
@@ -1606,7 +1619,7 @@ const PortfolioPage: React.FC = () => {
             </div>
             <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-1">
               <div className="mb-[-0.25rem] hidden items-center gap-2 text-xs font-semibold text-secondary xl:flex">
-                <Layers3 className="h-3.5 w-3.5 text-cyan" />
+                <Layers3 className="h-3.5 w-3.5 text-secondary-text" />
                 {riskDashboardText.marketExposure} / {riskDashboardText.currencyExposure}
               </div>
               <PortfolioExposureList
@@ -1692,9 +1705,11 @@ const PortfolioPage: React.FC = () => {
                       <td
                         className={`py-2 pr-3 text-right ${
                           hasPositionPrice(row)
-                            ? row.unrealizedPnlBase >= 0
-                              ? 'text-success'
-                              : 'text-danger'
+                            ? row.unrealizedPnlBase > 0
+                              ? 'text-market-up'
+                              : row.unrealizedPnlBase < 0
+                                ? 'text-market-down'
+                                : 'text-muted-text'
                             : 'text-secondary'
                         }`}
                       >
@@ -1703,9 +1718,11 @@ const PortfolioPage: React.FC = () => {
                       <td
                         className={`py-2 pr-3 text-right ${
                           hasPositionPrice(row) && row.unrealizedPnlPct !== null && row.unrealizedPnlPct !== undefined
-                            ? row.unrealizedPnlPct >= 0
-                              ? 'text-success'
-                              : 'text-danger'
+                            ? row.unrealizedPnlPct > 0
+                              ? 'text-market-up'
+                              : row.unrealizedPnlPct < 0
+                                ? 'text-market-down'
+                                : 'text-muted-text'
                             : 'text-secondary'
                         }`}
                       >
@@ -1741,8 +1758,8 @@ const PortfolioPage: React.FC = () => {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={concentrationPieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={90}>
-                    {concentrationPieData.map((entry, index) => (
+                  <Pie data={sortedConcentrationPieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={90}>
+                    {sortedConcentrationPieData.map((entry, index) => (
                       <Cell key={`cell-${entry.name}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                     ))}
                   </Pie>

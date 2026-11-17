@@ -134,7 +134,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
                 className={cn(
                   'flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm transition-colors',
                   isActive
-                    ? 'bg-cyan/10 text-foreground'
+                    ? 'bg-primary-subtle text-foreground'
                     : 'text-secondary-text hover:bg-hover hover:text-foreground'
                 )}
               >
@@ -142,7 +142,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
                   <Icon className="h-4 w-4" />
                   {t(labelKey)}
                 </span>
-                {isActive ? <Check className="h-4 w-4 text-cyan" /> : null}
+                {isActive ? <Check className="h-4 w-4 text-primary-text" /> : null}
               </button>
             );
           })}

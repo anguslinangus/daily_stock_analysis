@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import type { DecisionSignalItem } from '../../types/decisionSignals';
+import { getTimelinePointStyle } from '../decisionSignalTimeline';
+
+const baseSignal: DecisionSignalItem = {
+  id: 1,
+  stockCode: 'PLTR',
+  stockName: 'Palantir',
+  market: 'us',
+  sourceType: 'analysis',
+  sourceReportId: 7,
+  triggerSource: 'web',
+  action: 'watch',
+  confidence: 0.5,
+  score: 50,
+  horizon: '3d',
+  planQuality: 'complete',
+  status: 'active',
+  createdAt: '2026-06-17T09:30:00',
+  metadata: {},
+};
+
+describe('getTimelinePointStyle colours', () => {
+  it('uses market-up for bullish actions and market-down for defensive actions', () => {
+    const buy = getTimelinePointStyle({ ...baseSignal, action: 'buy' });
+    const sell = getTimelinePointStyle({ ...baseSignal, action: 'sell' });
+    expect(buy.fill).toBe('hsl(var(--market-up))');
+    expect(buy.stroke).toBe('hsl(var(--market-up))');
+    expect(sell.fill).toBe('hsl(var(--market-down))');
+    expect(sell.stroke).toBe('hsl(var(--market-down))');
+  });
+
+  it('uses the brand hue for neutral actions and muted text for terminal signals', () => {
+    expect(getTimelinePointStyle({ ...baseSignal, action: 'watch' }).fill).toBe('hsl(var(--primary))');
+    expect(getTimelinePointStyle({ ...baseSignal, action: 'buy', status: 'expired' }).fill).toBe('hsl(var(--muted-text))');
+  });
+});

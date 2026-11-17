@@ -812,12 +812,12 @@ const getHotspotStrength = (language: UiLanguage, item: ScreeningHotspot, index:
   const heat = Number(item.heatScore ?? 0);
   const changePct = Number(item.changePct ?? 0);
   if (index === 0 || heat >= 90 || changePct >= 8) {
-    return { label: SCREENING_TEXT[language].leadingStrength, className: 'bg-red-500/10 text-red-500' };
+    return { label: SCREENING_TEXT[language].leadingStrength, className: 'bg-market-up/10 text-market-up' };
   }
   if (heat >= 80 || changePct >= 5) {
-    return { label: SCREENING_TEXT[language].strong, className: 'bg-blue-500/10 text-blue-500' };
+    return { label: SCREENING_TEXT[language].strong, className: 'bg-hover text-secondary-text' };
   }
-  return { label: SCREENING_TEXT[language].moderateStrength, className: 'bg-cyan/10 text-cyan' };
+  return { label: SCREENING_TEXT[language].moderateStrength, className: 'bg-hover text-secondary-text' };
 };
 
 const HOTSPOT_ICON_RULES: Array<{
@@ -825,23 +825,23 @@ const HOTSPOT_ICON_RULES: Array<{
   icon: React.ComponentType<{ className?: string }>;
   className: string;
 }> = [
-  { pattern: /金|银|铜|铝|铅|锌|钼|钴|镍|贵金属|矿|有色/, icon: Pickaxe, className: 'bg-orange-500/10 text-orange-500' },
-  { pattern: /黄金|珠宝/, icon: Gem, className: 'bg-amber-500/10 text-amber-500' },
-  { pattern: /油|气|能源|煤/, icon: Droplet, className: 'bg-yellow-700/10 text-yellow-700' },
-  { pattern: /金融|券商|银行|保险|资本/, icon: Landmark, className: 'bg-orange-500/10 text-orange-500' },
-  { pattern: /航空|机场|航天|运输/, icon: Plane, className: 'bg-blue-500/10 text-blue-500' },
-  { pattern: /林业|农业|种植/, icon: Trees, className: 'bg-emerald-500/10 text-emerald-500' },
-  { pattern: /医疗|诊断|卫生|医药/, icon: Stethoscope, className: 'bg-teal-500/10 text-teal-500' },
-  { pattern: /食品|餐饮|酒/, icon: Utensils, className: 'bg-violet-500/10 text-violet-500' },
-  { pattern: /工业|制造|修理|机械|设备/, icon: Wrench, className: 'bg-blue-500/10 text-blue-500' },
-  { pattern: /租赁|地产|建筑/, icon: Building2, className: 'bg-emerald-500/10 text-emerald-500' },
-  { pattern: /电|芯片|算力|AI|机器人/, icon: Factory, className: 'bg-indigo-500/10 text-indigo-500' },
-  { pattern: /保险|安全/, icon: Shield, className: 'bg-blue-500/10 text-blue-500' },
+  { pattern: /金|银|铜|铝|铅|锌|钼|钴|镍|贵金属|矿|有色/, icon: Pickaxe, className: 'bg-hover text-secondary-text' },
+  { pattern: /黄金|珠宝/, icon: Gem, className: 'bg-hover text-secondary-text' },
+  { pattern: /油|气|能源|煤/, icon: Droplet, className: 'bg-hover text-secondary-text' },
+  { pattern: /金融|券商|银行|保险|资本/, icon: Landmark, className: 'bg-hover text-secondary-text' },
+  { pattern: /航空|机场|航天|运输/, icon: Plane, className: 'bg-hover text-secondary-text' },
+  { pattern: /林业|农业|种植/, icon: Trees, className: 'bg-hover text-secondary-text' },
+  { pattern: /医疗|诊断|卫生|医药/, icon: Stethoscope, className: 'bg-hover text-secondary-text' },
+  { pattern: /食品|餐饮|酒/, icon: Utensils, className: 'bg-hover text-secondary-text' },
+  { pattern: /工业|制造|修理|机械|设备/, icon: Wrench, className: 'bg-hover text-secondary-text' },
+  { pattern: /租赁|地产|建筑/, icon: Building2, className: 'bg-hover text-secondary-text' },
+  { pattern: /电|芯片|算力|AI|机器人/, icon: Factory, className: 'bg-hover text-secondary-text' },
+  { pattern: /保险|安全/, icon: Shield, className: 'bg-hover text-secondary-text' },
 ];
 
 const getHotspotIcon = (topic: string) => {
   const match = HOTSPOT_ICON_RULES.find((rule) => rule.pattern.test(topic));
-  return match || { icon: Activity, className: 'bg-cyan/10 text-cyan' };
+  return match || { icon: Activity, className: 'bg-hover text-secondary-text' };
 };
 
 const MiniSparkline: React.FC<{ score?: number | null; selected?: boolean }> = ({ score, selected }) => {
@@ -850,8 +850,8 @@ const MiniSparkline: React.FC<{ score?: number | null; selected?: boolean }> = (
   const path = `M2 35 C12 ${32 - lift / 4}, 16 ${34 - lift / 2}, 24 ${28 - lift / 3} S38 ${29 - lift}, 46 ${23 - lift / 2} S62 ${24 - lift}, 72 ${16 - lift / 3} S86 ${15 - lift}, 94 ${7}`;
   return (
     <svg className="h-8 w-20" viewBox="0 0 96 40" aria-hidden="true">
-      <path d={`${path} L94 40 L2 40 Z`} fill={selected ? 'rgba(249,115,22,0.14)' : 'rgba(59,130,246,0.12)'} />
-      <path d={path} fill="none" stroke={selected ? '#f97316' : '#3b82f6'} strokeLinecap="round" strokeWidth="2" />
+      <path d={`${path} L94 40 L2 40 Z`} fill={selected ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--muted-text) / 0.12)'} />
+      <path d={path} fill="none" stroke={selected ? 'hsl(var(--primary))' : 'hsl(var(--muted-text))'} strokeLinecap="round" strokeWidth="2" />
     </svg>
   );
 };
@@ -1537,7 +1537,7 @@ const StockScreeningPage: React.FC = () => {
     <AppPage className="min-w-0 max-w-6xl space-y-6 pb-12 pt-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-center gap-3">
-          <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-cyan text-cyan shadow-[0_0_24px_hsl(var(--primary)/0.18)]">
+          <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-primary text-primary">
             <PlusCircle className="h-4 w-4" />
           </span>
           <h1 className="text-2xl font-bold tracking-normal text-foreground">{copy.title}</h1>
@@ -1596,7 +1596,7 @@ const StockScreeningPage: React.FC = () => {
       <section className="rounded-2xl border border-border/80 bg-card/95 p-4 shadow-soft-card">
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-orange-500/10 text-orange-500 shadow-[0_10px_30px_rgba(249,115,22,0.16)]">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-hover text-secondary-text">
               <Flame className="h-5 w-5" />
             </span>
             <h2 className="text-lg font-bold tracking-normal text-foreground">{copy.hotspots}</h2>
@@ -1655,8 +1655,8 @@ const StockScreeningPage: React.FC = () => {
                 key={`${item.topic}-${item.rank ?? ''}`}
                 className={`group relative min-h-[116px] overflow-hidden rounded-xl border px-3 py-3 text-left transition-all ${
                   selected
-                    ? 'border-orange-400 bg-gradient-to-br from-orange-500/10 via-card to-card shadow-[0_0_0_1px_rgba(249,115,22,0.16),0_18px_44px_rgba(249,115,22,0.14)]'
-                    : 'border-border/80 bg-card hover:-translate-y-0.5 hover:border-orange-300/70 hover:shadow-soft-card'
+                    ? 'border-primary bg-card'
+                    : 'border-border/80 bg-card hover:-translate-y-0.5 hover:border-input'
                 }`}
                 type="button"
                 onClick={() => handleHotspotSelect(item.topic)}
@@ -1665,7 +1665,7 @@ const StockScreeningPage: React.FC = () => {
                   <div className="flex min-w-0 items-start gap-3">
                     <span
                       className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
-                        index < 3 ? 'bg-orange-500 text-white shadow-[0_8px_24px_rgba(249,115,22,0.24)]' : 'bg-surface text-secondary-text'
+                        index < 3 ? 'bg-foreground text-background' : 'bg-surface text-secondary-text'
                       }`}
                     >
                       {index + 1}
@@ -1680,7 +1680,7 @@ const StockScreeningPage: React.FC = () => {
                       </span>
                     </div>
                   </div>
-                  <span className="shrink-0 text-2xl font-black leading-none text-orange-500">
+                  <span className="shrink-0 text-2xl font-black leading-none text-foreground">
                     {formatNumber(item.heatScore, 0)}
                   </span>
                 </div>
@@ -1729,7 +1729,7 @@ const StockScreeningPage: React.FC = () => {
                   {copy.searchNews}
                 </Button>
                 {loadingHotspotDetail ? (
-                  <span className="w-fit rounded-full bg-cyan/10 px-3 py-1 text-xs font-semibold text-cyan">
+                  <span className="w-fit rounded-full bg-hover px-3 py-1 text-xs font-semibold text-secondary-text">
                     {copy.loadingDetails}
                   </span>
                 ) : null}
@@ -1744,7 +1744,7 @@ const StockScreeningPage: React.FC = () => {
                   </span>
                 ) : null}
                 {hotspotDetail?.stockCount != null ? (
-                  <span className="w-fit rounded-full bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-500">
+                  <span className="w-fit rounded-full bg-hover px-3 py-1 text-xs font-semibold text-secondary-text">
                     {copy.themeStocks} {hotspotDetail.stockCount}
                   </span>
                 ) : null}
@@ -1775,20 +1775,20 @@ const StockScreeningPage: React.FC = () => {
               <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
                 <div>
                   <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-secondary-text">
-                    <Clock3 className="h-3.5 w-3.5 text-orange-500" />
+                    <Clock3 className="h-3.5 w-3.5 text-muted-text" />
                     {copy.timeline}
                   </p>
                   <div className="relative space-y-0 pl-4 before:absolute before:bottom-3 before:left-[5px] before:top-2 before:w-px before:bg-border">
                     {getHotspotRouteItems(hotspotDetail).map((item, index) => (
                       <div key={`${item.title}-${index}`} className="relative pb-4 last:pb-0">
-                        <span className="absolute -left-4 top-1 h-2.5 w-2.5 rounded-full border border-orange-400 bg-card" />
+                        <span className="absolute -left-4 top-1 h-2.5 w-2.5 rounded-full border border-input bg-card" />
                         <div className="rounded-lg border border-border/70 bg-card/80 p-3">
-                          <p className="text-[11px] font-semibold text-orange-500">{getRouteTimeLabel(language, item)}</p>
+                          <p className="text-[11px] font-semibold text-secondary-text">{getRouteTimeLabel(language, item)}</p>
                           <p className="mt-1 text-xs font-semibold text-foreground">{formatHotspotRouteTitle(language, item.title)}</p>
                           <p className="mt-1 text-xs leading-5 text-secondary-text">{formatHotspotRouteDescription(language, item.description)}</p>
                           {item.url ? (
                             <a
-                              className="mt-2 inline-flex text-[11px] font-semibold text-cyan hover:text-foreground"
+                              className="mt-2 inline-flex text-[11px] font-semibold text-primary-text hover:text-foreground"
                               href={item.url}
                               target="_blank"
                               rel="noreferrer"
@@ -1812,14 +1812,14 @@ const StockScreeningPage: React.FC = () => {
                             <p className="mt-1 text-[11px] text-secondary-text">{stock.code || '-'}</p>
                           </div>
                           <div className="flex shrink-0 items-center gap-1">
-                            <span className="rounded-full bg-cyan/10 px-2 py-1 text-[11px] font-semibold text-cyan">
+                            <span className="rounded-full bg-hover px-2 py-1 text-[11px] font-semibold text-secondary-text">
                               {getHotspotRoleLabel(language, stock.role)}
                             </span>
                             {stock.code ? (
                               <button
                                 type="button"
                                 aria-label={screeningText(language, 'analyzeStock', { name: stock.name || stock.code || '' })}
-                                className="inline-flex h-7 items-center gap-1 rounded-full border border-cyan/30 bg-cyan/10 px-2 text-[11px] font-semibold text-cyan transition-colors hover:border-cyan hover:bg-cyan/15 hover:text-foreground"
+                                className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-card px-2 text-[11px] font-semibold text-foreground transition-colors hover:border-input hover:bg-hover"
                                 onClick={() => handleAnalyzeHotspotStock(stock)}
                               >
                                 <Play className="h-3 w-3" />
@@ -1841,13 +1841,13 @@ const StockScreeningPage: React.FC = () => {
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-cyan/35 bg-card/95 p-4 shadow-soft-card">
+      <section className="rounded-2xl border border-border bg-card p-4">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <SlidersHorizontal className="h-4 w-4 text-cyan" />
+            <SlidersHorizontal className="h-4 w-4 text-secondary-text" />
             {copy.run}
           </div>
-          <span className="rounded-full border border-cyan/30 bg-cyan/10 px-3 py-1 text-xs font-semibold text-cyan">
+          <span className="rounded-full border border-border bg-hover px-3 py-1 text-xs font-semibold text-secondary-text">
             {selectedStrategyTag}
           </span>
         </div>
@@ -1855,7 +1855,7 @@ const StockScreeningPage: React.FC = () => {
         <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr_180px_auto] lg:items-end">
           <label className="space-y-2 text-xs font-medium text-secondary-text">
             {copy.market}<select
-              className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground outline-none transition-colors focus:border-cyan"
+              className="h-11 w-full rounded-xl border border-input bg-surface px-3 text-sm text-foreground transition-colors"
               value={market}
               disabled={loading}
               onChange={(event) => handleMarketChange(event.target.value)}
@@ -1894,7 +1894,7 @@ const StockScreeningPage: React.FC = () => {
             <label className="space-y-2 text-xs font-medium text-secondary-text lg:col-start-2">
               {copy.customStrategyId}<input
                 aria-label={copy.customStrategyId}
-                className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground outline-none transition-colors focus:border-cyan"
+                className="h-11 w-full rounded-xl border border-input bg-surface px-3 text-sm text-foreground transition-colors"
                 value={strategy}
                 disabled={loading}
                 placeholder={copy.strategyPlaceholder}
@@ -1905,7 +1905,7 @@ const StockScreeningPage: React.FC = () => {
 
           <label className="space-y-2 text-xs font-medium text-secondary-text">
             {copy.resultLimit}<input
-              className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground outline-none transition-colors focus:border-cyan"
+              className="h-11 w-full rounded-xl border border-input bg-surface px-3 text-sm text-foreground transition-colors"
               type="number"
               min={1}
               max={100}
@@ -1938,7 +1938,7 @@ const StockScreeningPage: React.FC = () => {
         <section className="rounded-2xl border border-border bg-card/95 p-4 shadow-soft-card">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-3">
-              <span className={`grid h-7 w-7 place-items-center rounded-full ${loading ? 'text-cyan' : 'text-success'}`}>
+              <span className={`grid h-7 w-7 place-items-center rounded-full ${loading ? 'text-primary' : 'text-success'}`}>
                 {loading ? <CircleAlert className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
               </span>
               <div>
@@ -1994,7 +1994,7 @@ const StockScreeningPage: React.FC = () => {
           <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <h2 className="text-base font-semibold text-foreground">{copy.results}</h2>
           <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 text-xs text-secondary-text">
-            <Search className="h-4 w-4 text-cyan" />
+            <Search className="h-4 w-4 text-secondary-text" />
             {screeningText(language, 'candidateCount', { count: candidates.length })}</div>
           </div>
 
@@ -2040,7 +2040,7 @@ const StockScreeningPage: React.FC = () => {
                         <td className="px-4 py-3 text-secondary-text">{item.industry || '-'}</td>
                         <td className="px-4 py-3 text-secondary-text">{formatNumber(item.price)}</td>
                         <td className="px-4 py-3 text-secondary-text">{formatNumber(item.changePct)}%</td>
-                        <td className="px-4 py-3 font-bold text-cyan">{formatScore(item.score)}</td>
+                        <td className="px-4 py-3 font-bold text-foreground">{formatScore(item.score)}</td>
                         <td className="px-4 py-3 text-secondary-text">{factorRanking ? copy.factorRanking : formatScore(item.llmScore)}</td>
                         <td className="px-4 py-3">
                           <span className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${getRiskClassName(item.riskLevel)}`}>
@@ -2049,7 +2049,7 @@ const StockScreeningPage: React.FC = () => {
                         </td>
                         <td className="px-4 py-3">
                           <button
-                            className="text-sm font-semibold text-cyan transition-colors hover:text-foreground"
+                            className="text-sm font-semibold text-primary-text transition-colors hover:text-foreground"
                             type="button"
                             onClick={() => setExpandedCode(expanded ? null : item.code)}
                           >
@@ -2063,15 +2063,15 @@ const StockScreeningPage: React.FC = () => {
                             <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
                               <div className="space-y-3">
                                 <div className="grid gap-3 md:grid-cols-2">
-                                  <div className="rounded-xl border border-cyan/25 bg-cyan/5 px-3 py-2.5">
-                                    <p className="text-xs font-semibold text-cyan">{copy.whySelected}</p>
+                                  <div className="rounded-xl border border-border bg-secondary px-3 py-2.5">
+                                    <p className="text-xs font-semibold text-foreground">{copy.whySelected}</p>
                                     <ExplanationItems items={selectionExplanations} emptyText={copy.noSelectionEvidence} />
                                     {selectionExplanations.length > 0 ? (
                                       <p className="mt-2 text-xs text-secondary-text">{copy.overallQuality}{selectionQuality}</p>
                                     ) : null}
                                   </div>
-                                  <div className="rounded-xl border border-orange-400/25 bg-orange-500/5 px-3 py-2.5">
-                                    <p className="text-xs font-semibold text-orange-500">{copy.whyNow}</p>
+                                  <div className="rounded-xl border border-border bg-secondary px-3 py-2.5">
+                                    <p className="text-xs font-semibold text-foreground">{copy.whyNow}</p>
                                     <ExplanationItems items={item.whyNow} emptyText={copy.noTimingEvidence} />
                                     {item.whyNow?.length ? (
                                       <p className="mt-2 text-xs text-secondary-text">{copy.overallQuality}{item.explanationQuality?.whyNow || 'unknown'}</p>
@@ -2086,7 +2086,7 @@ const StockScreeningPage: React.FC = () => {
                                   <p className="text-xs font-semibold text-secondary-text">{copy.signal}</p>
                                   <p className="mt-1 text-sm text-foreground">{getSignal(language, item)}</p>
                                   <button
-                                    className="mt-2 rounded-lg border border-cyan/40 px-3 py-1.5 text-xs font-semibold text-cyan transition-colors hover:bg-cyan/10"
+                                    className="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-hover"
                                     type="button"
                                     onClick={() => handleAnalyzeCandidate(item)}
                                   >
@@ -2209,12 +2209,12 @@ const StockScreeningPage: React.FC = () => {
       <section className="rounded-2xl border border-border/80 bg-card/95 p-4 shadow-soft-card">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Clock3 className="h-4 w-4 text-cyan" />
+            <Clock3 className="h-4 w-4 text-secondary-text" />
             {copy.history}
           </div>
           <button
             type="button"
-            className="text-xs font-medium text-cyan transition-colors hover:text-foreground"
+            className="text-xs font-medium text-primary-text transition-colors hover:text-foreground"
             onClick={() => void loadHistory()}
             disabled={historyLoading}
           >

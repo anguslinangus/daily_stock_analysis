@@ -187,11 +187,11 @@ export const ReportOverview: React.FC<ReportOverviewProps> = ({
     }
 
     if (changePct > 0) {
-      return { color: 'var(--home-price-up)' };
+      return { color: 'hsl(var(--market-up))' };
     }
 
     if (changePct < 0) {
-      return { color: 'var(--home-price-down)' };
+      return { color: 'hsl(var(--market-down))' };
     }
 
     return undefined;
@@ -251,7 +251,7 @@ export const ReportOverview: React.FC<ReportOverviewProps> = ({
         {/* 左侧：股票信息与结论 */}
         <div className="lg:col-span-2 space-y-5">
           {/* 股票头部 */}
-          <Card variant="gradient" padding="md" className="home-report-hero">
+          <Card variant="default" padding="md" className="home-report-hero">
             <div className="mb-5 flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-3">
@@ -323,7 +323,6 @@ export const ReportOverview: React.FC<ReportOverviewProps> = ({
               padding="sm"
               hoverable
               className="home-panel-card home-insight-card"
-              style={{ ['--home-insight-tone' as string]: 'var(--home-strategy-buy)' }}
             >
               <div className="flex items-start gap-3">
                 <div className="home-insight-icon w-8 h-8 rounded-lg bg-success/10 flex items-center justify-center flex-shrink-0">
@@ -346,7 +345,6 @@ export const ReportOverview: React.FC<ReportOverviewProps> = ({
               padding="sm"
               hoverable
               className="home-panel-card home-insight-card"
-              style={{ ['--home-insight-tone' as string]: 'var(--home-strategy-take)' }}
             >
               <div className="flex items-start gap-3">
                 <div className="home-insight-icon w-8 h-8 rounded-lg bg-warning/10 flex items-center justify-center flex-shrink-0">

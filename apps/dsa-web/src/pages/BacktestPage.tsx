@@ -26,9 +26,9 @@ import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../utils/de
 import { getMarketPhaseSummaryValue } from '../utils/marketPhase';
 
 const BACKTEST_INPUT_CLASS =
-  'input-surface input-focus-glow h-11 w-full rounded-xl border bg-transparent px-4 text-sm transition-all focus:outline-none disabled:cursor-not-allowed disabled:opacity-60';
+  'input-surface input-focus h-11 w-full rounded-xl border bg-transparent px-4 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60';
 const BACKTEST_COMPACT_INPUT_CLASS =
-  'input-surface input-focus-glow h-10 rounded-xl border bg-transparent px-3 py-2 text-xs transition-all focus:outline-none disabled:cursor-not-allowed disabled:opacity-60';
+  'input-surface input-focus h-10 rounded-xl border bg-transparent px-3 py-2 text-xs transition-all disabled:cursor-not-allowed disabled:opacity-60';
 type BacktestText = (typeof BACKTEST_TEXT)[UiLanguage];
 
 // ============ Helpers ============
@@ -76,9 +76,9 @@ function outcomeBadge(outcome: string | undefined, language: UiLanguage) {
   if (!outcome) return <Badge variant="default">--</Badge>;
   switch (outcome) {
     case 'win':
-      return <Badge variant="success" glow>{labels.win}</Badge>;
+      return <Badge variant="success">{labels.win}</Badge>;
     case 'loss':
-      return <Badge variant="danger" glow>{labels.loss}</Badge>;
+      return <Badge variant="danger">{labels.loss}</Badge>;
     case 'neutral':
       return <Badge variant="warning">{labels.neutral}</Badge>;
     default:
@@ -182,7 +182,7 @@ const PerformanceCard: React.FC<{ metrics: PerformanceMetrics; title: string; la
   const text = BACKTEST_TEXT[language];
   const phaseText = phaseBreakdownText(metrics, language);
   return (
-    <Card variant="gradient" padding="md" className="animate-fade-in">
+    <Card variant="default" padding="md" className="animate-fade-in">
       <div className="mb-3">
         <span className="label-uppercase">{title}</span>
       </div>
@@ -678,7 +678,7 @@ const BacktestPage: React.FC = () => {
                               {actualMovementBadge(row.actualMovement, language)}
                               <span className={
                                 row.actualReturnPct != null
-                                  ? row.actualReturnPct > 0 ? 'text-success' : row.actualReturnPct < 0 ? 'text-danger' : 'text-secondary-text'
+                                  ? row.actualReturnPct > 0 ? 'text-market-up' : row.actualReturnPct < 0 ? 'text-market-down' : 'text-secondary-text'
                                   : 'text-muted-text'
                               }>
                                 {pct(row.actualReturnPct)}

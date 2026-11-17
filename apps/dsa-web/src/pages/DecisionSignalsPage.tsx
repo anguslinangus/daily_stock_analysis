@@ -1008,7 +1008,7 @@ const DecisionSignalsPage: React.FC = () => {
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <select
-              className="input-surface input-focus-glow h-10 rounded-xl border bg-transparent px-3 text-sm"
+              className="input-surface input-focus h-10 rounded-xl border bg-transparent px-3 text-sm"
               value={reassessProfile}
               onChange={(event) => setReassessProfile(event.target.value as DecisionProfile)}
               aria-label={t('decisionSignals.reassessProfile')}
@@ -1275,7 +1275,7 @@ const DecisionSignalsPage: React.FC = () => {
         <Card padding="md">
           <form className="grid gap-3 md:grid-cols-3 xl:grid-cols-7" onSubmit={handleApplyFilters}>
             <select
-              className="input-surface input-focus-glow h-11 rounded-xl border bg-transparent px-3 text-sm"
+              className="input-surface input-focus h-11 rounded-xl border bg-transparent px-3 text-sm"
               value={filters.market}
               onChange={(event) => setFilters((current) => ({ ...current, market: event.target.value as ListFilters['market'] }))}
               aria-label={t('decisionSignals.market')}
@@ -1286,14 +1286,14 @@ const DecisionSignalsPage: React.FC = () => {
               ))}
             </select>
             <input
-              className="input-surface input-focus-glow h-11 rounded-xl border bg-transparent px-3 text-sm"
+              className="input-surface input-focus h-11 rounded-xl border bg-transparent px-3 text-sm"
               value={filters.stockCode}
               onChange={(event) => setFilters((current) => ({ ...current, stockCode: event.target.value }))}
               placeholder={t('decisionSignals.stockCode')}
               aria-label={t('decisionSignals.stockCode')}
             />
             <select
-              className="input-surface input-focus-glow h-11 rounded-xl border bg-transparent px-3 text-sm"
+              className="input-surface input-focus h-11 rounded-xl border bg-transparent px-3 text-sm"
               value={filters.action}
               onChange={(event) => setFilters((current) => ({ ...current, action: event.target.value as ListFilters['action'] }))}
               aria-label={t('decisionSignals.action')}
@@ -1304,7 +1304,7 @@ const DecisionSignalsPage: React.FC = () => {
               ))}
             </select>
             <select
-              className="input-surface input-focus-glow h-11 rounded-xl border bg-transparent px-3 text-sm"
+              className="input-surface input-focus h-11 rounded-xl border bg-transparent px-3 text-sm"
               value={filters.marketPhase}
               onChange={(event) => setFilters((current) => ({ ...current, marketPhase: event.target.value as ListFilters['marketPhase'] }))}
               aria-label={t('decisionSignals.marketPhase')}
@@ -1315,7 +1315,7 @@ const DecisionSignalsPage: React.FC = () => {
               ))}
             </select>
             <select
-              className="input-surface input-focus-glow h-11 rounded-xl border bg-transparent px-3 text-sm"
+              className="input-surface input-focus h-11 rounded-xl border bg-transparent px-3 text-sm"
               value={filters.sourceType}
               onChange={(event) => setFilters((current) => ({ ...current, sourceType: event.target.value as ListFilters['sourceType'] }))}
               aria-label={t('decisionSignals.source')}
@@ -1326,7 +1326,7 @@ const DecisionSignalsPage: React.FC = () => {
               ))}
             </select>
             <input
-              className="input-surface input-focus-glow h-11 rounded-xl border bg-transparent px-3 text-sm"
+              className="input-surface input-focus h-11 rounded-xl border bg-transparent px-3 text-sm"
               value={filters.sourceReportId}
               onChange={(event) => setFilters((current) => ({ ...current, sourceReportId: event.target.value }))}
               placeholder={t('decisionSignals.sourceReportId')}
@@ -1337,7 +1337,7 @@ const DecisionSignalsPage: React.FC = () => {
               type="number"
             />
             <select
-              className="input-surface input-focus-glow h-11 rounded-xl border bg-transparent px-3 text-sm"
+              className="input-surface input-focus h-11 rounded-xl border bg-transparent px-3 text-sm"
               value={filters.status}
               onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value as ListFilters['status'] }))}
               aria-label={t('decisionSignals.status')}
@@ -1442,7 +1442,7 @@ const DecisionSignalsPage: React.FC = () => {
         <Card title={t('decisionSignals.timelineTitle')} subtitle={t('decisionSignals.timelineDescription')} padding="md">
           <form className="grid gap-3 md:grid-cols-5" onSubmit={handleTimelineSearch}>
             <select
-              className="input-surface input-focus-glow h-11 rounded-xl border bg-transparent px-3 text-sm"
+              className="input-surface input-focus h-11 rounded-xl border bg-transparent px-3 text-sm"
               value={timelineFilters.market}
               onChange={(event) => {
                 const market = event.target.value as TimelineFilters['market'];
@@ -1457,7 +1457,7 @@ const DecisionSignalsPage: React.FC = () => {
               ))}
             </select>
             <select
-              className="input-surface input-focus-glow h-11 rounded-xl border bg-transparent px-3 text-sm"
+              className="input-surface input-focus h-11 rounded-xl border bg-transparent px-3 text-sm"
               value={timelineFilters.range}
               onChange={(event) => setTimelineFilters((current) => ({ ...current, range: event.target.value as TimelineRange }))}
               aria-label={t('decisionSignals.timelineRange')}
@@ -1467,7 +1467,7 @@ const DecisionSignalsPage: React.FC = () => {
               <option value="180d">{t('decisionSignals.timelineRange.180d')}</option>
             </select>
             <select
-              className="input-surface input-focus-glow h-11 rounded-xl border bg-transparent px-3 text-sm"
+              className="input-surface input-focus h-11 rounded-xl border bg-transparent px-3 text-sm"
               value={timelineFilters.status}
               onChange={(event) => setTimelineFilters((current) => ({ ...current, status: event.target.value as TimelineStatusFilter }))}
               aria-label={t('decisionSignals.timelineStatus')}
@@ -1476,7 +1476,7 @@ const DecisionSignalsPage: React.FC = () => {
               <option value="active">{t('decisionSignals.timelineStatus.active')}</option>
             </select>
             <select
-              className="input-surface input-focus-glow h-11 rounded-xl border bg-transparent px-3 text-sm"
+              className="input-surface input-focus h-11 rounded-xl border bg-transparent px-3 text-sm"
               value={timelineFilters.decisionProfile}
               onChange={(event) => setTimelineFilters((current) => ({
                 ...current,

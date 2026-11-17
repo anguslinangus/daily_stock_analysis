@@ -529,7 +529,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-8 shrink-0 px-2 text-xs text-muted-text hover:text-rose-300"
+              className="h-8 shrink-0 px-2 text-xs text-muted-text hover:text-danger"
               disabled={busy}
               onClick={(e) => {
                 e.stopPropagation();
@@ -2429,7 +2429,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
                     href={registration.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="settings-button-secondary inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border px-3 text-sm font-medium transition-all duration-200 hover:translate-y-[-1px] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan/15"
+                    className="settings-button-secondary inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border px-3 text-sm font-medium transition-all duration-200 hover:translate-y-[-1px]"
                   >
                     {registration.label}
                   </a>
@@ -2625,7 +2625,6 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
             <Button
               type="button"
               variant="settings-primary"
-              glow
               disabled={busy || !hasChanges}
               onClick={() => void handleSave()}
             >

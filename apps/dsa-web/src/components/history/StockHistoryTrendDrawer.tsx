@@ -59,7 +59,7 @@ const getPriceChangeStyle = (value?: number): React.CSSProperties | undefined =>
   if (typeof value !== 'number' || !Number.isFinite(value) || value === 0) {
     return undefined;
   }
-  return { color: value > 0 ? 'var(--home-price-up)' : 'var(--home-price-down)' };
+  return { color: value > 0 ? 'hsl(var(--market-up))' : 'hsl(var(--market-down))' };
 };
 
 const formatModelName = (value: string | undefined, t: (key: UiTextKey, params?: Record<string, string | number>) => string): string => {
@@ -201,7 +201,7 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
 
   return (
     <div className="space-y-4 animate-fade-in">
-      <Card variant="gradient" padding="md" className="home-panel-card">
+      <Card variant="default" padding="md" className="home-panel-card">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">

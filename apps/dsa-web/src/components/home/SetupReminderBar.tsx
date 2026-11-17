@@ -94,7 +94,7 @@ export const SetupReminderBar: React.FC<SetupReminderBarProps> = ({ status, onNa
       <a
         href={target}
         onClick={handleNavigate}
-        className="inline-flex h-11 sm:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-foreground underline-offset-4 hover:bg-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex h-11 sm:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-foreground underline-offset-4 hover:bg-hover hover:underline"
       >
         {t('home.setupReminderAction')}
         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -103,7 +103,7 @@ export const SetupReminderBar: React.FC<SetupReminderBarProps> = ({ status, onNa
         type="button"
         onClick={handleDismiss}
         aria-label={t('home.setupReminderDismiss')}
-        className="flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-muted-text hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-muted-text hover:bg-hover hover:text-foreground"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>

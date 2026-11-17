@@ -13,25 +13,22 @@ interface ReportStrategyProps {
 interface StrategyItemProps {
   label: string;
   value?: string;
-  tone: string;
+  /** Stop-loss is the only level flagged with a status colour (danger) on its label. */
+  isStop?: boolean;
 }
 
 const StrategyItem: React.FC<StrategyItemProps> = ({
   label,
   value,
-  tone,
+  isStop = false,
 }) => (
-  <div className="home-subpanel home-strategy-card p-3" style={{ ['--home-strategy-tone' as string]: `var(${tone})` }}>
+  <div className="home-subpanel home-strategy-card p-3">
     <div className="flex flex-col">
-      <span className="home-strategy-label mb-0.5 text-xs">{label}</span>
+      <span className={`home-strategy-label mb-0.5 text-xs${isStop ? ' home-strategy-label-stop' : ''}`}>{label}</span>
       <span className="home-strategy-value text-lg font-bold font-mono" style={!value ? { color: 'var(--text-muted-text)' } : undefined}>
         {value || '—'}
       </span>
     </div>
-    <div
-      className="absolute bottom-0 left-0 right-0 h-0.5"
-      style={{ background: `linear-gradient(90deg, transparent, var(${tone}), transparent)` }}
-    />
   </div>
 );
 
@@ -50,22 +47,19 @@ export const ReportStrategy: React.FC<ReportStrategyProps> = ({ strategy, langua
     {
       label: text.idealBuy,
       value: strategy.idealBuy,
-      tone: '--home-strategy-buy',
     },
     {
       label: text.secondaryBuy,
       value: strategy.secondaryBuy,
-      tone: '--home-strategy-secondary',
     },
     {
       label: text.stopLoss,
       value: strategy.stopLoss,
-      tone: '--home-strategy-stop',
+      isStop: true,
     },
     {
       label: text.takeProfit,
       value: strategy.takeProfit,
-      tone: '--home-strategy-take',
     },
   ];
 
