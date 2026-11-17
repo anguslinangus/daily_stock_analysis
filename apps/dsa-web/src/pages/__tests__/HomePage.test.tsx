@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { analysisApi, DuplicateTaskError } from '../../api/analysis';
@@ -2970,6 +2970,7 @@ describe('HomePage', () => {
   });
 
   it('shows first-run setup gaps and links to settings', async () => {
+    window.sessionStorage.clear();
     vi.mocked(historyApi.getList).mockResolvedValue({
       total: 0,
       page: 1,
@@ -3007,10 +3008,71 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('基础配置未完成')).toBeInTheDocument();
-    expect(screen.getByText(/LLM 主渠道、自选股/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '去配置' }));
-    expect(navigateMock).toHaveBeenCalledWith('/settings');
+    const bar = await screen.findByTestId('setup-reminder-bar');
+    expect(within(bar).getByTestId('setup-reminder-message')).toHaveAttribute('title', '设置未完成：缺少 LLM 主渠道、自选股');
+    expect(within(bar).getByTestId('setup-reminder-message-compact')).toHaveTextContent('缺少 LLM 主渠道、自选股');
+    const link = within(bar).getByRole('link', { name: '前往设置' });
+    expect(link).toHaveAttribute('href', '/settings?category=ai_model');
+    fireEvent.click(link);
+    expect(navigateMock).toHaveBeenCalledWith('/settings?category=ai_model');
+
+    fireEvent.click(within(bar).getByRole('button', { name: '暂时隐藏设置提醒' }));
+    expect(screen.queryByTestId('setup-reminder-bar')).toBeNull();
+    expect(screen.getByTestId('home-dashboard-scroll')).toHaveFocus();
+  });
+
+  it('does not render the setup reminder when setup is complete', async () => {
+    vi.mocked(historyApi.getList).mockResolvedValue({
+      total: 0,
+      page: 1,
+      limit: 20,
+      items: [],
+    });
+    vi.mocked(systemConfigApi.getSetupStatus).mockResolvedValue({
+      isComplete: true,
+      readyForSmoke: true,
+      requiredMissingKeys: [],
+      nextStepKey: null,
+      checks: [],
+    });
+
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(systemConfigApi.getSetupStatus).toHaveBeenCalled();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('setup-reminder-bar')).toBeNull();
+  });
+
+  it('does not render the setup reminder bar when the setup status request fails', async () => {
+    vi.mocked(historyApi.getList).mockResolvedValue({
+      total: 0,
+      page: 1,
+      limit: 20,
+      items: [],
+    });
+    vi.mocked(systemConfigApi.getSetupStatus).mockRejectedValue(new Error('network down'));
+
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(systemConfigApi.getSetupStatus).toHaveBeenCalled();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('setup-reminder-bar')).toBeNull();
   });
 
   it('navigates to chat with report context when asking a follow-up question', async () => {

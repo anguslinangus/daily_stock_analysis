@@ -28,6 +28,7 @@ import { useDashboardLifecycle, useHomeDashboardState } from '../hooks';
 import { useWatchlist } from '../hooks/useWatchlist';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
 import type { SetupStatusResponse } from '../types/systemConfig';
+import { SetupReminderBar } from '../components/home/SetupReminderBar';
 import { normalizeReportLanguage } from '../utils/reportLanguage';
 import type {
   AnalyzeAsyncResponse,
@@ -252,7 +253,7 @@ async function getTodayAnalysisItems(dateKey: string): Promise<StockBarItem[]> {
 const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { language: uiLanguage, t } = useUiLanguage();
+  const { t } = useUiLanguage();
   const {
     index: stockIndexItems,
     fallback: isStockIndexFallback,
@@ -627,16 +628,9 @@ const HomePage: React.FC = () => {
         break;
     }
   }, [closeStrategyMenu, focusStrategyItem, strategyOptions.length]);
-  const setupNeedsAction = setupStatus ? !setupStatus.isComplete : false;
-  const setupMissingLabels = useMemo(() => {
-    if (!setupStatus) {
-      return '';
-    }
-    const requiredNeedsAction = setupStatus.checks
-      .filter((check) => check.required && check.status === 'needs_action')
-      .map((check) => check.title);
-    return requiredNeedsAction.slice(0, 3).join(uiLanguage === 'en' ? ', ' : '、');
-  }, [setupStatus, uiLanguage]);
+  const focusDashboardScroll = useCallback(() => {
+    dashboardScrollRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const handleCompletedTaskDataRefreshStarted = useCallback((task: TaskInfo) => {
     if (task.reportType === 'market_review') {
@@ -1678,27 +1672,12 @@ const HomePage: React.FC = () => {
           </div>
         ) : null}
 
-        {setupNeedsAction ? (
+        {setupStatus && !setupStatus.isComplete ? (
           <div className="px-3 pb-2 md:px-4">
-            <InlineAlert
-              variant="warning"
-              title={t('home.setupIncomplete')}
-              message={
-                setupMissingLabels
-                  ? t('home.setupMissingWithLabels', { labels: setupMissingLabels })
-                  : t('home.setupMissingGeneric')
-              }
-              action={(
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => navigate('/settings')}
-                >
-                  {t('home.goSettings')}
-                </Button>
-              )}
-              className="rounded-xl px-3 py-2 text-xs shadow-none"
+            <SetupReminderBar
+              status={setupStatus}
+              onNavigate={navigate}
+              onDismissed={focusDashboardScroll}
             />
           </div>
         ) : null}
@@ -1723,7 +1702,8 @@ const HomePage: React.FC = () => {
           <section
             ref={dashboardScrollRef}
             data-testid="home-dashboard-scroll"
-            className="flex-1 min-w-0 min-h-0 overflow-x-auto overflow-y-auto px-3 pb-4 md:px-6 touch-pan-y"
+            tabIndex={-1}
+            className="flex-1 min-w-0 min-h-0 overflow-x-auto overflow-y-auto px-3 pb-4 outline-none md:px-6 touch-pan-y"
           >
             {marketReviewNotice ? (
               <div className="mb-3">

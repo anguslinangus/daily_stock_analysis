@@ -25,7 +25,7 @@ interface ReportSummaryProps {
 
 /**
  * 完整报告展示组件
- * 按主体内容优先、透明度信息后置的顺序展示报告。
+ * 资料状态摘要置顶，其后按主体内容优先、透明度信息后置的顺序展示报告。
  */
 export const ReportSummary: React.FC<ReportSummaryProps> = ({
   data,
@@ -61,6 +61,13 @@ export const ReportSummary: React.FC<ReportSummaryProps> = ({
 
   return (
     <div className="space-y-5 pb-8 animate-fade-in">
+      {/* 资料状态一行摘要（报告第一个元素，可展开明细） */}
+      <AnalysisContextSummary
+        overview={details?.analysisContextPackOverview}
+        language={reportLanguage}
+        recordId={recordId}
+      />
+
       {/* 概览区（首屏） */}
       <ReportOverview
         meta={meta}
@@ -75,12 +82,6 @@ export const ReportSummary: React.FC<ReportSummaryProps> = ({
 
       {/* 资讯区 */}
       <ReportNews recordId={recordId} limit={8} language={reportLanguage} />
-
-      {/* 输入数据块低敏摘要 */}
-      <AnalysisContextSummary
-        overview={details?.analysisContextPackOverview}
-        language={reportLanguage}
-      />
 
       {/* 运行诊断摘要 */}
       <ReportDiagnostics

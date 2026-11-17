@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [改进] Web 报告资料状态改为顶部一行摘要（可展开明细，诊断码收进进阶）；首页设置提醒改为可暂时隐藏的单行提示并直达对应设置分类
 - [新功能] 新增台湾繁体中文：Web 界面新增 `zh-TW` 语言（台湾浏览器默认），`REPORT_LANGUAGE=zh-TW` 让 AI 报告、大盘复盘、通知与问股回复以台湾繁体与台湾金融用语输出；`zh`/`en`/`ko` 行为不变。
 - [修复] Tushare 日线接口权限拒绝不再累计整源故障，避免 ETF 与 A 股接口互相误伤；保留网络故障计数和半开探测恢复行为。
 

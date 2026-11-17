@@ -182,27 +182,23 @@ describe('report area labels follow Traditional Chinese interface', () => {
     expect(screen.getByText('樂觀')).toBeInTheDocument();
   });
 
-  it('shows Traditional analysis context title and status badges for a US stock', () => {
+  it('shows the Traditional analysis data summary and details for a US stock', () => {
     renderWithUi('zh-TW', <AnalysisContextSummary overview={usOverview} language="zh" />);
     const panel = screen.getByTestId('analysis-context-summary');
-    expect(within(panel).getAllByText('輸入資料塊')[0]).toBeVisible();
-    expect(screen.getAllByText('可用 1')[0]).toBeVisible();
-    expect(screen.getAllByText('缺失 1')[0]).toBeVisible();
-    expect(screen.getAllByText('不支援 1')[0]).toBeVisible();
-    expect(screen.getAllByText('降級 1')[0]).toBeVisible();
-    expect(screen.getAllByText('部分可用 1')[0]).toBeVisible();
-    expect(screen.getAllByText('品質分 60/100 受限')[0]).toBeVisible();
+    const toggle = within(panel).getByRole('button');
+    expect(toggle.textContent).toContain('分析資料：');
+    expect(toggle.textContent).toContain('1 項正常・2 項有限制・1 項未取得・1 項不適用');
 
-    fireEvent.click(within(panel).getAllByText('輸入資料塊')[0]);
-    expect(screen.getByText(/籌碼：不支援/)).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(within(screen.getByRole('list')).getByText('籌碼')).toBeInTheDocument();
+    expect(screen.getAllByText('不適用').length).toBeGreaterThan(0);
     expect(screen.getByText(/目前市場或標的不支援籌碼資料/)).toBeInTheDocument();
     expect(screen.queryByText(/筹码/)).not.toBeInTheDocument();
   });
 
-  it('keeps Simplified analysis context labels for zh interface', () => {
+  it('keeps Simplified analysis data summary for zh interface', () => {
     renderWithUi('zh', <AnalysisContextSummary overview={usOverview} language="zh" />);
-    expect(screen.getAllByText('输入数据块')[0]).toBeVisible();
-    expect(screen.getAllByText('降级 1')[0]).toBeVisible();
+    expect(screen.getByRole('button').textContent).toContain('分析资料：1 项正常・2 项有限制・1 项未取得・1 项不适用');
   });
 
   it('shows Traditional market structure card labels', () => {

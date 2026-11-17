@@ -1,0 +1,167 @@
+# web-report-status-ui Specification
+
+## Purpose
+
+Defines how the web workbench surfaces two kinds of status without crowding the primary task: the data quality of an analysis report (a one-line summary at the top of the report that expands into per-source details) and the incomplete-setup reminder on the home page (a compact, session-dismissible bar that deep-links to the relevant settings category).
+
+## Requirements
+
+### Requirement: Report data status summary line
+
+When a stock report carries an analysis context pack overview with at least one block, the web report view SHALL render a single collapsed summary line as the first element of the report, above the report overview. The line SHALL group every block into one of four tiers and show the count of each non-empty tier, derived from the overview's `blocks` array so that the tier counts sum to the number of blocks. Tier mapping SHALL be: `available` → ok; `fallback`, `stale`, `estimated`, `partial` → limited; `missing`, `fetch_failed`, and any unrecognized status → unavailable; `not_supported` → not applicable. The not-applicable tier SHALL use neutral styling and SHALL NOT be presented as a problem. The summary line SHALL NOT render status badges in danger styling; its single status indicator SHALL take its tone from `dataQuality.level` (`good` → success, `usable` → neutral, `limited` → warning, `poor` → danger), and when `dataQuality.level` is absent the tone SHALL be warning if any block is unavailable and neutral otherwise. When the overview is absent or has no blocks, the view SHALL render nothing for this component.
+
+#### Scenario: US stock report with fallback quote and missing chips
+
+- **WHEN** a report is opened whose overview has blocks quote=`fallback`, daily_bars=`available`, technical=`partial`, chip=`missing`, fundamentals=`available`, news=`available` and `dataQuality.level`=`usable`
+- **THEN** the first element of the report is one line reading the ok, limited and unavailable counts with a neutral status indicator and no danger-styled badge
+
+##### Example: summary text per interface language
+
+| Interface language | Report language | Summary text |
+| ------------------ | --------------- | ------------ |
+| `zh-TW` | `zh` | 分析資料：3 項正常・2 項有限制・1 項未取得 |
+| `zh` | `zh` | 分析资料：3 项正常・2 项有限制・1 项未取得 |
+| `zh-TW` | `en` | Data: 3 OK · 2 limited · 1 unavailable |
+
+#### Scenario: Not supported block shown as not applicable
+
+- **WHEN** a report's overview has chip=`not_supported` and all other blocks `available`
+- **THEN** the summary line shows the ok count and a not-applicable count, and the status indicator is not warning or danger
+
+#### Scenario: All blocks available
+
+- **WHEN** every block in the overview is `available` and there are 6 blocks
+- **THEN** the summary line reads that all 6 items are normal (zh-TW: 6 項全部正常)
+
+#### Scenario: Overview missing
+
+- **WHEN** a report has no analysis context pack overview or its `blocks` array is empty
+- **THEN** no data status summary line is rendered and the report overview is the first element
+
+
+<!-- @trace
+source: compact-report-data-status-and-setup-banner
+updated: 2026-11-17
+code:
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/i18n/uiText.ts
+tests:
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/SetupReminderBar.test.tsx
+-->
+
+---
+### Requirement: Report data status details disclosure
+
+The summary line SHALL be a button exposing `aria-expanded` and `aria-controls`, operable by pointer, Enter and Space. Expanding it SHALL reveal a per-source list placed directly under the line, ordered by tier (unavailable, limited, not applicable, ok) and then by the overview's block order. Each row SHALL show the block label, a plain-language status label, and for non-ok blocks a plain-language explanation without diagnostic codes. Engineering detail — block source strings, block warning codes, missing reason codes, overview warnings, data limitations, trigger source, news result count, overall quality score with level, and per-block scores — SHALL appear only inside a nested "advanced" disclosure that is collapsed by default. The expanded state SHALL NOT persist across report changes; opening a different report SHALL show the line collapsed.
+
+#### Scenario: Keyboard expand and collapse
+
+- **WHEN** the user focuses the summary line with Tab and presses Enter
+- **THEN** the per-source list appears, `aria-expanded` becomes `true`, and pressing Space collapses it again
+
+#### Scenario: Diagnostic codes hidden until advanced is opened
+
+- **WHEN** the per-source list is expanded for a report whose chip block has missing reason `chip_distribution_missing`
+- **THEN** the text `chip_distribution_missing` is not visible until the advanced disclosure is opened
+
+#### Scenario: Problem items listed first
+
+- **WHEN** the per-source list is expanded for the US stock report described above
+- **THEN** the rows appear in the order chip, quote, technical, daily_bars, fundamentals, news
+
+##### Example: tier ordering keeps block order within a tier
+
+| Block order in payload | Status | Tier | Rendered position |
+| ---------------------- | ------ | ---- | ----------------- |
+| quote | fallback | limited | 2 |
+| daily_bars | available | ok | 4 |
+| technical | partial | limited | 3 |
+| chip | missing | unavailable | 1 |
+| fundamentals | available | ok | 5 |
+| news | available | ok | 6 |
+
+
+<!-- @trace
+source: compact-report-data-status-and-setup-banner
+updated: 2026-11-17
+code:
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/i18n/uiText.ts
+tests:
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/SetupReminderBar.test.tsx
+-->
+
+---
+### Requirement: Home setup reminder bar
+
+When the setup status endpoint reports `isComplete=false`, the home page SHALL show a single-row reminder bar instead of a full-width warning alert. The bar SHALL name up to three required checks whose status is `needs_action`, SHALL provide a link that navigates to `/settings?category=<category>` using the category of the first required `needs_action` check (falling back to `/settings` when none exists), and SHALL provide a dismiss control with an accessible name. Dismissal SHALL hide the bar for the current browser tab session only and SHALL be keyed to the sorted set of `requiredMissingKeys`, so the bar reappears in a new session or when the missing set changes. When storage access throws, the bar SHALL remain dismissible for the current page lifetime. While the setup status request is pending or after it fails, the bar SHALL NOT render. At viewports narrower than 640px the bar SHALL omit the setup-incomplete prefix, showing only the missing items, and SHALL let the message wrap to at most two lines instead of truncating it, so the missing item names stay readable; the full sentence SHALL remain available to assistive technology. The link and the dismiss control SHALL never be truncated or wrapped, and the bar SHALL not cause horizontal scrolling.
+
+#### Scenario: Missing LLM channel deep-links to model settings
+
+- **WHEN** setup status returns `isComplete=false` with a required `needs_action` check titled `LLM 主渠道` in category `ai_model`
+- **THEN** the home page shows one reminder row reading 設定未完成：缺少 LLM 主渠道 (zh-TW) and activating 前往設定 navigates to `/settings?category=ai_model`
+
+#### Scenario: Dismiss for this session
+
+- **WHEN** the user activates the dismiss control and then navigates away from and back to the home page in the same tab
+- **THEN** the reminder bar is not shown
+
+##### Example: session-scoped dismissal by missing-key signature
+
+| Step | `requiredMissingKeys` | `sessionStorage['dsa.setupReminder.dismissed']` before render | Bar shown |
+| ---- | --------------------- | ------------------------------------------------------------- | --------- |
+| first visit | `["llm_primary"]` | absent | yes |
+| user activates dismiss | `["llm_primary"]` | set to `llm_primary` | no |
+| back to home, same tab | `["llm_primary"]` | `llm_primary` | no |
+| back to home, same tab | `["stock_list","llm_primary"]` | `llm_primary` | yes (signature `llm_primary,stock_list` differs) |
+| new browser tab | `["llm_primary"]` | absent (new session) | yes |
+
+#### Scenario: Missing set changes after dismissal
+
+- **WHEN** the user dismissed the bar while `requiredMissingKeys` was `["llm_primary"]` and setup status later returns `["llm_primary","stock_list"]`
+- **THEN** the reminder bar is shown again
+
+#### Scenario: Setup complete
+
+- **WHEN** setup status returns `isComplete=true`
+- **THEN** no reminder bar is rendered
+
+<!-- @trace
+source: compact-report-data-status-and-setup-banner
+updated: 2026-11-17
+code:
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/i18n/uiText.ts
+tests:
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/SetupReminderBar.test.tsx
+-->

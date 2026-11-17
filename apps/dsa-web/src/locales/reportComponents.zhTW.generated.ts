@@ -84,6 +84,31 @@ export const REPORT_COMPONENT_TEXT_ZH_TW: ReportComponentTextZhTw = {
         "estimated": "估算",
         "partial": "部分可用",
         "fetch_failed": "抓取失敗"
+      },
+      "summaryRegionLabel": "本次分析資料狀態",
+      "summaryPrefix": "分析資料：",
+      "summaryOk": "{count} 項正常",
+      "summaryLimited": "{count} 項有限制",
+      "summaryUnavailable": "{count} 項未取得",
+      "summaryNotApplicable": "{count} 項不適用",
+      "summaryAllOk": "{count} 項全部正常",
+      "summarySeparator": "・",
+      "qualityShort": "品質 {score}/100",
+      "scopeNote": "僅列出進入本次 AI 分析的資料，不代表資料源執行狀態",
+      "advancedTitle": "進階：來源與診斷碼",
+      "warningCodes": "告警代碼",
+      "reasonCodes": "原因代碼",
+      "blockScore": "分數",
+      "statusLabel": {
+        "available": "正常",
+        "fallback": "使用備用來源",
+        "stale": "資料可能過時",
+        "estimated": "估算值",
+        "partial": "部分取得",
+        "missing": "未取得",
+        "fetch_failed": "取得失敗",
+        "not_supported": "不適用",
+        "unknown": "狀態不明"
       }
     },
     "missingReasons": {

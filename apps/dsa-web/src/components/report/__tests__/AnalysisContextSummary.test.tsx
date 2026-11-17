@@ -1,5 +1,6 @@
+import type React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { historyApi } from '../../../api/history';
 import type {
   AnalysisContextPackOverview,
@@ -7,7 +8,14 @@ import type {
   AnalysisResult,
   MarketStructureContext,
 } from '../../../types/analysis';
-import { AnalysisContextSummary } from '../AnalysisContextSummary';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
+import type { UiLanguage } from '../../../i18n/uiText';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
+import {
+  AnalysisContextSummary,
+  getDataStatusTier,
+  summarizeDataStatus,
+} from '../AnalysisContextSummary';
 import { ReportSummary } from '../ReportSummary';
 
 vi.mock('../../../api/history', () => ({
@@ -16,6 +24,67 @@ vi.mock('../../../api/history', () => ({
     getNews: vi.fn(),
   },
 }));
+
+const renderWithUi = (language: UiLanguage, node: React.ReactElement) => {
+  window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
+  return render(<UiLanguageProvider>{node}</UiLanguageProvider>);
+};
+
+afterEach(() => {
+  window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+});
+
+const emptyCounts = {
+  available: 0,
+  missing: 0,
+  notSupported: 0,
+  fallback: 0,
+  stale: 0,
+  estimated: 0,
+  partial: 0,
+  fetchFailed: 0,
+};
+
+/** PLTR 報告（history id 7）的實際區塊組合。 */
+const pltrOverview: AnalysisContextPackOverview = {
+  packVersion: '1.0',
+  createdAt: '2026-11-17T08:30:00+00:00',
+  subject: { code: 'PLTR', stockName: 'Palantir', market: 'us' },
+  blocks: [
+    { key: 'quote', label: 'quote', status: 'fallback', source: 'yfinance', warnings: ['realtime_provider_fallback'], missingReasons: [] },
+    { key: 'daily_bars', label: 'daily_bars', status: 'available', source: 'storage.get_analysis_context', warnings: [], missingReasons: [] },
+    { key: 'technical', label: 'technical', status: 'partial', source: 'trend_analyzer', warnings: ['intraday_realtime_overlay'], missingReasons: [] },
+    { key: 'chip', label: 'chip', status: 'missing', source: null, warnings: [], missingReasons: ['chip_distribution_missing'] },
+    { key: 'fundamentals', label: 'fundamentals', status: 'available', source: 'fundamental_pipeline', warnings: [], missingReasons: [] },
+    { key: 'news', label: 'news', status: 'available', source: 'search', warnings: [], missingReasons: [] },
+  ],
+  // counts 故意與 blocks 不一致：摘要必須以 blocks 為準。
+  counts: { ...emptyCounts, available: 99 },
+  dataQuality: {
+    overallScore: 82,
+    level: 'usable',
+    blockScores: { quote: 70, daily_bars: 100, technical: 80, chip: 0, fundamentals: 100, news: 100 },
+    limitations: ['chip: missing'],
+  },
+  warnings: [],
+  metadata: { triggerSource: 'api', newsResultCount: 8 },
+};
+
+const withBlocks = (
+  blocks: AnalysisContextPackOverview['blocks'],
+  dataQuality: AnalysisContextPackOverview['dataQuality'] = null,
+): AnalysisContextPackOverview => ({ ...pltrOverview, blocks, dataQuality });
+
+const block = (key: string, status: string): AnalysisContextPackOverview['blocks'][number] => ({
+  key,
+  label: key,
+  status: status as AnalysisContextPackOverview['blocks'][number]['status'],
+  source: null,
+  warnings: [],
+  missingReasons: [],
+});
+
+const allAvailableKeys = ['quote', 'daily_bars', 'technical', 'chip', 'fundamentals', 'news'];
 
 const overview: AnalysisContextPackOverview = {
   packVersion: '1.0',
@@ -117,254 +186,240 @@ const marketStructure: MarketStructureContext = {
   },
 };
 
-describe('AnalysisContextSummary', () => {
+describe('data status tiers', () => {
+  it.each([
+    ['available', 'ok'],
+    ['fallback', 'limited'],
+    ['stale', 'limited'],
+    ['estimated', 'limited'],
+    ['partial', 'limited'],
+    ['missing', 'unavailable'],
+    ['fetch_failed', 'unavailable'],
+    ['not_supported', 'notApplicable'],
+    ['brand_new_status', 'unavailable'],
+    ['constructor', 'unavailable'],
+  ])('maps %s to %s', (status, tier) => {
+    expect(getDataStatusTier(status)).toBe(tier);
+  });
+
+  it.each([
+    {
+      name: 'PLTR: fallback/partial/missing with usable level',
+      overview: pltrOverview,
+      expected: { ok: 3, limited: 2, unavailable: 1, notApplicable: 0, total: 6, tone: 'neutral' },
+    },
+    {
+      name: 'all available with good level',
+      overview: withBlocks(allAvailableKeys.map((key) => block(key, 'available')), {
+        overallScore: 100, level: 'good', blockScores: {}, limitations: [],
+      }),
+      expected: { ok: 6, limited: 0, unavailable: 0, notApplicable: 0, total: 6, tone: 'success' },
+    },
+    {
+      name: 'chip not_supported, rest available, no level',
+      overview: withBlocks(allAvailableKeys.map((key) => block(key, key === 'chip' ? 'not_supported' : 'available'))),
+      expected: { ok: 5, limited: 0, unavailable: 0, notApplicable: 1, total: 6, tone: 'neutral' },
+    },
+    {
+      name: 'level absent with a missing block',
+      overview: withBlocks([block('quote', 'available'), block('chip', 'missing')]),
+      expected: { ok: 1, limited: 0, unavailable: 1, notApplicable: 0, total: 2, tone: 'warning' },
+    },
+    {
+      name: 'unknown status string counts as unavailable',
+      overview: withBlocks([block('quote', 'available'), block('chip', 'weird_status')]),
+      expected: { ok: 1, limited: 0, unavailable: 1, notApplicable: 0, total: 2, tone: 'warning' },
+    },
+    {
+      name: 'limited level',
+      overview: withBlocks([block('quote', 'fallback')], { overallScore: 50, level: 'limited', blockScores: {}, limitations: [] }),
+      expected: { ok: 0, limited: 1, unavailable: 0, notApplicable: 0, total: 1, tone: 'warning' },
+    },
+    {
+      name: 'poor level',
+      overview: withBlocks([block('quote', 'missing')], { overallScore: 10, level: 'poor', blockScores: {}, limitations: [] }),
+      expected: { ok: 0, limited: 0, unavailable: 1, notApplicable: 0, total: 1, tone: 'danger' },
+    },
+  ])('summarizes $name', ({ overview: input, expected }) => {
+    const summary = summarizeDataStatus(input);
+    expect(summary).toEqual(expected);
+    expect(summary.ok + summary.limited + summary.unavailable + summary.notApplicable).toBe(input.blocks.length);
+  });
+
+  it('never gives not_supported a warning or danger tone', () => {
+    const summary = summarizeDataStatus(
+      withBlocks(allAvailableKeys.map((key) => block(key, key === 'chip' ? 'not_supported' : 'available'))),
+    );
+    expect(['warning', 'danger']).not.toContain(summary.tone);
+  });
+});
+
+describe('AnalysisContextSummary collapsed line', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('renders a collapsed summary and expands overview details on demand', () => {
+  it('shows one Traditional line for zh-TW interface with zh report', () => {
+    renderWithUi('zh-TW', <AnalysisContextSummary overview={pltrOverview} language="zh" />);
+    const toggle = screen.getByRole('button', { expanded: false });
+    expect(toggle.textContent).toContain('分析資料：');
+    expect(toggle.textContent).toContain('3 項正常・2 項有限制・1 項未取得');
+    expect(toggle.textContent).toContain('品質 82/100');
+    expect(toggle.querySelector('[class*="text-danger"], [class*="bg-danger/10"]')).toBeNull();
+    expect(screen.getByTestId('analysis-context-summary-dot').className).toContain('bg-muted-text');
+    expect(screen.getByRole('region', { name: '本次分析資料狀態' })).toBeInTheDocument();
+  });
+
+  it('keeps Simplified wording for zh interface', () => {
+    renderWithUi('zh', <AnalysisContextSummary overview={pltrOverview} language="zh" />);
+    expect(screen.getByRole('button').textContent).toContain('分析资料：3 项正常・2 项有限制・1 项未取得');
+  });
+
+  it('follows the report language for en reports under zh-TW interface', () => {
+    renderWithUi('zh-TW', <AnalysisContextSummary overview={pltrOverview} language="en" />);
+    expect(screen.getByRole('button').textContent).toContain('Data: 3 OK · 2 limited · 1 unavailable');
+    expect(screen.getByText('3 OK · 2 limited · 1 unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Data:')).toBeInTheDocument();
+  });
+
+  it('follows the report language for ko reports under zh-TW interface', () => {
+    renderWithUi('zh-TW', <AnalysisContextSummary overview={pltrOverview} language="ko" />);
+    expect(screen.getByText('3개 정상 · 2개 제한 · 1개 미수집')).toBeInTheDocument();
+  });
+
+  it('reads all-normal when every block is available', () => {
+    renderWithUi('zh-TW', (
+      <AnalysisContextSummary
+        overview={withBlocks(allAvailableKeys.map((key) => block(key, 'available')))}
+        language="zh"
+      />
+    ));
+    expect(screen.getByText('6 項全部正常')).toBeInTheDocument();
+  });
+
+  it('shows a not-applicable count for not_supported blocks', () => {
+    renderWithUi('zh-TW', (
+      <AnalysisContextSummary
+        overview={withBlocks(allAvailableKeys.map((key) => block(key, key === 'chip' ? 'not_supported' : 'available')))}
+        language="zh"
+      />
+    ));
+    expect(screen.getByText('5 項正常・1 項不適用')).toBeInTheDocument();
+  });
+
+  it('renders nothing without an overview or blocks', () => {
+    const { rerender } = render(<AnalysisContextSummary overview={null} />);
+    expect(screen.queryByTestId('analysis-context-summary')).toBeNull();
+    rerender(<AnalysisContextSummary overview={withBlocks([])} />);
+    expect(screen.queryByTestId('analysis-context-summary')).toBeNull();
+  });
+});
+
+describe('AnalysisContextSummary details disclosure', () => {
+  it('is a native button wired to the details region and toggles aria-expanded', () => {
+    renderWithUi('zh-TW', <AnalysisContextSummary overview={pltrOverview} language="zh" />);
+    const toggle = screen.getByRole('button');
+    // 原生 <button type="button">：瀏覽器原生以 Enter / Space 觸發 click，元件不另寫鍵盤處理。
+    expect(toggle.tagName).toBe('BUTTON');
+    expect(toggle).toHaveAttribute('type', 'button');
+    toggle.focus();
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const controlsId = toggle.getAttribute('aria-controls');
+    expect(controlsId).toBeTruthy();
+    expect(document.getElementById(controlsId as string)).not.toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(document.getElementById(controlsId as string)).toBeNull();
+  });
+
+  it('lists problem items first and keeps block order within a tier', () => {
+    renderWithUi('zh-TW', <AnalysisContextSummary overview={pltrOverview} language="zh" />);
+    fireEvent.click(screen.getByRole('button'));
+    const rows = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(rows.map((row) => row.firstElementChild?.textContent)).toEqual([
+      '籌碼', '行情', '技術', '日線', '基本面', '新聞',
+    ]);
+    expect(within(rows[0]).getByText('未取得')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('使用備用來源')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('部分取得')).toBeInTheDocument();
+    expect(within(rows[3]).getByText('正常')).toBeInTheDocument();
+    expect(within(rows[0]).getByText(/籌碼資料未進入本次分析/)).toBeInTheDocument();
+    expect(rows[3].children).toHaveLength(2);
+    expect(screen.getByText('僅列出進入本次 AI 分析的資料，不代表資料源執行狀態')).toBeInTheDocument();
+  });
+
+  it('hides diagnostic codes until the advanced disclosure is opened', () => {
+    renderWithUi('zh-TW', <AnalysisContextSummary overview={pltrOverview} language="zh" />);
+    fireEvent.click(screen.getByRole('button'));
+    const advanced = screen.getByText('進階：來源與診斷碼').closest('details') as HTMLDetailsElement;
+    expect(advanced).not.toHaveAttribute('open');
+    expect(screen.getByText(/chip_distribution_missing/)).not.toBeVisible();
+    expect(screen.getByText(/realtime_provider_fallback/)).not.toBeVisible();
+    expect(screen.getByText('storage.get_analysis_context')).not.toBeVisible();
+
+    fireEvent.click(screen.getByText('進階：來源與診斷碼'));
+    expect(advanced).toHaveAttribute('open');
+    expect(screen.getByText(/chip_distribution_missing/)).toBeVisible();
+    expect(screen.getByText(/realtime_provider_fallback/)).toBeVisible();
+    expect(screen.getByText('storage.get_analysis_context')).toBeVisible();
+    expect(screen.getByText('品質分：82/100 可用')).toBeVisible();
+    expect(screen.getByTestId('analysis-context-advanced-chip').textContent).toBe(
+      '籌碼 — 來源：未記錄輸入來源；原因代碼：chip_distribution_missing；分數：0',
+    );
+    expect(screen.getByText(/資料限制：籌碼：未取得/)).toBeVisible();
+  });
+
+  it('collapses when a different report is shown', () => {
+    const { rerender } = renderWithUi('zh-TW', (
+      <AnalysisContextSummary overview={pltrOverview} language="zh" recordId={7} />
+    ));
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+    rerender(
+      <UiLanguageProvider>
+        <AnalysisContextSummary overview={pltrOverview} language="zh" recordId={8} />
+      </UiLanguageProvider>,
+    );
+    expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    // 回到先前展開過的報告也要是收合（A → B → A）
+    rerender(
+      <UiLanguageProvider>
+        <AnalysisContextSummary overview={pltrOverview} language="zh" recordId={7} />
+      </UiLanguageProvider>,
+    );
+    expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('explains blocks in plain language without diagnostic codes', () => {
     render(<AnalysisContextSummary overview={overview} />);
-
-    const panel = screen.getByTestId('analysis-context-summary');
-    expect(panel).not.toHaveAttribute('open');
-    expect(within(panel).getAllByText('输入数据块')[0]).toBeVisible();
-    expect(screen.getAllByText('可用 1')[0]).toBeVisible();
-    expect(screen.getAllByText('缺失 1')[0]).toBeVisible();
-    expect(screen.getAllByText('抓取失败 1')[0]).toBeVisible();
-    expect(screen.getAllByText('质量分 82/100 可用')[0]).toBeVisible();
-    expect(screen.getByText('触发来源: api')).toBeVisible();
-    expect(screen.getByText('来源: mock_quote')).not.toBeVisible();
-
-    fireEvent.click(within(panel).getAllByText('输入数据块')[0]);
-
-    expect(panel).toHaveAttribute('open');
-    expect(screen.getByText('行情')).toBeInTheDocument();
-    expect(screen.getByText('来源: mock_quote')).toBeVisible();
-    expect(screen.getByText('告警:')).toBeInTheDocument();
-    expect(screen.getByText(/intraday_realtime_overlay/)).toBeInTheDocument();
-    expect(screen.getByText('数据限制:')).toBeInTheDocument();
-    expect(screen.getByText(/基本面：抓取失败/)).toBeInTheDocument();
-    expect(screen.getByText(/news_provider_timeout/)).toBeInTheDocument();
-    expect(screen.getByText(/说明: 新闻未进入本次 LLM 分析，结论未使用新闻上下文/)).toBeInTheDocument();
-    expect(screen.getByText(/诊断码: news_context_missing/)).toBeInTheDocument();
-    expect(screen.getByText(/报告页相关资讯由独立接口补充，显示与否不代表已进入本次分析/)).toBeInTheDocument();
-    expect(screen.getByText('来源: 未记录输入来源')).toBeInTheDocument();
-    expect(screen.queryByText(/^处理:/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/^范围:/)).not.toBeInTheDocument();
-    const fundamentalsBlock = screen.getByText('基本面').closest('.home-subpanel');
-    expect(fundamentalsBlock).not.toBeNull();
-    const fundamentals = within(fundamentalsBlock as HTMLElement);
-    expect(fundamentals.getByText(/说明: 基本面抓取失败，本次分析未使用基本面数据/)).toBeInTheDocument();
-    expect(fundamentals.getByText(/诊断码: fundamental_pipeline_failed/)).toBeInTheDocument();
-    expect(screen.getAllByText('新闻结果数: 3').some((item) => item.textContent === '新闻结果数: 3')).toBe(true);
-    expect(screen.getAllByText('本次分析输入')[0]).toBeVisible();
+    fireEvent.click(screen.getByRole('button'));
+    const list = screen.getByRole('list');
+    expect(within(list).getByText(/新闻未进入本次 LLM 分析，结论未使用新闻上下文/)).toBeInTheDocument();
+    expect(within(list).getByText(/基本面抓取失败，本次分析未使用基本面数据/)).toBeInTheDocument();
+    expect(within(list).getByText('取得失败')).toBeInTheDocument();
+    expect(within(list).queryByText(/诊断码|news_context_missing|fundamental_pipeline_failed/)).toBeNull();
   });
 
-  it('localizes the collapsed summary for english reports', () => {
-    render(<AnalysisContextSummary overview={overview} language="en" />);
-
-    const panel = screen.getByTestId('analysis-context-summary');
-    expect(panel).not.toHaveAttribute('open');
-    expect(screen.getAllByText('Input Blocks')[0]).toBeVisible();
-    expect(screen.getByText('Shows inputs included in this LLM run, not provider run success')).toBeVisible();
-    expect(screen.getAllByText('Available 1')[0]).toBeVisible();
-    expect(screen.getAllByText('Missing 1')[0]).toBeVisible();
-    expect(screen.getAllByText('Fetch failed 1')[0]).toBeVisible();
-    expect(screen.getAllByText('Quality 82/100 Usable')[0]).toBeVisible();
-    expect(screen.getByText('Trigger: api')).toBeVisible();
-
-    fireEvent.click(within(panel).getAllByText('Input Blocks')[0]);
-
-    expect(screen.getByText('Data Limitations:')).toBeInTheDocument();
-    expect(screen.getByText(/fundamentals: Fetch failed/)).toBeInTheDocument();
-    expect(screen.getByText(/Details: News was not included in this LLM run, so the conclusion did not use news context/)).toBeInTheDocument();
-    expect(screen.getByText(/related news on the report page is loaded separately and does not indicate that it was used in this analysis/)).toBeInTheDocument();
-    expect(screen.getByText(/Diagnostic code: news_context_missing/)).toBeInTheDocument();
-    expect(screen.queryByText(/^Action:/)).not.toBeInTheDocument();
+  it('uses status guidance for unknown reason codes and keeps the code in advanced', () => {
+    render(<AnalysisContextSummary overview={withBlocks([{
+      ...block('fundamentals', 'fetch_failed'),
+      missingReasons: ['brand_new_internal_code'],
+    }])} />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(within(screen.getByRole('list')).getByText('数据抓取失败，本次分析未使用该数据；请检查数据源、网络或限流后重新分析')).toBeInTheDocument();
+    expect(screen.getByText('brand_new_internal_code')).not.toBeVisible();
   });
 
-  it('does not claim available fundamentals were unused when only provenance is missing', () => {
-    const availableFundamentalsOverview: AnalysisContextPackOverview = {
-      ...overview,
-      blocks: [{
-        key: 'fundamentals',
-        label: '基本面',
-        status: 'available',
-        source: null,
-        warnings: [],
-        missingReasons: ['fundamental_source_chain_missing'],
-      }],
-      counts: {
-        available: 1,
-        missing: 0,
-        notSupported: 0,
-        fallback: 0,
-        stale: 0,
-        estimated: 0,
-        partial: 0,
-        fetchFailed: 0,
-      },
-    };
-
-    render(<AnalysisContextSummary overview={availableFundamentalsOverview} />);
-
-    fireEvent.click(screen.getAllByText('输入数据块')[0]);
-
-    expect(screen.getByText(/说明: 未记录基本面来源链元数据/)).toBeInTheDocument();
-    expect(screen.getByText(/基本面是否进入本次分析以当前状态为准/)).toBeInTheDocument();
-    expect(screen.getByText(/诊断码: fundamental_source_chain_missing/)).toBeInTheDocument();
-    expect(screen.queryByText(/本次分析未使用基本面数据/)).not.toBeInTheDocument();
-  });
-
-  it('uses status guidance for unknown reason codes without adding another field', () => {
-    const unknownReasonOverview: AnalysisContextPackOverview = {
-      ...overview,
-      blocks: [{
-        key: 'fundamentals',
-        label: '基本面',
-        status: 'fetch_failed',
-        source: 'fundamental_pipeline',
-        warnings: [],
-        missingReasons: ['brand_new_internal_code'],
-      }],
-      counts: {
-        available: 0,
-        missing: 0,
-        notSupported: 0,
-        fallback: 0,
-        stale: 0,
-        estimated: 0,
-        partial: 0,
-        fetchFailed: 1,
-      },
-    };
-
-    render(<AnalysisContextSummary overview={unknownReasonOverview} />);
-
-    fireEvent.click(screen.getAllByText('输入数据块')[0]);
-
-    expect(screen.getByText(/说明: 数据抓取失败，本次分析未使用该数据；请检查数据源、网络或限流后重新分析/)).toBeInTheDocument();
-    expect(screen.getByText(/诊断码: brand_new_internal_code/)).toBeInTheDocument();
-    expect(screen.queryByText(/^处理:/)).not.toBeInTheDocument();
-  });
-
-  it('explains the real chip_not_supported reason with actionable guidance', () => {
-    const unsupportedChipOverview: AnalysisContextPackOverview = {
-      ...overview,
-      blocks: [{
-        key: 'chip',
-        label: '筹码',
-        status: 'not_supported',
-        source: null,
-        warnings: [],
-        missingReasons: ['chip_not_supported'],
-      }],
-      counts: {
-        available: 0,
-        missing: 0,
-        notSupported: 1,
-        fallback: 0,
-        stale: 0,
-        estimated: 0,
-        partial: 0,
-        fetchFailed: 0,
-      },
-    };
-
-    render(<AnalysisContextSummary overview={unsupportedChipOverview} />);
-
-    fireEvent.click(screen.getAllByText('输入数据块')[0]);
-
-    expect(screen.getByText(/说明: 当前市场或标的不支持筹码数据，本次分析未使用该指标；请结合其他指标判断/)).toBeInTheDocument();
-    expect(screen.getByText(/诊断码: chip_not_supported/)).toBeInTheDocument();
-    expect(screen.queryByText(/^处理:/)).not.toBeInTheDocument();
-  });
-
-  it('surfaces degraded non-zero states in the collapsed summary', () => {
-    const degradedOverview: AnalysisContextPackOverview = {
-      ...overview,
-      blocks: [
-        {
-          key: 'quote',
-          label: '行情',
-          status: 'fallback',
-          source: 'cached_quote',
-          warnings: ['quote_fallback'],
-          missingReasons: [],
-        },
-        {
-          key: 'fundamental',
-          label: '基本面',
-          status: 'stale',
-          source: 'fundamental_cache',
-          warnings: ['stale_fundamental'],
-          missingReasons: [],
-        },
-        {
-          key: 'technical',
-          label: '技术',
-          status: 'partial',
-          source: 'technical_pipeline',
-          warnings: ['technical_partial'],
-          missingReasons: [],
-        },
-        {
-          key: 'chip',
-          label: '筹码',
-          status: 'estimated',
-          source: 'estimated_chip',
-          warnings: [],
-          missingReasons: [],
-        },
-        {
-          key: 'daily_bars',
-          label: '日线',
-          status: 'not_supported',
-          source: null,
-          warnings: [],
-          missingReasons: [],
-        },
-      ],
-      counts: {
-        available: 0,
-        missing: 0,
-        notSupported: 1,
-        fallback: 1,
-        stale: 1,
-        estimated: 1,
-        partial: 1,
-        fetchFailed: 0,
-      },
-    };
-
-    render(<AnalysisContextSummary overview={degradedOverview} />);
-
-    const panel = screen.getByTestId('analysis-context-summary');
-    expect(panel).not.toHaveAttribute('open');
-    expect(within(panel).getByText('可用 0')).toBeVisible();
-    expect(within(panel).getByText('缺失 0')).toBeVisible();
-    expect(within(panel).getAllByText('降级 1')[0]).toBeVisible();
-    expect(within(panel).getAllByText('过期 1')[0]).toBeVisible();
-    expect(within(panel).getAllByText('估算 1')[0]).toBeVisible();
-    expect(within(panel).getAllByText('部分可用 1')[0]).toBeVisible();
-    expect(within(panel).getAllByText('不支持 1')[0]).toBeVisible();
-
-    fireEvent.click(within(panel).getAllByText('输入数据块')[0]);
-
-    const quoteBlock = screen.getByText('行情').closest('.home-subpanel');
-    expect(quoteBlock).not.toBeNull();
-    expect(within(quoteBlock as HTMLElement).getByText('说明: 本次分析使用了备用数据路径；请结合来源和告警复核结果')).toBeInTheDocument();
-    expect(within(quoteBlock as HTMLElement).queryByText(/^处理:/)).not.toBeInTheDocument();
-
-    expect(screen.getByText('说明: 本次分析使用的不是最新数据；请检查更新时间并按需重新分析')).toBeInTheDocument();
-    expect(screen.getByText('说明: 仅部分数据进入本次分析，相关结论可能不完整；请检查告警和数据源后重新分析')).toBeInTheDocument();
-    expect(screen.getByText('说明: 本次分析使用了估算数据；请结合原始数据复核结果')).toBeInTheDocument();
-    expect(screen.getByText('说明: 当前市场或标的不支持该数据，本次分析未使用该数据；请结合其他指标判断')).toBeInTheDocument();
-  });
-
-  it('does not render without an overview', () => {
-    const { container } = render(<AnalysisContextSummary overview={null} />);
-    expect(container).toBeEmptyDOMElement();
+  it('labels unrecognized statuses as unknown and shows the raw value only in advanced', () => {
+    render(<AnalysisContextSummary overview={withBlocks([block('chip', 'weird_status')])} />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(within(screen.getByRole('list')).getByText('状态不明')).toBeInTheDocument();
+    expect(screen.getByText('weird_status')).not.toBeVisible();
   });
 
   it('does not render raw values or unexpected sensitive fields', () => {
@@ -387,12 +442,12 @@ describe('AnalysisContextSummary', () => {
     } as unknown as AnalysisContextPackOverview;
 
     render(<AnalysisContextSummary overview={unsafeOverview} />);
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(screen.getByText('进阶：来源与诊断码'));
 
-    fireEvent.click(screen.getAllByText('输入数据块')[0]);
-
-    expect(screen.queryByText('raw trend payload')).not.toBeInTheDocument();
-    expect(screen.queryByText('完整新闻正文不应出现')).not.toBeInTheDocument();
-    expect(screen.queryByText('secret-key')).not.toBeInTheDocument();
+    expect(screen.queryByText(/raw trend payload/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/完整新闻正文不应出现/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/secret-key/)).not.toBeInTheDocument();
   });
 });
 
@@ -401,7 +456,7 @@ describe('ReportSummary analysis context placement', () => {
     vi.clearAllMocks();
   });
 
-  it('renders strategy and news before context, diagnostics and traceability', async () => {
+  it('renders the data status line first, then overview, strategy, news, diagnostics and traceability', async () => {
     vi.mocked(historyApi.getNews).mockResolvedValue({
       total: 0,
       items: [],
@@ -461,7 +516,7 @@ describe('ReportSummary analysis context placement', () => {
       createdAt: '2026-04-10T12:00:00',
     };
 
-    render(<ReportSummary data={result} />);
+    const { container } = render(<ReportSummary data={result} />);
 
     await waitFor(() => {
       expect(screen.getByText('暂无相关资讯')).toBeInTheDocument();
@@ -469,25 +524,56 @@ describe('ReportSummary analysis context placement', () => {
 
     expect(screen.getByText('市场阶段: CN · 盘中')).toBeInTheDocument();
     expect(screen.getByText('日线未完成')).toBeInTheDocument();
-    expect(screen.getAllByText('质量分 82/100 可用')[0]).toBeInTheDocument();
+    expect(screen.getByText('品质 82/100')).toBeInTheDocument();
 
     const strategy = screen.getByText('狙击点位');
     const news = screen.getByText('相关资讯');
     const diagnostics = screen.getByTestId('run-diagnostics');
     const contextSummary = screen.getByTestId('analysis-context-summary');
-    expect(contextSummary).not.toHaveAttribute('open');
+    const reportRoot = container.firstElementChild as HTMLElement;
+    expect(reportRoot.firstElementChild).toBe(contextSummary);
+    expect(within(contextSummary).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
     expect(diagnostics).not.toHaveAttribute('open');
     const traceability = screen.getByText('数据追溯');
 
+    expect(contextSummary.compareDocumentPosition(strategy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(strategy.compareDocumentPosition(news) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(news.compareDocumentPosition(contextSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(contextSummary.compareDocumentPosition(diagnostics) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(news.compareDocumentPosition(diagnostics) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(diagnostics.compareDocumentPosition(traceability) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(within(contextSummary).getAllByText('输入数据块')[0]);
-    expect(within(contextSummary).getByText(/说明: 新闻未进入本次 LLM 分析，结论未使用新闻上下文/)).toBeInTheDocument();
+    fireEvent.click(within(contextSummary).getByRole('button'));
+    expect(within(contextSummary).getByText(/新闻未进入本次 LLM 分析，结论未使用新闻上下文/)).toBeInTheDocument();
     expect(within(contextSummary).getByText(/报告页相关资讯由独立接口补充，显示与否不代表已进入本次分析/)).toBeInTheDocument();
     expect(screen.queryByText('AI 建议 / 决策信号')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '题材主线与个股位置' })).not.toBeInTheDocument();
     expect(screen.queryByText('Robotics')).not.toBeInTheDocument();
+  });
+
+  it('puts the overview first when the report has no analysis context overview', () => {
+    vi.mocked(historyApi.getNews).mockResolvedValue({ total: 0, items: [] });
+    vi.mocked(historyApi.getDiagnostics).mockReturnValue(new Promise(() => {}));
+    const report: AnalysisReport = {
+      meta: {
+        id: 2,
+        queryId: 'q2',
+        stockCode: '600519',
+        stockName: '贵州茅台',
+        reportType: 'detailed',
+        reportLanguage: 'zh',
+        createdAt: '2026-04-10T12:00:00',
+      },
+      summary: {
+        analysisSummary: 'summary',
+        operationAdvice: '持有',
+        trendPrediction: '震荡',
+        sentimentScore: 70,
+      },
+      details: {},
+    };
+
+    const { container } = render(<ReportSummary data={report} />);
+
+    expect(screen.queryByTestId('analysis-context-summary')).toBeNull();
+    const firstChild = (container.firstElementChild as HTMLElement).firstElementChild as HTMLElement;
+    expect(within(firstChild).getByText('操作建议')).toBeInTheDocument();
   });
 });
