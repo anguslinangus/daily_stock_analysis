@@ -311,6 +311,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
             for key in (
                 "ENV_FILE",
                 "DATABASE_PATH",
+                "REPORT_LANGUAGE",
             )
         }
         self._env_path = os.path.join(self._temp_dir.name, ".env")
@@ -319,6 +320,9 @@ class AnalysisHistoryTestCase(unittest.TestCase):
 
         os.environ["ENV_FILE"] = self._env_path
         os.environ["DATABASE_PATH"] = self._db_path
+        # Pin the report language so a developer's local .env (e.g. REPORT_LANGUAGE=zh-TW)
+        # cannot leak into Simplified-Chinese expectations.
+        os.environ["REPORT_LANGUAGE"] = "zh"
 
         Config._instance = None
         DatabaseManager.reset_instance()
@@ -1136,6 +1140,119 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         self.assertEqual(response.summary.operation_advice, "持有观察")
         self.assertEqual(response.summary.action, "watch")
         self.assertEqual(response.summary.action_label, "观望")
+
+    def _zh_tw_detail_payload(self, raw_result: dict) -> dict:
+        overview = _analysis_context_pack_overview()
+        overview["blocks"].append(
+            {
+                "key": "chip",
+                "label": "筹码",
+                "status": "missing",
+                "warnings": [],
+                "missing_reasons": ["chip_distribution_missing"],
+            }
+        )
+        return {
+            "id": 7,
+            "query_id": "query_zh_tw_detail",
+            "stock_code": "PLTR",
+            "stock_name": "Palantir Technologies Inc.",
+            "report_type": "full",
+            "created_at": "2026-11-16T17:57:21",
+            "sentiment_score": 42,
+            "operation_advice": "观望",
+            "action": "watch",
+            "action_label": "观望",
+            "trend_prediction": "震荡",
+            "analysis_summary": "等待确认",
+            "raw_result": raw_result,
+            "context_snapshot": {"analysis_context_pack_overview": overview},
+        }
+
+    def _history_detail_from_payload(self, payload: dict):
+        service = MagicMock()
+        service.resolve_and_get_detail.return_value = payload
+        service_patch = patch("api.v1.endpoints.history.HistoryService", return_value=service)
+        with service_patch:
+            return get_history_detail("7", db_manager=self.db)
+
+    def test_history_detail_converts_regenerated_texts_for_zh_tw_record(self) -> None:
+        if get_history_detail is None:
+            self.skipTest("fastapi is not installed in this test environment")
+
+        response = self._history_detail_from_payload(
+            self._zh_tw_detail_payload(
+                {"operation_advice": "觀望", "report_language": "zh", "report_locale": "zh-TW"}
+            )
+        )
+
+        self.assertEqual(response.meta.report_language, "zh")
+        self.assertEqual(response.summary.operation_advice, "觀望")
+        self.assertEqual(response.summary.action, "watch")
+        self.assertEqual(response.summary.action_label, "觀望")
+        self.assertEqual(response.summary.trend_prediction, "震盪")
+        blocks = {
+            block.key: block
+            for block in response.details.analysis_context_pack_overview.blocks
+        }
+        self.assertEqual(blocks["chip"].label, "籌碼")
+        self.assertEqual(blocks["chip"].status, "missing")
+        self.assertEqual(blocks["chip"].missing_reasons, ["chip_distribution_missing"])
+
+    def test_history_detail_keeps_simplified_texts_for_legacy_and_zh_records(self) -> None:
+        if get_history_detail is None:
+            self.skipTest("fastapi is not installed in this test environment")
+
+        for raw_result in (
+            {"operation_advice": "观望"},
+            {"operation_advice": "观望", "report_language": "zh"},
+        ):
+            with self.subTest(raw_result=raw_result):
+                response = self._history_detail_from_payload(self._zh_tw_detail_payload(raw_result))
+                self.assertEqual(response.summary.operation_advice, "观望")
+                self.assertEqual(response.summary.action_label, "观望")
+                self.assertEqual(response.summary.trend_prediction, "震荡")
+                labels = [
+                    block.label
+                    for block in response.details.analysis_context_pack_overview.blocks
+                ]
+                self.assertEqual(labels, ["行情", "筹码"])
+
+    def test_history_diagnostics_converts_user_visible_texts_for_zh_tw_record_only(self) -> None:
+        summary = {
+            "status": "degraded",
+            "status_label": "部分降级",
+            "reason": "实时行情前置数据源失败后已继续",
+            "components": {
+                "history": {
+                    "key": "history",
+                    "label": "历史保存",
+                    "status": "ok",
+                    "message": "报告历史已保存",
+                    "details": {"analysis_history_id": 7},
+                }
+            },
+            "copy_text": "history: ok - 报告历史已保存",
+        }
+
+        converted = HistoryService._apply_diagnostic_report_script(
+            summary, {"report_locale": "zh-TW"}
+        )
+        self.assertEqual(converted["status_label"], "部分降級")
+        self.assertEqual(converted["reason"], "即時行情前置資料來源失敗後已繼續")
+        self.assertEqual(converted["components"]["history"]["label"], "歷史儲存")
+        self.assertEqual(converted["components"]["history"]["message"], "報告歷史已儲存")
+        self.assertEqual(converted["components"]["history"]["key"], "history")
+        self.assertEqual(converted["components"]["history"]["status"], "ok")
+        self.assertEqual(converted["copy_text"], summary["copy_text"])
+        self.assertEqual(summary["status_label"], "部分降级")
+
+        for raw_result in (None, {}, {"report_language": "zh"}, {"report_language": "en"}):
+            with self.subTest(raw_result=raw_result):
+                self.assertIs(
+                    HistoryService._apply_diagnostic_report_script(summary, raw_result),
+                    summary,
+                )
 
     def test_history_list_matches_equivalent_suffixed_stock_codes(self) -> None:
         """Same-stock history should include rows saved with supported suffixed codes."""

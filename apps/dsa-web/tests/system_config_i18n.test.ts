@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { UI_TEXT } from '../src/i18n/uiText';
 import { getSettingsHelpContent } from '../src/locales/settingsHelp';
-import { getFieldDescriptionZh, getFieldOptionLabelZh, getFieldTitleZh } from '../src/utils/systemConfigI18n';
+import {
+  getFieldDescription,
+  getFieldDescriptionZh,
+  getFieldOptionLabel,
+  getFieldOptionLabelZh,
+  getFieldTitleZh,
+} from '../src/utils/systemConfigI18n';
 
 const requiredLocalizedKeys = [
   'TICKFLOW_API_KEY',
@@ -377,5 +383,19 @@ describe('decision signal settings guard', () => {
       expect(getFieldTitleZh(key, key)).toBe(key);
       expect(getFieldDescriptionZh(key, 'schema fallback description')).toBe('schema fallback description');
     });
+  });
+});
+
+describe('REPORT_LANGUAGE zh-TW option', () => {
+  it('localizes the zh-TW option label per UI language', () => {
+    const fallback = 'Traditional Chinese (Taiwan)';
+    expect(getFieldOptionLabel('REPORT_LANGUAGE', 'zh-TW', fallback, 'zh')).toBe('台湾繁体中文');
+    expect(getFieldOptionLabel('REPORT_LANGUAGE', 'zh-TW', fallback, 'zh-TW')).toBe('台灣繁體中文');
+    expect(getFieldOptionLabel('REPORT_LANGUAGE', 'zh-TW', fallback, 'en')).toBe('Traditional Chinese (Taiwan)');
+  });
+
+  it('lists zh-TW in the REPORT_LANGUAGE description', () => {
+    expect(getFieldDescription('REPORT_LANGUAGE', undefined, 'zh')).toContain('zh/zh-TW/en/ko');
+    expect(getFieldDescription('REPORT_LANGUAGE', undefined, 'zh-TW')).toContain('zh/zh-TW/en/ko');
   });
 });

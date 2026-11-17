@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { getSettingsHelpContent } from './settingsHelp';
-import { getFieldDescriptionZh } from '../utils/systemConfigI18n';
+import { getCategoryTitle, getFieldDescription, getFieldDescriptionZh, getFieldOptionLabel, getFieldTitle } from '../utils/systemConfigI18n';
 
 const flattenHelp = (help: ReturnType<typeof getSettingsHelpContent>) => [
   help?.summary,
@@ -69,5 +69,24 @@ describe('Skill Outcome auto-weight settings help', () => {
     expect(zhHelp).toContain('不直接');
     expect(enHelp).toContain('Skill Outcome');
     expect(enHelp).toContain('does not directly');
+  });
+});
+
+describe('zh-TW settings help and system config labels', () => {
+  it('returns Traditional Chinese help content for zh-TW', () => {
+    const help = getSettingsHelpContent('settings.agent.AGENT_SKILL_AUTOWEIGHT', undefined, 'zh-TW');
+    expect(help?.title).toBe('策略自動權重');
+    expect(flattenHelp(help)).toContain('不使用全域回測勝率');
+    expect(getSettingsHelpContent('settings.unknown', '說明', 'zh-TW')?.title).toBe('設定說明');
+    expect(getSettingsHelpContent('settings.unknown', '说明', 'zh')?.title).toBe('配置说明');
+  });
+
+  it('returns Traditional Chinese category, field and option labels for zh-TW', () => {
+    expect(getCategoryTitle('base', undefined, 'zh-TW')).toBe('基礎設定');
+    expect(getCategoryTitle('base', undefined, 'zh')).toBe('基础设置');
+    expect(getFieldDescription('SEARXNG_PUBLIC_INSTANCES_ENABLED', '', 'zh-TW')).toContain('預設關閉');
+    expect(getFieldTitle('SEARXNG_PUBLIC_INSTANCES_ENABLED', '', 'zh-TW')).toBe('SearXNG 公共實例自動發現');
+    expect(getFieldOptionLabel('AGENT_SKILL_ROUTING', 'auto', undefined, 'zh-TW')).toBe('自動（按市場狀態）');
+    expect(getFieldOptionLabel('AGENT_SKILL_ROUTING', 'auto', undefined, 'zh')).toBe('自动（按市场状态）');
   });
 });

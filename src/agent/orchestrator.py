@@ -69,7 +69,12 @@ from src.agent.stock_scope import StockScopeResolution
 from src.agent.stream_events import stream_event
 from src.agent.tools.registry import ToolRegistry
 from src.config import AGENT_MAX_STEPS_DEFAULT, get_config
-from src.report_language import normalize_report_language
+from src.report_language import (
+    REPORT_SCRIPT_HANT_TW,
+    get_report_script,
+    normalize_report_language,
+    normalize_report_locale,
+)
 
 if TYPE_CHECKING:
     from src.agent.executor import AgentResult
@@ -1440,6 +1445,16 @@ class AgentOrchestrator:
             ctx.meta["skills_requested"] = requested_skills or []
             ctx.meta["strategies_requested"] = requested_skills or []
             ctx.meta["report_language"] = normalize_report_language(context.get("report_language", "zh"))
+            # An explicit run-scoped locale (pipeline) wins; a bare normalized
+            # report_language of "zh" says nothing about script, so it leaves the
+            # DecisionAgent to fall back to global config.
+            request_locale = context.get("report_locale")
+            if not (isinstance(request_locale, str) and request_locale.strip()):
+                raw_language = context.get("report_language")
+                if get_report_script(raw_language) == REPORT_SCRIPT_HANT_TW:
+                    request_locale = raw_language
+            if isinstance(request_locale, str) and request_locale.strip():
+                ctx.meta["report_locale"] = normalize_report_locale(request_locale)
             if context.get("market_phase_context"):
                 ctx.meta["market_phase_context"] = context["market_phase_context"]
             daily_market_context = context.get("daily_market_context")

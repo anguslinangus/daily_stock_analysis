@@ -2,11 +2,42 @@ import type { UiLanguage } from '../i18n/uiText';
 
 export const UI_LANGUAGE_STORAGE_KEY = 'dsa.uiLanguage';
 
+export const DEFAULT_UI_LANGUAGE: UiLanguage = 'zh-TW';
+
 export function normalizeUiLanguage(value?: string | null): UiLanguage | null {
-  if (value === 'zh' || value === 'en') {
+  if (value === 'zh' || value === 'zh-TW' || value === 'en') {
     return value;
   }
   return null;
+}
+
+/**
+ * 將單一瀏覽器語系標籤對應到介面語言：
+ * - zh-TW / zh-HK / zh-MO / zh-Hant* / 裸 zh → zh-TW
+ * - zh-CN / zh-SG / zh-Hans* → zh
+ * - en* → en
+ * - 其他 → null（交由下一個候選或預設值決定）
+ */
+export function mapBrowserLanguageTag(tag: string): UiLanguage | null {
+  const subtags = tag.trim().toLowerCase().replace(/_/g, '-').split('-').filter(Boolean);
+  const [primary, ...rest] = subtags;
+
+  if (primary === 'en') {
+    return 'en';
+  }
+  if (primary !== 'zh') {
+    return null;
+  }
+  if (rest.includes('hans')) {
+    return 'zh';
+  }
+  if (rest.includes('hant')) {
+    return 'zh-TW';
+  }
+  if (rest.includes('cn') || rest.includes('sg')) {
+    return 'zh';
+  }
+  return 'zh-TW';
 }
 
 function getStoredUiLanguage(storage?: Storage | null): UiLanguage | null {
@@ -52,16 +83,13 @@ function getBrowserUiLanguage(navigatorLike?: Pick<Navigator, 'language' | 'lang
   ].filter((language): language is string => Boolean(language));
 
   for (const candidate of languageCandidates) {
-    const normalized = candidate.toLowerCase();
-    if (normalized.startsWith('zh')) {
-      return 'zh';
-    }
-    if (normalized.startsWith('en')) {
-      return 'en';
+    const mapped = mapBrowserLanguageTag(candidate);
+    if (mapped) {
+      return mapped;
     }
   }
 
-  return 'zh';
+  return DEFAULT_UI_LANGUAGE;
 }
 
 export function resolveInitialUiLanguage({
@@ -81,11 +109,22 @@ export function resolveInitialUiLanguage({
 
 export function getRuntimeInitialLanguage(): UiLanguage {
   if (typeof window === 'undefined') {
-    return 'zh';
+    return DEFAULT_UI_LANGUAGE;
   }
 
   return resolveInitialUiLanguage({
     storage: getUiLanguageStorage(),
     navigatorLike: window.navigator,
   });
+}
+
+const INTL_LOCALE_BY_UI_LANGUAGE: Record<UiLanguage, string> = {
+  zh: 'zh-CN',
+  'zh-TW': 'zh-TW',
+  en: 'en-US',
+};
+
+/** 介面語言對應的 Intl / toLocaleString 語系標籤（zh → zh-CN、zh-TW → zh-TW、en → en-US）。 */
+export function getUiIntlLocale(language: UiLanguage): string {
+  return INTL_LOCALE_BY_UI_LANGUAGE[language];
 }

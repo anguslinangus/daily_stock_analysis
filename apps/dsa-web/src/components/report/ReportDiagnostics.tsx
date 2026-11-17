@@ -10,7 +10,10 @@ import type {
   RunDiagnosticStatus,
   RunDiagnosticSummary,
 } from '../../types/analysis';
-import { normalizeReportLanguage } from '../../utils/reportLanguage';
+import { resolveReportTextLanguage } from '../../utils/reportLanguage';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { REPORT_DIAGNOSTICS_TEXT_ZH } from '../../locales/reportComponents';
+import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
 import { Badge, Button, Card, StatusDot } from '../common';
 
 interface ReportDiagnosticsProps {
@@ -33,36 +36,8 @@ const COMPONENT_ORDER = [
 ];
 
 const TEXT = {
-  zh: {
-    eyebrow: '运行诊断',
-    title: '运行状态',
-    loading: '诊断加载中...',
-    unavailable: '运行诊断暂不可用',
-    noComponents: '暂无组件诊断',
-    components: '关键链路',
-    advanced: '高级字段',
-    copy: '复制排障信息',
-    copied: '已复制',
-    scope: '抓取 / LLM / 保存 / 通知链路',
-    trace: 'Trace',
-    task: 'Task',
-    query: 'Query',
-    trigger: '触发来源',
-    overall: {
-      normal: '正常',
-      degraded: '部分降级',
-      failed: '失败',
-      unknown: '未知',
-    },
-    component: {
-      ok: '正常',
-      degraded: '最近失败后已降级',
-      failed: '失败',
-      unknown: '未知',
-      not_configured: '未配置',
-      skipped: '已跳过',
-    },
-  },
+  zh: REPORT_DIAGNOSTICS_TEXT_ZH,
+  'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.reportDiagnostics.text,
   en: {
     eyebrow: 'RUN DIAGNOSTICS',
     title: 'Run Status',
@@ -168,7 +143,8 @@ export const ReportDiagnostics: React.FC<ReportDiagnosticsProps> = ({
   language = 'zh',
   onOpenRunFlow,
 }) => {
-  const reportLanguage = normalizeReportLanguage(language);
+  const { language: uiLanguage } = useUiLanguage();
+  const reportLanguage = resolveReportTextLanguage(uiLanguage, language);
   const text = TEXT[reportLanguage];
   const runFlowText = UI_TEXT[reportLanguage === 'ko' ? 'en' : reportLanguage];
   const [fetchState, setFetchState] = useState<{

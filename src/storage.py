@@ -59,6 +59,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 
 from src.agent.provider_trace import PROVIDER_TRACE_RETENTION_LIMIT
 from src.config import get_config
+from src.report_language import apply_report_script_to_result, resolve_report_locale
 from src.schemas.decision_profile import extract_legacy_decision_profile
 from src.utils.sniper_points import extract_sniper_points, parse_sniper_value
 
@@ -2980,6 +2981,8 @@ class DatabaseManager(metaclass=_DatabaseManagerMeta):
         if result is None:
             return 0
 
+        # zh-TW output boundary: persist Taiwan Traditional text (copy; caller's result untouched).
+        result = self._apply_report_script(result)
         sniper_points = self._extract_sniper_points(result)
         raw_result = self._build_raw_result(result)
         context_text = None
@@ -3783,6 +3786,19 @@ class DatabaseManager(metaclass=_DatabaseManagerMeta):
             return json.dumps(data, ensure_ascii=False, default=str)
         except Exception:
             return json.dumps(str(data), ensure_ascii=False)
+
+    @staticmethod
+    def _apply_report_script(result: Any) -> Any:
+        """Convert result text fields to the configured output script (zh-TW only)."""
+        explicit_locale = getattr(result, "report_locale", None)
+        fallback_locale = None
+        if not (isinstance(explicit_locale, str) and explicit_locale.strip()):
+            try:
+                fallback_locale = getattr(get_config(), "report_locale", None)
+            except Exception:
+                fallback_locale = None
+        locale = resolve_report_locale(result, fallback_locale)
+        return apply_report_script_to_result(result, locale)
 
     @staticmethod
     def _build_raw_result(result: Any) -> Dict[str, Any]:

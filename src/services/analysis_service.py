@@ -22,6 +22,7 @@ from src.report_language import (
     localize_operation_advice,
     localize_trend_prediction,
     normalize_report_language,
+    normalize_report_locale,
 )
 from src.market_phase_summary import extract_market_phase_summary
 from src.schemas.decision_action import build_action_fields
@@ -135,6 +136,9 @@ class AnalysisService:
             if normalized_report_language:
                 config = copy.copy(config)
                 config.report_language = normalized_report_language
+                config.report_locale = normalize_report_locale(
+                    report_language, default=normalized_report_language
+                )
             
             # 创建分析流水线
             pipeline = StockAnalysisPipeline(

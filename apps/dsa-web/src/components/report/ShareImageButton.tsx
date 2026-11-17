@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Loader2, Share2, TriangleAlert } from 'lucide-react';
 import { historyApi } from '../../api/history';
 import type { ReportLanguage } from '../../types/analysis';
-import { getReportText, normalizeReportLanguage } from '../../utils/reportLanguage';
+import { getReportText, resolveReportTextLanguage } from '../../utils/reportLanguage';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { Tooltip } from '../common/Tooltip';
 
 type DesktopWindow = Window & {
@@ -44,7 +45,8 @@ export const ShareImageButton: React.FC<ShareImageButtonProps> = ({
   const desktopRuntime = typeof window !== 'undefined' ? (window as DesktopWindow).dsaDesktop : undefined;
   const renderDesktopShareImage = desktopRuntime?.renderShareImage;
   const activeRecordId = desktopRuntime && !renderDesktopShareImage ? undefined : recordId;
-  const text = getReportText(normalizeReportLanguage(reportLanguage));
+  const { language: uiLanguage } = useUiLanguage();
+  const text = getReportText(resolveReportTextLanguage(uiLanguage, reportLanguage));
   const [stateSnapshot, setStateSnapshot] = useState<{
     recordId?: number;
     state: ShareState;

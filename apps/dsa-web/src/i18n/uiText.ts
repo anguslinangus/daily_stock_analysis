@@ -1,4 +1,6 @@
-export type UiLanguage = 'zh' | 'en';
+import { UI_TEXT_ZH_TW } from './uiText.zhTW.generated';
+
+export type UiLanguage = 'zh' | 'zh-TW' | 'en';
 
 const zh = {
   'common.cancel': '取消',
@@ -29,6 +31,10 @@ const zh = {
 
   'language.current': '中文',
   'language.english': 'English',
+  'language.menu': '界面语言选项',
+  'language.option.en': 'EN',
+  'language.option.zh': '简体',
+  'language.option.zhTW': '繁體',
   'language.short.en': 'EN',
   'language.short.zh': '中',
   'language.toggle': '切换界面语言',
@@ -1033,6 +1039,10 @@ const en: Record<UiTextKey, string> = {
 
   'language.current': 'English',
   'language.english': 'English',
+  'language.menu': 'UI language options',
+  'language.option.en': 'EN',
+  'language.option.zh': '简体',
+  'language.option.zhTW': '繁體',
   'language.short.en': 'EN',
   'language.short.zh': '中',
   'language.toggle': 'Switch UI language',
@@ -2008,6 +2018,7 @@ const en: Record<UiTextKey, string> = {
 
 export const UI_TEXT: Record<UiLanguage, Record<UiTextKey, string>> = {
   zh,
+  'zh-TW': UI_TEXT_ZH_TW,
   en,
 };
 

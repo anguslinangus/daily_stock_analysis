@@ -37,11 +37,15 @@ from api.v1.schemas.common import ErrorResponse
 from api.v1.schemas.run_flow import RunFlowSnapshot
 from src.storage import DatabaseManager
 from src.report_language import (
+    REPORT_SCRIPT_HANT_TW,
+    get_report_script,
     get_sentiment_label,
     get_localized_stock_name,
     localize_operation_advice,
     localize_trend_prediction,
     normalize_report_language,
+    resolve_report_locale,
+    to_report_script,
 )
 from src.services.history_service import HistoryService, MarkdownReportGenerationError
 from src.services.analysis_service import asset_type_from_canonical_code
@@ -195,6 +199,40 @@ def _coalesce_int(*values: Any) -> Optional[int]:
         except (TypeError, ValueError):
             continue
     return None
+
+
+def _apply_history_detail_report_script(
+    meta: ReportMeta,
+    summary: ReportSummary,
+    details: ReportDetails,
+    raw_result: Any,
+) -> None:
+    """Convert backend-regenerated fixed texts for zh-TW records (single exit).
+
+    History detail re-localizes some fields by ``report_language`` (``zh``),
+    which yields Simplified Chinese even for zh-TW records. Only records whose
+    persisted ``raw_result.report_locale`` is zh-TW are converted; legacy records
+    without it and zh/en/ko records are returned unchanged. Keys, status codes
+    and diagnostic codes are never converted.
+    """
+    locale = resolve_report_locale(raw_result if isinstance(raw_result, dict) else None)
+    if get_report_script(locale) != REPORT_SCRIPT_HANT_TW:
+        return
+
+    meta.stock_name = to_report_script(meta.stock_name, locale)
+    for field in ("operation_advice", "action_label", "trend_prediction", "sentiment_label"):
+        setattr(summary, field, to_report_script(getattr(summary, field), locale))
+    details.empty_news_disclosure = to_report_script(details.empty_news_disclosure, locale)
+
+    overview = details.analysis_context_pack_overview
+    if overview is None:
+        return
+    for block in overview.blocks or []:
+        block.label = to_report_script(block.label, locale)
+    if overview.data_quality is not None and overview.data_quality.limitations:
+        overview.data_quality.limitations = [
+            to_report_script(item, locale) for item in overview.data_quality.limitations
+        ]
 
 
 def _extract_guardrail_reason(raw_result: Any) -> Optional[str]:
@@ -670,7 +708,8 @@ def get_history_detail(
             concept_rankings=extracted_boards.get("concept_rankings"),
             market_structure=market_structure,
         )
-        
+        _apply_history_detail_report_script(meta, summary, details, raw_result)
+
         return AnalysisReport(
             meta=meta,
             summary=summary,

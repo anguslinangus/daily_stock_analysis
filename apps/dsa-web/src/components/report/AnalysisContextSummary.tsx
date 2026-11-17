@@ -5,7 +5,16 @@ import type {
   AnalysisContextPackOverview,
   ReportLanguage,
 } from '../../types/analysis';
-import { normalizeReportLanguage } from '../../utils/reportLanguage';
+import { resolveReportTextLanguage, type ReportTextLanguage } from '../../utils/reportLanguage';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import {
+  ANALYSIS_CONTEXT_BLOCK_LABELS_ZH,
+  ANALYSIS_CONTEXT_MISSING_REASON_LABELS_ZH,
+  ANALYSIS_CONTEXT_STATUS_FALLBACK_GUIDANCE_ZH,
+  ANALYSIS_CONTEXT_TEXT_ZH,
+  ANALYSIS_CONTEXT_UNKNOWN_REASON_DETAILS_ZH,
+} from '../../locales/reportComponents';
+import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
 import { Badge, Card, StatusDot } from '../common';
 import { DashboardPanelHeader } from '../dashboard';
 
@@ -35,15 +44,9 @@ const QUALITY_STYLE = {
   poor: { variant: 'danger', tone: 'danger' },
 } as const satisfies Record<string, { variant: BadgeVariant; tone: StatusTone }>;
 
-const BLOCK_LABELS: Record<ReportLanguage, Record<string, string>> = {
-  zh: {
-    quote: '行情',
-    daily_bars: '日线',
-    technical: '技术',
-    news: '新闻',
-    fundamentals: '基本面',
-    chip: '筹码',
-  },
+const BLOCK_LABELS: Record<ReportTextLanguage, Record<string, string>> = {
+  zh: ANALYSIS_CONTEXT_BLOCK_LABELS_ZH,
+  'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.analysisContext.blockLabels,
   en: {
     quote: 'quote',
     daily_bars: 'daily bars',
@@ -63,38 +66,8 @@ const BLOCK_LABELS: Record<ReportLanguage, Record<string, string>> = {
 };
 
 const TEXT = {
-  zh: {
-    eyebrow: '数据上下文',
-    title: '输入数据块',
-    counts: '状态计数',
-    source: '来源',
-    sourceUnavailable: '未记录输入来源',
-    warnings: '告警',
-    missingReasons: '说明',
-    diagnosticCode: '诊断码',
-    inputScope: '本次分析输入',
-    evidenceScope: '仅代表进入本次 LLM 的输入，不等同于数据源运行成功',
-    qualityScore: '质量分',
-    limitations: '数据限制',
-    newsResultCount: '新闻结果数',
-    triggerSource: '触发来源',
-    qualityLevel: {
-      good: '良好',
-      usable: '可用',
-      limited: '受限',
-      poor: '较差',
-    },
-    status: {
-      available: '可用',
-      missing: '缺失',
-      not_supported: '不支持',
-      fallback: '降级',
-      stale: '过期',
-      estimated: '估算',
-      partial: '部分可用',
-      fetch_failed: '抓取失败',
-    },
-  },
+  zh: ANALYSIS_CONTEXT_TEXT_ZH,
+  'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.analysisContext.text,
   en: {
     eyebrow: 'DATA CONTEXT',
     title: 'Input Blocks',
@@ -161,22 +134,9 @@ const TEXT = {
   },
 } as const;
 
-const MISSING_REASON_LABELS: Record<ReportLanguage, Record<string, string>> = {
-  zh: {
-    daily_bars_missing: '日线数据未进入本次分析，技术指标可能不完整；请检查日线数据源、网络或限流后重新分析',
-    news_context_missing: '新闻未进入本次 LLM 分析，结论未使用新闻上下文；报告页相关资讯由独立接口补充，显示与否不代表已进入本次分析。请检查搜索配置、网络或限流后重新分析',
-    realtime_quote_missing: '实时行情未进入本次分析，当前价格相关结论可能受限；请检查行情数据源、网络或限流后重新分析',
-    trend_result_missing: '技术分析结果未进入本次分析，技术面判断可能不完整；请检查日线完整性后重新分析',
-    fundamental_context_missing: '基本面未进入本次分析，结论未使用基本面数据；请检查基本面数据源、网络或限流后重新分析',
-    fundamental_pipeline_failed: '基本面抓取失败，本次分析未使用基本面数据；请检查数据源配置、网络或限流后重新分析',
-    fundamentals_not_supported: '当前市场或标的不支持基本面数据，本次分析未使用该数据；请结合其他指标判断',
-    fundamental_coverage_missing: '基本面覆盖数据未进入本次分析，结论可能缺少部分财务信息；请检查数据源覆盖范围后重新分析',
-    fundamental_source_chain_missing: '未记录基本面来源链元数据；基本面是否进入本次分析以当前状态为准，请结合来源和告警复核数据出处',
-    chip_distribution_missing: '筹码数据未进入本次分析，结论未使用筹码分布；请确认当前市场或标的数据支持情况',
-    chip_not_supported: '当前市场或标的不支持筹码数据，本次分析未使用该指标；请结合其他指标判断',
-    today_missing: '今日数据未进入本次分析，盘中判断可能受限；请结合实时行情复核后重新分析',
-    yesterday_missing: '昨日数据未进入本次分析，日线对比可能不完整；请等待数据源更新后重新分析',
-  },
+const MISSING_REASON_LABELS: Record<ReportTextLanguage, Record<string, string>> = {
+  zh: ANALYSIS_CONTEXT_MISSING_REASON_LABELS_ZH,
+  'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.analysisContext.missingReasons,
   en: {
     daily_bars_missing: 'Daily bars were not included, so technical indicators may be incomplete; check the daily data source, network, or rate limits and rerun',
     news_context_missing: 'News was not included in this LLM run, so the conclusion did not use news context; related news on the report page is loaded separately and does not indicate that it was used in this analysis. Check search configuration, network, or rate limits and rerun',
@@ -209,25 +169,19 @@ const MISSING_REASON_LABELS: Record<ReportLanguage, Record<string, string>> = {
   },
 };
 
-const UNKNOWN_REASON_DETAILS: Record<ReportLanguage, string> = {
-  zh: '未记录明确原因；请结合状态、来源和告警排查',
+const UNKNOWN_REASON_DETAILS: Record<ReportTextLanguage, string> = {
+  zh: ANALYSIS_CONTEXT_UNKNOWN_REASON_DETAILS_ZH,
+  'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.analysisContext.unknownReasonDetails,
   en: 'No specific reason was recorded; review the status, source, and warnings',
   ko: '명확한 원인이 기록되지 않았습니다. 상태, 출처 및 경고를 함께 확인하세요',
 };
 
 const STATUS_FALLBACK_GUIDANCE: Record<
-  ReportLanguage,
+  ReportTextLanguage,
   Partial<Record<AnalysisContextPackBlockStatus, string>>
 > = {
-  zh: {
-    missing: '数据未进入本次分析，相关结论可能不完整；请检查数据源、配置或网络后重新分析',
-    fetch_failed: '数据抓取失败，本次分析未使用该数据；请检查数据源、网络或限流后重新分析',
-    not_supported: '当前市场或标的不支持该数据，本次分析未使用该数据；请结合其他指标判断',
-    fallback: '本次分析使用了备用数据路径；请结合来源和告警复核结果',
-    stale: '本次分析使用的不是最新数据；请检查更新时间并按需重新分析',
-    estimated: '本次分析使用了估算数据；请结合原始数据复核结果',
-    partial: '仅部分数据进入本次分析，相关结论可能不完整；请检查告警和数据源后重新分析',
-  },
+  zh: ANALYSIS_CONTEXT_STATUS_FALLBACK_GUIDANCE_ZH,
+  'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.analysisContext.statusFallbackGuidance,
   en: {
     missing: 'Data was not included, so related conclusions may be incomplete; check the data source, configuration, or network and rerun',
     fetch_failed: 'Data retrieval failed and this analysis did not use the data; check the source, network, or rate limits and rerun',
@@ -274,8 +228,8 @@ const getCount = (
 
 const formatLimitation = (
   value: string,
-  language: ReportLanguage,
-  text: (typeof TEXT)[ReportLanguage],
+  language: ReportTextLanguage,
+  text: (typeof TEXT)[ReportTextLanguage],
 ): string => {
   const [rawKey, ...statusParts] = value.split(':');
   if (!rawKey || statusParts.length === 0) {
@@ -290,12 +244,13 @@ const formatLimitation = (
 
   const label = BLOCK_LABELS[language][key] || key;
   const statusLabel = (text.status as Record<string, string>)[status] || status;
-  return language === 'zh' ? `${label}：${statusLabel}` : `${label}: ${statusLabel}`;
+  const fullWidthColon = language === 'zh' || language === 'zh-TW';
+  return fullWidthColon ? `${label}：${statusLabel}` : `${label}: ${statusLabel}`;
 };
 
 const formatMissingReason = (
   reason: string,
-  language: ReportLanguage,
+  language: ReportTextLanguage,
   status: AnalysisContextPackBlockStatus,
 ): string => {
   const detail = MISSING_REASON_LABELS[language][reason]
@@ -308,7 +263,8 @@ export const AnalysisContextSummary: React.FC<AnalysisContextSummaryProps> = ({
   overview,
   language = 'zh',
 }) => {
-  const reportLanguage = normalizeReportLanguage(language);
+  const { language: uiLanguage } = useUiLanguage();
+  const reportLanguage = resolveReportTextLanguage(uiLanguage, language);
   const text = TEXT[reportLanguage];
 
   if (!overview || !overview.blocks?.length) {

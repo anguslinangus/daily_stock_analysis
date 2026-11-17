@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { getReportText, normalizeReportLanguage } from '../reportLanguage';
+import {
+  getReportText,
+  normalizeReportLanguage,
+  normalizeReportTextLanguage,
+  resolveReportTextLanguage,
+} from '../reportLanguage';
 import { getSentimentLabel } from '../../types/analysis';
 
 describe('reportLanguage ko support', () => {
@@ -28,5 +33,42 @@ describe('reportLanguage ko support', () => {
     expect(getSentimentLabel(50, 'ko')).toBe('중립');
     expect(getSentimentLabel(10, 'ko')).toBe('매우 비관');
     expect(getSentimentLabel(90, 'en')).toBe('Very Bullish');
+  });
+});
+
+describe('reportLanguage zh-TW labels', () => {
+  it('keeps backend report language normalization unchanged for zh-TW', () => {
+    expect(normalizeReportLanguage('zh-TW')).toBe('zh');
+    expect(normalizeReportTextLanguage('zh-TW')).toBe('zh-TW');
+    expect(normalizeReportTextLanguage('zh')).toBe('zh');
+  });
+
+  it('returns Traditional Chinese report labels for zh-TW', () => {
+    const zhTw = getReportText('zh-TW');
+    expect(zhTw.stopLoss).toBe('停損價位');
+    expect(zhTw.takeProfit).toBe('停利目標');
+    expect(zhTw.fullReport).toBe('完整分析報告');
+    expect(getReportText('zh').stopLoss).toBe('止损价位');
+  });
+});
+
+describe('resolveReportTextLanguage', () => {
+  // spec Example 表：介面 × 報告語言 → 報告區標籤語言
+  it.each([
+    { ui: 'zh-TW', report: 'zh', expected: 'zh-TW', stopLoss: '停損價位' },
+    { ui: 'zh', report: 'zh', expected: 'zh', stopLoss: '止损价位' },
+    { ui: 'en', report: 'zh', expected: 'zh', stopLoss: '止损价位' },
+    { ui: 'zh-TW', report: 'en', expected: 'en', stopLoss: 'Stop Loss' },
+    { ui: 'zh-TW', report: 'ko', expected: 'ko', stopLoss: '손절가' },
+  ] as const)('ui=$ui report=$report → $expected', ({ ui, report, expected, stopLoss }) => {
+    const resolved = resolveReportTextLanguage(ui, report);
+    expect(resolved).toBe(expected);
+    expect(getReportText(resolved).stopLoss).toBe(stopLoss);
+  });
+
+  it('normalizes missing or unknown report languages to zh before resolving', () => {
+    expect(resolveReportTextLanguage('zh-TW', undefined)).toBe('zh-TW');
+    expect(resolveReportTextLanguage('zh-TW', 'fr')).toBe('zh-TW');
+    expect(resolveReportTextLanguage('en', null)).toBe('zh');
   });
 });

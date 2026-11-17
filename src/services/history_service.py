@@ -21,7 +21,9 @@ from src.formatters import markdown_to_plain_text
 from src.data.stock_index_loader import resolve_index_stock_code
 from src.services.stock_code_utils import resolve_daily_stock_identity
 from src.report_language import (
+    REPORT_SCRIPT_HANT_TW,
     get_bias_status_emoji,
+    get_report_script,
     get_localized_stock_name,
     get_report_labels,
     get_signal_level,
@@ -36,6 +38,8 @@ from src.report_language import (
     localize_strategy_synthesis_summary,
     localize_trend_prediction,
     normalize_report_language,
+    resolve_report_locale,
+    to_report_script,
     normalize_strategy_synthesis_payload,
     strategy_invalid_opinion_count,
 )
@@ -567,19 +571,54 @@ class HistoryService:
         if not record:
             return None
 
-        return build_run_diagnostic_summary(
+        raw_result = self._parse_diagnostic_json_field(
+            getattr(record, "raw_result", None),
+            "raw_result",
+        )
+        summary = build_run_diagnostic_summary(
             context_snapshot=self._parse_diagnostic_json_field(
                 getattr(record, "context_snapshot", None),
                 "context_snapshot",
             ),
-            raw_result=self._parse_diagnostic_json_field(
-                getattr(record, "raw_result", None),
-                "raw_result",
-            ),
+            raw_result=raw_result,
             report_saved=True,
             query_id=getattr(record, "query_id", None),
             stock_code=getattr(record, "code", None),
         )
+        return self._apply_diagnostic_report_script(summary, raw_result)
+
+    @staticmethod
+    def _apply_diagnostic_report_script(summary: Any, raw_result: Any) -> Any:
+        """Convert user-visible diagnostic texts for zh-TW records only.
+
+        Converts ``status_label``, ``reason`` and each component's ``label`` /
+        ``message``. Keys, status codes, ``details`` and the support-facing
+        ``copy_text`` stay unchanged; legacy records without ``report_locale``
+        are not converted.
+        """
+        if not isinstance(summary, dict):
+            return summary
+        locale = resolve_report_locale(raw_result if isinstance(raw_result, dict) else None)
+        if get_report_script(locale) != REPORT_SCRIPT_HANT_TW:
+            return summary
+        converted = dict(summary)
+        for field in ("status_label", "reason"):
+            converted[field] = to_report_script(converted.get(field), locale)
+        components = converted.get("components")
+        if isinstance(components, dict):
+            converted["components"] = {
+                name: (
+                    {
+                        **component,
+                        "label": to_report_script(component.get("label"), locale),
+                        "message": to_report_script(component.get("message"), locale),
+                    }
+                    if isinstance(component, dict)
+                    else component
+                )
+                for name, component in components.items()
+            }
+        return converted
 
     def resolve_and_get_run_flow(
         self,
@@ -1024,7 +1063,9 @@ class HistoryService:
 
         # Generate Markdown report
         try:
-            return self._generate_single_stock_markdown(result, record)
+            markdown = self._generate_single_stock_markdown(result, record)
+            # zh-TW records carry report_locale in raw_result; older records stay as stored.
+            return to_report_script(markdown, resolve_report_locale(raw_result))
         except Exception as e:
             logger.error(f"get_markdown_report: failed to generate markdown for {record_id}: {e}", exc_info=True)
             raise MarkdownReportGenerationError(

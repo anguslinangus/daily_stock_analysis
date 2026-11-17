@@ -2,7 +2,8 @@ import type React from 'react';
 import type { ReportLanguage, ReportStrategy as ReportStrategyType } from '../../types/analysis';
 import { Card } from '../common';
 import { DashboardPanelHeader } from '../dashboard';
-import { getReportText, normalizeReportLanguage } from '../../utils/reportLanguage';
+import { getReportText, resolveReportTextLanguage } from '../../utils/reportLanguage';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
 
 interface ReportStrategyProps {
   strategy?: ReportStrategyType;
@@ -38,12 +39,12 @@ const StrategyItem: React.FC<StrategyItemProps> = ({
  * 策略点位区组件 - 终端风格
  */
 export const ReportStrategy: React.FC<ReportStrategyProps> = ({ strategy, language = 'zh' }) => {
+  const { language: uiLanguage } = useUiLanguage();
   if (!strategy) {
     return null;
   }
 
-  const reportLanguage = normalizeReportLanguage(language);
-  const text = getReportText(reportLanguage);
+  const text = getReportText(resolveReportTextLanguage(uiLanguage, language));
 
   const strategyItems = [
     {

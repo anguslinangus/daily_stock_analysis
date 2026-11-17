@@ -3,12 +3,24 @@
 
 from __future__ import annotations
 
+import copy
+import dataclasses
+import logging
 import re
-from typing import Any, Dict, Optional
+import threading
+from typing import Any, Callable, Dict, Optional
 
 from src.schemas.decision_scale import signal_key_for_score
 
 SUPPORTED_REPORT_LANGUAGES = ("zh", "en", "ko")
+
+logger = logging.getLogger(__name__)
+
+# zh-TW is an output variant of zh (same decision logic, Taiwan Traditional script).
+REPORT_SCRIPT_HANS = "hans"
+REPORT_SCRIPT_HANT_TW = "hant-tw"
+ZH_TW_REPORT_LOCALE = "zh-TW"
+_ZH_TW_LANGUAGE_VALUES = frozenset({"zh-tw", "zh_tw", "zh-hant", "zh_hant", "tw"})
 
 _REPORT_LANGUAGE_ALIASES = {
     "zh-cn": "zh",
@@ -17,6 +29,9 @@ _REPORT_LANGUAGE_ALIASES = {
     "zh_hans": "zh",
     "zh-tw": "zh",
     "zh_tw": "zh",
+    "zh-hant": "zh",
+    "zh_hant": "zh",
+    "tw": "zh",
     "cn": "zh",
     "chinese": "zh",
     "english": "en",
@@ -829,6 +844,198 @@ def is_supported_report_language_value(value: Optional[str]) -> bool:
     return candidate in SUPPORTED_REPORT_LANGUAGES or candidate in _REPORT_LANGUAGE_ALIASES
 
 
+def get_report_script(language: Any) -> str:
+    """Return the output script for a raw report language value.
+
+    ``zh-TW`` and its aliases (``zh_tw``/``zh-hant``/``zh_hant``/``tw``, case
+    insensitive) map to ``"hant-tw"``; every other value maps to ``"hans"``.
+    """
+    if not isinstance(language, str):
+        return REPORT_SCRIPT_HANS
+    candidate = language.strip().lower().replace(" ", "_")
+    if candidate in _ZH_TW_LANGUAGE_VALUES:
+        return REPORT_SCRIPT_HANT_TW
+    return REPORT_SCRIPT_HANS
+
+
+def normalize_report_locale(value: Optional[str], default: str = "zh") -> str:
+    """Normalize a raw report language while keeping the zh-TW output variant.
+
+    Returns ``"zh-TW"`` for Taiwan Traditional values, otherwise the same value
+    as :func:`normalize_report_language`.
+    """
+    if get_report_script(value) == REPORT_SCRIPT_HANT_TW:
+        return ZH_TW_REPORT_LOCALE
+    return normalize_report_language(value, default=default)
+
+
+_OPENCC_LOCK = threading.Lock()
+_OPENCC_CONVERTERS: Dict[str, Optional[Callable[[str], str]]] = {}
+_OPENCC_IMPORT_WARNED = False
+
+
+def _get_opencc_converter(config_name: str) -> Optional[Callable[[str], str]]:
+    """Return a cached OpenCC convert function, or None when OpenCC is unavailable."""
+    global _OPENCC_IMPORT_WARNED
+    if config_name in _OPENCC_CONVERTERS:
+        return _OPENCC_CONVERTERS[config_name]
+    with _OPENCC_LOCK:
+        if config_name in _OPENCC_CONVERTERS:
+            return _OPENCC_CONVERTERS[config_name]
+        converter: Optional[Callable[[str], str]] = None
+        try:
+            import opencc  # opencc-python-reimplemented
+
+            converter = opencc.OpenCC(config_name).convert
+        except Exception as exc:  # ImportError or broken package data
+            if not _OPENCC_IMPORT_WARNED:
+                _OPENCC_IMPORT_WARNED = True
+                logger.warning(
+                    "OpenCC unavailable (%s); zh-TW report output falls back to the original text",
+                    exc,
+                )
+        _OPENCC_CONVERTERS[config_name] = converter
+        return converter
+
+
+def _reset_opencc_converters() -> None:
+    """Test hook: clear cached converters and the one-time warning flag."""
+    global _OPENCC_IMPORT_WARNED
+    with _OPENCC_LOCK:
+        _OPENCC_CONVERTERS.clear()
+        _OPENCC_IMPORT_WARNED = False
+    _ZH_TW_OVERRIDE_CACHE.clear()
+
+
+_ZH_TW_OVERRIDE_CACHE: list = []
+
+
+def _zh_tw_override_pairs(s2twp: Callable[[str], str]) -> list:
+    """Return (converted_term, taiwan_term) pairs, longest first."""
+    if _ZH_TW_OVERRIDE_CACHE:
+        return _ZH_TW_OVERRIDE_CACHE[0]
+    from src.report_language_zh_tw import ZH_TW_TERM_OVERRIDES
+
+    pairs = {}
+    for source, target in ZH_TW_TERM_OVERRIDES.items():
+        # Match both the s2twp-converted form and the raw simplified form so
+        # LLM output that is already Traditional is also corrected.
+        pairs[s2twp(source)] = target
+        pairs[source] = target
+    ordered = sorted(pairs.items(), key=lambda item: len(item[0]), reverse=True)
+    _ZH_TW_OVERRIDE_CACHE.append(ordered)
+    return ordered
+
+
+def to_report_script(text: Any, language: Any) -> Any:
+    """Convert report text to the output script implied by ``language``.
+
+    Only Taiwan Traditional values (see :func:`get_report_script`) trigger
+    conversion via OpenCC ``s2twp`` plus the Taiwan financial-term overrides.
+    Other languages, non-string values and empty strings are returned unchanged.
+    When OpenCC cannot be imported, a warning is logged once and the original
+    text is returned.
+    """
+    if not isinstance(text, str) or not text:
+        return text
+    if get_report_script(language) != REPORT_SCRIPT_HANT_TW:
+        return text
+    s2twp = _get_opencc_converter("s2twp")
+    if s2twp is None:
+        return text
+    converted = s2twp(text)
+    for source, target in _zh_tw_override_pairs(s2twp):
+        if source in converted:
+            converted = converted.replace(source, target)
+    return converted
+
+
+def to_report_script_deep(value: Any, language: Any) -> Any:
+    """Recursively apply :func:`to_report_script` to string values (not keys)."""
+    if get_report_script(language) != REPORT_SCRIPT_HANT_TW:
+        return value
+    if isinstance(value, str):
+        return to_report_script(value, language)
+    if isinstance(value, dict):
+        return {key: to_report_script_deep(item, language) for key, item in value.items()}
+    if isinstance(value, list):
+        return [to_report_script_deep(item, language) for item in value]
+    if isinstance(value, tuple):
+        return tuple(to_report_script_deep(item, language) for item in value)
+    return value
+
+
+def resolve_report_locale(payload: Any = None, fallback: Any = None) -> str:
+    """Resolve the output locale for a result / result list / dict payload.
+
+    Priority: an explicit ``report_locale`` on the payload, then a non-zh
+    ``report_language`` on the payload (no script conversion), then ``fallback``
+    (typically ``config.report_locale``).
+    """
+    items = payload if isinstance(payload, (list, tuple)) else [payload]
+    for item in items:
+        if item is None:
+            continue
+        if isinstance(item, dict):
+            locale = item.get("report_locale")
+            language = item.get("report_language")
+        else:
+            locale = getattr(item, "report_locale", None)
+            language = getattr(item, "report_language", None)
+        if isinstance(locale, str) and locale.strip():
+            return normalize_report_locale(locale)
+        if isinstance(language, str) and language.strip():
+            normalized = normalize_report_language(language)
+            if normalized != "zh":
+                return normalized
+            break
+    if isinstance(fallback, str) and fallback.strip():
+        return normalize_report_locale(fallback)
+    return "zh"
+
+
+# Identifier-like AnalysisResult fields that must never be script-converted.
+_REPORT_SCRIPT_SKIP_FIELDS = frozenset({
+    "code",
+    "report_language",
+    "report_locale",
+    "decision_type",
+    "action",
+    "query_id",
+    "model_used",
+})
+
+
+def apply_report_script_to_result(result: Any, language: Any) -> Any:
+    """Return a shallow copy of a dataclass result with text fields script-converted.
+
+    Returns ``result`` itself when no conversion applies (zh/en/ko), so existing
+    outputs stay byte-identical. The original object is never mutated.
+    """
+    if result is None or get_report_script(language) != REPORT_SCRIPT_HANT_TW:
+        return result
+    if not dataclasses.is_dataclass(result) or isinstance(result, type):
+        return result
+    converted = copy.copy(result)
+    for item in dataclasses.fields(result):
+        if item.name in _REPORT_SCRIPT_SKIP_FIELDS:
+            continue
+        value = getattr(result, item.name, None)
+        if isinstance(value, (str, dict, list, tuple)):
+            setattr(converted, item.name, to_report_script_deep(value, language))
+    return converted
+
+
+def _to_simplified_lookup_text(text: str) -> str:
+    """Best-effort Traditional -> Simplified conversion used only for lookups."""
+    if not text or text.isascii():
+        return text
+    t2s = _get_opencc_converter("t2s")
+    if t2s is None:
+        return text
+    return t2s(text)
+
+
 def get_report_labels(language: Optional[str]) -> Dict[str, str]:
     """Return UI copy for the selected report language."""
     normalized = normalize_report_language(language)
@@ -873,8 +1080,19 @@ def _iter_lookup_candidates(value: Any) -> list[str]:
 
 
 def _canonicalize_lookup_value(value: Any, canonical_map: Dict[str, str]) -> Optional[str]:
-    for candidate in _iter_lookup_candidates(value):
+    candidates = _iter_lookup_candidates(value)
+    for candidate in candidates:
         canonical = canonical_map.get(_normalize_lookup_key(candidate))
+        if canonical:
+            return canonical
+    # zh-TW: retry with Traditional input converted back to Simplified so that
+    # e.g. 觀望 resolves to the same key as 观望. Only reached on a miss, so
+    # existing zh/en/ko lookups are unaffected.
+    for candidate in candidates:
+        simplified = _to_simplified_lookup_text(candidate)
+        if simplified == candidate:
+            continue
+        canonical = canonical_map.get(_normalize_lookup_key(simplified))
         if canonical:
             return canonical
     return None
@@ -1059,7 +1277,14 @@ def is_chip_placeholder_value(value: Any) -> bool:
     lowered = text.lower()
     if lowered in _CHIP_PLACEHOLDER_EXACT:
         return True
-    return any(hint in lowered for hint in _CHIP_PLACEHOLDER_HINTS)
+    if any(hint in lowered for hint in _CHIP_PLACEHOLDER_HINTS):
+        return True
+    simplified = _to_simplified_lookup_text(lowered)
+    if simplified == lowered:
+        return False
+    if simplified in _CHIP_PLACEHOLDER_EXACT:
+        return True
+    return any(hint in simplified for hint in _CHIP_PLACEHOLDER_HINTS)
 
 
 def is_chip_structure_unavailable(chip_data: Any) -> bool:
@@ -1231,6 +1456,20 @@ def get_bias_status_emoji(value: Any) -> str:
     return "🚨"
 
 
+def _scan_operation_advice_text(normalized_text: str) -> Optional[str]:
+    best_position: Optional[int] = None
+    best_canonical: Optional[str] = None
+    for option, canonical in _OPERATION_ADVICE_CANONICAL_MAP.items():
+        option_norm = _normalize_lookup_key(option)
+        pos = _first_non_negated_position(normalized_text, option_norm)
+        if pos is None:
+            continue
+        if best_position is None or pos < best_position:
+            best_position = pos
+            best_canonical = canonical
+    return best_canonical
+
+
 def infer_decision_type_from_advice(value: Any, default: str = "hold") -> str:
     """Infer buy/hold/sell from human-readable operation advice."""
     canonical = _canonicalize_lookup_value(value, _OPERATION_ADVICE_CANONICAL_MAP)
@@ -1242,16 +1481,11 @@ def infer_decision_type_from_advice(value: Any, default: str = "hold") -> str:
         return "hold"
 
     normalized_text = _normalize_lookup_key(value)
-    best_position: Optional[int] = None
-    best_canonical: Optional[str] = None
-    for option, canonical in _OPERATION_ADVICE_CANONICAL_MAP.items():
-        option_norm = _normalize_lookup_key(option)
-        pos = _first_non_negated_position(normalized_text, option_norm)
-        if pos is None:
-            continue
-        if best_position is None or pos < best_position:
-            best_position = pos
-            best_canonical = canonical
+    best_canonical = _scan_operation_advice_text(normalized_text)
+    if best_canonical is None:
+        simplified_text = _to_simplified_lookup_text(normalized_text)
+        if simplified_text != normalized_text:
+            best_canonical = _scan_operation_advice_text(simplified_text)
 
     if best_canonical in {"strong_buy", "buy"}:
         return "buy"

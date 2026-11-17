@@ -6,7 +6,10 @@ import { ApiErrorAlert, Card } from '../common';
 import { DashboardPanelHeader, DashboardStateBlock } from '../dashboard';
 import { historyApi } from '../../api/history';
 import type { NewsIntelItem, ReportLanguage } from '../../types/analysis';
-import { getReportText, normalizeReportLanguage } from '../../utils/reportLanguage';
+import { getReportText, resolveReportTextLanguage, type ReportTextLanguage } from '../../utils/reportLanguage';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { REPORT_NEWS_SOURCE_TEXT_ZH } from '../../locales/reportComponents';
+import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
 
 interface ReportNewsProps {
   recordId?: number;  // 分析历史记录主键 ID
@@ -14,11 +17,9 @@ interface ReportNewsProps {
   language?: ReportLanguage;
 }
 
-const NEWS_SOURCE_TEXT = {
-  zh: {
-    sourceLabel: '相关资讯/后续检索',
-    sourceHint: '来源：报告页补充资讯；是否用于分析以输入数据块为准。',
-  },
+const NEWS_SOURCE_TEXT: Record<ReportTextLanguage, { sourceLabel: string; sourceHint: string }> = {
+  zh: REPORT_NEWS_SOURCE_TEXT_ZH,
+  'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.reportNews.sourceText,
   en: {
     sourceLabel: 'Related news / follow-up retrieval',
     sourceHint: 'Source: supplemental report-page news; analysis input is shown in Input Blocks.',
@@ -27,15 +28,16 @@ const NEWS_SOURCE_TEXT = {
     sourceLabel: '관련 뉴스 / 후속 검색',
     sourceHint: '출처: 리포트 페이지 보충 뉴스이며, 분석 사용 여부는 입력 데이터 블록 기준입니다.',
   },
-} as const;
+};
 
 /**
  * 资讯区组件 - 终端风格
  */
 export const ReportNews: React.FC<ReportNewsProps> = ({ recordId, limit = 8, language = 'zh' }) => {
-  const reportLanguage = normalizeReportLanguage(language);
-  const text = getReportText(reportLanguage);
-  const sourceText = NEWS_SOURCE_TEXT[reportLanguage];
+  const { language: uiLanguage } = useUiLanguage();
+  const textLanguage = resolveReportTextLanguage(uiLanguage, language);
+  const text = getReportText(textLanguage);
+  const sourceText = NEWS_SOURCE_TEXT[textLanguage];
   const [isLoading, setIsLoading] = useState(false);
   const [items, setItems] = useState<NewsIntelItem[]>([]);
   const [error, setError] = useState<ParsedApiError | null>(null);

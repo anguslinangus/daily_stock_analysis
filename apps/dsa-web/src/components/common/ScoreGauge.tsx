@@ -1,16 +1,23 @@
 import type React from 'react';
 import { useState, useEffect, useRef } from 'react';
 import { useTheme } from 'next-themes';
-import { getSentimentLabel, type ReportLanguage } from '../../types/analysis';
+import { getSentimentLabel } from '../../types/analysis';
 import { cn } from '../../utils/cn';
-import { normalizeReportLanguage, getReportText } from '../../utils/reportLanguage';
+import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
+import {
+  normalizeReportLanguage,
+  normalizeReportTextLanguage,
+  getReportText,
+  type ReportTextLanguage,
+} from '../../utils/reportLanguage';
 
 interface ScoreGaugeProps {
   score: number;
   size?: 'sm' | 'md' | 'lg';
   showLabel?: boolean;
   className?: string;
-  language?: ReportLanguage;
+  /** 報告標籤語言；'zh-TW' 時標籤與情緒文字顯示繁體。 */
+  language?: ReportTextLanguage;
 }
 
 type SentimentKey = 'greed' | 'neutral' | 'fear';
@@ -76,9 +83,12 @@ export const ScoreGauge: React.FC<ScoreGaugeProps> = ({
     };
   }, [score]);
 
-  const reportLanguage = normalizeReportLanguage(language);
-  const text = getReportText(reportLanguage);
-  const label = getSentimentLabel(score, reportLanguage);
+  const textLanguage = normalizeReportTextLanguage(language);
+  const text = getReportText(textLanguage);
+  const sentimentLabel = getSentimentLabel(score, normalizeReportLanguage(textLanguage));
+  const label = textLanguage === 'zh-TW'
+    ? (REPORT_COMPONENT_TEXT_ZH_TW.sentimentLabels as Record<string, string>)[sentimentLabel] ?? sentimentLabel
+    : sentimentLabel;
 
   // Size configuration for each gauge variant.
   const sizeConfig = {

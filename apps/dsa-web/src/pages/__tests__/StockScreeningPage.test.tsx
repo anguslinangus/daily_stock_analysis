@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScreeningHotspotDetail } from '../../api/screening';
 import { UiLanguageProvider } from '../../contexts/UiLanguageContext';
 import { UiLanguageToggle } from '../../components/i18n/UiLanguageToggle';
@@ -174,6 +174,7 @@ describe('StockScreeningPage', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Stock Screening');
     expect(screen.getByRole('button', { name: 'Run screening' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Switch UI language' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '简体' }));
     expect(screen.getByRole('button', { name: '开启选股' })).toBeEnabled();
     expect(getScreeningStatus).toHaveBeenCalledTimes(1);
     localStorage.removeItem('dsa.uiLanguage');
@@ -2369,5 +2370,50 @@ describe('StockScreeningPage', () => {
     expect(await screen.findByText('暂无带来源的价格、消息或事件证据')).toBeInTheDocument();
     expect(screen.getByText(/来源：screening · 质量：unknown/)).toBeInTheDocument();
     expect(screen.queryByText('涨跌幅：+0.00%')).not.toBeInTheDocument();
+  });
+
+  describe('zh-TW UI language', () => {
+    beforeEach(() => {
+      localStorage.setItem('dsa.uiLanguage', 'zh-TW');
+    });
+
+    afterEach(() => {
+      localStorage.removeItem('dsa.uiLanguage');
+    });
+
+    it('keeps the Chinese error path (raw backend message) instead of the English formatter', async () => {
+      getScreeningStatus
+        .mockResolvedValueOnce({ enabled: false, available: false })
+        .mockResolvedValueOnce({ enabled: true, available: false });
+      enableScreening.mockRejectedValueOnce(new Error('选股功能不可用，请检查后端日志'));
+
+      render(<UiLanguageProvider><StockScreeningPage /></UiLanguageProvider>);
+
+      fireEvent.click(await screen.findByRole('button', { name: '開啟選股' }));
+
+      await waitFor(() => expect(getScreeningStatus).toHaveBeenCalledTimes(2));
+      expect(await screen.findByText('选股功能不可用，请检查后端日志')).toBeInTheDocument();
+      expect(screen.queryByText(/開啟選股失敗/)).not.toBeInTheDocument();
+    });
+
+    it('shows the known hotspot offline message in Traditional Chinese', async () => {
+      getScreeningStatus.mockResolvedValueOnce({ enabled: true, available: true });
+      getHotspots.mockResolvedValueOnce({
+        enabled: true,
+        provider: 'akshare',
+        providerUsed: 'DsaEastMoneyHotspotProvider',
+        hotspots: [],
+        hotspotCount: 0,
+        sourceErrors: ['eastmoney_hotspot_unavailable'],
+        message: '热点源连接中断，暂无可用缓存。',
+      });
+
+      render(<UiLanguageProvider><StockScreeningPage /></UiLanguageProvider>);
+
+      await waitFor(() => expect(getHotspots).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByRole('button', { name: /展開熱點題材/ }));
+      expect(await screen.findByText('熱點源連線中斷，暫無可用快取。')).toBeInTheDocument();
+      expect(screen.queryByText('热点源连接中断，暂无可用缓存。')).not.toBeInTheDocument();
+    });
   });
 });

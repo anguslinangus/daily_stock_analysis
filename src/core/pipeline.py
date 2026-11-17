@@ -48,6 +48,7 @@ from src.report_language import (
     localize_operation_advice,
     localize_trend_prediction,
     normalize_report_language,
+    normalize_report_locale,
 )
 from src.search_service import SearchService
 from src.analysis_context_pack_prompt import format_analysis_context_pack_prompt_section
@@ -283,6 +284,9 @@ class StockAnalysisPipeline:
         self.trend_analyzer = StockTrendAnalyzer()  # 技术分析器
         self.analyzer = GeminiAnalyzer(config=self.config, skills=self.analysis_skills)
         self.notifier = NotificationService(source_message=source_message)
+        set_notifier_locale = getattr(self.notifier, "set_report_locale", None)
+        if callable(set_notifier_locale):
+            set_notifier_locale(self._report_locale())
         self.market_structure_service = MarketStructureService(fetcher_manager=self.fetcher_manager)
         self.market_hotspot_service: Optional[MarketHotspotService] = None
         try:
@@ -850,6 +854,7 @@ class StockAnalysisPipeline:
                 )
                 llm_duration_ms = int((time.monotonic() - llm_started_at) * 1000)
                 if result is not None:
+                    result.report_locale = self._report_locale()
                     # 交给展示层区分「未配置渠道」「检索零命中」和「正常命中」。
                     # 该值此前只进了诊断快照，报告层拿不到。
                     result.news_result_count = news_result_count
@@ -1528,6 +1533,7 @@ class StockAnalysisPipeline:
                 "stock_name": stock_name,
                 "report_type": report_type.value,
                 "report_language": report_language,
+                "report_locale": self._report_locale(),
                 "fundamental_context": fundamental_context,
             }
             if isinstance(portfolio_context, dict):
@@ -2152,6 +2158,14 @@ class StockAnalysisPipeline:
         target_context["daily_market_context"] = safe_context
         target_context["daily_market_context_summary"] = prompt_section
 
+    def _report_locale(self) -> str:
+        """Output locale stamped on results (zh-TW keeps report_language == zh)."""
+        return normalize_report_locale(
+            getattr(self.config, "report_locale", None)
+            if isinstance(getattr(self.config, "report_locale", None), str)
+            else getattr(self.config, "report_language", "zh"),
+        )
+
     def _agent_result_to_analysis_result(
         self,
         agent_result,
@@ -2174,6 +2188,7 @@ class StockAnalysisPipeline:
             operation_advice=localize_operation_advice("观望", report_language),
             confidence_level=localize_confidence_level("medium", report_language),
             report_language=report_language,
+            report_locale=self._report_locale(),
             success=agent_result.success,
             error_message=agent_result.error or None,
             data_sources=f"agent:{agent_result.provider}",

@@ -94,6 +94,10 @@ from src.report_language import (
     localize_operation_advice,
     localize_trend_prediction,
     normalize_report_language,
+    get_report_script,
+    to_report_script,
+    REPORT_SCRIPT_HANT_TW,
+    ZH_TW_REPORT_LOCALE,
 )
 from src.schemas.decision_action import build_action_fields
 from src.schemas.decision_scale import (
@@ -1812,9 +1816,14 @@ class AnalysisResult:
     fundamental_context: Optional[Dict[str, Any]] = None
     market_structure_context: Optional[Dict[str, Any]] = None
 
+    # ========== 输出变体（zh-TW）==========
+    # report_language 仍为 zh；report_locale 为 zh-TW 时输出边界转为台湾繁体。
+    # 仅在 zh-TW 时写入 to_dict，zh/en/ko 的序列化结果保持不变。
+    report_locale: Optional[str] = None
+
     def to_dict(self) -> Dict[str, Any]:
         """转换为字典"""
-        return {
+        data = {
             'code': self.code,
             'name': self.name,
             'sentiment_score': self.sentiment_score,
@@ -1855,6 +1864,9 @@ class AnalysisResult:
             'model_used': self.model_used,
             'market_structure_context': self.market_structure_context,
         }
+        if get_report_script(self.report_locale) == REPORT_SCRIPT_HANT_TW:
+            data['report_locale'] = ZH_TW_REPORT_LOCALE
+        return data
 
     def get_core_conclusion(self) -> str:
         """获取核心结论（一句话）"""
@@ -2736,6 +2748,15 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 - All human-readable JSON values must be written in Korean (한국어).
 - Use the common Korean or original listed company name when confident; do not invent one.
 - This includes `stock_name`, `trend_prediction`, `operation_advice`, `confidence_level`, nested dashboard text, checklist items, and all narrative summaries.
+"""
+        if get_report_script(report_language) == REPORT_SCRIPT_HANT_TW:
+            return base_prompt + """
+
+## 输出语言（最高优先级）
+
+- 所有 JSON 键名保持不变。
+- `decision_type` 必须保持为 `buy|hold|sell`。
+- 所有文字欄位使用台灣繁體中文與台灣金融用語（例：停損、停利、本益比、成交量、籌碼）。
 """
         return base_prompt + """
 
@@ -4060,7 +4081,11 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
         code = context.get('code', 'Unknown')
         config = self._get_runtime_config()
         report_language = normalize_report_language(getattr(config, "report_language", "zh"))
-        system_prompt = self._get_analysis_system_prompt(report_language, stock_code=code)
+        # zh-TW keeps report_language == "zh"; only the prompt output directive differs.
+        prompt_language = report_language
+        if report_language == "zh" and get_report_script(getattr(config, "report_locale", None)) == REPORT_SCRIPT_HANT_TW:
+            prompt_language = ZH_TW_REPORT_LOCALE
+        system_prompt = self._get_analysis_system_prompt(prompt_language, stock_code=code)
         skill_instructions, default_skill_policy, use_legacy_default_prompt = self._get_skill_prompt_sections()
         
         # 请求前增加延时（防止连续请求触发限流）
@@ -4168,7 +4193,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
                 context,
                 name,
                 news_context,
-                report_language=report_language,
+                report_language=prompt_language,
                 analysis_context_pack_summary=analysis_context_pack_summary,
             )
             legacy_audit_context = {
@@ -4369,6 +4394,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
             news_context: 预先搜索的新闻内容
         """
         code = context.get('code', 'Unknown')
+        report_script = get_report_script(report_language)
         report_language = normalize_report_language(report_language)
         # Structural template language: Korean reuses the English scaffolding and only
         # the final output-language directive differs (#2352).
@@ -5119,6 +5145,16 @@ Output the complete Decision Dashboard in JSON format."""
 - This includes `stock_name`, `trend_prediction`, `operation_advice`, `confidence_level`, all nested dashboard text, checklist items, and every summary field.
 - Use the common Korean or original listed company name when you are confident. If not, keep the listed company name rather than inventing one.
 - When data is missing, explain it in Korean instead of Chinese.
+"""
+        elif report_script == REPORT_SCRIPT_HANT_TW:
+            tw_no_data_text = to_report_script(f"{no_data_text}，无法判断", ZH_TW_REPORT_LOCALE)
+            prompt += f"""
+
+### 输出语言要求（最高优先级）
+- 所有 JSON 键名必须保持不变，不要翻译键名。
+- `decision_type` 必须保持为 `buy`、`hold`、`sell`。
+- 所有文字欄位使用台灣繁體中文與台灣金融用語（例：停損、停利、本益比、成交量、籌碼）。
+- 当数据缺失时，请使用台灣繁體中文直接说明“{tw_no_data_text}”。
 """
         else:
             prompt += f"""

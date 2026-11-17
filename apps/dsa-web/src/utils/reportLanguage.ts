@@ -1,60 +1,88 @@
+import type { UiLanguage } from '../i18n/uiText';
 import type { ReportLanguage } from '../types/analysis';
+import { REPORT_TEXT_ZH_TW } from './reportLanguage.zhTW.generated';
 
 export const normalizeReportLanguage = (value?: string | null): ReportLanguage =>
   value === 'en' ? 'en' : value === 'ko' ? 'ko' : 'zh';
 
+/**
+ * 報告區塊標籤語言：在後端報告語言（zh/en/ko）之外，額外接受 'zh-TW' 以顯示台灣繁體標籤。
+ * normalizeReportLanguage 維持後端契約不變（zh-TW 仍正規化為 zh）。
+ */
+export type ReportTextLanguage = ReportLanguage | 'zh-TW';
+
+export const normalizeReportTextLanguage = (value?: string | null): ReportTextLanguage =>
+  value?.trim().toLowerCase().replace('_', '-') === 'zh-tw' ? 'zh-TW' : normalizeReportLanguage(value);
+
+/**
+ * 報告區標籤語言：介面為 zh-TW 且報告語言正規化為 zh 時顯示繁體標籤，
+ * 其餘情況一律跟隨報告語言（zh/en/ko），不受介面語言影響。
+ */
+export const resolveReportTextLanguage = (
+  uiLanguage: UiLanguage,
+  reportLanguage?: string | null,
+): ReportTextLanguage => {
+  const normalized = normalizeReportLanguage(reportLanguage);
+  return uiLanguage === 'zh-TW' && normalized === 'zh' ? 'zh-TW' : normalized;
+};
+
+const REPORT_TEXT_ZH = {
+  keyInsights: '核心洞察',
+  noAnalysisSummary: '暂无分析结论',
+  actionAdvice: '操作建议',
+  noAdvice: '暂无建议',
+  trendPrediction: '趋势预测',
+  noPrediction: '暂无预测',
+  marketSentiment: '市场情绪',
+  strategyPoints: '策略点位',
+  sniperLevels: '狙击点位',
+  idealBuy: '理想买入',
+  secondaryBuy: '二次买入',
+  stopLoss: '止损价位',
+  takeProfit: '止盈目标',
+  noValue: '—',
+  newsFeed: '资讯动态',
+  relatedNews: '相关资讯',
+  refresh: '刷新',
+  retry: '重试',
+  dismiss: '关闭',
+  details: '查看详情',
+  loadingNews: '加载资讯中...',
+  noNews: '暂无相关资讯',
+  noNewsDescription: '可稍后刷新以获取最新资讯。',
+  openLink: '跳转',
+  transparency: '透明度',
+  traceability: '数据追溯',
+  rawResult: '原始分析结果',
+  analysisSnapshot: '分析快照',
+  copy: '复制',
+  copied: '已复制',
+  recordId: '记录 ID',
+  fullReport: '完整分析报告',
+  loadingReport: '加载报告中...',
+  loadReportFailed: '加载报告失败',
+  copyMarkdownSource: '复制 Markdown 源码',
+  copyPlainText: '复制纯文本',
+  generateShareImage: '分享',
+  generatingShareImage: '生成中...',
+  shareImageReadyToShare: '再次点击分享',
+  shareImageReady: '已生成',
+  shareImageFailed: '重试',
+  analysisModel: '分析模型',
+  fearGreedIndex: '恐惧贪婪指数',
+  boardLinkage: '板块联动',
+  relatedBoards: '关联板块',
+  leadingBoard: '领涨',
+  laggingBoard: '领跌',
+  neutralBoard: '中性',
+  reanalyze: '重新分析',
+} as const;
+
+export type ReportTextKey = keyof typeof REPORT_TEXT_ZH;
+
 const REPORT_TEXT = {
-  zh: {
-    keyInsights: '核心洞察',
-    noAnalysisSummary: '暂无分析结论',
-    actionAdvice: '操作建议',
-    noAdvice: '暂无建议',
-    trendPrediction: '趋势预测',
-    noPrediction: '暂无预测',
-    marketSentiment: '市场情绪',
-    strategyPoints: '策略点位',
-    sniperLevels: '狙击点位',
-    idealBuy: '理想买入',
-    secondaryBuy: '二次买入',
-    stopLoss: '止损价位',
-    takeProfit: '止盈目标',
-    noValue: '—',
-    newsFeed: '资讯动态',
-    relatedNews: '相关资讯',
-    refresh: '刷新',
-    retry: '重试',
-    dismiss: '关闭',
-    details: '查看详情',
-    loadingNews: '加载资讯中...',
-    noNews: '暂无相关资讯',
-    noNewsDescription: '可稍后刷新以获取最新资讯。',
-    openLink: '跳转',
-    transparency: '透明度',
-    traceability: '数据追溯',
-    rawResult: '原始分析结果',
-    analysisSnapshot: '分析快照',
-    copy: '复制',
-    copied: '已复制',
-    recordId: '记录 ID',
-    fullReport: '完整分析报告',
-    loadingReport: '加载报告中...',
-    loadReportFailed: '加载报告失败',
-    copyMarkdownSource: '复制 Markdown 源码',
-    copyPlainText: '复制纯文本',
-    generateShareImage: '分享',
-    generatingShareImage: '生成中...',
-    shareImageReadyToShare: '再次点击分享',
-    shareImageReady: '已生成',
-    shareImageFailed: '重试',
-    analysisModel: '分析模型',
-    fearGreedIndex: '恐惧贪婪指数',
-    boardLinkage: '板块联动',
-    relatedBoards: '关联板块',
-    leadingBoard: '领涨',
-    laggingBoard: '领跌',
-    neutralBoard: '中性',
-    reanalyze: '重新分析',
-  },
+  zh: REPORT_TEXT_ZH,
+  'zh-TW': REPORT_TEXT_ZH_TW,
   en: {
     keyInsights: 'KEY INSIGHTS',
     noAnalysisSummary: 'No analysis summary yet',
@@ -159,4 +187,4 @@ const REPORT_TEXT = {
   },
 } as const;
 
-export const getReportText = (language?: string | null) => REPORT_TEXT[normalizeReportLanguage(language)];
+export const getReportText = (language?: string | null) => REPORT_TEXT[normalizeReportTextLanguage(language)];

@@ -10,7 +10,10 @@ import type {
   ReportLanguage,
 } from '../../types/analysis';
 import { markdownToPlainText } from '../../utils/markdown';
-import { getReportText, normalizeReportLanguage } from '../../utils/reportLanguage';
+import { getReportText, resolveReportTextLanguage, type ReportTextLanguage } from '../../utils/reportLanguage';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { MARKET_REVIEW_TEXT_ZH } from '../../locales/reportComponents';
+import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
 import { Card } from '../common';
 import { Tooltip } from '../common/Tooltip';
 import { ReportMarkdownBody } from './ReportMarkdownBody';
@@ -257,7 +260,7 @@ const formatMarketHighLow = (high: unknown, low: unknown): string => {
   return highText === '-' && lowText === '-' ? '-' : `${highText} / ${lowText}`;
 };
 
-const MARKET_REVIEW_TEXT: Record<ReportLanguage, {
+const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
   reviewSummary: string;
   noReviewSummary: string;
   noSentimentScore: string;
@@ -280,29 +283,8 @@ const MARKET_REVIEW_TEXT: Record<ReportLanguage, {
   leading: string;
   lagging: string;
 }> = {
-  zh: {
-    reviewSummary: '复盘摘要',
-    noReviewSummary: '暂无摘要',
-    noSentimentScore: '暂无评分',
-    rotationAndFunds: '轮动与资金',
-    noRotationView: '暂无轮动观点',
-    riskAndWatch: '风险与观察',
-    noRiskWatch: '暂无观察重点',
-    structuredMarketData: '结构化大盘数据',
-    noBreadthData: '暂无数据',
-    advancers: '上涨家数',
-    decliners: '下跌家数',
-    limitUpDown: '涨停/跌停',
-    turnover: '成交额',
-    index: '指数',
-    last: '最新',
-    change: '涨跌幅',
-    highLow: '高/低',
-    industryBoards: '行业板块',
-    conceptBoards: '概念板块',
-    leading: '领涨',
-    lagging: '领跌',
-  },
+  zh: MARKET_REVIEW_TEXT_ZH,
+  'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.marketReview.text,
   en: {
     reviewSummary: 'Review Summary',
     noReviewSummary: 'No review summary yet',
@@ -369,10 +351,11 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
   className = '',
   onOpenRunFlow,
 }) => {
-  const normalizedReportLanguage = normalizeReportLanguage(reportLanguage);
-  const text = getReportText(normalizedReportLanguage);
-  const runFlowText = UI_TEXT[normalizedReportLanguage === 'ko' ? 'en' : normalizedReportLanguage];
-  const marketReviewText = MARKET_REVIEW_TEXT[normalizedReportLanguage];
+  const { language: uiLanguage } = useUiLanguage();
+  const reportTextLanguage = resolveReportTextLanguage(uiLanguage, reportLanguage);
+  const text = getReportText(reportTextLanguage);
+  const runFlowText = UI_TEXT[reportTextLanguage === 'ko' ? 'en' : reportTextLanguage];
+  const marketReviewText = MARKET_REVIEW_TEXT[reportTextLanguage];
   const [loadedMarkdown, setLoadedMarkdown] = useState<LoadedMarkdown | null>(null);
   const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [copiedType, setCopiedType] = useState<CopyType | null>(null);

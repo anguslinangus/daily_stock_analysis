@@ -25,7 +25,7 @@ import {
   sanitizeFollowUpStockName,
 } from '../utils/chatFollowUp';
 import { isNearBottom } from '../utils/chatScroll';
-import { getReportText } from '../utils/reportLanguage';
+import { getReportText, resolveReportTextLanguage } from '../utils/reportLanguage';
 import {
   findMatchingStockCode,
   includesStockCode,
@@ -81,7 +81,7 @@ const getPipelineBudgetSkippedLabel = (step: ProgressStep): string => {
 };
 
 const ChatPage: React.FC = () => {
-  const { t } = useUiLanguage();
+  const { language: uiLanguage, t } = useUiLanguage();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [input, setInput] = useState('');
@@ -127,8 +127,8 @@ const ChatPage: React.FC = () => {
   const pendingScrollBehaviorRef = useRef<ScrollBehavior>('auto');
   const agentStatusRequestIdRef = useRef(0);
 
-  // Get localized text (default to Chinese)
-  const text = getReportText('zh');
+  // 複製按鈕沿用報告標籤（預設中文；zh-TW 介面顯示繁體）
+  const text = getReportText(resolveReportTextLanguage(uiLanguage, 'zh'));
 
   // Cleanup timers on unmount
   useEffect(() => {

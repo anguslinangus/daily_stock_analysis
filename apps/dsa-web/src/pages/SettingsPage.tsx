@@ -38,6 +38,8 @@ import type {
   SystemConfigUpdateItem,
 } from '../types/systemConfig';
 import type { UiLanguage, UiTextKey } from '../i18n/uiText';
+import { getUiIntlLocale } from '../utils/uiLanguage';
+import { pickText } from '../i18n/pickText';
 
 const LLM_CHANNEL_EDITOR_RUNTIME_KEYS = new Set([
   'LITELLM_MODEL',
@@ -392,7 +394,7 @@ function formatSchedulerTimestamp(value: string | null | undefined, language: Ui
     return value;
   }
 
-  return new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'zh-CN', {
+  return new Intl.DateTimeFormat(getUiIntlLocale(language), {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
@@ -1209,9 +1211,16 @@ const SettingsPage: React.FC = () => {
   const shouldGuardActiveConfigPanel = activeCategory === 'notification' || activeCategory === 'agent';
   const activeConfigPanelErrorTitle = activeCategory === 'agent' ? t('settings.agentSettings') : t('settings.notificationSettings');
   const settingsPanelDiagnosticHint = isDesktopRuntime
-    ? uiLanguage === 'en'
-      ? <>Check and provide the desktop log <code>desktop.log</code>, plus the release version, Windows version, and trigger path.</>
-      : <>请查看并提供桌面端日志 <code>desktop.log</code>，同时补充 release 版本、Windows 版本和触发入口。</>
+    ? (
+      <>
+        {pickText(uiLanguage, { en: 'Check and provide the desktop log ', zh: '请查看并提供桌面端日志 ' })}
+        <code>desktop.log</code>
+        {pickText(uiLanguage, {
+          en: ', plus the release version, Windows version, and trigger path.',
+          zh: '，同时补充 release 版本、Windows 版本和触发入口。',
+        })}
+      </>
+    )
     : t('settings.diagnosticHintWeb');
   const activeCategoryTitle = getCategoryTitle(activeCategory as SystemConfigCategory, t('settings.activePanelTitle'), uiLanguage);
   const activeCategoryDescription = getCategoryDescription(activeCategory as SystemConfigCategory, '', uiLanguage);

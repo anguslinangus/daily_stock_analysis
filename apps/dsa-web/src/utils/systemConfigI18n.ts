@@ -1,5 +1,6 @@
 import type { SystemConfigCategory } from '../types/systemConfig';
 import type { UiLanguage } from '../i18n/uiText';
+import { SYSTEM_CONFIG_I18N_ZH_TW } from './systemConfigI18n.zhTW.generated';
 
 const categoryTitleMap: Record<UiLanguage, Record<SystemConfigCategory, string>> = {
   zh: {
@@ -12,6 +13,7 @@ const categoryTitleMap: Record<UiLanguage, Record<SystemConfigCategory, string>>
   backtest: '回测配置',
   uncategorized: '其他',
   },
+  'zh-TW': SYSTEM_CONFIG_I18N_ZH_TW.categoryTitles,
   en: {
     base: 'Base settings',
     data_source: 'Data sources',
@@ -35,6 +37,7 @@ const categoryDescriptionMap: Record<UiLanguage, Partial<Record<SystemConfigCate
   backtest: '管理回测开关、评估窗口和引擎参数。',
   uncategorized: '其他未归类的配置项。',
   },
+  'zh-TW': SYSTEM_CONFIG_I18N_ZH_TW.categoryDescriptions,
   en: {
     base: 'Manage watchlists and base runtime parameters.',
     data_source: 'Manage market data sources and priority strategies.',
@@ -324,7 +327,7 @@ const fieldDescriptionMap: Record<string, string> = {
   WEBHOOK_VERIFY_SSL: '发送 HTTPS Webhook 时是否校验证书，公网环境建议保持开启。',
   SINGLE_STOCK_NOTIFY: '启用后按个股分别推送通知；关闭则合并为单条消息。',
   REPORT_TYPE: '通知报告展示粒度（如 simple/full/brief）。',
-  REPORT_LANGUAGE: '报告与 Agent Chat 默认输出语言（zh/en/ko）；仅在问股未显式传入 context.report_language 时生效。',
+  REPORT_LANGUAGE: '报告与 Agent Chat 默认输出语言（zh/zh-TW/en/ko）；仅在问股未显式传入 context.report_language 时生效。',
   REPORT_TEMPLATES_DIR: '自定义报告模板目录路径。',
   REPORT_INTEGRITY_ENABLED: '启用报告完整性检查，避免发送缺字段或异常内容。',
   REPORT_RENDERER_ENABLED: '启用报告渲染器，将结构化数据渲染为最终通知内容。',
@@ -415,6 +418,7 @@ const fieldOptionLabelMap: Record<string, Record<string, string>> = {
   },
   REPORT_LANGUAGE: {
     zh: '中文',
+    'zh-tw': '台湾繁体中文',
     en: '英文',
     ko: '韩文',
     chinese: '中文',
@@ -498,6 +502,7 @@ const fieldOptionLabelMapEn: Record<string, Record<string, string>> = {
   },
   REPORT_LANGUAGE: {
     zh: 'Chinese',
+    'zh-tw': 'Traditional Chinese (Taiwan)',
     en: 'English',
     ko: 'Korean',
     chinese: 'Chinese',
@@ -567,6 +572,15 @@ const fieldOptionLabelMapEn: Record<string, Record<string, string>> = {
   },
 };
 
+/** @internal 供 scripts/generate-zh-tw.mjs 產生 zh-TW 版本使用。 */
+export const SYSTEM_CONFIG_I18N_ZH_SOURCE = {
+  categoryTitles: categoryTitleMap.zh,
+  categoryDescriptions: categoryDescriptionMap.zh,
+  fieldTitles: fieldTitleMap,
+  fieldDescriptions: fieldDescriptionMap,
+  fieldOptionLabels: fieldOptionLabelMap,
+};
+
 function normalizeOptionToken(raw: string): string {
   return raw.trim().toLowerCase();
 }
@@ -595,6 +609,18 @@ export function getFieldDescriptionZh(key: string, fallback?: string): string {
   return fieldDescriptionMap[key] || fallback || '';
 }
 
+/** 依介面語言取欄位標題；zh-TW 取自生成檔，其餘語言使用簡體對照表。 */
+export function getFieldTitle(key: string, fallback?: string, locale: UiLanguage = 'zh'): string {
+  const map = locale === 'zh-TW' ? SYSTEM_CONFIG_I18N_ZH_TW.fieldTitles : fieldTitleMap;
+  return map[key] || fallback || key;
+}
+
+/** 依介面語言取欄位說明；zh-TW 取自生成檔，其餘語言使用簡體對照表。 */
+export function getFieldDescription(key: string, fallback?: string, locale: UiLanguage = 'zh'): string {
+  const map = locale === 'zh-TW' ? SYSTEM_CONFIG_I18N_ZH_TW.fieldDescriptions : fieldDescriptionMap;
+  return map[key] || fallback || '';
+}
+
 export function getFieldOptionLabelZh(key: string, value: string, fallbackLabel?: string): string {
   return getFieldOptionLabel(key, value, fallbackLabel, 'zh');
 }
@@ -605,7 +631,11 @@ export function getFieldOptionLabel(
   fallbackLabel?: string,
   locale: UiLanguage = 'zh',
 ): string {
-  const map = locale === 'en' ? fieldOptionLabelMapEn[key] : fieldOptionLabelMap[key];
+  const map = locale === 'en'
+    ? fieldOptionLabelMapEn[key]
+    : locale === 'zh-TW'
+      ? SYSTEM_CONFIG_I18N_ZH_TW.fieldOptionLabels[key]
+      : fieldOptionLabelMap[key];
   if (!map) {
     return fallbackLabel ?? value;
   }

@@ -42,8 +42,10 @@ import {
 import { getParsedApiError, toApiErrorMessage, type ParsedApiError } from '../api/error';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
 import type { UiLanguage } from '../i18n/uiText';
+import { pickText } from '../i18n/pickText';
 import { SCREENING_TEXT, screeningText, type ScreeningTextKey } from '../locales/screening';
 import { AppPage, Button, InlineAlert, Select } from '../components/common';
+import { getUiIntlLocale } from '../utils/uiLanguage';
 
 const MARKET_IDS = ['cn'];
 const SCREEN_TASK_STORAGE_KEY = 'dsa.screening.activeScreenTask.v1';
@@ -83,7 +85,7 @@ const formatRunCreatedAt = (language: UiLanguage, value: string | null | undefin
   if (Number.isNaN(parsed.getTime())) {
     return value;
   }
-  return parsed.toLocaleString(language === 'en' ? 'en-US' : 'zh-CN', {
+  return parsed.toLocaleString(getUiIntlLocale(language), {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
@@ -182,10 +184,11 @@ const formatAmount = (language: UiLanguage, value: unknown) => {
     return amount.toFixed(2);
   }
   if (Math.abs(amount) >= 100_000_000) {
-    return `${(amount / 100_000_000).toFixed(2)} 亿`;
+    // en 已於上方分支返回；此處僅中文介面（zh / zh-TW）。
+    return pickText(language, { zh: '{value} 亿', en: '{value} 亿' }, { value: (amount / 100_000_000).toFixed(2) });
   }
   if (Math.abs(amount) >= 10_000) {
-    return `${(amount / 10_000).toFixed(2)} 万`;
+    return pickText(language, { zh: '{value} 万', en: '{value} 万' }, { value: (amount / 10_000).toFixed(2) });
   }
   return amount.toFixed(2);
 };
@@ -494,8 +497,8 @@ const formatHotspotEmptyMessage = (language: UiLanguage, result: ScreeningHotspo
   const message = String(result.message || '').trim();
   const sourceErrors = result.sourceErrors || [];
   if (message && sourceErrors.includes(SCREENING_HOTSPOT_UNAVAILABLE_CODE)) {
-    return language === 'en' && message === '热点源连接中断，暂无可用缓存。'
-      ? SCREENING_TEXT.en.hotspotOffline : message;
+    return language !== 'zh' && message === SCREENING_TEXT.zh.hotspotOffline
+      ? SCREENING_TEXT[language].hotspotOffline : message;
   }
   if (message === SCREENING_HOTSPOT_NO_CACHE_HINT) {
     return SCREENING_TEXT[language].noHotspotCache;
@@ -560,7 +563,7 @@ const getRouteTimeLabel = (language: UiLanguage, item: ScreeningHotspotDetail['r
   }
   const parsed = new Date(rawTime);
   if (!Number.isNaN(parsed.getTime())) {
-    return parsed.toLocaleString(language === 'en' ? 'en-US' : 'zh-CN', {
+    return parsed.toLocaleString(getUiIntlLocale(language), {
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
@@ -794,7 +797,7 @@ const formatHotspotUpdatedAt = (language: UiLanguage, value: string | null) => {
   if (Number.isNaN(parsed.getTime())) {
     return value;
   }
-  return parsed.toLocaleString(language === 'en' ? 'en-US' : 'zh-CN', {
+  return parsed.toLocaleString(getUiIntlLocale(language), {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -866,7 +869,8 @@ const useScreeningMessage = (language: UiLanguage, initial?: ScreeningMessage) =
 };
 
 const formatScreeningApiError = (language: UiLanguage, error: unknown, fallback: string): string => {
-  if (language === 'zh') return toApiErrorMessage(error, fallback);
+  // 中文介面（zh / zh-TW）沿用 toApiErrorMessage；fallback 由呼叫端依語言提供（zh-TW 為繁體）。
+  if (language !== 'en') return toApiErrorMessage(error, fallback);
   const parsed = getParsedApiError(error);
   if (parsed.code === 'screening_screen_task_not_found') return SCREENING_TEXT[language].taskMissing;
   if (parsed.code === 'screening_unavailable') return SCREENING_TEXT[language].screeningNotReady;
@@ -879,28 +883,33 @@ const formatScreeningApiError = (language: UiLanguage, error: unknown, fallback:
   return parsed.rawMessage ? `${fallback}: ${parsed.rawMessage}` : fallback;
 };
 
+// Built-in task progress strings have no language field in the API. Match only
+// known (Simplified Chinese) messages; provider-written messages remain untouched.
+const SCREEN_TASK_PROGRESS_KEYS: Record<string, ScreeningTextKey> = {
+  '选股任务已提交': 'taskProgressSubmitted',
+  '任务执行中': 'taskProgressRunning',
+  '正在执行选股，外部数据源较慢时会持续后台运行': 'taskProgressBackground',
+  '正在补充入选股票的新闻与事件': 'taskProgressNews',
+  '任务执行完成': 'taskProgressCompleted',
+  '正在读取全市场快照': 'taskProgressSnapshot',
+  '正在补充候选行情与基本面': 'taskProgressEnriching',
+  '正在执行 LLM 候选重排': 'taskProgressReranking',
+  '正在执行最终评分与风险校验': 'taskProgressFinalScoring',
+  '选股核心流程完成': 'taskProgressCoreCompleted',
+};
+
 const formatScreenTaskMessage = (language: UiLanguage, message: string | null | undefined, status: string) => {
   if (language === 'zh') return message || '';
-  // Built-in task progress strings have no language field in the API. Match only
-  // known messages; provider-written messages remain untouched.
-  const progress: Record<string, string> = {
-    '选股任务已提交': 'Screening task submitted',
-    '任务执行中': 'Screening is in progress',
-    '正在执行选股，外部数据源较慢时会持续后台运行': 'Screening will continue in the background while data sources respond',
-    '正在补充入选股票的新闻与事件': 'Loading news and events for selected stocks',
-    '任务执行完成': 'Task completed',
-    '正在读取全市场快照': 'Loading the market snapshot',
-    '正在补充候选行情与基本面': 'Enriching candidate quotes and fundamentals',
-    '正在执行 LLM 候选重排': 'Reranking candidates with the LLM',
-    '正在执行最终评分与风险校验': 'Applying final scores and risk checks',
-    '选股核心流程完成': 'Core screening completed',
-  };
-  if (message && Object.hasOwn(progress, message)) return progress[message];
+  if (message && Object.hasOwn(SCREEN_TASK_PROGRESS_KEYS, message)) {
+    return screeningText(language, SCREEN_TASK_PROGRESS_KEYS[message]);
+  }
   const filtered = message?.match(/^快照筛选完成，保留 (\d+) 条候选$/);
-  if (filtered) return `Snapshot filtering completed; ${filtered[1]} candidates retained`;
+  if (filtered) return screeningText(language, 'taskProgressSnapshotFiltered', { count: filtered[1] });
   const preparing = message?.match(/^选股已完成，正在整理 (\d+) 条候选$/);
-  if (preparing) return `Screening complete. Preparing ${preparing[1]} candidates.`;
+  if (preparing) return screeningText(language, 'taskProgressPreparing', { count: preparing[1] });
   if (message) return message;
+  // 中文介面（zh / zh-TW）與 zh 相同：沒有訊息時回傳空字串，由呼叫端決定預設文案。
+  if (language !== 'en') return '';
   return screeningText(language, status === 'pending' ? 'taskPending' : status === 'processing' ? 'taskProcessing' : 'completed');
 };
 
@@ -1142,7 +1151,7 @@ const StockScreeningPage: React.FC = () => {
       }
     } catch (err) {
       setStrategies([]);
-      setStrategyLoadError((language) => language === 'zh' && err instanceof Error ? err.message : formatScreeningApiError(language, err, SCREENING_TEXT[language].strategiesFailed));
+      setStrategyLoadError((language) => language !== 'en' && err instanceof Error ? err.message : formatScreeningApiError(language, err, SCREENING_TEXT[language].strategiesFailed));
     } finally {
       setLoadingStrategies(false);
     }
@@ -1468,7 +1477,7 @@ const StockScreeningPage: React.FC = () => {
         setStatusError((language) => formatScreeningApiError(language, statusErr, SCREENING_TEXT[language].statusFailed));
         setStatusState('error');
       }
-      setError((language) => language === 'zh' && err instanceof Error ? err.message : formatScreeningApiError(language, err, SCREENING_TEXT[language].enableFailed));
+      setError((language) => language !== 'en' && err instanceof Error ? err.message : formatScreeningApiError(language, err, SCREENING_TEXT[language].enableFailed));
     } finally {
       setEnabling(false);
     }

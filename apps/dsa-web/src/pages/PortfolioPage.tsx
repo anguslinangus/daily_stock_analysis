@@ -9,8 +9,8 @@ import { getParsedApiError } from '../api/error';
 import { ApiErrorAlert, Card, Badge, ConfirmDialog, EmptyState, InlineAlert, StatusDot } from '../components/common';
 import { PortfolioSignalSummary } from '../components/decision-signals/DecisionSignalDisplay';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
-import { formatUiText } from '../i18n/uiText';
-import { PORTFOLIO_TEXT } from '../locales/featureText';
+import { formatUiText, type UiLanguage } from '../i18n/uiText';
+import { PORTFOLIO_LIMITATION_LABELS, PORTFOLIO_RISK_DASHBOARD_TEXT, PORTFOLIO_TEXT } from '../locales/featureText';
 import type { FxRefreshFeedback } from '../utils/portfolioFormat';
 import {
   buildFxRefreshFeedback,
@@ -82,23 +82,6 @@ type PortfolioSignalLookupResult = {
   error: string | null;
 };
 
-type PortfolioPageLanguage = 'zh' | 'en';
-
-const PORTFOLIO_LIMITATION_LABELS: Record<string, Record<PortfolioPageLanguage, string>> = {
-  realtime_quote_best_effort: {
-    zh: '实时行情为尽力获取',
-    en: 'Realtime quotes are best-effort',
-  },
-  fx_and_cost_basis_partial: {
-    zh: '汇率与成本基础为部分口径',
-    en: 'FX and cost basis are partial',
-  },
-  sector_and_risk_metrics_limited: {
-    zh: '行业与风险指标覆盖有限',
-    en: 'Sector and risk metrics are limited',
-  },
-};
-
 type PendingDelete =
   | { eventType: 'trade'; id: number; message: string }
   | { eventType: 'cash'; id: number; message: string }
@@ -119,64 +102,8 @@ const PORTFOLIO_INPUT_CLASS =
 const PORTFOLIO_SELECT_CLASS = `${PORTFOLIO_INPUT_CLASS} appearance-none pr-10`;
 const PORTFOLIO_FILE_PICKER_CLASS =
   'input-surface input-focus-glow flex h-11 w-full cursor-pointer items-center justify-center rounded-xl border bg-transparent px-4 text-sm transition-all focus:outline-none disabled:cursor-not-allowed disabled:opacity-60';
-const PORTFOLIO_RISK_DASHBOARD_TEXT = {
-  zh: {
-    title: '风险与暴露看板',
-    riskFlags: '风险旗标',
-    marketExposure: '市场暴露',
-    currencyExposure: '币种暴露',
-    noExposure: '暂无暴露数据',
-    exposureUnavailable: '暴露不可用',
-    concentration: '个股集中',
-    sector: '行业集中',
-    drawdown: '回撤',
-    stopLoss: '止损',
-    aiSignal: 'AI 信号',
-    priceQuality: '价格质量',
-    active: '需处理',
-    stable: '正常',
-    unavailable: '不可用',
-    maxDrawdown: '最大回撤',
-    topPosition: 'Top1',
-    topSector: 'Top1',
-    triggered: '触发',
-    near: '接近',
-    missingPrice: '缺价',
-    stalePrice: '过期价',
-    positions: '持仓',
-    snapshotUnavailable: '持仓快照不可用',
-    snapshotUnavailableDescription: '无法确认持仓数量或估值，请刷新重试。',
-  },
-  en: {
-    title: 'Risk and exposure dashboard',
-    riskFlags: 'Risk flags',
-    marketExposure: 'Market exposure',
-    currencyExposure: 'Currency exposure',
-    noExposure: 'No exposure data',
-    exposureUnavailable: 'Exposure unavailable',
-    concentration: 'Position concentration',
-    sector: 'Sector concentration',
-    drawdown: 'Drawdown',
-    stopLoss: 'Stop loss',
-    aiSignal: 'AI signals',
-    priceQuality: 'Price quality',
-    active: 'Needs action',
-    stable: 'Normal',
-    unavailable: 'Unavailable',
-    maxDrawdown: 'Max drawdown',
-    topPosition: 'Top1',
-    topSector: 'Top1',
-    triggered: 'Triggered',
-    near: 'Near',
-    missingPrice: 'Missing price',
-    stalePrice: 'Stale price',
-    positions: 'Positions',
-    snapshotUnavailable: 'Portfolio snapshot unavailable',
-    snapshotUnavailableDescription: 'Holdings and valuation are unknown. Refresh to try again.',
-  },
-} as const;
 
-type RiskDashboardText = typeof PORTFOLIO_RISK_DASHBOARD_TEXT[PortfolioPageLanguage];
+type RiskDashboardText = typeof PORTFOLIO_RISK_DASHBOARD_TEXT[UiLanguage];
 type PortfolioRiskFlagTone = 'success' | 'warning' | 'danger' | 'neutral';
 
 type PortfolioRiskFlag = {
@@ -214,8 +141,9 @@ function isNewerSignal(left: DecisionSignalItem | undefined, right: DecisionSign
   return getSignalTime(right) > getSignalTime(left);
 }
 
-function formatPortfolioLimitation(limitation: string, language: PortfolioPageLanguage): string {
-  return PORTFOLIO_LIMITATION_LABELS[limitation]?.[language] ?? limitation;
+function formatPortfolioLimitation(limitation: string, language: UiLanguage): string {
+  const labels: Partial<Record<string, string>> = PORTFOLIO_LIMITATION_LABELS[language];
+  return labels[limitation] ?? limitation;
 }
 
 function sumPositionMarketValue(positions: PortfolioPositionItem[]): number {

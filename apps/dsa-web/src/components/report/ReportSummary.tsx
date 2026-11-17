@@ -7,7 +7,8 @@ import { ReportDetails } from './ReportDetails';
 import { ReportDiagnostics } from './ReportDiagnostics';
 import { AnalysisContextSummary } from './AnalysisContextSummary';
 import { MarketReviewReportView } from './MarketReviewReportView';
-import { getReportText, normalizeReportLanguage } from '../../utils/reportLanguage';
+import { getReportText, normalizeReportLanguage, resolveReportTextLanguage } from '../../utils/reportLanguage';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
 
 interface ReportSummaryProps {
   data: AnalysisResult | AnalysisReport;
@@ -40,7 +41,8 @@ export const ReportSummary: React.FC<ReportSummaryProps> = ({
 
   const { meta, summary, strategy, details } = report;
   const reportLanguage = normalizeReportLanguage(meta.reportLanguage);
-  const text = getReportText(reportLanguage);
+  const { language: uiLanguage } = useUiLanguage();
+  const text = getReportText(resolveReportTextLanguage(uiLanguage, reportLanguage));
   const modelUsed = (meta.modelUsed || '').trim();
   const shouldShowModel = Boolean(
     modelUsed && !['unknown', 'error', 'none', 'null', 'n/a'].includes(modelUsed.toLowerCase()),

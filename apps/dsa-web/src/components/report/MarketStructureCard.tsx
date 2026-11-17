@@ -8,7 +8,10 @@ import type {
   RankedThemeItem,
   ReportLanguage,
 } from '../../types/analysis';
-import { normalizeReportLanguage } from '../../utils/reportLanguage';
+import { resolveReportTextLanguage } from '../../utils/reportLanguage';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { MARKET_STRUCTURE_RISK_TAG_TEXT_ZH, MARKET_STRUCTURE_TEXT_ZH } from '../../locales/reportComponents';
+import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
 import { Badge, Card } from '../common';
 import { DashboardPanelHeader } from '../dashboard';
 
@@ -27,40 +30,8 @@ const STATUS_VARIANT: Record<MarketStructureStatus, BadgeVariant> = {
 };
 
 const TEXT = {
-  zh: {
-    eyebrow: '市场位置',
-    title: '题材主线与个股位置',
-    marketLayer: '大盘题材层',
-    stockLayer: '个股位置层',
-    activeThemes: '活跃题材',
-    leadingConcepts: '领涨概念',
-    leadingIndustries: '领涨行业',
-    primaryTheme: '主关联题材',
-    themePhase: '题材阶段',
-    stockRole: '个股位置',
-    riskTags: '风险标签',
-    dataQuality: '数据质量',
-    missingFields: '缺失证据',
-    empty: '暂无',
-    status: {
-      ok: '可用',
-      partial: '部分可用',
-      unknown: '未知',
-      not_supported: '不支持',
-    },
-    phase: {
-      warming: '升温',
-      accelerating: '加速',
-      cooling: '降温',
-      unknown: '未知',
-    },
-    role: {
-      leader: '龙头',
-      follower: '跟随',
-      edge: '边缘关联',
-      unknown: '未知',
-    },
-  },
+  zh: MARKET_STRUCTURE_TEXT_ZH,
+  'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.marketStructure.text,
   en: {
     eyebrow: 'MARKET POSITION',
     title: 'Themes and Stock Position',
@@ -132,11 +103,8 @@ const TEXT = {
 } as const;
 
 const RISK_TAG_TEXT = {
-  zh: {
-    theme_data_partial: '题材主线数据不完整',
-    stock_theme_evidence_partial: '个股板块未匹配到市场题材榜单，个股位置按降级证据处理',
-    board_membership_missing: '缺少个股所属板块证据，无法判断题材位置',
-  },
+  zh: MARKET_STRUCTURE_RISK_TAG_TEXT_ZH,
+  'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.marketStructure.riskTags,
   en: {
     theme_data_partial: 'Market theme data is incomplete',
     stock_theme_evidence_partial: 'Stock board did not match theme rankings',
@@ -171,16 +139,13 @@ const valueList = (items?: string[], limit = 4): string[] => {
 };
 
 export const MarketStructureCard: React.FC<MarketStructureCardProps> = ({ context, language }) => {
+  const { language: uiLanguage } = useUiLanguage();
   if (!context || context.schemaVersion !== 'market-structure-v1' || context.status === 'not_supported') {
     return null;
   }
 
-  const reportLanguage = normalizeReportLanguage(language);
-  const text = reportLanguage === 'en'
-    ? TEXT.en
-    : reportLanguage === 'ko'
-      ? TEXT.ko
-      : TEXT.zh;
+  const reportLanguage = resolveReportTextLanguage(uiLanguage, language);
+  const text = TEXT[reportLanguage];
   const marketTheme = context.marketThemeContext;
   const stockPosition = context.stockMarketPosition;
   if (!marketTheme || !stockPosition) {

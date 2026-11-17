@@ -7,7 +7,7 @@ import type {
 import { Badge, Button, Card, ScoreGauge } from '../common';
 import { formatDateTime } from '../../utils/format';
 import { getMarketPhaseSummaryLabel, getPartialBarLabel } from '../../utils/marketPhase';
-import { getReportText, normalizeReportLanguage } from '../../utils/reportLanguage';
+import { getReportText, normalizeReportLanguage, resolveReportTextLanguage } from '../../utils/reportLanguage';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { ShareImageButton } from './ShareImageButton';
 
@@ -168,12 +168,13 @@ export const ReportOverview: React.FC<ReportOverviewProps> = ({
   details,
   watchlist,
 }) => {
-  const { t } = useUiLanguage();
+  const { language: uiLanguage, t } = useUiLanguage();
   const reportLanguage = normalizeReportLanguage(meta.reportLanguage);
-  const text = getReportText(reportLanguage);
-  const marketPhaseLabel = getMarketPhaseSummaryLabel(meta.marketPhaseSummary, reportLanguage);
+  const reportTextLanguage = resolveReportTextLanguage(uiLanguage, reportLanguage);
+  const text = getReportText(reportTextLanguage);
+  const marketPhaseLabel = getMarketPhaseSummaryLabel(meta.marketPhaseSummary, reportTextLanguage);
   const partialBarLabel = meta.marketPhaseSummary?.isPartialBar === true
-    ? getPartialBarLabel(reportLanguage)
+    ? getPartialBarLabel(reportTextLanguage)
     : null;
   const relatedBoards = (Array.isArray(details?.belongBoards) ? details.belongBoards : [])
     .filter((board) => normalizeBoardName(board?.name).length > 0);
@@ -404,7 +405,7 @@ export const ReportOverview: React.FC<ReportOverviewProps> = ({
           <Card variant="bordered" padding="md" className="home-panel-card home-rail-card !overflow-visible">
             <div className="text-center">
               <h3 className="mb-5 text-sm font-medium tracking-wide text-foreground">{text.marketSentiment}</h3>
-              <ScoreGauge score={summary.sentimentScore} size="lg" language={reportLanguage} />
+              <ScoreGauge score={summary.sentimentScore} size="lg" language={reportTextLanguage} />
             </div>
           </Card>
         </div>

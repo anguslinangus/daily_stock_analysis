@@ -64,6 +64,30 @@ describe('NotificationTestPanel', () => {
     expect(screen.getByText('https://example.com/hook?token=***')).toBeInTheDocument();
   });
 
+  it.each([
+    ['zh-TW', ['企業微信', '飛書 Webhook', '釘釘', '郵件', '自訂 Webhook']],
+    ['zh', ['企业微信', '飞书 Webhook', '钉钉', '邮件', '自定义 Webhook']],
+    ['en', ['WeCom', 'Feishu Webhook', 'DingTalk', 'Email', 'Custom Webhook']],
+  ] as const)('renders channel labels for %s UI language', (language, labels) => {
+    localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
+
+    render(
+      <UiLanguageProvider>
+        <NotificationTestPanel items={[]} maskToken="******" />
+      </UiLanguageProvider>,
+    );
+
+    for (const label of labels) {
+      expect(screen.getByRole('option', { name: label })).toBeInTheDocument();
+    }
+    if (language === 'zh-TW') {
+      for (const simplified of ['企业微信', '飞书 Webhook', '钉钉', '邮件']) {
+        expect(screen.queryByRole('option', { name: simplified })).not.toBeInTheDocument();
+      }
+    }
+    localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+  });
+
   it('uses translated defaults when UI language changes and user has not edited fields', async () => {
     localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh');
 

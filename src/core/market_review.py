@@ -21,7 +21,12 @@ import uuid
 from src.config import get_config
 from src.notification import NotificationService
 from src.market_analyzer import MarketAnalyzer
-from src.report_language import normalize_report_language
+from src.report_language import (
+    normalize_report_language,
+    resolve_report_locale,
+    to_report_script,
+    to_report_script_deep,
+)
 from src.search_service import SearchService
 from src.analyzer import AnalysisResult, GeminiAnalyzer
 from src.llm.generation_backend import GenerationError
@@ -303,20 +308,33 @@ def run_market_review(
             }
         
         if review_report:
-            market_review_payload = _build_combined_market_review_payload(
-                review_report=review_report,
-                payloads=market_review_payloads,
-                region=persist_region,
-                language=getattr(runtime_config, "report_language", "zh"),
-                root_title=review_text["root_title"],
+            # zh-TW output boundary: convert once here so file, history, push and
+            # merge outputs all carry Taiwan Traditional text (no-op for zh/en/ko).
+            report_locale = _market_review_report_locale(runtime_config)
+            review_report = to_report_script(review_report, report_locale)
+            market_review_payload = to_report_script_deep(
+                _build_combined_market_review_payload(
+                    review_report=review_report,
+                    payloads=market_review_payloads,
+                    region=persist_region,
+                    language=getattr(runtime_config, "report_language", "zh"),
+                    root_title=review_text["root_title"],
+                ),
+                report_locale,
             )
-            markdown_report = _render_market_review_payload_markdown(
-                market_review_payload,
-                wrapper_title=review_text["root_title"],
+            markdown_report = to_report_script(
+                _render_market_review_payload_markdown(
+                    market_review_payload,
+                    wrapper_title=review_text["root_title"],
+                ),
+                report_locale,
             )
-            merge_markdown_report = _render_market_review_merge_markdown(
-                market_review_payload,
-                review_report=review_report,
+            merge_markdown_report = to_report_script(
+                _render_market_review_merge_markdown(
+                    market_review_payload,
+                    review_report=review_report,
+                ),
+                report_locale,
             )
             if save_report_file:
                 # 保存报告到文件
@@ -364,9 +382,12 @@ def run_market_review(
                 )
             elif send_notification and notifier.is_available():
                 # 添加标题
-                report_content = _render_market_review_payload_markdown(
-                    market_review_payload,
-                    wrapper_title=review_text["push_title"],
+                report_content = to_report_script(
+                    _render_market_review_payload_markdown(
+                        market_review_payload,
+                        wrapper_title=review_text["push_title"],
+                    ),
+                    report_locale,
                 )
 
                 send_kwargs: Dict[str, Any] = {
@@ -381,6 +402,14 @@ def run_market_review(
                     supports_payload = False
                 if supports_payload:
                     send_kwargs["structured_payload"] = market_review_payload
+                try:
+                    supports_locale = (
+                        "report_locale" in inspect.signature(notifier.send).parameters
+                    )
+                except (TypeError, ValueError):
+                    supports_locale = False
+                if supports_locale:
+                    send_kwargs["report_locale"] = report_locale
                 success = notifier.send(report_content, **send_kwargs)
                 _record_market_review_notification_run(
                     query_id=history_query_id,
@@ -782,6 +811,14 @@ def _normalize_market_review_heading(value: Any) -> str:
     return " ".join(value.lstrip("#").strip().lower().split())
 
 
+def _market_review_report_locale(config: object) -> str:
+    locale = getattr(config, "report_locale", None)
+    return resolve_report_locale(
+        None,
+        locale if isinstance(locale, str) else getattr(config, "report_language", "zh"),
+    )
+
+
 def _persist_market_review_history(
     *,
     review_report: str,
@@ -819,6 +856,7 @@ def _persist_market_review_history(
             operation_advice=operation_advice,
             analysis_summary=summary,
             report_language=report_language,
+            report_locale=_market_review_report_locale(config),
             news_summary=review_report,
             raw_response=markdown_report,
             data_sources="market_review",

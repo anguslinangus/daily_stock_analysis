@@ -24,3 +24,6 @@ test-results
 *.njsproj
 *.sln
 *.sw?
+
+# zh-TW 殘留清單（npm run i18n:zh-tw 產生）
+.zh-tw-residue.txt

@@ -1,4 +1,5 @@
 import { formatUiText, type UiLanguage, type UiTextParams } from '../i18n/uiText';
+import { SCREENING_TEXT_ZH_TW } from './screening.zhTW.generated';
 
 const zh = {
   marketA: "A 股",
@@ -247,7 +248,19 @@ const zh = {
   requestTimeout: "请求超时，请稍后重试。",
   requestNetwork: "无法连接服务，请检查网络后重试。",
   taskPending: "等待选股任务执行",
-  taskProcessing: "选股任务执行中"
+  taskProcessing: "选股任务执行中",
+  taskProgressSubmitted: "选股任务已提交",
+  taskProgressRunning: "任务执行中",
+  taskProgressBackground: "正在执行选股，外部数据源较慢时会持续后台运行",
+  taskProgressNews: "正在补充入选股票的新闻与事件",
+  taskProgressCompleted: "任务执行完成",
+  taskProgressSnapshot: "正在读取全市场快照",
+  taskProgressEnriching: "正在补充候选行情与基本面",
+  taskProgressReranking: "正在执行 LLM 候选重排",
+  taskProgressFinalScoring: "正在执行最终评分与风险校验",
+  taskProgressCoreCompleted: "选股核心流程完成",
+  taskProgressSnapshotFiltered: "快照筛选完成，保留 {count} 条候选",
+  taskProgressPreparing: "选股已完成，正在整理 {count} 条候选",
 };
 
 const en: Record<keyof typeof zh, string> = {
@@ -497,11 +510,23 @@ const en: Record<keyof typeof zh, string> = {
   requestTimeout: "The request timed out. Please try again later.",
   requestNetwork: "Could not connect to the service. Check your connection and retry.",
   taskPending: "Waiting for screening to start",
-  taskProcessing: "Screening is in progress"
+  taskProcessing: "Screening is in progress",
+  taskProgressSubmitted: "Screening task submitted",
+  taskProgressRunning: "Screening is in progress",
+  taskProgressBackground: "Screening will continue in the background while data sources respond",
+  taskProgressNews: "Loading news and events for selected stocks",
+  taskProgressCompleted: "Task completed",
+  taskProgressSnapshot: "Loading the market snapshot",
+  taskProgressEnriching: "Enriching candidate quotes and fundamentals",
+  taskProgressReranking: "Reranking candidates with the LLM",
+  taskProgressFinalScoring: "Applying final scores and risk checks",
+  taskProgressCoreCompleted: "Core screening completed",
+  taskProgressSnapshotFiltered: "Snapshot filtering completed; {count} candidates retained",
+  taskProgressPreparing: "Screening complete. Preparing {count} candidates.",
 };
 
 export type ScreeningTextKey = keyof typeof zh;
-export const SCREENING_TEXT = { zh, en };
+export const SCREENING_TEXT: Record<UiLanguage, Record<ScreeningTextKey, string>> = { zh, 'zh-TW': SCREENING_TEXT_ZH_TW, en };
 
 export const screeningText = (language: UiLanguage, key: ScreeningTextKey, params?: UiTextParams): string =>
   formatUiText(SCREENING_TEXT[language][key], params);

@@ -46,7 +46,7 @@ describe('UiLanguageContext', () => {
     })).toBe('en');
   });
 
-  it('falls back from invalid storage to the first supported browser language and then zh', () => {
+  it('falls back from invalid storage to the first supported browser language and then zh-TW', () => {
     expect(resolveInitialUiLanguage({
       storage: createStorage('fr'),
       navigatorLike: { language: 'en-US', languages: ['en-US'] },
@@ -60,7 +60,7 @@ describe('UiLanguageContext', () => {
     expect(resolveInitialUiLanguage({
       storage: createStorage(null),
       navigatorLike: { language: 'tr-TR', languages: ['tr-TR'] },
-    })).toBe('zh');
+    })).toBe('zh-TW');
   });
 
   it('falls back to browser language if storage getItem throws', () => {
@@ -115,6 +115,7 @@ describe('UiLanguageContext', () => {
     expect(screen.getByText('界面语言')).toBeInTheDocument();
 
     fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'EN' }));
 
     expect(localStorage.getItem(UI_LANGUAGE_STORAGE_KEY)).toBe('en');
     expect(screen.getByRole('button', { name: 'Switch UI language' })).toBeInTheDocument();

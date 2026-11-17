@@ -16,6 +16,7 @@ A股自选股智能分析系统 - 通知层
 """
 from __future__ import annotations
 
+import functools
 import logging
 import time
 from dataclasses import dataclass, field
@@ -53,7 +54,11 @@ from src.report_language import (
     localize_trend_prediction,
     normalize_report_language,
     normalize_strategy_synthesis_payload,
+    normalize_report_locale,
+    resolve_report_locale,
     strategy_invalid_opinion_count,
+    to_report_script,
+    to_report_script_deep,
 )
 from src.schemas.decision_action import (
     display_action_fields_for_result,
@@ -254,6 +259,18 @@ class ChannelDetector:
         return names.get(channel, "未知渠道")
 
 
+def _report_script_output(method):
+    """Convert rendered report Markdown to the result's output script (zh-TW only)."""
+
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        content = method(self, *args, **kwargs)
+        payload = args[0] if args else kwargs.get("results", kwargs.get("result"))
+        return to_report_script(content, self._get_report_locale(payload))
+
+    return wrapper
+
+
 class NotificationService(
     AstrbotSender,
     CustomWebhookSender,
@@ -297,6 +314,9 @@ class NotificationService(
         config = get_config()
         self._config = config
         self._source_message = source_message
+        # Run-scoped output locale (e.g. a per-request REPORT_LANGUAGE override);
+        # None falls back to the global config.
+        self._report_locale_default: Optional[str] = None
         self._context_channels: List[str] = []
 
         # Markdown 转图片（Issue #289）
@@ -361,6 +381,21 @@ class NotificationService(
                 return normalize_report_language(language)
 
         return normalize_report_language(getattr(get_config(), "report_language", "zh"))
+
+    def set_report_locale(self, locale: Optional[str]) -> None:
+        """Bind a run-scoped output locale used when a payload carries none."""
+        self._report_locale_default = (
+            normalize_report_locale(locale) if isinstance(locale, str) and locale.strip() else None
+        )
+
+    def _get_report_locale(self, payload: Optional[Any] = None, explicit: Optional[str] = None) -> str:
+        """Resolve the output locale: explicit > payload > run-scoped > global config."""
+        if isinstance(explicit, str) and explicit.strip():
+            return normalize_report_locale(explicit)
+        fallback = getattr(self, "_report_locale_default", None)
+        if not fallback:
+            fallback = getattr(get_config(), "report_locale", None)
+        return resolve_report_locale(payload, fallback if isinstance(fallback, str) else None)
 
     def _get_labels(self, payload: Optional[Any] = None) -> Dict[str, str]:
         return get_report_labels(self._get_report_language(payload))
@@ -1252,6 +1287,7 @@ class NotificationService(
             signal_tag,
         )
 
+    @_report_script_output
     def generate_dashboard_report(
         self,
         results: List[AnalysisResult],
@@ -1891,6 +1927,7 @@ class NotificationService(
 
         return content
 
+    @_report_script_output
     def generate_brief_report(
         self,
         results: List[AnalysisResult],
@@ -1956,6 +1993,7 @@ class NotificationService(
             lines.append(f"*{labels['analysis_model_label']}: {', '.join(models)}*")
         return "\n".join(lines)
 
+    @_report_script_output
     def generate_single_stock_report(self, result: AnalysisResult) -> str:
         """
         生成单只股票的分析报告（用于单股推送模式 #55）
@@ -2656,6 +2694,7 @@ class NotificationService(
         dedup_key: Optional[str] = None,
         cooldown_key: Optional[str] = None,
         structured_payload: Optional[Dict[str, Any]] = None,
+        report_locale: Optional[str] = None,
     ) -> NotificationDispatchResult:
         """
         Send a notification and return per-channel diagnostics.
@@ -2681,6 +2720,11 @@ class NotificationService(
         Returns:
             Structured dispatch diagnostics.
         """
+        # zh-TW output boundary: every notification passes through here.
+        report_locale = self._get_report_locale(structured_payload, explicit=report_locale)
+        content = to_report_script(content, report_locale)
+        if structured_payload is not None:
+            structured_payload = to_report_script_deep(structured_payload, report_locale)
         context_success = self.send_to_context(content)
         if not self.should_broadcast_static_channels():
             if context_success:
@@ -2874,6 +2918,7 @@ class NotificationService(
         dedup_key: Optional[str] = None,
         cooldown_key: Optional[str] = None,
         structured_payload: Optional[Dict[str, Any]] = None,
+        report_locale: Optional[str] = None,
     ) -> bool:
         """
         统一发送接口 - 向所有已配置的渠道发送。
@@ -2890,6 +2935,7 @@ class NotificationService(
             dedup_key=dedup_key,
             cooldown_key=cooldown_key,
             structured_payload=structured_payload,
+            report_locale=report_locale,
         )
         return bool(result.success)
 

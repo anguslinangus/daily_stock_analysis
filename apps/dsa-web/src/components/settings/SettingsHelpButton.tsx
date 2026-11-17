@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import type { SystemConfigFieldSchema } from '../../types/systemConfig';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { getSettingsHelpContent } from '../../locales/settingsHelp';
+import { pickText } from '../../i18n/pickText';
 import { cn } from '../../utils/cn';
 import { Tooltip } from '../common';
 
@@ -109,9 +110,11 @@ export const SettingsHelpButton: React.FC<SettingsHelpButtonProps> = ({
   const examples = providedExamples ?? help?.examples ?? schema?.examples ?? [];
   const docs = providedDocs?.length ? providedDocs : schema?.docs?.length ? schema.docs : help?.docs ?? [];
   const showFieldKey = help?.showFieldKey ?? true;
-  const helpButtonLabel = language === 'en'
-    ? `View ${title} configuration help`
-    : `查看 ${title} 配置说明`;
+  const helpButtonLabel = pickText(
+    language,
+    { en: 'View {title} configuration help', zh: '查看 {title} 配置说明' },
+    { title },
+  );
 
   useEffect(() => {
     if (!open) {

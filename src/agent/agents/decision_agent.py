@@ -16,7 +16,11 @@ from typing import List, Optional
 
 from src.agent.agents.base_agent import BaseAgent
 from src.agent.protocols import AgentContext, AgentOpinion, normalize_decision_signal
-from src.report_language import normalize_report_language
+from src.report_language import (
+    REPORT_SCRIPT_HANT_TW,
+    get_report_script,
+    normalize_report_language,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +38,7 @@ class DecisionAgent(BaseAgent):
 
     def system_prompt(self, ctx: AgentContext) -> str:
         report_language = normalize_report_language(ctx.meta.get("report_language", "zh"))
+        taiwan_traditional = report_language == "zh" and self._uses_taiwan_traditional(ctx)
         if self._is_chat_mode(ctx):
             prompt = """\
 You are a **Decision Synthesis Agent** replying directly to the user's latest
@@ -53,6 +58,8 @@ Requirements:
                 return prompt + "\nAlways answer in English.\n"
             if report_language == "ko":
                 return prompt + "\n항상 한국어로 답변하세요.\n"
+            if taiwan_traditional:
+                return prompt + "\n預設使用台灣繁體中文與台灣金融用語回答（例：停損、停利、本益比、成交量、籌碼）。\n"
             return prompt + "\n默认使用中文回答。\n"
 
         skills = ""
@@ -148,6 +155,14 @@ should sum to 100; all-zero means no effective signal and must not be faked.
 - `decision_type` must remain `buy|hold|sell`.
 - Write all human-readable JSON values in Korean (한국어).
 """
+        if taiwan_traditional:
+            return prompt + """
+
+## 输出语言
+- 所有 JSON 键名保持不变。
+- `decision_type` 必须保持为 `buy|hold|sell`。
+- 所有文字欄位使用台灣繁體中文與台灣金融用語（例：停損、停利、本益比、成交量、籌碼）。
+"""
         return prompt + """
 
 ## 输出语言
@@ -155,6 +170,19 @@ should sum to 100; all-zero means no effective signal and must not be faked.
 - `decision_type` 必须保持为 `buy|hold|sell`。
 - 所有面向用户的人类可读文本值必须使用中文。
 """
+
+    @staticmethod
+    def _uses_taiwan_traditional(ctx: AgentContext) -> bool:
+        """zh-TW locale from the request context, else from global config."""
+        locale = ctx.meta.get("report_locale")
+        if locale is None:
+            try:
+                from src.config import get_config
+
+                locale = getattr(get_config(), "report_locale", None)
+            except Exception:
+                return False
+        return get_report_script(locale) == REPORT_SCRIPT_HANT_TW
 
     def build_user_message(self, ctx: AgentContext) -> str:
         if self._is_chat_mode(ctx):
