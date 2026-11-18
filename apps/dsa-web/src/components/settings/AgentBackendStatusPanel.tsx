@@ -94,7 +94,7 @@ export function AgentBackendStatusPanel({
   const status = statusResponse;
 
   return (
-    <div data-testid="agent-backend-status-panel" className="space-y-3 rounded-[var(--radius)] border settings-border bg-card p-4">
+    <div data-testid="agent-backend-status-panel" className="space-y-3 rounded-[var(--radius)] border border-border bg-card p-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
           <p className="text-sm font-semibold text-foreground">{t('settings.agentBackendStatus')}</p>
@@ -105,7 +105,7 @@ export function AgentBackendStatusPanel({
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button
             type="button"
-            variant="settings-secondary"
+            variant="secondary"
             size="sm"
             disabled={disabled || isLoading}
             isLoading={isLoading}
@@ -136,7 +136,7 @@ export function AgentBackendStatusPanel({
       ) : null}
       {error ? <ApiErrorAlert error={error} /> : null}
       {status ? (
-        <div className="rounded-[var(--radius)] border settings-border bg-background px-4 py-3">
+        <div className="rounded-[var(--radius)] border border-border bg-background px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <StatusIcon status={status} />
             <span className="text-sm font-semibold text-foreground">

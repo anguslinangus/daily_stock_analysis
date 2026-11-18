@@ -54,7 +54,7 @@ function renderTestResultMessage(result: AlertRuleTestResponse): React.ReactNode
         {' · 触发：'}
         {result.triggered ? '是' : '否'}
         {' · 观察值：'}
-        {result.observedValue == null ? '--' : String(result.observedValue)}
+        {result.observedValue == null ? '—' : String(result.observedValue)}
       </div>
       {result.evaluatedCount != null && result.evaluatedCount > 1 ? (
         <div className="text-xs">

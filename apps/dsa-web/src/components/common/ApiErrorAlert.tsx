@@ -43,7 +43,7 @@ export const ApiErrorAlert: React.FC<ApiErrorAlertProps> = ({
         ) : null}
       </div>
       {showDetails ? (
-        <details className="mt-3 rounded-[var(--radius)] border border-subtle bg-surface-2 px-3 py-2">
+        <details className="mt-3 rounded-[var(--radius)] border border-subtle bg-hover px-3 py-2">
           <summary className="cursor-pointer text-xs text-[hsl(var(--color-danger-alert-text))] opacity-90">{t('common.details')}</summary>
           <pre className="mt-2 whitespace-pre-wrap break-words text-[11px] leading-5 text-[hsl(var(--color-danger-alert-text))] opacity-85">
             {error.rawMessage}

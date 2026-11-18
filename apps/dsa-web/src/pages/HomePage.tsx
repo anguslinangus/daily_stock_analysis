@@ -1738,7 +1738,6 @@ const HomePage: React.FC = () => {
             ) : !marketReviewReport ? (
               <div className="space-y-3" data-testid="home-start-panel">
                 <EmptyState
-                  variant="desk"
                   title={t('home.startAnalysisTitle')}
                   description={t('home.startAnalysisHint')}
                   action={(

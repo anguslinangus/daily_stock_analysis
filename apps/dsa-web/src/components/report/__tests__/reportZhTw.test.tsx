@@ -16,7 +16,7 @@ import { MarketStructureCard } from '../MarketStructureCard';
 import { ReportDiagnostics } from '../ReportDiagnostics';
 import { ReportOverview } from '../ReportOverview';
 import { resolveSentimentLabel } from '../../../utils/reportDesk';
-import { ReportStrategy } from '../ReportStrategy';
+import { KeyLevelsPanel } from '../KeyLevelsPanel';
 
 vi.mock('../../../api/history', () => ({
   historyApi: {
@@ -153,25 +153,25 @@ const marketReviewReport: AnalysisReport = {
 
 describe('report area labels follow Traditional Chinese interface', () => {
   it('shows Traditional strategy labels for zh-TW interface with zh report', () => {
-    renderWithUi('zh-TW', <ReportStrategy strategy={strategy} language="zh" />);
+    renderWithUi('zh-TW', <KeyLevelsPanel strategy={strategy} reportLanguage="zh" />);
     expect(screen.getByText('停損價位')).toBeInTheDocument();
     expect(screen.getByText('停利目標')).toBeInTheDocument();
     expect(screen.queryByText('止损价位')).not.toBeInTheDocument();
   });
 
   it('keeps Simplified labels for zh and en interfaces with zh report', () => {
-    const { unmount } = renderWithUi('zh', <ReportStrategy strategy={strategy} language="zh" />);
+    const { unmount } = renderWithUi('zh', <KeyLevelsPanel strategy={strategy} reportLanguage="zh" />);
     expect(screen.getByText('止损价位')).toBeInTheDocument();
     unmount();
-    renderWithUi('en', <ReportStrategy strategy={strategy} language="zh" />);
+    renderWithUi('en', <KeyLevelsPanel strategy={strategy} reportLanguage="zh" />);
     expect(screen.getByText('止损价位')).toBeInTheDocument();
   });
 
   it('follows the report language for en and ko reports under zh-TW interface', () => {
-    const { unmount } = renderWithUi('zh-TW', <ReportStrategy strategy={strategy} language="en" />);
+    const { unmount } = renderWithUi('zh-TW', <KeyLevelsPanel strategy={strategy} reportLanguage="en" />);
     expect(screen.getByText('Stop Loss')).toBeInTheDocument();
     unmount();
-    renderWithUi('zh-TW', <ReportStrategy strategy={strategy} language="ko" />);
+    renderWithUi('zh-TW', <KeyLevelsPanel strategy={strategy} reportLanguage="ko" />);
     expect(screen.getByText('손절가')).toBeInTheDocument();
   });
 

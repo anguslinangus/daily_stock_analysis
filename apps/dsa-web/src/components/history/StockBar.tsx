@@ -76,7 +76,7 @@ export const StockBar: React.FC<StockBarProps> = ({
   return (
     <aside
       data-testid="home-stock-bar"
-      className={`glass-card home-stock-scroll-shell flex min-h-0 flex-col ${className}`}
+      className={`home-stock-scroll-shell flex min-h-0 flex-col rounded-[var(--radius)] border border-border bg-card ${className}`}
     >
       <ScrollArea
         viewportClassName="p-4 overscroll-y-contain touch-pan-y"
@@ -149,7 +149,7 @@ export const StockBar: React.FC<StockBarProps> = ({
             description={t('stockBar.emptyDescription')}
           />
         ) : (
-          <div className="space-y-1.5">
+          <div className="-mx-4">
             {items.map((item) => {
               const code = item.stockCode || '';
               const isMarket = isMarketReview(code);
@@ -157,9 +157,16 @@ export const StockBar: React.FC<StockBarProps> = ({
               const isChecked = selectedCodes.has(code);
 
               return (
-                <div key={`${code}-${item.id}`} className="flex items-start gap-2 group">
-                  {onDeleteStock && (
-                    <div className="pt-5">
+                <StockBarItemComponent
+                  key={`${code}-${item.id}`}
+                  item={item}
+                  isViewing={isSelected}
+                  onClick={onItemClick}
+                  onDelete={onDeleteStock}
+                  isDeleting={isDeleting}
+                  isMarketReview={isMarket}
+                  leading={onDeleteStock ? (
+                    <div className="pt-1">
                       <input
                         type="checkbox"
                         checked={isChecked}
@@ -168,16 +175,8 @@ export const StockBar: React.FC<StockBarProps> = ({
                         className="h-3.5 w-3.5 cursor-pointer rounded border-subtle-hover bg-transparent accent-foreground disabled:opacity-50"
                       />
                     </div>
-                  )}
-                  <StockBarItemComponent
-                    item={item}
-                    isViewing={isSelected}
-                    onClick={onItemClick}
-                    onDelete={onDeleteStock}
-                    isDeleting={isDeleting}
-                    isMarketReview={isMarket}
-                  />
-                </div>
+                  ) : undefined}
+                />
               );
             })}
           </div>

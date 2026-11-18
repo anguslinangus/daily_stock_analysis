@@ -48,7 +48,7 @@ describe('ReportOverview', () => {
     expect(screen.getByText('+2.31%')).toBeInTheDocument();
     expect(screen.getByText('+4.56%')).toBeInTheDocument();
     expect(screen.getByText('领跌')).toBeInTheDocument();
-    expect(screen.getByText('-1.20%')).toBeInTheDocument();
+    expect(screen.getByText('−1.20%')).toBeInTheDocument();
     expect(screen.queryByText('中性')).not.toBeInTheDocument();
   });
 
@@ -74,7 +74,7 @@ describe('ReportOverview', () => {
     expect(screen.getByText('白酒')).toBeInTheDocument();
     expect(screen.getByText('关联板块')).toBeInTheDocument();
     expect(screen.getByText('领跌')).toBeInTheDocument();
-    expect(screen.getByText('-3.20%')).toBeInTheDocument();
+    expect(screen.getByText('−3.20%')).toBeInTheDocument();
     expect(screen.queryByText('+2.31%')).not.toBeInTheDocument();
   });
 
@@ -210,7 +210,22 @@ describe('ReportOverview', () => {
     expect(screen.getByText('关联板块')).toBeInTheDocument();
     expect(screen.getByText('白酒')).toBeInTheDocument();
     expect(screen.getByText('领跌')).toBeInTheDocument();
-    expect(screen.getByText('-2.50%')).toBeInTheDocument();
+    expect(screen.getByText('−2.50%')).toBeInTheDocument();
   });
 
+
+  it('keeps a hovered report card flat: hover only steps the border (CSS checked in tests/card-hover-styles.test.ts)', () => {
+    render(
+      <ReportOverview
+        meta={baseMeta}
+        summary={baseSummary}
+        details={{ belongBoards: [{ name: '白酒', type: '行业' }] }}
+      />,
+    );
+    const cards = document.querySelectorAll('.card-hover-border');
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) {
+      expect(card.className).not.toMatch(/shadow-|translate|hover:-?translate/);
+    }
+  });
 });

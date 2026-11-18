@@ -1,12 +1,12 @@
 import type React from 'react';
-import { Badge, Tooltip } from '../common';
+import { Tooltip } from '../common';
 import type { HistoryItem } from '../../types/analysis';
-import { getSentimentColor } from '../../types/analysis';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../../utils/decisionAction';
 import { formatDateTime } from '../../utils/format';
 import { getMarketPhaseSummaryValue } from '../../utils/marketPhase';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { useTextOverflow } from '../../hooks/useTextOverflow';
+import { RowChangeFigure, RowFacts, RowScoreFigure } from './HomeListRow';
 
 interface HistoryListItemProps {
   item: HistoryItem;
@@ -26,7 +26,7 @@ export const HistoryListItem: React.FC<HistoryListItemProps> = ({
   onClick,
 }) => {
   const { language, t } = useUiLanguage();
-  const sentimentColor = item.sentimentScore !== undefined ? getSentimentColor(item.sentimentScore) : null;
+  const hasScore = typeof item.sentimentScore === 'number';
   const stockName = item.stockName || item.stockCode;
   const actionLabels = buildDecisionActionLabelMap(t);
   const operationLabel = getDecisionActionLabel(
@@ -43,65 +43,38 @@ export const HistoryListItem: React.FC<HistoryListItemProps> = ({
     <button
       type="button"
       onClick={() => onClick(item.id)}
+      aria-current={isViewing ? 'true' : undefined}
       aria-label={t('history.itemAria', { name: stockName, code: item.stockCode })}
-      className={`home-history-item w-full min-w-0 flex-1 text-left p-2.5 group/item ${
-        isViewing ? 'home-history-item-selected' : ''
-      }`}
+      className="w-full min-w-0 flex-1 text-left group/item"
     >
-      <div className="relative z-10 flex items-center gap-2.5">
-        {sentimentColor && (
-          <div
-            className="w-1 h-8 rounded-full flex-shrink-0"
-            style={{ backgroundColor: sentimentColor }}
-          />
-        )}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <span
-                ref={nameRef}
-                className="block w-full min-w-0 truncate text-sm font-semibold text-foreground tracking-tight"
-              >
-                {stockName}
-              </span>
-            </div>
-            <div className="flex shrink-0 items-center gap-1" data-testid="history-card-actions">
-              {sentimentColor && (
-                <Badge
-                  variant="default"
-                  size="sm"
-                  className="home-history-sentiment-badge shrink-0 shadow-none text-[11px] font-semibold leading-none transition-opacity duration-200"
-                >
-                  {operationLabel} <span className="font-mono" data-figure="">{item.sentimentScore}</span>
-                </Badge>
-              )}
-            </div>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="history-card-meta">
-            <span className="text-[11px] text-secondary-text font-mono">
-              {item.stockCode}
-            </span>
-            <span className="w-1 h-1 rounded-full bg-subtle-hover" />
-            <span className="font-mono text-[11px] text-muted-text" data-figure="">
-              {formatDateTime(item.createdAt)}
-            </span>
-            {phaseLabel ? (
-              <>
-                <span className="w-1 h-1 rounded-full bg-subtle-hover" />
-                <Badge variant="default" size="sm" className="shrink-0 shadow-none text-[11px] leading-none">
-                  {phaseLabel}
-                </Badge>
-              </>
-            ) : null}
-          </div>
-        </div>
-      </div>
+      <span className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2.5 gap-y-0.5">
+        <span
+          ref={nameRef}
+          className="block w-full min-w-0 truncate text-sm font-semibold text-foreground"
+        >
+          {stockName}
+        </span>
+        <span className="flex shrink-0 items-center justify-end gap-1" data-testid="history-card-actions">
+          {hasScore ? <RowScoreFigure score={item.sentimentScore as number} label={operationLabel} /> : null}
+        </span>
+        <span className="flex min-w-0 items-center gap-2 font-mono text-xs text-muted-text" data-testid="history-card-meta">
+          <span>{item.stockCode}</span>
+          <span data-figure="">{formatDateTime(item.createdAt)}</span>
+        </span>
+        <span className="text-right">
+          <RowChangeFigure value={item.changePct} />
+        </span>
+      </span>
+      <RowFacts
+        testId="history-card-facts"
+        facts={phaseLabel ? [{ key: 'phase', node: phaseLabel }] : []}
+      />
     </button>
   );
 
   return (
-    <div className="flex items-start gap-2 group">
-      <div className="pt-5">
+    <div className={`home-history-item ${isViewing ? 'home-history-item-selected' : ''} flex items-start gap-2 px-4 py-2 group`}>
+      <div className="pt-1">
         <input
           type="checkbox"
           checked={isChecked}

@@ -277,7 +277,7 @@ export const ReportDiagnostics: React.FC<ReportDiagnosticsProps> = ({
   };
 
   return (
-    <Card variant="bordered" padding="none" className="home-panel-card text-left">
+    <Card padding="none" className="home-panel-card text-left">
       <details data-testid="run-diagnostics" className="group">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -299,7 +299,7 @@ export const ReportDiagnostics: React.FC<ReportDiagnosticsProps> = ({
               <StatusDot tone={statusStyle.tone} className="h-1.5 w-1.5" />
               {statusLabel}
             </Badge>
-            <span className="hidden home-accent-chip px-2 py-0.5 text-xs text-muted-text md:inline-flex">
+            <span className="hidden inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-2 py-0.5 text-xs md:inline-flex">
               {text.scope}
             </span>
             <ChevronDown className="h-4 w-4 text-muted-text transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -314,22 +314,22 @@ export const ReportDiagnostics: React.FC<ReportDiagnosticsProps> = ({
               </p>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-text">
                 {traceId ? (
-                  <span className="home-accent-chip px-2 py-0.5 font-mono">
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-2 py-0.5 font-mono">
                     {text.trace}: {traceId}
                   </span>
                 ) : null}
                 {taskId ? (
-                  <span className="home-accent-chip px-2 py-0.5 font-mono">
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-2 py-0.5 font-mono">
                     {text.task}: {taskId}
                   </span>
                 ) : null}
                 {queryId ? (
-                  <span className="home-accent-chip px-2 py-0.5 font-mono">
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-2 py-0.5 font-mono">
                     {text.query}: {queryId}
                   </span>
                 ) : null}
                 {visibleSummary.triggerSource ? (
-                  <span className="home-accent-chip px-2 py-0.5">
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-2 py-0.5">
                     {text.trigger}: {visibleSummary.triggerSource}
                   </span>
                 ) : null}

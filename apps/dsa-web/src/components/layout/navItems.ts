@@ -16,6 +16,8 @@ import type { UiTextKey } from '../../i18n/uiText';
 export type NavItem = {
   key: string;
   labelKey: UiTextKey;
+  /** Page title shown in the top bar (ShellHeader derives it from this list). */
+  titleKey: UiTextKey;
   to: string;
   icon: React.ComponentType<{ className?: string }>;
   exact?: boolean;
@@ -23,16 +25,16 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: NavItem[] = [
-  { key: 'home', labelKey: 'layout.nav.home', to: '/', icon: Home, exact: true },
-  { key: 'chat', labelKey: 'layout.nav.chat', to: '/chat', icon: MessageSquareQuote, badge: 'completion' },
-  { key: 'screening', labelKey: 'layout.nav.screening', to: '/screening', icon: Search },
-  { key: 'portfolio', labelKey: 'layout.nav.portfolio', to: '/portfolio', icon: BriefcaseBusiness },
-  { key: 'decision-signals', labelKey: 'layout.nav.decisionSignals', to: '/decision-signals', icon: Activity },
-  { key: 'backtest', labelKey: 'layout.nav.backtest', to: '/backtest', icon: BarChart3 },
-  { key: 'alerts', labelKey: 'layout.nav.alerts', to: '/alerts', icon: Bell },
-  { key: 'data', labelKey: 'layout.nav.dataCenter', to: '/data', icon: Database },
-  { key: 'usage', labelKey: 'layout.nav.usage', to: '/usage', icon: Gauge },
-  { key: 'settings', labelKey: 'layout.nav.settings', to: '/settings', icon: Settings2 },
+  { key: 'home', labelKey: 'layout.nav.home', titleKey: 'layout.route.home.title', to: '/', icon: Home, exact: true },
+  { key: 'chat', labelKey: 'layout.nav.chat', titleKey: 'layout.route.chat.title', to: '/chat', icon: MessageSquareQuote, badge: 'completion' },
+  { key: 'screening', labelKey: 'layout.nav.screening', titleKey: 'layout.route.screening.title', to: '/screening', icon: Search },
+  { key: 'portfolio', labelKey: 'layout.nav.portfolio', titleKey: 'layout.route.portfolio.title', to: '/portfolio', icon: BriefcaseBusiness },
+  { key: 'decision-signals', labelKey: 'layout.nav.decisionSignals', titleKey: 'layout.route.decisionSignals.title', to: '/decision-signals', icon: Activity },
+  { key: 'backtest', labelKey: 'layout.nav.backtest', titleKey: 'layout.route.backtest.title', to: '/backtest', icon: BarChart3 },
+  { key: 'alerts', labelKey: 'layout.nav.alerts', titleKey: 'layout.route.alerts.title', to: '/alerts', icon: Bell },
+  { key: 'data', labelKey: 'layout.nav.dataCenter', titleKey: 'layout.route.dataCenter.title', to: '/data', icon: Database },
+  { key: 'usage', labelKey: 'layout.nav.usage', titleKey: 'layout.route.usage.title', to: '/usage', icon: Gauge },
+  { key: 'settings', labelKey: 'layout.nav.settings', titleKey: 'layout.route.settings.title', to: '/settings', icon: Settings2 },
 ];
 
 /** Destinations shown directly in the phone tab bar; every other item lives in the 更多 sheet. */

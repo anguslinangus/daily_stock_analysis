@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { Badge, Button, ConfirmDialog, EmptyState, Pagination, Select } from '../common';
+import { Badge, Button, ConfirmDialog, EmptyState, MissingValue, Pagination, Select } from '../common';
 import { DeskPanel, TemplateFigures } from '../report/DeskPanel';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { cn } from '../../utils/cn';
@@ -49,32 +49,32 @@ function formatParameters(rule: AlertRuleItem, language: UiLanguage): string {
     const statuses = rule.parameters.statuses ?? [];
     return statuses.length > 0
       ? statuses.map((status) => ALERT_MARKET_LIGHT_STATUS_LABELS[language][status] ?? status).join(' / ')
-      : '--';
+      : '—';
   }
   if (rule.alertType === 'market_light_score_drop') {
-    return formatUiText(ALERT_LIST_TEXT[language].scoreDropAtLeast, { value: rule.parameters.minDrop ?? '--' });
+    return formatUiText(ALERT_LIST_TEXT[language].scoreDropAtLeast, { value: rule.parameters.minDrop ?? '—' });
   }
   if (rule.alertType === 'price_cross') {
-    return `${rule.parameters.direction === 'below' ? directionLabels.belowPrice : directionLabels.abovePrice} ${rule.parameters.price ?? '--'}`;
+    return `${rule.parameters.direction === 'below' ? directionLabels.belowPrice : directionLabels.abovePrice} ${rule.parameters.price ?? '—'}`;
   }
   if (rule.alertType === 'price_change_percent') {
-    return `${rule.parameters.direction === 'down' ? directionLabels.downChange : directionLabels.upChange} ${rule.parameters.changePct ?? '--'}%`;
+    return `${rule.parameters.direction === 'down' ? directionLabels.downChange : directionLabels.upChange} ${rule.parameters.changePct ?? '—'}%`;
   }
   if (rule.alertType === 'volume_spike') {
-    return `${rule.parameters.multiplier ?? '--'}x`;
+    return `${rule.parameters.multiplier ?? '—'}x`;
   }
   if (rule.alertType === 'ma_price_cross') {
-    return `${rule.parameters.direction === 'below' ? directionLabels.belowThreshold : directionLabels.aboveThreshold} MA${rule.parameters.window ?? '--'}`;
+    return `${rule.parameters.direction === 'below' ? directionLabels.belowThreshold : directionLabels.aboveThreshold} MA${rule.parameters.window ?? '—'}`;
   }
   if (rule.alertType === 'rsi_threshold') {
-    return `RSI${rule.parameters.period ?? '--'} ${rule.parameters.direction === 'below' ? directionLabels.belowThreshold : directionLabels.aboveThreshold} ${rule.parameters.threshold ?? '--'}`;
+    return `RSI${rule.parameters.period ?? '—'} ${rule.parameters.direction === 'below' ? directionLabels.belowThreshold : directionLabels.aboveThreshold} ${rule.parameters.threshold ?? '—'}`;
   }
   if (rule.alertType === 'macd_cross' || rule.alertType === 'kdj_cross') {
     const direction = rule.parameters.direction === 'bearish_cross' ? directionLabels.bearishCross : directionLabels.bullishCross;
     if (rule.alertType === 'macd_cross') {
-      return `MACD(${rule.parameters.fastPeriod ?? '--'},${rule.parameters.slowPeriod ?? '--'},${rule.parameters.signalPeriod ?? '--'}) ${direction}`;
+      return `MACD(${rule.parameters.fastPeriod ?? '—'},${rule.parameters.slowPeriod ?? '—'},${rule.parameters.signalPeriod ?? '—'}) ${direction}`;
     }
-    return `KDJ(${rule.parameters.period ?? '--'},${rule.parameters.kPeriod ?? '--'},${rule.parameters.dPeriod ?? '--'}) ${direction}`;
+    return `KDJ(${rule.parameters.period ?? '—'},${rule.parameters.kPeriod ?? '—'},${rule.parameters.dPeriod ?? '—'}) ${direction}`;
   }
   if (rule.alertType === 'portfolio_stop_loss') {
     return rule.parameters.mode === 'breach' ? directionLabels.stopLossBreach : directionLabels.stopLossNear;
@@ -82,16 +82,17 @@ function formatParameters(rule: AlertRuleItem, language: UiLanguage): string {
   if (rule.alertType === 'portfolio_concentration') return 'top_weight_pct';
   if (rule.alertType === 'portfolio_drawdown') return 'max_drawdown_pct';
   if (rule.alertType === 'portfolio_price_stale') return 'price_stale / price_available';
-  return `CCI${rule.parameters.period ?? '--'} ${rule.parameters.direction === 'below' ? directionLabels.belowThreshold : directionLabels.aboveThreshold} ${rule.parameters.threshold ?? '--'}`;
+  return `CCI${rule.parameters.period ?? '—'} ${rule.parameters.direction === 'below' ? directionLabels.belowThreshold : directionLabels.aboveThreshold} ${rule.parameters.threshold ?? '—'}`;
 }
 
 function isCoolingDown(rule: AlertRuleItem): boolean {
   return rule.cooldownActive === true;
 }
 
-function formatTarget(rule: AlertRuleItem, language: UiLanguage): string {
-  if (rule.targetScope === 'market') return ALERT_MARKET_REGION_LABELS[language][rule.target as MarketRegion] ?? rule.target;
+function formatTarget(rule: AlertRuleItem, language: UiLanguage): React.ReactNode {
   if (rule.targetScope === 'watchlist') return 'default';
+  if (!rule.target?.trim()) return <MissingValue />;
+  if (rule.targetScope === 'market') return ALERT_MARKET_REGION_LABELS[language][rule.target as MarketRegion] ?? rule.target;
   if (rule.targetScope === 'portfolio_account' || rule.targetScope === 'portfolio_holdings') {
     const text = ALERT_LIST_TEXT[language];
     return rule.target === 'all'
@@ -369,7 +370,6 @@ export const AlertRuleList: React.FC<AlertRuleListProps> = ({
       {rules.length === 0 ? (
         <div className="px-4 pb-4">
           <EmptyState
-            variant="desk"
             title={isLoading ? text.loadingRules : text.emptyTitle}
             description={text.emptyDescription}
           />

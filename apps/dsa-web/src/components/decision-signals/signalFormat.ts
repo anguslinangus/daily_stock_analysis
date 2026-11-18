@@ -7,6 +7,7 @@ import {
   type DecisionActionTone,
 } from '../../utils/decisionAction';
 import { parseDecisionSignalDate } from '../../utils/decisionSignalTime';
+import { MISSING_FIGURE } from '../../utils/signedNumber';
 
 export type SignalBadgeVariant = 'default' | 'success' | 'warning' | 'danger' | 'info' | 'history';
 
@@ -41,7 +42,7 @@ const LOCALE_BY_LANGUAGE: Record<UiLanguage, string> = {
 
 export function formatDateTime(value: string | null | undefined, language: UiLanguage): string {
   const date = parseDecisionSignalDate(value);
-  if (!date) return '-';
+  if (!date) return MISSING_FIGURE;
   return new Intl.DateTimeFormat(LOCALE_BY_LANGUAGE[language], {
     month: '2-digit',
     day: '2-digit',
@@ -52,18 +53,18 @@ export function formatDateTime(value: string | null | undefined, language: UiLan
 }
 
 export function formatNumber(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '-';
+  if (value === null || value === undefined || !Number.isFinite(value)) return MISSING_FIGURE;
   return Number(value).toFixed(2).replace(/\.?0+$/, '');
 }
 
 export function formatPercent(value: number | null | undefined): string {
   const number = formatNumber(value);
-  return number === '-' ? number : `${number}%`;
+  return number === MISSING_FIGURE ? number : `${number}%`;
 }
 
 /** Confidence at or below 1 is a ratio and is shown as a percentage. */
 export function formatConfidence(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '-';
+  if (value === null || value === undefined || !Number.isFinite(value)) return MISSING_FIGURE;
   const normalized = Math.abs(value) <= 1 ? value * 100 : value;
   return `${formatNumber(normalized)}%`;
 }
@@ -78,7 +79,7 @@ export function formatEntryRange(item: DecisionSignalItem, separator = ' - '): s
   }
   if (hasLow) return formatNumber(item.entryLow);
   if (hasHigh) return formatNumber(item.entryHigh);
-  return '-';
+  return MISSING_FIGURE;
 }
 
 export function getActionLabel(item: DecisionSignalItem, t: (key: UiTextKey) => string): string {

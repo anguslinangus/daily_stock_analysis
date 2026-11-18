@@ -8,6 +8,7 @@ import type {
   PortfolioSide,
 } from '../types/portfolio';
 import { toDateInputValue } from './format';
+import { formatSignedFigure, MISSING_FIGURE } from './signedNumber';
 
 export type FxRefreshFeedback = {
   tone: 'neutral' | 'success' | 'warning';
@@ -21,7 +22,7 @@ export function getTodayIso(): string {
 }
 
 export function formatMoney(value: number | undefined | null, currency = 'CNY'): string {
-  if (value == null || Number.isNaN(value)) return '--';
+  if (value == null || Number.isNaN(value)) return MISSING_FIGURE;
   return `${currency} ${Number(value).toLocaleString('zh-CN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -29,14 +30,21 @@ export function formatMoney(value: number | undefined | null, currency = 'CNY'):
 }
 
 export function formatPct(value: number | undefined | null): string {
-  if (value == null || Number.isNaN(value)) return '--';
+  if (value == null || Number.isNaN(value)) return MISSING_FIGURE;
   return `${value.toFixed(2)}%`;
 }
 
 export function formatSignedPct(value: number | undefined | null): string {
-  if (value == null || Number.isNaN(value)) return '--';
-  const sign = value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(2)}%`;
+  return formatSignedFigure(value, 2, { suffix: '%', grouping: false });
+}
+
+/**
+ * The API reports drawdown as a non-negative loss ((peak − equity) / peak × 100); the UI shows it
+ * in the loss direction, so 18.5 becomes −18.5. Missing values stay missing.
+ */
+export function drawdownAsLoss(value: number | undefined | null): number | undefined | null {
+  if (value == null || !Number.isFinite(value)) return value;
+  return value === 0 ? 0 : -value;
 }
 
 export function hasPositionPrice(row: PortfolioPositionItem): boolean {
@@ -44,12 +52,12 @@ export function hasPositionPrice(row: PortfolioPositionItem): boolean {
 }
 
 export function formatPositionPrice(row: PortfolioPositionItem): string {
-  if (!hasPositionPrice(row)) return '--';
+  if (!hasPositionPrice(row)) return MISSING_FIGURE;
   return row.lastPrice.toFixed(4);
 }
 
 export function formatPositionMoney(value: number, row: PortfolioPositionItem): string {
-  if (!hasPositionPrice(row)) return '--';
+  if (!hasPositionPrice(row)) return MISSING_FIGURE;
   return formatMoney(value, row.valuationCurrency);
 }
 

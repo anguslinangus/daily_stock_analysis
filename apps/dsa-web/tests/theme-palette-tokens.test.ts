@@ -92,15 +92,11 @@ const REQUIRED_TOKENS = [
   'secondary-text',
   'muted-text',
   'primary',
-  'primary-foreground',
-  'primary-hover',
-  'primary-active',
   'primary-text',
   'primary-subtle',
   'ring',
   'success',
   'warning',
-  'danger',
   'destructive',
   'destructive-foreground',
   'market-up',
@@ -130,9 +126,6 @@ const PAIRS: Pair[] = [
   { label: 'muted-text / card', fg: 'muted-text', bg: 'card', min: 4.5 },
   { label: 'muted-text / background', fg: 'muted-text', bg: 'background', min: 4.5 },
   { label: 'muted-text / hover', fg: 'muted-text', bg: 'hover', min: 4.5 },
-  { label: 'primary-foreground / primary', fg: 'primary-foreground', bg: 'primary', min: 4.5 },
-  { label: 'primary-foreground / primary-hover', fg: 'primary-foreground', bg: 'primary-hover', min: 4.5 },
-  { label: 'primary-foreground / primary-active', fg: 'primary-foreground', bg: 'primary-active', min: 4.5 },
   { label: 'primary-text / card', fg: 'primary-text', bg: 'card', min: 4.5 },
   { label: 'primary-text / primary-subtle', fg: 'primary-text', bg: 'primary-subtle', min: 4.5 },
   { label: 'ring / background', fg: 'ring', bg: 'background', min: 3 },
@@ -149,7 +142,7 @@ const PAIRS: Pair[] = [
   { label: 'success / background', fg: 'success', bg: 'background', min: 4.5 },
   { label: 'destructive / card', fg: 'destructive', bg: 'card', min: 4.5 },
   { label: 'destructive / background', fg: 'destructive', bg: 'background', min: 4.5 },
-  { label: 'danger / card', fg: 'danger', bg: 'card', min: 4.5 },
+  { label: 'destructive / card', fg: 'destructive', bg: 'card', min: 4.5 },
   { label: 'destructive-foreground / destructive', fg: 'destructive-foreground', bg: 'destructive', min: 4.5 },
   { label: 'market-down / market-down tint', fg: 'market-down', bg: 'card', min: 4.5, tint: { dark: 0.12, light: 0.08 } },
   { label: 'market-up / market-up tint', fg: 'market-up', bg: 'card', min: 4.5, tint: { light: 0.08 }, themes: ['light'] },
@@ -164,7 +157,6 @@ const EXPECTED_TRIPLETS: Array<[Theme, string, string]> = [
   ['dark', 'card', '240 8% 7%'],
   ['dark', 'foreground', '240 5% 96%'],
   ['dark', 'primary', '213 63% 56%'],
-  ['dark', 'primary-foreground', '240 4% 9%'],
   ['dark', 'ring', '213 63% 56%'],
   ['dark', 'market-up', '153 48% 47%'],
   ['dark', 'market-down', '350 73% 62%'],
@@ -172,14 +164,13 @@ const EXPECTED_TRIPLETS: Array<[Theme, string, string]> = [
   ['light', 'card', '0 0% 100%'],
   ['light', 'foreground', '240 6% 7%'],
   ['light', 'primary', '212 59% 45%'],
-  ['light', 'primary-foreground', '0 0% 100%'],
   ['light', 'ring', '212 59% 45%'],
   ['light', 'market-up', '152 71% 27%'],
   ['light', 'market-down', '352 64% 47%'],
 ];
 
 const NEUTRAL_SURFACE_TOKENS = [
-  'background', 'card', 'popover', 'elevated', 'hover', 'secondary', 'muted', 'accent', 'border', 'input',
+  'background', 'card', 'popover', 'elevated', 'hover', 'secondary', 'muted', 'border', 'input',
   'foreground', 'secondary-text', 'muted-text',
 ];
 
@@ -195,7 +186,7 @@ describe('theme palette tokens', () => {
   });
 
   it.each(THEMES)('keeps the %s brand hue out of the cyan and purple ranges', (theme) => {
-    for (const name of ['primary', 'ring', 'primary-text', 'primary-hover', 'primary-active']) {
+    for (const name of ['primary', 'ring', 'primary-text']) {
       const [hue] = triplet(theme, name);
       expect(hue >= 175 && hue <= 200, `--${name} hue ${hue}`).toBe(false);
       expect(hue >= 250 && hue <= 300, `--${name} hue ${hue}`).toBe(false);
@@ -203,7 +194,7 @@ describe('theme palette tokens', () => {
   });
 
   it.each(THEMES)('keeps the %s selection hue within 205–220 degrees', (theme) => {
-    for (const name of ['primary', 'ring', 'primary-text', 'primary-hover', 'primary-active', 'primary-subtle']) {
+    for (const name of ['primary', 'ring', 'primary-text', 'primary-subtle']) {
       const [hue] = triplet(theme, name);
       expect(hue >= 205 && hue <= 220, `--${name} hue ${hue}`).toBe(true);
     }
@@ -264,7 +255,7 @@ describe('night desk typography and inverse primary action', () => {
     expect(css).toMatch(/\.font-mono\s*\{\s*font-variant-numeric:\s*tabular-nums;/);
   });
 
-  it.each(['.btn-primary', '.settings-button-primary'])('draws %s as an inverse neutral button', (selector) => {
+  it.each(['.btn-primary'])('draws %s as an inverse neutral button', (selector) => {
     const block = css.match(new RegExp(`\\${selector} \\{([^}]*)\\}`))?.[1] ?? '';
     expect(block).toContain('background: hsl(var(--foreground))');
     expect(block).toContain('color: hsl(var(--background))');
@@ -272,3 +263,47 @@ describe('night desk typography and inverse primary action', () => {
   });
 });
 
+
+describe('status badges on hovered rows', () => {
+  // Badge text sits on the row itself (no fill), so it must clear 4.5:1 on --card and on --hover.
+  const BADGE_TEXT: Array<[Theme, string, string, number, number]> = [
+    ['light', 'success', 'success', 4.81, 5.67],
+    ['light', 'warning', 'warning', 5.06, 5.96],
+    ['light', 'danger', 'destructive', 4.71, 5.55],
+    ['dark', 'success', 'success', 6.07, 7.06],
+    ['dark', 'warning', 'warning', 7.2, 8.38],
+    ['dark', 'danger', 'destructive', 4.6, 5.35],
+  ];
+
+  it.each(BADGE_TEXT)('%s %s badge text (--%s) clears 4.5:1 on --hover (%s) and --card (%s)', (theme, _variant, token, onHover, onCard) => {
+    const text = rgb(theme, token);
+    const hover = contrast(text, rgb(theme, 'hover'));
+    const card = contrast(text, rgb(theme, 'card'));
+    expect(hover).toBeGreaterThanOrEqual(4.5);
+    expect(card).toBeGreaterThanOrEqual(4.5);
+    expect(Math.abs(hover - onHover)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(card - onCard)).toBeLessThanOrEqual(0.05);
+  });
+
+  it.each(['light', 'dark'] as const)('%s neutral badge text (--secondary-text) clears 4.5:1 on --hover and --card', (theme) => {
+    const text = rgb(theme, 'secondary-text');
+    expect(contrast(text, rgb(theme, 'hover'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(text, rgb(theme, 'card'))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('links and menu selection on neutral rows', () => {
+  it.each(['light', 'dark'] as const)('%s text links (--primary-text) clear 4.5:1 on --card, --hover and --background', (theme) => {
+    for (const bg of ['card', 'hover', 'background']) {
+      expect(contrast(rgb(theme, 'primary-text'), rgb(theme, bg))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it.each(['light', 'dark'] as const)('%s selected menu option (--foreground at 10%%) is distinguishable from --popover', (theme) => {
+    const popover = rgb(theme, 'popover');
+    const selected = mix(rgb(theme, 'foreground'), popover, 0.1);
+    expect(contrast(selected, popover)).toBeGreaterThanOrEqual(1.15);
+    // The selected option's text keeps AA contrast on its fill.
+    expect(contrast(rgb(theme, 'foreground'), selected)).toBeGreaterThanOrEqual(4.5);
+  });
+});

@@ -104,7 +104,7 @@ export const RunFlowPanel: React.FC<RunFlowPanelProps> = ({ source, title }) => 
           variant="danger"
           title={error.title || t('runFlow.errorTitle')}
           message={error.message}
-          className="rounded-xl px-3 py-2 text-sm shadow-none"
+          className="rounded-[var(--radius)] px-3 py-2 text-sm shadow-none"
         />
         <Button type="button" variant="secondary" size="sm" onClick={() => void refetch()}>
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -119,7 +119,6 @@ export const RunFlowPanel: React.FC<RunFlowPanelProps> = ({ source, title }) => 
       <EmptyState
         title={t('runFlow.emptyTitle')}
         description={t('runFlow.emptyDescription')}
-        variant="desk"
       />
     );
   }
@@ -154,7 +153,6 @@ export const RunFlowPanel: React.FC<RunFlowPanelProps> = ({ source, title }) => 
         <EmptyState
           title={t('runFlow.emptySnapshotTitle')}
           description={t('runFlow.emptySnapshotDescription')}
-          variant="desk"
         />
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_19.25rem]" data-testid="run-flow-layout">

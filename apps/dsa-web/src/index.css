@@ -23,17 +23,11 @@
   --background: 240 5% 96%;
   --foreground: 240 6% 7%;
   --card: 0 0% 100%;
-  --card-foreground: 240 6% 7%;
   --popover: 0 0% 100%;
   --popover-foreground: 240 6% 7%;
   --primary: 212 59% 45%;
-  --primary-foreground: 0 0% 100%;
   --secondary: 240 6% 93%;
-  --secondary-foreground: 240 6% 7%;
   --muted: 240 6% 93%;
-  --muted-foreground: 225 4% 41%;
-  --accent: 240 6% 93%;
-  --accent-foreground: 240 6% 7%;
   --destructive: 352 64% 47%;
   --destructive-foreground: 0 0% 100%;
   --border: 240 6% 90%;
@@ -44,8 +38,6 @@
   --hover: 240 6% 93%;
   --secondary-text: 225 5% 34%;
   --muted-text: 225 4% 41%;
-  --primary-hover: 212 59% 40%;
-  --primary-active: 212 59% 36%;
   --primary-text: 212 59% 40%;
   --primary-subtle: 216 50% 96%;
   /* Market direction (green up / red down) — separate from status colors */
@@ -59,18 +51,11 @@
   --color-danger-alert-border: var(--color-danger);
   --color-danger-alert-bg: var(--color-danger);
   /* Tailwind-compatible accent colors (Light theme) */
-  --color-emerald-400: var(--color-success);
-  --color-red-400: var(--color-danger);
-  --color-amber-400: var(--color-warning);
   /* Tailwind aliases (for hsl(var(--success))) */
   --success: var(--color-success);
   --warning: var(--color-warning);
-  --danger: var(--color-danger);
 
   /* Sentiment indicator colors (Fear & Greed Index) - Adjustable via CSS */
-  --sentiment-greed: hsl(var(--primary));
-  --sentiment-neutral: hsl(var(--secondary-text));
-  --sentiment-fear: hsl(var(--primary));
 
   /* Sentiment indicator glow effect - Intensity adjustable via CSS */
 
@@ -81,79 +66,38 @@
 
   /* New: Design token color sources (Raw HSL values) */
   --bg-subtle-raw: var(--foreground);
-  --border-dim-raw: var(--foreground);
   --border-subtle-raw: var(--foreground);
 
   /* Design tokens (Ready to use HSL strings) */
   --bg-subtle: hsl(var(--bg-subtle-raw) / 0.03);
-  --border-dim: hsl(var(--border-dim-raw) / 0.05);
   --border-subtle: hsl(var(--border-subtle-raw) / 0.04);
   --border-subtle-hover: hsl(var(--border-subtle-raw) / 0.06);
-  --border-default: var(--border-dim);
-  --border-hover: hsl(var(--input));
-  --border-selected: hsl(var(--primary));
 
   /* Surface variants */
-  --surface-1: hsl(var(--card));
-  --surface-2: hsl(var(--elevated));
-  --surface-3: hsl(var(--hover));
 
   /* State overlay colors */
-  --overlay-hover: hsl(var(--foreground) / 0.05);
-  --overlay-selected: hsl(var(--primary-subtle));
 
   /* Compatibility preservation */
-  --border-accent: hsl(var(--primary));
   --text-primary: hsl(var(--foreground));
   --text-secondary-text: hsl(var(--secondary-text));
   --text-muted-text: hsl(var(--muted-text));
 
   /* Navigation related (using HSL format) */
-  --nav-active-bg: hsl(var(--hover));
-  --nav-active-border: transparent;
-  --nav-active-shadow: transparent;
-  --nav-hover-bg: hsl(var(--hover));
-  --nav-icon-active: hsl(var(--primary));
-  --nav-item-height: 2.75rem;
-  --nav-item-padding-x: 1rem;
-  --nav-indicator-width: 0.25rem;
-  --nav-indicator-bg: hsl(var(--primary));
-  --nav-indicator-shadow: transparent;
-  --nav-badge-bg: hsl(var(--primary));
-  --nav-brand-shadow: transparent;
 
   /* Shell Sidebar Custom */
-  --shell-sidebar-border: hsl(var(--border));
 
   /* Home page related (using HSL format) */
   --home-loading-ring-track: hsl(var(--border));
   --home-loading-ring-head: hsl(var(--primary));
-  --page-drawer-overlay-bg: hsl(0 0% 0% / 0.6);
-  --home-mobile-overlay-bg: var(--page-drawer-overlay-bg);
   --home-action-ai-bg: hsl(var(--card));
   --home-action-ai-border: hsl(var(--border));
   --home-action-ai-text: hsl(var(--foreground));
   --home-action-ai-hover-bg: hsl(var(--hover));
-  --home-action-report-bg: hsl(var(--card));
-  --home-action-report-border: hsl(var(--border));
-  --home-action-report-text: hsl(var(--foreground));
-  --home-action-report-hover-bg: hsl(var(--hover));
-  --home-accent-bg: hsl(var(--primary-subtle));
-  --home-accent-bg-hover: hsl(var(--primary-subtle));
-  --home-accent-border: hsl(var(--border));
-  --home-accent-border-hover: hsl(var(--input));
-  --home-accent-text: hsl(var(--primary-text));
-  --home-secondary-accent-text: hsl(var(--secondary-text));
   --home-title-accent: hsl(var(--foreground));
   --home-panel-border: hsl(var(--border));
   --home-panel-border-hover: hsl(var(--input));
-  --home-panel-border-selected: hsl(var(--primary));
-  --home-panel-selected-shadow: none;
   --home-panel-subtle-bg: hsl(var(--background));
   --home-panel-subtle-bg-hover: hsl(var(--hover));
-  --home-history-item-bg: hsl(var(--card));
-  --home-history-item-hover-bg: hsl(var(--hover));
-  --home-history-item-selected-bg: hsl(var(--primary-subtle));
   --home-divider-border: hsl(var(--border));
   --home-surface-button-bg: hsl(var(--card));
   --home-surface-button-bg-hover: hsl(var(--hover));
@@ -164,52 +108,15 @@
   --home-prose-border-strong: hsl(var(--foreground) / 0.16);
   --home-prose-blockquote-border: hsl(var(--border));
   --home-prose-blockquote-bg: hsl(var(--secondary));
-  --home-panel-shadow: 0 14px 32px hsl(0 0% 0% / 0.08), 0 4px 10px hsl(0 0% 0% / 0.04);
-  --home-panel-shadow-hover: 0 18px 40px hsl(0 0% 0% / 0.12), 0 6px 16px hsl(0 0% 0% / 0.06);
   --home-hero-border: hsl(var(--border));
-  --home-hero-shadow: 0 18px 44px hsl(0 0% 0% / 0.12), 0 8px 18px hsl(0 0% 0% / 0.06);
-  --home-rail-border: hsl(var(--border));
-  --home-rail-bg: hsl(var(--card));
-  --home-rail-shadow: 0 14px 30px hsl(0 0% 0% / 0.09), 0 4px 10px hsl(0 0% 0% / 0.05);
   --autocomplete-hover-bg: hsl(var(--hover));
 
   /* Shadows (using HSL format) */
-  --shadow-soft-card: 0 12px 24px hsl(0 0% 0% / 0.09), 0 3px 8px hsl(0 0% 0% / 0.05);
-  --shadow-soft-card-strong: 0 18px 34px hsl(0 0% 0% / 0.12), 0 6px 16px hsl(0 0% 0% / 0.07);
-  --settings-surface: hsl(var(--card));
-  --settings-surface-hover: hsl(var(--hover));
-  --settings-surface-strong: hsl(var(--card));
-  --settings-surface-panel: hsl(var(--background));
-  --settings-surface-overlay: hsl(var(--secondary));
-  --settings-surface-overlay-soft: hsl(var(--secondary));
-  --settings-surface-overlay-muted: hsl(var(--hover));
-  --settings-border: hsl(var(--border));
-  --settings-border-soft: hsl(var(--border));
-  --settings-border-strong: hsl(var(--input));
-  --settings-border-overlay: hsl(var(--input));
-  --settings-accent-shadow: transparent;
-  --settings-primary-border: hsl(var(--primary));
-  --settings-primary-text: hsl(var(--primary-foreground));
-  --settings-primary-shadow: transparent;
-  --settings-primary-shadow-hover: transparent;
-  --settings-secondary-border: hsl(var(--border));
-  --settings-secondary-bg: hsl(var(--card));
-  --settings-secondary-border-hover: hsl(var(--input));
-  --settings-secondary-bg-hover: hsl(var(--hover));
-  --settings-skeleton-strong: hsl(var(--border));
-  --settings-skeleton-soft: hsl(var(--secondary));
   --input-surface-bg: var(--bg-card);
   --input-surface-border: hsl(var(--input));
   --input-surface-border-hover: hsl(var(--secondary-text));
-  --settings-input-rest-border: hsl(var(--input));
 
   /* Chat UI Tokens (Light) */
-  --chat-avatar-user-bg: hsl(var(--primary));
-  --chat-avatar-user-fg: hsl(var(--primary-foreground));
-  --chat-avatar-user-border: hsl(var(--primary));
-  --chat-avatar-ai-bg: hsl(var(--hover));
-  --chat-avatar-ai-fg: hsl(var(--foreground));
-  --chat-avatar-ai-border: hsl(var(--border));
   
   --chat-bubble-user-bg: hsl(var(--hover));
   --chat-bubble-user-border: hsl(var(--border));
@@ -241,17 +148,11 @@
   --background: 240 4% 9%;
   --foreground: 240 5% 96%;
   --card: 240 8% 7%;
-  --card-foreground: 240 5% 96%;
   --popover: 240 4% 13%;
   --popover-foreground: 240 5% 96%;
   --primary: 213 63% 56%;
-  --primary-foreground: 240 4% 9%;
   --secondary: 240 4% 13%;
-  --secondary-foreground: 240 5% 96%;
   --muted: 240 4% 13%;
-  --muted-foreground: 225 4% 56%;
-  --accent: 240 4% 13%;
-  --accent-foreground: 240 5% 96%;
   --destructive: 350 73% 62%;
   --destructive-foreground: 240 4% 9%;
   --border: 240 4% 14%;
@@ -261,8 +162,6 @@
   --hover: 240 4% 13%;
   --secondary-text: 225 5% 65%;
   --muted-text: 225 4% 56%;
-  --primary-hover: 213 63% 62%;
-  --primary-active: 213 63% 54%;
   --primary-text: 213 70% 72%;
   --primary-subtle: 216 20% 15%;
   /* Market direction (green up / red down) — separate from status colors */
@@ -277,18 +176,11 @@
   --color-danger-alert-bg: var(--color-danger);
   --autocomplete-hover-bg: hsl(var(--hover));
   /* Tailwind-compatible accent colors (Dark theme) */
-  --color-emerald-400: var(--color-success);
-  --color-red-400: var(--color-danger);
-  --color-amber-400: var(--color-warning);
   /* Tailwind aliases (for hsl(var(--success))) */
   --success: var(--color-success);
   --warning: var(--color-warning);
-  --danger: var(--color-danger);
 
   /* Sentiment indicator colors (Dark theme) - Adjustable via CSS */
-  --sentiment-greed: hsl(var(--primary));
-  --sentiment-neutral: hsl(var(--secondary-text));
-  --sentiment-fear: hsl(var(--primary));
 
   /* Sentiment indicator glow effect (Dark theme) - Stronger glow */
 
@@ -299,75 +191,34 @@
 
   /* Dark theme design token color sources */
   --bg-subtle-raw: var(--foreground);
-  --border-dim-raw: var(--foreground);
   --border-subtle-raw: var(--foreground);
 
   /* Dark theme design tokens (Ready to use) */
   --bg-subtle: hsl(var(--bg-subtle-raw) / 0.05);
-  --border-dim: hsl(var(--border-dim-raw) / 0.06);
   --border-subtle: hsl(var(--border-subtle-raw) / 0.08);
   --border-subtle-hover: hsl(var(--border-subtle-raw) / 0.15);
-  --border-default: var(--border-dim);
-  --border-hover: hsl(var(--input));
-  --border-selected: hsl(var(--primary));
 
   /* Dark theme surface variants */
-  --surface-1: hsl(var(--card));
-  --surface-2: hsl(var(--elevated));
-  --surface-3: hsl(var(--hover));
-
-  --overlay-hover: hsl(var(--foreground) / 0.08);
-  --overlay-selected: hsl(var(--primary-subtle));
 
   /* Compatibility preservation */
-  --border-accent: hsl(var(--primary));
   --text-primary: hsl(var(--foreground));
   --text-secondary-text: hsl(var(--secondary-text));
   --text-muted-text: hsl(var(--muted-text));
 
   /* Navigation related (Dark theme) */
-  --nav-active-bg: hsl(var(--hover));
-  --nav-active-border: transparent;
-  --nav-active-shadow: transparent;
-  --nav-hover-bg: hsl(var(--hover));
-  --nav-icon-active: hsl(var(--primary));
-  --nav-item-height: 2.75rem;
-  --nav-item-padding-x: 1rem;
-  --nav-indicator-width: 0.25rem;
-  --nav-indicator-bg: hsl(var(--primary));
-  --nav-indicator-shadow: transparent;
-  --nav-badge-bg: hsl(var(--primary));
-  --nav-brand-shadow: transparent;
 
   /* Home page related (Dark theme) */
   --home-loading-ring-track: hsl(var(--border));
   --home-loading-ring-head: hsl(var(--primary));
-  --page-drawer-overlay-bg: hsl(0 0% 0% / 0.6);
-  --home-mobile-overlay-bg: var(--page-drawer-overlay-bg);
   --home-action-ai-bg: hsl(var(--card));
   --home-action-ai-border: hsl(var(--border));
   --home-action-ai-text: hsl(var(--foreground));
   --home-action-ai-hover-bg: hsl(var(--hover));
-  --home-action-report-bg: hsl(var(--card));
-  --home-action-report-border: hsl(var(--border));
-  --home-action-report-text: hsl(var(--foreground));
-  --home-action-report-hover-bg: hsl(var(--hover));
-  --home-accent-bg: hsl(var(--primary-subtle));
-  --home-accent-bg-hover: hsl(var(--primary-subtle));
-  --home-accent-border: hsl(var(--border));
-  --home-accent-border-hover: hsl(var(--input));
-  --home-accent-text: hsl(var(--primary-text));
-  --home-secondary-accent-text: hsl(var(--secondary-text));
   --home-title-accent: hsl(var(--foreground));
   --home-panel-border: hsl(var(--border));
   --home-panel-border-hover: hsl(var(--input));
-  --home-panel-border-selected: hsl(var(--primary));
-  --home-panel-selected-shadow: none;
   --home-panel-subtle-bg: hsl(var(--foreground) / 0.03);
   --home-panel-subtle-bg-hover: hsl(var(--foreground) / 0.05);
-  --home-history-item-bg: hsl(var(--foreground) / 0.03);
-  --home-history-item-hover-bg: hsl(var(--foreground) / 0.06);
-  --home-history-item-selected-bg: hsl(var(--primary-subtle));
   --home-divider-border: hsl(var(--foreground) / 0.1);
   --home-surface-button-bg: hsl(var(--foreground) / 0.03);
   --home-surface-button-bg-hover: hsl(var(--foreground) / 0.06);
@@ -380,42 +231,11 @@
   --home-prose-blockquote-bg: hsl(var(--secondary));
 
   /* Shadows (Dark theme) */
-  --shadow-soft-card: 0 18px 48px hsl(0 0% 0% / 0.4);
-  --shadow-soft-card-strong: 0 24px 56px hsl(0 0% 0% / 0.5);
-  --settings-surface: hsl(var(--card));
-  --settings-surface-hover: hsl(var(--hover));
-  --settings-surface-strong: hsl(var(--card));
-  --settings-surface-panel: hsl(var(--background));
-  --settings-surface-overlay: hsl(var(--secondary));
-  --settings-surface-overlay-soft: hsl(var(--secondary));
-  --settings-surface-overlay-muted: hsl(var(--hover));
-  --settings-border: hsl(var(--border));
-  --settings-border-soft: hsl(var(--border));
-  --settings-border-strong: hsl(var(--input));
-  --settings-border-overlay: hsl(var(--input));
-  --settings-accent-shadow: transparent;
-  --settings-primary-border: hsl(var(--primary));
-  --settings-primary-text: hsl(var(--primary-foreground));
-  --settings-primary-shadow: transparent;
-  --settings-primary-shadow-hover: transparent;
-  --settings-secondary-border: hsl(var(--border));
-  --settings-secondary-bg: hsl(var(--card));
-  --settings-secondary-border-hover: hsl(var(--input));
-  --settings-secondary-bg-hover: hsl(var(--hover));
-  --settings-skeleton-strong: hsl(var(--border));
-  --settings-skeleton-soft: hsl(var(--secondary));
   --input-surface-bg: var(--bg-card);
   --input-surface-border: hsl(var(--input));
   --input-surface-border-hover: hsl(var(--secondary-text));
-  --settings-input-rest-border: hsl(var(--input));
 
   /* Chat UI Tokens (Dark) */
-  --chat-avatar-user-bg: hsl(var(--primary));
-  --chat-avatar-user-fg: hsl(var(--primary-foreground));
-  --chat-avatar-user-border: hsl(var(--primary)); /* Lower brightness/opacity for dark mode */
-  --chat-avatar-ai-bg: hsl(var(--hover));
-  --chat-avatar-ai-fg: hsl(var(--foreground));
-  --chat-avatar-ai-border: hsl(var(--border)); /* Low opacity white for dark mode */
   
   --chat-bubble-user-bg: hsl(var(--hover));
   --chat-bubble-user-border: hsl(var(--border));
@@ -480,35 +300,16 @@
     font-variant-numeric: tabular-nums;
   }
 }
-/* ============ Circular Gauge ============ */
-/* Single hue: arc uses --primary, track uses --border. */
-.gauge-ring {
-  transform: translateZ(0);
-}
-
-.gauge-track {
-  stroke: hsl(var(--border));
-  fill: none;
-}
-
-.gauge-progress {
-  fill: none;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.8s ease-out;
-}
 
 /* ============ Sentiment-based Gauge Colors ============ */
 /* All sentiment keys resolve to the same brand hue (see --sentiment-* tokens). */
 [data-sentiment="greed"] {
-  --current-sentiment: var(--sentiment-greed);
 }
 
 [data-sentiment="neutral"] {
-  --current-sentiment: var(--sentiment-neutral);
 }
 
 [data-sentiment="fear"] {
-  --current-sentiment: var(--sentiment-fear);
 }
 
 [data-sentiment-stroke="greed"],
@@ -576,10 +377,6 @@
   border-color: var(--input-surface-border-hover);
 }
 
-.settings-page .input-surface:not(:hover):not(:focus):not(:disabled) {
-  border-color: var(--settings-input-rest-border);
-}
-
 .input-surface:disabled {
   cursor: not-allowed;
   opacity: 0.65;
@@ -613,44 +410,6 @@
   font-weight: 500;
 }
 
-.badge-success {
-  background: rgba(0, 255, 136, 0.1);
-  color: var(--color-success);
-}
-
-.badge-danger {
-  background: rgba(255, 68, 102, 0.1);
-  color: var(--color-danger);
-}
-
-/* ============ List Item Styles ============ */
-.list-item {
-  display: flex;
-  align-items: center;
-  padding: 12px;
-  border-radius: 8px;
-  background: transparent;
-  border: 1px solid transparent;
-  transition: all 0.2s ease;
-  cursor: pointer;
-}
-
-.list-item:hover {
-  background: var(--bg-hover);
-  border-color: var(--border-dim);
-}
-
-/* ============ Feed Item Styles ============ */
-.feed-item {
-  padding: 10px 0;
-  border-left: 2px solid var(--border-accent);
-  padding-left: 10px;
-}
-
-.feed-item + .feed-item {
-  margin-top: 8px;
-}
-
 /* ============ Custom Scrollbar ============ */
 ::-webkit-scrollbar {
   width: 6px;
@@ -681,7 +440,6 @@
     transform: translateX(0);
   }
 }
-
 
 @keyframes spin {
   from {
@@ -774,40 +532,15 @@
   animation-name: zoomIn;
 }
 
-.slide-in-from-top-1 {
-  animation-name: slideInFromTopSm;
-}
-
 .slide-in-from-top-2 {
   animation-name: slideInFromTopMd;
-}
-
-.slide-in-from-bottom-2 {
-  animation-name: slideInFromBottomMd;
-}
-
-/* ============ Panels (opaque; night desk removed the glass blur) ============ */
-.glass-panel {
-  @apply rounded-[var(--radius)] border border-border bg-card transition-all;
-}
-
-.glass-panel-lg {
-  @apply rounded-[var(--radius)] border border-border bg-card transition-all;
 }
 
 /* ============ Utilities ============ */
 .text-primary {
   color: hsl(var(--primary));
 }
-.text-emerald-400 {
-  color: hsl(var(--color-emerald-400));
-}
-.text-red-400 {
-  color: hsl(var(--color-red-400));
-}
-.text-amber-400 {
-  color: hsl(var(--color-amber-400));
-}
+
 .text-success {
   color: hsl(var(--color-success));
 }
@@ -838,17 +571,6 @@
   background: var(--bg-subtle);
 }
 
-.bg-subtle-hover:hover {
-  background: var(--bg-subtle-hover);
-}
-
-.bg-subtle-active:active {
-  background: var(--bg-subtle-active);
-}
-
-.border-accent {
-  border-color: var(--border-accent);
-}
 .border-subtle {
   border-color: var(--border-subtle);
 }
@@ -891,53 +613,35 @@ a {
 .terminal-card {
   --terminal-card-border: hsl(var(--border));
   --terminal-card-border-hover: hsl(var(--input));
-  --terminal-card-shadow: none;
-  --terminal-card-shadow-hover: none;
   position: relative;
   overflow: hidden;
   border-radius: var(--radius);
   border: 1px solid var(--terminal-card-border);
   background: hsl(var(--card));
-  box-shadow: var(--terminal-card-shadow);
 }
 
-.terminal-card-hover {
-  transition:
-    transform 0.24s ease,
-    box-shadow 0.24s ease,
-    border-color 0.24s ease;
+.card-hover-border {
+  transition: border-color 0.24s ease;
 }
 
-.terminal-card-hover:hover {
-  transform: translateY(-1px);
+.card-hover-border:hover {
   border-color: var(--terminal-card-border-hover);
-  box-shadow: var(--terminal-card-shadow-hover);
-}
-
-.glass-card {
-  position: relative;
-  overflow: hidden;
-  border-radius: 1rem;
-  border: 1px solid hsl(var(--border));
-  background: hsl(var(--card));
 }
 
 /*
  * Keep the mobile home sidebar's layout shells out of the scroll chain.
- * This rule is intentionally unlayered and more specific than .glass-card so
- * Tailwind overflow utilities cannot silently restore clipping on these cards.
+ * This rule is intentionally unlayered so Tailwind overflow utilities cannot
+ * silently restore clipping on these panels.
  * The nested ScrollArea viewport remains the only vertical scroll container.
  */
-.home-stock-scroll-shell,
-.glass-card.home-stock-scroll-shell {
+.home-stock-scroll-shell {
   overflow: visible;
   /* Night desk: home panels use the 6px card radius. */
   border-radius: var(--radius);
 }
 
 @media (min-width: 48rem) {
-  .home-stock-scroll-shell,
-  .glass-card.home-stock-scroll-shell {
+  .home-stock-scroll-shell {
     overflow: hidden;
   }
 }
@@ -945,24 +649,6 @@ a {
 .home-panel-card {
   --terminal-card-border: var(--home-panel-border);
   --terminal-card-border-hover: var(--home-panel-border-hover);
-  --terminal-card-shadow: none;
-  --terminal-card-shadow-hover: none;
-}
-
-.dashboard-card {
-  position: relative;
-  overflow: hidden;
-  border-radius: 1rem;
-  border: 1px solid hsl(var(--border));
-  background: hsl(var(--card));
-}
-
-.page-drawer-overlay {
-  background-color: var(--page-drawer-overlay-bg);
-}
-
-.home-mobile-overlay {
-  background-color: var(--home-mobile-overlay-bg);
 }
 
 .home-title-accent {
@@ -979,40 +665,32 @@ a {
   transition:
     border-color 0.2s ease,
     background-color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
+    box-shadow 0.2s ease;
 }
 
 .home-subpanel:hover {
   border-color: var(--home-panel-border-hover);
   background: var(--home-panel-subtle-bg-hover);
-  transform: translateY(-1px);
 }
 
+/*
+ * Night desk: home side-list rows are plain rows — a 1px --border top rule, a 1px transparent
+ * left edge, --card at rest and --hover on hover; no radius, card border or lift.
+ */
 .home-history-item {
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--radius);
-  border: 1px solid var(--home-panel-border);
-  background: var(--home-history-item-bg);
-  box-shadow: none;
-  transition:
-    border-color 0.2s ease,
-    background-color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
+  border-top: 1px solid hsl(var(--border));
+  border-left: 1px solid transparent;
+  background: hsl(var(--card));
+  transition: background-color 0.15s ease;
 }
 
 .home-history-item:hover {
-  border-color: var(--home-panel-border-hover);
-  background: var(--home-history-item-hover-bg);
-  transform: translateY(-1px);
+  background: hsl(var(--hover));
 }
 
 /* Night desk: the selected row is marked only by a 1px --primary left edge on a neutral --hover row. */
 .home-history-item-selected,
 .home-history-item-selected:hover {
-  border-color: hsl(var(--border));
   border-left-color: hsl(var(--primary));
   background: hsl(var(--hover));
 }
@@ -1055,29 +733,6 @@ a {
   top: 1px;
 }
 
-.home-accent-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  border-radius: 9999px;
-  /* Night desk: report chips are neutral; the selection hue never fills a chip. */
-  border: 1px solid hsl(var(--border));
-  background: hsl(var(--hover));
-  color: hsl(var(--secondary-text));
-}
-
-.home-accent-link {
-  color: var(--home-accent-text);
-  transition:
-    color 0.2s ease,
-    background-color 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.home-accent-link:hover {
-  color: hsl(var(--foreground));
-}
-
 /* Chat page copy button style */
 .chat-copy-btn {
   display: inline-flex;
@@ -1091,7 +746,7 @@ a {
   background: var(--home-action-ai-bg);
   border: 1px solid var(--home-action-ai-border);
   border-radius: 0.375rem;
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  transition: background-color 0.15s ease;
 }
 
 .chat-message-actions {
@@ -1119,10 +774,6 @@ a {
 
 .chat-copy-btn:hover {
   background: var(--home-action-ai-hover-bg);
-}
-
-.chat-copy-btn:active {
-  transform: translateY(0);
 }
 
 /* Night desk strategy checkbox: 14px neutral square; checked is an inverse --foreground fill with
@@ -1253,26 +904,6 @@ a {
   color: hsl(var(--foreground));
 }
 
-.home-accent-pill-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  border-radius: 9999px;
-  border: 1px solid hsl(var(--border));
-  background: hsl(var(--hover));
-  color: var(--home-accent-text);
-  transition:
-    color 0.2s ease,
-    background-color 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.home-accent-pill-link:hover {
-  border-color: var(--home-accent-border-hover);
-  background: hsl(var(--hover));
-  color: hsl(var(--foreground));
-}
-
 .home-spinner {
   border-style: solid;
   border-radius: 9999px;
@@ -1286,14 +917,7 @@ a {
 
 .home-report-hero {
   --terminal-card-border: var(--home-hero-border);
-  --terminal-card-shadow: none;
   background: hsl(var(--card));
-}
-
-.home-rail-card {
-  --terminal-card-border: var(--home-rail-border);
-  --terminal-card-shadow: none;
-  background: var(--home-rail-bg);
 }
 
 .home-insight-card {
@@ -1314,31 +938,9 @@ a {
   color: hsl(var(--secondary-text));
 }
 
-.home-board-pill {
-  border: 1px solid var(--home-panel-border);
-  background: hsl(var(--secondary));
-  color: hsl(var(--secondary-text));
-}
-
 .home-board-status-badge {
   font-size: 11px;
   line-height: 1;
-}
-
-.home-strategy-card {
-  background: hsl(var(--card));
-}
-
-.home-strategy-card .home-strategy-label {
-  color: hsl(var(--secondary-text));
-}
-
-.home-strategy-card .home-strategy-value {
-  color: hsl(var(--foreground));
-}
-
-.home-strategy-card .home-strategy-label-stop {
-  color: hsl(var(--danger));
 }
 
 .home-news-item {
@@ -1366,35 +968,14 @@ a {
   color: hsl(var(--secondary-text));
 }
 
-.home-history-sentiment-badge {
-  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.44);
-}
-
 .dark .home-report-hero {
   --terminal-card-border: var(--home-panel-border);
-  --terminal-card-shadow: none;
-  background: hsl(var(--card));
-}
-
-.dark .home-rail-card {
-  --terminal-card-border: var(--home-panel-border);
-  --terminal-card-shadow: none;
   background: hsl(var(--card));
 }
 
 .dark .home-insight-card {
   --home-insight-surface: hsl(var(--card));
   background: var(--home-insight-surface);
-}
-
-.dark .home-board-pill {
-  border-color: hsl(var(--border));
-  background: hsl(var(--hover));
-  color: hsl(var(--secondary-text));
-}
-
-.dark .home-strategy-card {
-  background: hsl(var(--card));
 }
 
 .dark .home-news-item {
@@ -1430,10 +1011,6 @@ a {
   color: hsl(var(--secondary-text));
 }
 
-.dark .home-history-sentiment-badge {
-  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.06);
-}
-
 .home-markdown-prose :where(h1, [data-markdown-h1]) {
   border-bottom: 1px solid var(--home-prose-border);
   padding-bottom: 0.5rem;
@@ -1444,8 +1021,9 @@ a {
 }
 
 .home-markdown-prose :where(code) {
-  color: hsl(var(--primary));
-  background: hsl(var(--primary) / 0.1);
+  /* Inline code is neutral: the selection hue never fills an element. */
+  color: hsl(var(--foreground));
+  background: hsl(var(--hover));
   border-radius: 0.375rem;
   padding: 0.125rem 0.375rem;
 }
@@ -1510,8 +1088,6 @@ a {
   padding: 0.7rem 1.1rem;
   font-weight: 600;
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
     border-color 0.2s ease,
     background 0.2s ease,
     color 0.2s ease;
@@ -1534,16 +1110,14 @@ a {
 }
 
 .btn-secondary {
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-subtle);
-  color: var(--text-secondary-text);
+  /* Same as <Button variant="secondary">: 1px --input border, no fill, --foreground text. */
+  border: 1px solid hsl(var(--input));
+  background: transparent;
+  color: hsl(var(--foreground));
 }
 
 .btn-secondary:hover {
-  transform: translateY(-1px);
-  border-color: var(--border-accent);
-  background: var(--bg-subtle-hover);
-  color: var(--text-primary);
+  background: hsl(var(--hover));
 }
 
 .btn-primary:disabled,
@@ -1551,21 +1125,12 @@ a {
   cursor: not-allowed;
   opacity: 0.58;
   box-shadow: none;
-  transform: none;
-}
-
-:root:not(.dark) .portfolio-page .btn-secondary:not(:disabled) {
-  border-color: hsl(var(--border));
 }
 
 /* Night desk portfolio: buttons follow the 6px container radius and never lift on hover. */
 .portfolio-page .btn-primary,
 .portfolio-page .btn-secondary {
   border-radius: var(--radius);
-}
-
-.portfolio-page .btn-secondary:hover {
-  transform: none;
 }
 
 .bg-hover {
@@ -1576,149 +1141,6 @@ a {
   color: var(--text-secondary-text);
 }
 
-.text-muted {
-  color: var(--text-muted-text);
-}
-
-.shadow-soft-card {
-  box-shadow: var(--shadow-soft-card);
-}
-
-.shadow-soft-card-strong {
-  box-shadow: var(--shadow-soft-card-strong);
-}
-
-.settings-surface {
-  background: var(--settings-surface);
-}
-
-.settings-surface-hover {
-  background: var(--settings-surface-hover);
-}
-
-.settings-surface-strong {
-  background: var(--settings-surface-strong);
-}
-
-.settings-surface-panel {
-  background: var(--settings-surface-panel);
-}
-
-.settings-surface-overlay {
-  background: var(--settings-surface-overlay);
-}
-
-.settings-surface-overlay-soft {
-  background: var(--settings-surface-overlay-soft);
-}
-
-.settings-surface-overlay-muted {
-  background: var(--settings-surface-overlay-muted);
-}
-
-.settings-border {
-  border-color: var(--settings-border);
-}
-
-.settings-border-soft {
-  border-color: var(--settings-border-soft);
-}
-
-.settings-border-strong {
-  border-color: var(--settings-border-strong);
-}
-
-.settings-border-overlay {
-  border-color: var(--settings-border-overlay);
-}
-
-.settings-shadow-accent {
-  box-shadow: none;
-}
-
-.settings-nav-item-active {
-  border-color: transparent;
-  background: hsl(var(--hover));
-  color: hsl(var(--foreground));
-}
-
-.settings-button-primary {
-  border-color: hsl(var(--foreground));
-  background: hsl(var(--foreground));
-  color: hsl(var(--background));
-}
-
-.settings-button-primary:hover {
-  border-color: hsl(var(--foreground) / 0.88);
-  background: hsl(var(--foreground) / 0.88);
-}
-
-.settings-button-primary:active {
-  border-color: hsl(var(--foreground) / 0.78);
-  background: hsl(var(--foreground) / 0.78);
-}
-
-.settings-button-secondary {
-  border-color: hsl(var(--border));
-  background: hsl(var(--card));
-  color: hsl(var(--foreground));
-}
-
-.settings-button-secondary:hover {
-  border-color: hsl(var(--input));
-  background: hsl(var(--hover));
-  color: hsl(var(--foreground));
-}
-
-
-.settings-accent-text {
-  color: hsl(var(--primary-text));
-}
-
-.settings-accent-badge {
-  border-color: hsl(var(--border));
-  background: hsl(var(--secondary));
-  color: hsl(var(--secondary-text));
-}
-
-.settings-accent-badge-soft {
-  border-color: hsl(var(--border));
-  background: hsl(var(--secondary));
-  color: hsl(var(--secondary-text));
-}
-
-.settings-drag-active {
-  border-color: hsl(var(--primary));
-  background: hsl(var(--hover));
-}
-
-.settings-input-checkbox {
-  accent-color: hsl(var(--primary));
-}
-
-.settings-panel-muted {
-  border-color: var(--settings-border);
-  background: var(--settings-surface-strong);
-}
-
-.settings-panel-muted-soft {
-  border-color: hsl(var(--border) / 0.3);
-  background: hsl(var(--background) / 0.1);
-}
-
-.settings-skeleton-strong {
-  background: var(--settings-skeleton-strong);
-}
-
-.settings-skeleton-soft {
-  background: var(--settings-skeleton-soft);
-}
-
-.shell-page-frame {
-  position: relative;
-  overflow: hidden;
-}
-
 /* Touch action utilities */
 .touch-pan-y {
   touch-action: pan-y;
@@ -1726,14 +1148,6 @@ a {
 
 .touch-pan-x {
   touch-action: pan-x pan-y;
-}
-
-.shell-page-frame::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: none;
 }
 
 @keyframes slideInLeft {

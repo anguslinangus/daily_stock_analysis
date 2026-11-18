@@ -56,20 +56,20 @@ export const RunFlowSummaryBar: React.FC<RunFlowSummaryBarProps> = ({ snapshot }
             </Badge>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-text">
-            <span className="home-accent-chip px-2 py-0.5 font-mono">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-2 py-0.5 font-mono">
               {t('runFlow.summary.task')}: {taskId || t('runFlow.valueUnavailable')}
             </span>
             {traceId ? (
-              <span className="home-accent-chip px-2 py-0.5 font-mono">
+              <span className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-2 py-0.5 font-mono">
                 {t('runFlow.summary.trace')}: {traceId}
               </span>
             ) : null}
             {snapshot.summary.model ? (
-              <span className="home-accent-chip px-2 py-0.5">
+              <span className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-2 py-0.5">
                 {t('runFlow.summary.model')}: {compactText(snapshot.summary.model, 36)}
               </span>
             ) : null}
-            <span className="home-accent-chip px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-2 py-0.5">
               {t('runFlow.summary.generatedAt')}: {formatDateTime(snapshot.generatedAt, language, t)}
             </span>
           </div>
@@ -77,7 +77,7 @@ export const RunFlowSummaryBar: React.FC<RunFlowSummaryBarProps> = ({ snapshot }
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:min-w-[28rem]">
           {items.map(({ key, icon: Icon, label, value }) => (
-            <div key={key} className="rounded-lg border border-subtle bg-surface/40 px-3 py-2">
+            <div key={key} className="rounded-lg border border-subtle bg-transparent px-3 py-2">
               <div className="flex items-center gap-1.5 text-xs text-muted-text">
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">{label}</span>

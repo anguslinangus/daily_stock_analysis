@@ -6,6 +6,7 @@ import type {
   DecisionSignalSourceType,
 } from '../types/decisionSignals';
 import type { UiTextKey } from '../i18n/uiText';
+import { MISSING_FIGURE } from './signedNumber';
 
 type Translator = (key: UiTextKey) => string;
 
@@ -58,9 +59,9 @@ function translatedKnownValue<Value extends string>(
   keys: Record<Value, UiTextKey>,
   t: Translator,
 ): string {
-  if (!value) return '-';
+  if (!value) return MISSING_FIGURE;
   const key = keys[value];
-  return key ? t(key) || '-' : '-';
+  return key ? t(key) || MISSING_FIGURE : MISSING_FIGURE;
 }
 
 export function getDecisionSignalMarketLabel(

@@ -71,7 +71,7 @@ export const ReportNews: React.FC<ReportNewsProps> = ({ recordId, limit = 8, lan
   }
 
   return (
-    <Card variant="bordered" padding="md" className="home-panel-card">
+    <Card padding="md" className="home-panel-card">
       <DashboardPanelHeader
         eyebrow={text.newsFeed}
         title={text.relatedNews}
@@ -80,13 +80,13 @@ export const ReportNews: React.FC<ReportNewsProps> = ({ recordId, limit = 8, lan
             {isLoading ? (
               <div className="home-spinner h-3.5 w-3.5 animate-spin border-2" aria-hidden="true" />
             ) : null}
-            <span className="home-accent-chip px-2 py-0.5 text-xs text-muted-text">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-2 py-0.5 text-xs">
               {sourceText.sourceLabel}
             </span>
             <button
               type="button"
               onClick={() => void fetchNews()}
-              className="home-accent-link text-xs"
+              className="text-primary-text hover:underline text-xs"
               aria-label={text.refresh}
             >
               {text.refresh}
@@ -151,7 +151,7 @@ export const ReportNews: React.FC<ReportNewsProps> = ({ recordId, limit = 8, lan
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="home-accent-pill-link shrink-0 whitespace-nowrap px-2.5 py-1 text-xs"
+                    className="inline-flex items-center gap-1 text-primary-text hover:underline shrink-0 whitespace-nowrap px-2.5 py-1 text-xs"
                     aria-label={text.openLink}
                   >
                     {text.openLink}

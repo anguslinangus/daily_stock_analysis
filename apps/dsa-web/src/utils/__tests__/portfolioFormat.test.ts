@@ -5,11 +5,13 @@ import {
   formatMoney,
   formatPositionMoney,
   formatPositionPrice,
+  drawdownAsLoss,
   formatSignedPct,
   getCsvCommitVariant,
   getCsvParseVariant,
   getPositionPriceLabel,
 } from '../portfolioFormat';
+import { signedToneClass } from '../signedNumber';
 import type { PortfolioPositionItem } from '../../types/portfolio';
 
 const pricedPosition: PortfolioPositionItem = {
@@ -32,9 +34,33 @@ const pricedPosition: PortfolioPositionItem = {
 describe('portfolioFormat', () => {
   it('formats money and signed percentages consistently', () => {
     expect(formatMoney(1234.5, 'USD')).toBe('USD 1,234.50');
-    expect(formatMoney(null)).toBe('--');
+    expect(formatMoney(null)).toBe('—');
     expect(formatSignedPct(3.456)).toBe('+3.46%');
-    expect(formatSignedPct(-1.2)).toBe('-1.20%');
+    expect(formatSignedPct(-1.2)).toBe('\u22121.20%');
+  });
+
+  it.each([
+    { value: -0.4, text: '\u22120.40%', tone: 'text-market-down' },
+    { value: 1.234, text: '+1.23%', tone: 'text-market-up' },
+    { value: -0.004, text: '0.00%', tone: 'text-muted-text' },
+    { value: null, text: '—', tone: 'text-muted-text' },
+    { value: undefined, text: '—', tone: 'text-muted-text' },
+    { value: Number.NaN, text: '—', tone: 'text-muted-text' },
+    { value: Number.POSITIVE_INFINITY, text: '—', tone: 'text-muted-text' },
+  ])('follows the signed formatting table for $value', ({ value, text, tone }) => {
+    expect(formatSignedPct(value)).toBe(text);
+    expect(signedToneClass(value, 2)).toBe(tone);
+  });
+
+  it('shows non-negative API drawdown in the loss direction', () => {
+    expect(formatSignedPct(drawdownAsLoss(18.5))).toBe('\u221218.50%');
+    expect(signedToneClass(drawdownAsLoss(18.5), 2)).toBe('text-market-down');
+    expect(Object.is(drawdownAsLoss(0), 0)).toBe(true);
+    expect(formatSignedPct(drawdownAsLoss(0))).toBe('0.00%');
+    expect(signedToneClass(drawdownAsLoss(0), 2)).toBe('text-muted-text');
+    expect(drawdownAsLoss(null)).toBeNull();
+    expect(drawdownAsLoss(undefined)).toBeUndefined();
+    expect(formatSignedPct(drawdownAsLoss(undefined))).toBe('—');
   });
 
   it('formats position price fields based on price availability', () => {
@@ -43,8 +69,8 @@ describe('portfolioFormat', () => {
     expect(getPositionPriceLabel(pricedPosition)).toBe('实时价 · longbridge');
 
     const missingPosition = { ...pricedPosition, priceAvailable: false, priceSource: 'missing' };
-    expect(formatPositionPrice(missingPosition)).toBe('--');
-    expect(formatPositionMoney(123, missingPosition)).toBe('--');
+    expect(formatPositionPrice(missingPosition)).toBe('—');
+    expect(formatPositionMoney(123, missingPosition)).toBe('—');
     expect(getPositionPriceLabel(missingPosition)).toBe('缺价');
   });
 

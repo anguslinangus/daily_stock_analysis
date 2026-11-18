@@ -190,8 +190,9 @@ describe('MarketReviewReportView', () => {
     expect(screen.getAllByText('概念板块')).toHaveLength(2);
     expect(screen.getByText('半导体')).toBeInTheDocument();
     expect(screen.getByText('机器人概念')).toBeInTheDocument();
-    expect(screen.getByText('+4.20%')).toBeInTheDocument();
-    expect(screen.getByText('-2.05%')).toBeInTheDocument();
+    expect(screen.getByText('+4.20%')).toHaveClass('text-market-up');
+    expect(screen.getByText('\u22122.05%')).toHaveClass('text-market-down');
+    expect(screen.queryByText('-2.05%')).not.toBeInTheDocument();
   });
 
   it('localizes structured market data labels for Chinese reports', () => {
@@ -277,7 +278,7 @@ describe('MarketReviewReportView', () => {
 
     expect(screen.getByText('36822.50 bn')).toBeInTheDocument();
     expect(screen.getByText('4112.45')).toBeInTheDocument();
-    expect(screen.getByText('0.44%')).toBeInTheDocument();
+    expect(screen.getByText('+0.44%')).toBeInTheDocument();
     expect(screen.getByText('4143.31 / 4087.54')).toBeInTheDocument();
     expect(screen.queryByText(/36822\.496/)).not.toBeInTheDocument();
     expect(screen.queryByText(/0\.440797/)).not.toBeInTheDocument();
@@ -320,9 +321,83 @@ describe('MarketReviewReportView', () => {
     expect(screen.getByText('4327')).toBeInTheDocument();
     expect(screen.getByText('36822.50 bn')).toBeInTheDocument();
     expect(screen.getByText('4112.45')).toBeInTheDocument();
-    expect(screen.getByText('0.44%')).toBeInTheDocument();
+    expect(screen.getByText('+0.44%')).toBeInTheDocument();
     expect(screen.queryByText('0.00 / 0.00')).not.toBeInTheDocument();
+    expect(screen.getByText('—')).toHaveClass('text-muted-text');
     expect(screen.queryByText(/0\.440797/)).not.toBeInTheDocument();
+  });
+
+  it('signs index changes with U+2212, colors them by direction and shows missing figures as an em dash', () => {
+    const payload: MarketReviewPayload = {
+      version: 1,
+      kind: 'market_review',
+      region: 'cn',
+      language: 'en',
+      title: 'Market Review',
+      rootTitle: 'Market Review',
+      breadth: {
+        upCount: 1200,
+        downCount: null,
+        limitUpCount: 10,
+        limitDownCount: 2,
+        totalAmount: 9600,
+        turnoverUnit: 'bn',
+      },
+      indices: [
+        { code: '000001', name: 'Shanghai Composite', current: 3100, changePct: -0.4, high: 3120, low: 3090 },
+        { code: '399001', name: 'Shenzhen Component', current: 9800, changePct: null, high: 9900, low: 9700 },
+      ],
+      sectors: {
+        top: [{ name: 'Banks', changePct: 0.004 }],
+        bottom: [{ name: 'Coal', changePct: 'n/a' }],
+      },
+    } as unknown as MarketReviewPayload;
+
+    render(<MarketReviewReportView payload={payload} content="# Market Review" reportLanguage="en" />);
+
+    const down = screen.getByText('\u22120.40%');
+    expect(down).toHaveClass('text-market-down');
+    expect(down).toHaveAttribute('data-figure');
+    expect(screen.queryByText('-0.40%')).not.toBeInTheDocument();
+    expect(screen.getByText('0.00%')).toHaveClass('text-muted-text');
+    const dashes = screen.getAllByText('—');
+    // Missing decliners, missing index change, unparsable ranking change.
+    expect(dashes).toHaveLength(3);
+    dashes.forEach((dash) => expect(dash).toHaveClass('text-muted-text'));
+    expect(screen.queryByText('-')).not.toBeInTheDocument();
+    expect(screen.queryByText('--')).not.toBeInTheDocument();
+  });
+
+  it('shows a missing, blank or non-finite ranking change as a muted em dash rather than 0.00%', () => {
+    const payload = {
+      version: 1,
+      kind: 'market_review',
+      region: 'cn',
+      language: 'en',
+      title: 'Market Review',
+      rootTitle: 'Market Review',
+      sectors: {
+        top: [
+          { name: 'Banks', changePct: undefined },
+          { name: 'Media', changePct: '' },
+          { name: 'Steel', changePct: '1.50%' },
+        ],
+        bottom: [
+          { name: 'Coal', changePct: null },
+          { name: 'Oil', changePct: Number.POSITIVE_INFINITY },
+          { name: 'Gas', changePct: -2 },
+        ],
+      },
+    } as unknown as MarketReviewPayload;
+
+    render(<MarketReviewReportView payload={payload} content="# Market Review" reportLanguage="en" />);
+
+    const dashes = screen.getAllByText('—');
+    expect(dashes).toHaveLength(4);
+    dashes.forEach((dash) => expect(dash).toHaveClass('text-muted-text'));
+    expect(screen.queryByText('0.00%')).not.toBeInTheDocument();
+    expect(screen.getByText('+1.50%')).toHaveClass('text-market-up');
+    expect(screen.getByText('−2.00%')).toHaveClass('text-market-down');
   });
 
   it('opens run flow for historical market review records', () => {

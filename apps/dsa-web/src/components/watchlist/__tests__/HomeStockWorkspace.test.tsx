@@ -4,6 +4,7 @@ import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
 import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 import { HomeStockWorkspace } from '../HomeStockWorkspace';
 import type { HomeWatchlistRow, HomeWorkspaceTab } from '../HomeStockWorkspace';
+import type { StockBarRowItem } from '../../history/StockBarItem';
 
 function renderWorkspace({
   watchlistRows,
@@ -12,13 +13,15 @@ function renderWorkspace({
   selectedAssetType,
   activeTab = 'watchlist',
   language = 'zh',
+  todayItems = [],
 }: {
   watchlistRows: HomeWatchlistRow[];
   selectedRecordId?: number;
   selectedStockCode?: string;
   selectedAssetType?: 'stock' | 'index' | null;
   activeTab?: HomeWorkspaceTab;
-  language?: 'zh' | 'en';
+  language?: 'zh' | 'en' | 'zh-TW';
+  todayItems?: StockBarRowItem[];
 }) {
   const onHistoryItemClick = vi.fn();
   const onRemoveFromWatchlist = vi.fn().mockResolvedValue(undefined);
@@ -39,7 +42,7 @@ function renderWorkspace({
         onAnalyzeWatchlist={vi.fn().mockResolvedValue(undefined)}
         isBatchAnalyzing={false}
         batchStatus={null}
-        todayItems={[]}
+        todayItems={todayItems}
         isLoadingTodayItems={false}
         todayLoadError={false}
         watchlistAnalyzedTodayCount={rows.filter((row) => row.analyzedToday).length}
@@ -86,7 +89,8 @@ describe('HomeStockWorkspace', () => {
     renderWorkspace({ watchlistRows: [] });
 
     const workspace = screen.getByTestId('home-stock-workspace');
-    expect(workspace).toHaveClass('glass-card', 'home-stock-scroll-shell');
+    expect(workspace).toHaveClass('home-stock-scroll-shell', 'rounded-[var(--radius)]', 'border', 'border-border', 'bg-card');
+    expect(workspace).not.toHaveClass('glass-card');
     expect(workspace).not.toHaveClass('overflow-hidden');
     expect(screen.getByTestId('home-stock-workspace-scroll')).toHaveClass('overscroll-y-contain', 'touch-pan-y');
   });
@@ -98,7 +102,8 @@ describe('HomeStockWorkspace', () => {
     const stockBar = screen.getByTestId('home-stock-bar');
     expect(workspace).toHaveClass('home-stock-scroll-shell');
     expect(workspace).not.toHaveClass('overflow-hidden');
-    expect(stockBar).toHaveClass('glass-card', 'home-stock-scroll-shell', 'min-h-0');
+    expect(stockBar).toHaveClass('home-stock-scroll-shell', 'min-h-0', 'rounded-[var(--radius)]', 'border', 'border-border', 'bg-card');
+    expect(stockBar).not.toHaveClass('glass-card');
     expect(stockBar).not.toHaveClass('overflow-hidden');
     expect(screen.getByTestId('home-stock-bar-scroll')).toHaveClass('touch-pan-y');
   });
@@ -126,7 +131,8 @@ describe('HomeStockWorkspace', () => {
 
     expect(onHistoryItemClick).toHaveBeenCalledWith(21);
     expect(row.tagName).toBe('BUTTON');
-    expect(row).toHaveAttribute('aria-pressed', 'true');
+    expect(row).toHaveAttribute('aria-current', 'true');
+    expect(row).not.toHaveAttribute('aria-pressed');
   });
 
   it('shows change state and next-action signals for watchlist rows', () => {
@@ -180,9 +186,11 @@ describe('HomeStockWorkspace', () => {
     expect(analyzedRow.getByText('打开最新报告')).toBeInTheDocument();
     const analyzedButton = analyzedRow.getByRole('button', { name: '打开 600519 最新分析详情' });
     expect(analyzedButton).toHaveAccessibleDescription('变化：今日已更新；状态：已完成；下一步：打开最新报告');
-    const signalGrid = analyzedRow.getByText('变化').parentElement?.parentElement;
-    expect(signalGrid).toHaveClass('grid-cols-1');
-    expect(signalGrid).not.toHaveClass('sm:grid-cols-3');
+    // Signals are one 12px --secondary-text line joined by 「・」, not bordered cells or status dots.
+    const signalLine = analyzedRow.getByTestId('watchlist-row-signals-600519');
+    expect(signalLine).toHaveTextContent('变化 今日已更新・状态 已完成・下一步 打开最新报告');
+    expect(signalLine).toHaveClass('text-xs', 'text-secondary-text');
+    expect(signalLine.querySelector('.rounded-full, [class*="border"]')).toBeNull();
 
     const staleRow = within(screen.getByTestId('watchlist-row-00700'));
     expect(staleRow.getByText('有历史报告')).toBeInTheDocument();
@@ -213,8 +221,8 @@ describe('HomeStockWorkspace', () => {
       ],
     });
     expect(screen.getByText('今日待分析 1')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '暂无 000016 的分析详情，可先分析' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: '暂无 000016.SH 的分析详情，可先分析' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: '暂无 000016 的分析详情，可先分析' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: '暂无 000016.SH 的分析详情，可先分析' })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('button', { name: '暂无 000016.SH 的分析详情，可先分析' })).toHaveAccessibleDescription(
       '变化：等待首次分析；状态：任务分析中；下一步：等待任务完成',
     );
@@ -339,7 +347,7 @@ describe('HomeStockWorkspace', () => {
     });
 
     const row = screen.getByTestId('watchlist-row-AAPL');
-    fireEvent.click(row.querySelector('button[aria-pressed]') as HTMLButtonElement);
+    fireEvent.click(row.querySelector('button[aria-describedby]') as HTMLButtonElement);
     expect(await screen.findByRole('alert')).toBeInTheDocument();
 
     rerenderWatchlistRows([{
@@ -357,7 +365,7 @@ describe('HomeStockWorkspace', () => {
     }]);
 
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
-    expect(row.querySelector('button[aria-pressed]')).toBeInTheDocument();
+    expect(row.querySelector('button[aria-describedby]')).toBeInTheDocument();
   });
 
   it('clears a no-detail notice when the matching row receives a detail', async () => {
@@ -398,7 +406,7 @@ describe('HomeStockWorkspace', () => {
     });
 
     const row = screen.getByTestId('watchlist-row-AAPL');
-    fireEvent.click(row.querySelector('button[aria-pressed]') as HTMLButtonElement);
+    fireEvent.click(row.querySelector('button[aria-describedby]') as HTMLButtonElement);
     expect(await screen.findByRole('alert')).toHaveTextContent('\u6682\u65e0\u5206\u6790\u8be6\u60c5\uff0c\u53ef\u5148\u5206\u6790\u3002');
 
     rerenderWatchlistRows([{
@@ -461,7 +469,7 @@ describe('HomeStockWorkspace', () => {
       selectedStockCode: '00700.HK',
     });
 
-    expect(screen.getByRole('button', { name: '打开 HK700 最新分析详情' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '打开 HK700 最新分析详情' })).toHaveAttribute('aria-current', 'true');
   });
 
   it('keeps a same-code stock row selected without selecting the index row', () => {
@@ -503,10 +511,10 @@ describe('HomeStockWorkspace', () => {
       selectedRecordId: 32,
     });
 
-    const stockRowButton = screen.getByTestId('watchlist-row-000016').querySelector('button[aria-pressed]');
-    const indexRowButton = screen.getByTestId('watchlist-row-sh000016').querySelector('button[aria-pressed]');
-    expect(stockRowButton).toHaveAttribute('aria-pressed', 'true');
-    expect(indexRowButton).toHaveAttribute('aria-pressed', 'false');
+    const stockRowButton = screen.getByTestId('watchlist-row-000016').querySelector('button[aria-describedby]');
+    const indexRowButton = screen.getByTestId('watchlist-row-sh000016').querySelector('button[aria-describedby]');
+    expect(stockRowButton).toHaveAttribute('aria-current', 'true');
+    expect(indexRowButton).not.toHaveAttribute('aria-current');
   });
 
   it('selects the index row when the index report is active', () => {
@@ -548,10 +556,10 @@ describe('HomeStockWorkspace', () => {
       selectedRecordId: 41,
     });
 
-    const indexRowButton = screen.getByTestId('watchlist-row-sh000016').querySelector('button[aria-pressed]');
-    const stockRowButton = screen.getByTestId('watchlist-row-000016').querySelector('button[aria-pressed]');
-    expect(indexRowButton).toHaveAttribute('aria-pressed', 'true');
-    expect(stockRowButton).toHaveAttribute('aria-pressed', 'false');
+    const indexRowButton = screen.getByTestId('watchlist-row-sh000016').querySelector('button[aria-describedby]');
+    const stockRowButton = screen.getByTestId('watchlist-row-000016').querySelector('button[aria-describedby]');
+    expect(indexRowButton).toHaveAttribute('aria-current', 'true');
+    expect(stockRowButton).not.toHaveAttribute('aria-current');
   });
 
   it('selects an alias-form index row via its registry identity even without a latest detail (PR #2312)', () => {
@@ -577,10 +585,10 @@ describe('HomeStockWorkspace', () => {
     // must come from the identity comparison: the canonical report pairs with
     // the alias row through `identityKey` (HomePage's registry resolution) and
     // never with the bare `000016` stock row.
-    const aliasRowButton = screen.getByTestId('watchlist-row-000016.SH').querySelector('button[aria-pressed]');
-    const stockRowButton = screen.getByTestId('watchlist-row-000016').querySelector('button[aria-pressed]');
-    expect(aliasRowButton).toHaveAttribute('aria-pressed', 'true');
-    expect(stockRowButton).toHaveAttribute('aria-pressed', 'false');
+    const aliasRowButton = screen.getByTestId('watchlist-row-000016.SH').querySelector('button[aria-describedby]');
+    const stockRowButton = screen.getByTestId('watchlist-row-000016').querySelector('button[aria-describedby]');
+    expect(aliasRowButton).toHaveAttribute('aria-current', 'true');
+    expect(stockRowButton).not.toHaveAttribute('aria-current');
   });
 
   it('keeps the no-detail notice on the triggering index row instead of reusing the same-code stock row detail (PR #2312)', async () => {
@@ -609,7 +617,7 @@ describe('HomeStockWorkspace', () => {
       ],
     });
 
-    fireEvent.click(screen.getByTestId('watchlist-row-000016.SH').querySelector('button[aria-pressed]') as HTMLButtonElement);
+    fireEvent.click(screen.getByTestId('watchlist-row-000016.SH').querySelector('button[aria-describedby]') as HTMLButtonElement);
 
     // The index row has no detail yet. The notice carries the triggering row's
     // own code+assetType (000016.SH / index); without that, the shared stock
@@ -685,14 +693,71 @@ describe('HomeStockWorkspace', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
-  it('labels watchlist signal cells at 11px', () => {
+  it('sets watchlist secondary lines at 12px with nothing below 11px', () => {
     renderWorkspace({
       watchlistRows: [{ code: '600519', analyzedToday: false }],
     });
 
     const row = screen.getByTestId('watchlist-row-600519');
-    const smallLabels = row.querySelectorAll('.text-\\[10px\\]');
-    expect(smallLabels).toHaveLength(0);
-    expect(row.querySelectorAll('span.text-label').length).toBeGreaterThan(0);
+    expect(row.querySelectorAll('.text-\\[10px\\], .text-\\[9px\\]')).toHaveLength(0);
+    expect(screen.getByTestId('watchlist-row-signals-600519')).toHaveClass('text-xs');
+    // Name falls back to the code; the second match is line 2's code.
+    expect(within(row).getAllByText('600519')[1].parentElement).toHaveClass('text-xs', 'font-mono', 'text-muted-text');
+  });
+
+  it('reads a watchlist row as name then `42 觀望`, with code, time and the signed change on line 2', () => {
+    renderWorkspace({
+      language: 'zh-TW',
+      selectedRecordId: 31,
+      watchlistRows: [{
+        code: 'PLTR',
+        analyzedToday: true,
+        latestItem: {
+          id: 31,
+          stockCode: 'PLTR',
+          stockName: 'PLTR',
+          sentimentScore: 42,
+          action: 'watch',
+          analysisCount: 1,
+          lastAnalysisTime: '2026-11-16T17:57:00',
+          changePct: -2.09,
+        },
+      }],
+    });
+
+    const row = screen.getByTestId('watchlist-row-PLTR');
+    expect(row).toHaveClass('home-history-item', 'home-history-item-selected');
+    const grid = row.querySelector('.grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].items-baseline') as HTMLElement;
+    const [name, score, meta, change] = Array.from(grid.children);
+    expect(name.textContent).toMatch(/^PLTR/);
+    expect(score).toHaveTextContent(/^42 觀望$/);
+    expect(meta.textContent).toMatch(/^PLTR.*2026\/11\/16 17:57$/);
+    expect(grid.textContent?.endsWith('\u22122.09%')).toBe(true);
+    expect(within(change as HTMLElement).getByText('\u22122.09%')).toHaveClass('text-market-down');
+
+    // No Badge, no pill, no colored fill anywhere in the row.
+    expect(row.querySelector('[data-variant="default"], .rounded-full')).toBeNull();
+    expect([...row.querySelectorAll('*')].filter((node) => (
+      /(^|\s)bg-(?!card\b|hover\b|transparent\b)/.test(node.getAttribute('class') ?? '')
+    ))).toEqual([]);
+  });
+
+  it('shows the signed change, or `—` when missing, on today rows', () => {
+    renderWorkspace({
+      activeTab: 'today',
+      watchlistRows: [],
+      todayItems: [
+        { id: 41, stockCode: 'NVDA', stockName: 'NVDA', sentimentScore: 70, analysisCount: 1, changePct: 0.5 },
+        { id: 42, stockCode: 'TSLA', stockName: 'TSLA', sentimentScore: 30, analysisCount: 1 },
+      ],
+    });
+
+    const up = within(screen.getByTestId('today-row-NVDA')).getByTestId('history-card-change');
+    expect(up).toHaveTextContent('+0.50%');
+    expect(up).toHaveClass('text-market-up');
+    const missing = within(screen.getByTestId('today-row-TSLA')).getByTestId('history-card-change');
+    expect(missing).toHaveTextContent(/^\u2014$/);
+    expect(missing).toHaveClass('text-muted-text');
+    expect(screen.getByTestId('today-row-NVDA')).toHaveClass('home-history-item');
   });
 });

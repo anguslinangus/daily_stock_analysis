@@ -731,6 +731,50 @@ describe('SettingsPage', () => {
     expect(setActiveCategory).toHaveBeenNthCalledWith(3, 'notification');
   });
 
+  it('Setup checks as a list: renders four plain rows with status dots and coloured status words', async () => {
+    getSetupStatus.mockResolvedValue({
+      isComplete: false,
+      readyForSmoke: false,
+      requiredMissingKeys: ['llm_channels'],
+      nextStepKey: 'llm_channels',
+      checks: [
+        { key: 'stock_list', title: '自选股', category: 'base', required: true, status: 'configured', message: '已配置自选股。', nextStep: null },
+        { key: 'agent', title: 'Agent 模型', category: 'ai_model', required: false, status: 'inherited', message: '继承主模型。', nextStep: null },
+        { key: 'llm_channels', title: '模型渠道', category: 'ai_model', required: true, status: 'needs_action', message: '尚未配置模型渠道。', nextStep: '前往 AI 模型配置。' },
+        { key: 'notification', title: '通知', category: 'notification', required: false, status: 'optional', message: '通知可选。', nextStep: null },
+      ],
+    });
+    useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base' }));
+
+    renderSettingsPage();
+
+    const card = await screen.findByTestId('first-run-setup-card');
+    const lists = await within(card).findAllByRole('list');
+    expect(lists).toHaveLength(1);
+    const rows = within(lists[0]).getAllByRole('listitem');
+    expect(rows).toHaveLength(4);
+
+    for (const row of rows) {
+      // Rows are separated by a 1px --border top rule, never a bordered box per check.
+      expect(row).toHaveClass('border-t', 'border-border');
+      expect(row.className).not.toMatch(/\brounded|\bborder-(?!t\b|border\b)|\bbg-card\b/);
+      expect(row.querySelector('svg')).toBeNull();
+      expect(row.querySelector('.rounded-full.border')).toBeNull();
+    }
+
+    const dotColors = rows.map((row) => row.querySelector('[aria-hidden="true"]')?.className ?? '');
+    expect(dotColors[0]).toContain('bg-success');
+    expect(dotColors[1]).toContain('bg-success');
+    expect(dotColors[2]).toContain('bg-warning');
+    expect(dotColors[3]).toContain('bg-muted-text');
+
+    const needsActionWord = within(rows[2]).getByText('待处理');
+    expect(needsActionWord).toHaveClass('text-xs', 'text-warning');
+    expect(needsActionWord.className).not.toMatch(/\bborder\b|\bbg-|rounded/);
+    expect(within(rows[2]).getByText('前往 AI 模型配置。')).toHaveClass('text-xs', 'text-secondary-text');
+    expect(within(rows[0]).getByText('自选股')).toHaveClass('text-sm', 'text-foreground');
+  });
+
   it('scrolls to and focuses the stock list field when the setup guide watchlist action is used', async () => {
     const scrollIntoView = HTMLElement.prototype.scrollIntoView;
     useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base' }));
@@ -1881,7 +1925,7 @@ describe('SettingsPage', () => {
 
     renderSettingsPage();
 
-    expect(await screen.findByTestId('scheduler-last-success')).toHaveTextContent('-');
+    expect(await screen.findByTestId('scheduler-last-success')).toHaveTextContent('—');
     expect(screen.getByTestId('scheduler-last-error')).toHaveTextContent('analysis failed');
   });
 
@@ -3460,9 +3504,10 @@ describe('SettingsPage', () => {
 
     it('offsets the sticky category nav below the 52px sticky top bar (52px + 16px gap)', async () => {
       renderSettingsPage();
-      // SettingsCategoryNav is mocked here (its own test covers the nav); the sticky offset lives on the page's aside.
+      // SettingsCategoryNav is mocked here (its own test covers the nav); the sticky offset lives on the page's nav column (a plain div, not an unnamed complementary landmark).
       const nav = await screen.findByRole('navigation');
-      const aside = nav.closest('aside') as HTMLElement;
+      const aside = nav.closest('[class*="lg:sticky"]') as HTMLElement;
+      expect(aside.tagName).toBe('DIV');
       // ShellHeader is `sticky top-0` and md:h-[52px]; at lg the nav must stick 16px below it.
       expect(aside).toHaveClass('lg:sticky', 'lg:top-[68px]', 'lg:self-start');
       expect(aside).not.toHaveClass('lg:top-4');

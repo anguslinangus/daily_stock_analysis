@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatSignedNumber, signedTone, signedToneClass } from '../signedNumber';
+import { formatSignedFigure, formatSignedNumber, signedTone, signedToneClass } from '../signedNumber';
 
 describe('formatSignedNumber', () => {
   it.each([
@@ -26,5 +26,22 @@ describe('formatSignedNumber', () => {
 
   it('can skip grouping', () => {
     expect(formatSignedNumber(12345.678, 2, { grouping: false })).toBe('+12345.68');
+  });
+});
+
+describe('formatSignedFigure (signed formatting table)', () => {
+  it.each([
+    [-0.4, 2, '−0.40', 'text-market-down'],
+    [1.234, 2, '+1.23', 'text-market-up'],
+    [-0.004, 2, '0.00', 'text-muted-text'],
+    [null, 2, '—', 'text-muted-text'],
+  ] as const)('shows %s with %s decimals as %s in %s', (value, decimals, text, tone) => {
+    expect(formatSignedFigure(value, decimals)).toBe(text);
+    expect(signedToneClass(value, decimals)).toBe(tone);
+  });
+
+  it('appends a suffix only to present values', () => {
+    expect(formatSignedFigure(-2.09, 2, { suffix: '%' })).toBe('−2.09%');
+    expect(formatSignedFigure(undefined, 2, { suffix: '%' })).toBe('—');
   });
 });

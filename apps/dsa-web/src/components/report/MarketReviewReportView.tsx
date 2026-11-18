@@ -12,6 +12,8 @@ import type {
 import { markdownToPlainText } from '../../utils/markdown';
 import { getReportText, resolveReportTextLanguage, type ReportTextLanguage } from '../../utils/reportLanguage';
 import { stripLeadingEmoji } from '../../utils/reportDesk';
+import { cn } from '../../utils/cn';
+import { formatSignedFigure, MISSING_FIGURE, signedToneClass } from '../../utils/signedNumber';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { MARKET_REVIEW_TEXT_ZH } from '../../locales/reportComponents';
 import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
@@ -206,37 +208,47 @@ const coerceFiniteNumber = (value: unknown): number | null => {
   return null;
 };
 
+/** A level (index point, amount): no `+`, U+2212 for a negative, `—` when missing. */
+const formatUnsignedLevel = (numericValue: number, decimals: number): string => {
+  const text = numericValue.toFixed(decimals);
+  if (!text.startsWith('-')) return text;
+  return Number(text) === 0 ? text.slice(1) : `\u2212${text.slice(1)}`;
+};
+
 const formatMarketNumber = (value: unknown, options?: { zeroAsMissing?: boolean }): string => {
   const numericValue = coerceFiniteNumber(value);
   if (numericValue === null || (options?.zeroAsMissing && numericValue === 0)) {
-    return '-';
+    return MISSING_FIGURE;
   }
-  return numericValue.toFixed(2);
+  return formatUnsignedLevel(numericValue, 2);
 };
 
 const formatMarketCount = (value: unknown): string => {
   const numericValue = coerceFiniteNumber(value);
-  return numericValue === null ? '-' : numericValue.toFixed(0);
+  return numericValue === null ? MISSING_FIGURE : formatUnsignedLevel(numericValue, 0);
 };
 
 const formatMarketAmount = (value: unknown, unit?: string): string => {
   const formattedValue = formatMarketNumber(value);
-  if (formattedValue === '-') {
-    return '-';
+  if (formattedValue === MISSING_FIGURE) {
+    return MISSING_FIGURE;
   }
   return unit ? `${formattedValue} ${unit}` : formattedValue;
 };
 
-const formatMarketPercent = (value: unknown): string => {
-  const formattedValue = formatMarketNumber(value);
-  return formattedValue === '-' ? '-' : `${formattedValue}%`;
-};
+/** A change percent: `+0.44%` / `−0.40%` / `0.00%`, `—` when missing. */
+const formatMarketPercent = (value: unknown): string => (
+  formatSignedFigure(coerceFiniteNumber(value), 2, { grouping: false, suffix: '%' })
+);
 
 const formatMarketHighLow = (high: unknown, low: unknown): string => {
   const highText = formatMarketNumber(high, { zeroAsMissing: true });
   const lowText = formatMarketNumber(low, { zeroAsMissing: true });
-  return highText === '-' && lowText === '-' ? '-' : `${highText} / ${lowText}`;
+  return highText === MISSING_FIGURE && lowText === MISSING_FIGURE ? MISSING_FIGURE : `${highText} / ${lowText}`;
 };
+
+/** Text color of a figure cell: muted for the em dash, otherwise `fallback`. */
+const figureToneClass = (text: string, fallback: string): string => (text === MISSING_FIGURE ? 'text-muted-text' : fallback);
 
 const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
   reviewSummary: string;
@@ -326,14 +338,12 @@ const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
   },
 };
 
-const formatRankingChange = (value: unknown): string => {
-  const numeric = typeof value === 'number' ? value : Number(String(value ?? '').replace(/%$/, ''));
-  if (!Number.isFinite(numeric)) {
-    return '-';
-  }
-  const sign = numeric > 0 ? '+' : '';
-  return `${sign}${numeric.toFixed(2)}%`;
-};
+/** A ranking row's change: null (shown as `—`) when missing, blank or not finite; `Number('')` would read 0. */
+const parseRankingChange = (value: unknown): number | null => coerceFiniteNumber(value);
+
+const formatRankingChange = (value: unknown): string => (
+  formatSignedFigure(parseRankingChange(value), 2, { grouping: false, suffix: '%' })
+);
 
 export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
   report,
@@ -441,7 +451,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
 
   return (
     <div className={`animate-fade-in space-y-4 pb-8 ${className}`}>
-      <Card variant="default" padding="md" className="home-report-hero text-left">
+      <Card padding="md" className="home-report-hero text-left">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="mb-2 inline-flex items-center gap-2 text-xs font-semibold text-secondary-text">
@@ -453,7 +463,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
             </h2>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-text">
               {meta?.stockCode ? (
-                <span className="home-accent-chip px-2 py-0.5 font-mono">{meta.stockCode}</span>
+                <span className="rounded-[2px] border border-border bg-hover px-2 py-0.5 font-mono text-secondary-text">{meta.stockCode}</span>
               ) : null}
               {meta?.createdAt ? <span>{new Date(meta.createdAt).toLocaleString()}</span> : null}
             </div>
@@ -557,7 +567,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
       ) : null}
 
       {structuredMarketData.length > 0 ? (
-        <Card variant="bordered" padding="md" className="home-panel-card text-left">
+        <Card padding="md" className="home-panel-card text-left">
           <h3 className="mb-3 text-sm font-semibold text-foreground">{marketReviewText.structuredMarketData}</h3>
           <div className="space-y-5">
             {structuredMarketData.map((marketData) => (
@@ -584,7 +594,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
                     ].map((cell) => (
                       <div key={cell.label} className="min-w-0 bg-card px-3 py-2.5">
                         <dt className="truncate text-xs text-muted-text">{cell.label}</dt>
-                        <dd className="mt-1 truncate font-mono font-medium text-foreground" data-figure="">{cell.value}</dd>
+                        <dd className={cn('mt-1 truncate font-mono font-medium', figureToneClass(cell.value, 'text-foreground'))} data-figure="">{cell.value}</dd>
                       </div>
                     ))}
                   </dl>
@@ -606,9 +616,9 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
                         {marketData.indices.map((index) => (
                           <tr key={index.code || index.name}>
                             <td className="px-2 py-2 font-medium text-foreground">{index.name}</td>
-                            <td className="px-2 py-2 text-right font-mono text-secondary-text" data-figure="">{formatMarketNumber(index.current)}</td>
-                            <td className="px-2 py-2 text-right font-mono text-secondary-text" data-figure="">{formatMarketPercent(index.changePct)}</td>
-                            <td className="px-2 py-2 text-right font-mono text-secondary-text" data-figure="">{formatMarketHighLow(index.high, index.low)}</td>
+                            <td className={cn('px-2 py-2 text-right font-mono', figureToneClass(formatMarketNumber(index.current), 'text-secondary-text'))} data-figure="">{formatMarketNumber(index.current)}</td>
+                            <td className={cn('px-2 py-2 text-right font-mono', signedToneClass(coerceFiniteNumber(index.changePct), 2))} data-figure="">{formatMarketPercent(index.changePct)}</td>
+                            <td className={cn('px-2 py-2 text-right font-mono', figureToneClass(formatMarketHighLow(index.high, index.low), 'text-secondary-text'))} data-figure="">{formatMarketHighLow(index.high, index.low)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -649,7 +659,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
                           {rows.slice(0, 5).map((item, index) => (
                             <div key={`${item.name}-${index}`} className="flex items-center justify-between gap-3 text-sm">
                               <span className="min-w-0 truncate text-foreground">{item.name}</span>
-                              <span className="shrink-0 font-mono text-secondary-text" data-figure="">
+                              <span className={cn('shrink-0 font-mono', signedToneClass(parseRankingChange(item.changePct), 2))} data-figure="">
                                 {formatRankingChange(item.changePct)}
                               </span>
                             </div>
@@ -684,14 +694,14 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
       ) : null}
 
       {isLoading ? (
-        <Card variant="bordered" padding="md" className="home-panel-card text-left">
+        <Card padding="md" className="home-panel-card text-left">
           <div className="flex h-64 flex-col items-center justify-center">
             <div className="home-spinner h-10 w-10 animate-spin border-[3px]" />
             <p className="mt-4 text-sm text-secondary-text">{text.loadingReport}</p>
           </div>
         </Card>
       ) : error ? (
-        <Card variant="bordered" padding="md" className="home-panel-card text-left">
+        <Card padding="md" className="home-panel-card text-left">
           <div className="flex h-64 flex-col items-center justify-center">
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--radius)] bg-danger/10">
               <ShieldAlert className="h-6 w-6 text-danger" aria-hidden="true" />
@@ -702,7 +712,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
       ) : (
         <div data-testid="market-review-report" className="space-y-4">
           {sections.map(({ id, title, content: sectionContent }) => (
-            <Card key={id} variant="bordered" padding="md" className="home-panel-card text-left">
+            <Card key={id} padding="md" className="home-panel-card text-left">
               <h3 className="mb-3 text-sm font-semibold text-foreground">{localizeSectionTitle(title)}</h3>
               <ReportMarkdownBody
                 content={sectionContent}

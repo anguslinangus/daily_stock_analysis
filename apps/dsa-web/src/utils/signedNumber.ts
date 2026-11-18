@@ -30,6 +30,19 @@ export function formatSignedNumber(value: number, decimals: number, options: { g
   return `${sign}${magnitude}`;
 }
 
+/** Shown for a missing or not-applicable figure (never `--` or `-`). */
+export const MISSING_FIGURE = '—';
+
+/** `formatSignedNumber` for possibly missing values: `—` when null, undefined or not finite. */
+export function formatSignedFigure(
+  value: number | null | undefined,
+  decimals: number,
+  options: { grouping?: boolean; suffix?: string } = {},
+): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return MISSING_FIGURE;
+  return `${formatSignedNumber(value, decimals, options)}${options.suffix ?? ''}`;
+}
+
 /** Text token class of a signed change: green up, red down, --muted-text when flat or missing. */
 export function signedToneClass(value: number | null | undefined, decimals: number): string {
   const tone = signedTone(value, decimals);

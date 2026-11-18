@@ -741,7 +741,6 @@ const BacktestPage: React.FC = () => {
         <PerformanceStrip metrics={overallPerf} title={text.overallPerformance} language={language} stripColumns={stripColumns} />
       ) : (
         <EmptyState
-          variant="desk"
           title={text.noMetricsTitle}
           description={text.noMetricsDescription}
         />
@@ -759,7 +758,6 @@ const BacktestPage: React.FC = () => {
         </div>
       ) : results.length === 0 ? (
         <EmptyState
-          variant="desk"
           title={text.noResultsTitle}
           description={text.noResultsNextStep}
         >

@@ -7,6 +7,7 @@ import type {
 import { Badge, Card } from '../common';
 import { getReportText, normalizeReportLanguage, resolveReportTextLanguage } from '../../utils/reportLanguage';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { formatSignedFigure } from '../../utils/signedNumber';
 
 interface ReportOverviewProps {
   meta: ReportMeta;
@@ -184,9 +185,7 @@ export const ReportOverview: React.FC<ReportOverviewProps> = ({
   };
 
   const formatChangePct = (changePct: number | undefined): string => {
-    if (changePct === undefined || changePct === null) return '--';
-    const sign = changePct > 0 ? '+' : '';
-    return `${sign}${changePct.toFixed(2)}%`;
+    return formatSignedFigure(changePct, 2, { suffix: '%' });
   };
 
   const getBoardStatusLabel = (status: BoardStatus): string => {
@@ -208,7 +207,7 @@ export const ReportOverview: React.FC<ReportOverviewProps> = ({
       key={board.key}
       className="inline-flex shrink-0 items-center gap-2 text-sm"
     >
-      <span className="home-accent-chip px-2 py-0.5 text-xs font-medium">
+      <span className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-2 py-0.5 text-xs font-medium">
         {board.name}
       </span>
       {board.signal && (
@@ -235,7 +234,6 @@ export const ReportOverview: React.FC<ReportOverviewProps> = ({
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
       {/* 操作建议 */}
       <Card
-        variant="bordered"
         padding="sm"
         hoverable
         className="home-panel-card home-insight-card"
@@ -257,7 +255,6 @@ export const ReportOverview: React.FC<ReportOverviewProps> = ({
 
       {/* 趋势预测 */}
       <Card
-        variant="bordered"
         padding="sm"
         hoverable
         className="home-panel-card home-insight-card"
@@ -279,7 +276,7 @@ export const ReportOverview: React.FC<ReportOverviewProps> = ({
     </div>
 
     {preparedRelatedBoards.length > 0 && (
-      <Card variant="bordered" padding="sm" className="home-panel-card min-w-0 max-w-full text-left">
+      <Card padding="sm" className="home-panel-card min-w-0 max-w-full text-left">
         <section aria-label={text.relatedBoards} className="min-w-0 max-w-full">
           <div className="mb-3 flex min-w-0 items-baseline gap-2">
             <span className="label-uppercase">{text.boardLinkage}</span>

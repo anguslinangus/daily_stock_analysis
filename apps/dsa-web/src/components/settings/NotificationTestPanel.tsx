@@ -103,7 +103,7 @@ export const NotificationTestPanel: React.FC<NotificationTestPanelProps> = ({
       actions={(
         <Button
           type="button"
-          variant="settings-primary"
+          variant="primary"
           size="sm"
           onClick={() => void runTest()}
           disabled={disabled || isTesting}
@@ -181,7 +181,7 @@ export const NotificationTestPanel: React.FC<NotificationTestPanelProps> = ({
               {result.attempts.map((attempt, index) => (
                 <div
                   key={`${attempt.channel}-${index}-${attempt.target || 'target'}`}
-                  className="rounded-[var(--radius)] border settings-border bg-background px-4 py-3"
+                  className="rounded-[var(--radius)] border border-border bg-background px-4 py-3"
                 >
                   <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">

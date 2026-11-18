@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { SetupStatusResponse } from '../../types/systemConfig';
-import { StatusDot } from '../common';
+import { StatusDot, Tooltip } from '../common';
+import { useTextOverflow } from '../../hooks/useTextOverflow';
 
 export const SETUP_REMINDER_DISMISSED_KEY = 'dsa.setupReminder.dismissed';
 
@@ -40,6 +41,9 @@ const writeDismissedSignature = (signature: string): void => {
 export const SetupReminderBar: React.FC<SetupReminderBarProps> = ({ status, onNavigate, onDismissed }) => {
   const { language, t } = useUiLanguage();
   const [locallyDismissed, setLocallyDismissed] = useState<string | null>(null);
+  const [messageRef, messageTruncated] = useTextOverflow<HTMLParagraphElement>(
+    `${status.checks.map((check) => check.title).join(',')}|${language}`,
+  );
 
   const signature = getSetupReminderSignature(status);
   if (locallyDismissed === signature || readDismissedSignature() === signature) {
@@ -80,17 +84,19 @@ export const SetupReminderBar: React.FC<SetupReminderBarProps> = ({ status, onNa
       className="flex min-h-11 sm:min-h-10 items-center gap-2 rounded-[var(--radius)] border border-subtle bg-card/60 py-1 pl-3 pr-1 text-sm"
     >
       <StatusDot tone="warning" className="h-2 w-2" />
-      <p
-        className="min-w-0 flex-1 line-clamp-2 break-words leading-5 text-foreground sm:line-clamp-none sm:truncate"
-        title={message}
-        data-testid="setup-reminder-message"
-      >
-        <span className="hidden sm:inline">{message}</span>
-        <span className="sm:hidden" aria-hidden="true" data-testid="setup-reminder-message-compact">
-          {compactMessage}
-        </span>
-        <span className="sr-only sm:hidden">{message}</span>
-      </p>
+      <Tooltip content={message} disabled={!messageTruncated} className="min-w-0 flex-1">
+        <p
+          ref={messageRef}
+          className="min-w-0 flex-1 line-clamp-2 break-words leading-5 text-foreground sm:line-clamp-none sm:truncate"
+          data-testid="setup-reminder-message"
+        >
+          <span className="hidden sm:inline">{message}</span>
+          <span className="sm:hidden" aria-hidden="true" data-testid="setup-reminder-message-compact">
+            {compactMessage}
+          </span>
+          <span className="sr-only sm:hidden">{message}</span>
+        </p>
+      </Tooltip>
       <a
         href={target}
         onClick={handleNavigate}

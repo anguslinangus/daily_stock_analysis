@@ -102,6 +102,28 @@ describe('MarketStructureCard', () => {
     expect(screen.getByText('종목 보드가 테마 랭킹과 일치하지 않았습니다')).toBeVisible();
   });
 
+  it('signs theme changes with + and U+2212 and tones them by direction', () => {
+    const signed: MarketStructureContext = {
+      ...context,
+      marketThemeContext: {
+        ...context.marketThemeContext!,
+        activeThemes: [
+          { name: '机器人概念', changePct: 4.2, rank: 1, source: 'concept' },
+          { name: '煤炭', changePct: -1.1, rank: 2, source: 'industry' },
+          { name: '银行', changePct: 0, rank: 3, source: 'industry' },
+        ],
+      },
+    };
+    render(<MarketStructureCard context={signed} language="en" />);
+
+    expect(screen.getAllByText('+4.20%')[0]).toHaveClass('text-market-up');
+    const down = screen.getByText('−1.10%');
+    expect(down).toHaveClass('text-market-down');
+    expect(down).toHaveAttribute('data-figure');
+    expect(screen.getByText('0.00%')).toHaveClass('text-muted-text');
+    expect(screen.queryByText('-1.10%')).not.toBeInTheDocument();
+  });
+
   it('does not render unsupported or invalid context', () => {
     const unsupported = {
       ...context,

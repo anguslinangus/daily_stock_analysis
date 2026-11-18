@@ -146,7 +146,6 @@ export const AlertNotificationHistory: React.FC<AlertNotificationHistoryProps> =
       {!isLoading && notifications.length === 0 ? (
         <div className="px-4 pb-4">
           <EmptyState
-            variant="desk"
             title="暂无通知尝试记录"
             description="告警触发后每次通知发送的渠道、结果与耗时会列在这里；触发仍会按已配置的通知渠道发送。"
           />

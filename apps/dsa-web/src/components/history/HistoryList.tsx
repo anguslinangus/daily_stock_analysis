@@ -93,7 +93,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
   }, [someVisibleSelected]);
 
   return (
-    <aside className={`glass-card overflow-hidden flex flex-col ${className}`}>
+    <aside className={`flex flex-col overflow-hidden rounded-[var(--radius)] border border-border bg-card ${className}`}>
       <ScrollArea
         viewportRef={scrollContainerRef}
         viewportClassName="p-4"
@@ -164,18 +164,20 @@ export const HistoryList: React.FC<HistoryListProps> = ({
             description={emptyDescription ?? t('history.defaultEmptyDescription')}
           />
         ) : (
-          <div className="space-y-2">
-            {items.map((item) => (
-              <HistoryListItem
-                key={item.id}
-                item={item}
-                isViewing={selectedId === item.id}
-                isChecked={selectedIds.has(item.id)}
-                isDeleting={isDeleting}
-                onToggleChecked={onToggleItemSelection}
-                onClick={onItemClick}
-              />
-            ))}
+          <div>
+            <div className="-mx-4">
+              {items.map((item) => (
+                <HistoryListItem
+                  key={item.id}
+                  item={item}
+                  isViewing={selectedId === item.id}
+                  isChecked={selectedIds.has(item.id)}
+                  isDeleting={isDeleting}
+                  onToggleChecked={onToggleItemSelection}
+                  onClick={onItemClick}
+                />
+              ))}
+            </div>
 
             <div ref={loadMoreTriggerRef} className="h-4" />
             

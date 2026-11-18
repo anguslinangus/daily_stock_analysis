@@ -5,26 +5,24 @@ import { MobileTabBar } from './MobileTabBar';
 import { MOBILE_MORE_NAV_ITEMS, MOBILE_PRIMARY_NAV_ITEMS } from './navItems';
 import { ShellHeader } from './ShellHeader';
 import { ShellSlotProvider } from './ShellSlotContext';
-import { useUiLanguage } from '../../contexts/UiLanguageContext';
 
 type ShellProps = {
   children?: React.ReactNode;
 };
 
 export const Shell: React.FC<ShellProps> = ({ children }) => {
-  const { t } = useUiLanguage();
-
   return (
     <ShellSlotProvider>
       <div className="min-h-screen bg-background text-foreground">
         <div className="flex min-h-screen w-full">
-          <aside
+          {/* Not a landmark itself: the rail's <nav> is the only landmark here. */}
+          <div
             data-surface="card"
+            data-testid="shell-rail"
             className="sticky top-0 z-40 hidden h-screen w-[84px] shrink-0 flex-col border-r border-border bg-background py-3 md:flex"
-            aria-label={t('layout.desktopSidebar')}
           >
-            <SidebarNav variant="rail" />
-          </aside>
+            <SidebarNav />
+          </div>
 
           <div className="flex min-w-0 flex-1 flex-col">
             <ShellHeader />

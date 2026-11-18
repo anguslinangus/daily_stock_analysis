@@ -1,10 +1,14 @@
+import type React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HistoryList } from '../HistoryList';
+import { HistoryListItem } from '../HistoryListItem';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 import type { HistoryItem } from '../../../types/analysis';
 
-// The score inside an action badge is its own tabular mono figure, so match the badge by its full text.
-const badgeText = (text: string) => (_content: string, element: Element | null) => (
+// Line 1, right column: the score (its own tabular mono figure) followed by its action word, e.g. `42 觀望`.
+const scoreText = (text: string) => (_content: string, element: Element | null) => (
   element?.textContent === text
   && element.querySelector('[data-figure]') !== null
   && ![...element.children].some((child) => child.textContent === text)
@@ -19,7 +23,30 @@ const mockTextOverflow = (overflowing: boolean) => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
 });
+
+const renderZhTw = (node: React.ReactElement) => {
+  window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+  return render(<UiLanguageProvider>{node}</UiLanguageProvider>);
+};
+
+const pltrItem: HistoryItem = {
+  id: 7,
+  queryId: 'q-pltr',
+  stockCode: 'PLTR',
+  stockName: 'PLTR',
+  sentimentScore: 42,
+  action: 'watch',
+  createdAt: '2026-11-16T17:57:00',
+  changePct: -2.09,
+};
+
+// Any colored fill (bg-warning, bg-primary/10, inline background…) is out: rows sit on --card / --hover only.
+const coloredBackground = (root: Element) => [root, ...root.querySelectorAll('*')].filter((node) => (
+  /(^|\s)bg-(?!card\b|hover\b|transparent\b)/.test(node.getAttribute('class') ?? '')
+  || /background/.test(node.getAttribute('style') ?? '')
+));
 
 const baseProps = {
   isLoading: false,
@@ -67,7 +94,8 @@ describe('HistoryList', () => {
     expect(screen.getByText('暂无历史分析记录')).toBeInTheDocument();
     expect(screen.getByText('完成首次分析后，这里会保留最近结果。')).toBeInTheDocument();
     expect(screen.getByText('历史分析')).toBeInTheDocument();
-    expect(container.querySelector('.glass-card')).toBeTruthy();
+    expect(container.querySelector('.glass-card')).toBeNull();
+    expect(container.querySelector('aside')).toHaveClass('rounded-[var(--radius)]', 'border', 'border-border', 'bg-card');
     // Left-aligned, no icon circle.
     const emptyBlock = screen.getByText('暂无历史分析记录').closest('div.flex-col');
     expect(emptyBlock).toHaveClass('text-left', 'items-start');
@@ -90,7 +118,7 @@ describe('HistoryList', () => {
     );
 
     expect(screen.getByText('已选 1')).toBeInTheDocument();
-    expect(screen.getByText(badgeText('买入 82'))).toBeInTheDocument();
+    expect(screen.getByText(scoreText('82 买入'))).toBeInTheDocument();
     expect(screen.getByText('82')).toHaveAttribute('data-figure');
     expect(screen.getByText('82')).toHaveClass('font-mono');
 
@@ -117,8 +145,8 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText(badgeText('回避 35'))).toBeInTheDocument();
-    expect(screen.queryByText(badgeText('买入 35'))).not.toBeInTheDocument();
+    expect(screen.getByText(scoreText('35 回避'))).toBeInTheDocument();
+    expect(screen.queryByText(scoreText('35 买入'))).not.toBeInTheDocument();
   });
 
   it('uses the unified legacy fallback for negated buy advice without structured action', () => {
@@ -137,8 +165,8 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText(badgeText('回避 28'))).toBeInTheDocument();
-    expect(screen.queryByText(badgeText('买入 28'))).not.toBeInTheDocument();
+    expect(screen.getByText(scoreText('28 回避'))).toBeInTheDocument();
+    expect(screen.queryByText(scoreText('28 买入'))).not.toBeInTheDocument();
   });
 
   it('uses the unified legacy fallback for backend-aligned hold advice without structured action', () => {
@@ -157,8 +185,8 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText(badgeText('持有 48'))).toBeInTheDocument();
-    expect(screen.queryByText(badgeText('情绪 48'))).not.toBeInTheDocument();
+    expect(screen.getByText(scoreText('48 持有'))).toBeInTheDocument();
+    expect(screen.queryByText(scoreText('48 情绪'))).not.toBeInTheDocument();
   });
 
   it('does not render ambiguous English legacy advice as a buy action', () => {
@@ -177,8 +205,8 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText(badgeText('情绪 28'))).toBeInTheDocument();
-    expect(screen.queryByText(badgeText('buy 28'))).not.toBeInTheDocument();
+    expect(screen.getByText(scoreText('28 情绪'))).toBeInTheDocument();
+    expect(screen.queryByText(scoreText('28 buy'))).not.toBeInTheDocument();
   });
 
   it('does not render financial compound English advice as an action badge', () => {
@@ -215,12 +243,12 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText(badgeText('情绪 28'))).toBeInTheDocument();
-    expect(screen.getByText(badgeText('情绪 31'))).toBeInTheDocument();
-    expect(screen.getByText(badgeText('情绪 33'))).toBeInTheDocument();
-    expect(screen.queryByText(badgeText('回避 28'))).not.toBeInTheDocument();
-    expect(screen.queryByText(badgeText('持有 31'))).not.toBeInTheDocument();
-    expect(screen.queryByText(badgeText('卖出 33'))).not.toBeInTheDocument();
+    expect(screen.getByText(scoreText('28 情绪'))).toBeInTheDocument();
+    expect(screen.getByText(scoreText('31 情绪'))).toBeInTheDocument();
+    expect(screen.getByText(scoreText('33 情绪'))).toBeInTheDocument();
+    expect(screen.queryByText(scoreText('28 回避'))).not.toBeInTheDocument();
+    expect(screen.queryByText(scoreText('31 持有'))).not.toBeInTheDocument();
+    expect(screen.queryByText(scoreText('33 卖出'))).not.toBeInTheDocument();
   });
 
   it('does not render Chinese financial context legacy advice as an action badge', () => {
@@ -248,10 +276,10 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText(badgeText('情绪 32'))).toBeInTheDocument();
-    expect(screen.getByText(badgeText('情绪 34'))).toBeInTheDocument();
-    expect(screen.queryByText(badgeText('买入 32'))).not.toBeInTheDocument();
-    expect(screen.queryByText(badgeText('卖出 34'))).not.toBeInTheDocument();
+    expect(screen.getByText(scoreText('32 情绪'))).toBeInTheDocument();
+    expect(screen.getByText(scoreText('34 情绪'))).toBeInTheDocument();
+    expect(screen.queryByText(scoreText('32 买入'))).not.toBeInTheDocument();
+    expect(screen.queryByText(scoreText('34 卖出'))).not.toBeInTheDocument();
   });
 
   it('does not render multi-guard legacy advice as an avoid or alert action', () => {
@@ -270,9 +298,9 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText(badgeText('情绪 28'))).toBeInTheDocument();
-    expect(screen.queryByText(badgeText('回避 28'))).not.toBeInTheDocument();
-    expect(screen.queryByText(badgeText('预警 28'))).not.toBeInTheDocument();
+    expect(screen.getByText(scoreText('28 情绪'))).toBeInTheDocument();
+    expect(screen.queryByText(scoreText('28 回避'))).not.toBeInTheDocument();
+    expect(screen.queryByText(scoreText('28 预警'))).not.toBeInTheDocument();
   });
 
   it('toggles select-all when clicking the label text', () => {
@@ -325,11 +353,14 @@ describe('HistoryList', () => {
     fireEvent.mouseEnter(fitButton.parentElement as HTMLElement);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
+    // Market phase is a further fact on the 12px --secondary-text line, not in line 1 or line 2.
     const actions = screen.getByTestId('history-card-actions');
     const meta = screen.getByTestId('history-card-meta');
+    const facts = screen.getByTestId('history-card-facts');
     expect(within(actions).queryByText('CN · 非交易日')).not.toBeInTheDocument();
-    expect(within(meta).getByText('CN · 非交易日')).toBeVisible();
-    expect(within(meta).getByText('CN · 非交易日')).toHaveClass('text-[11px]');
+    expect(within(meta).queryByText('CN · 非交易日')).not.toBeInTheDocument();
+    expect(within(facts).getByText('CN · 非交易日')).toBeVisible();
+    expect(facts).toHaveClass('text-xs', 'text-secondary-text');
   });
 
   it('shows the full name in a tooltip on hover and keyboard focus when the name is cut off', () => {
@@ -382,5 +413,54 @@ describe('HistoryList', () => {
 
     expect(ids).toHaveLength(2);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('reads a history row as name then `42 觀望`, and code, time and the signed change on line 2', () => {
+    const { container } = renderZhTw(
+      <HistoryList {...baseProps} items={[pltrItem]} selectedId={pltrItem.id} />,
+    );
+
+    const button = screen.getByRole('button', { name: /PLTR PLTR/ });
+    expect(button).toHaveAttribute('aria-current', 'true');
+    const grid = button.firstElementChild as HTMLElement;
+    expect(grid).toHaveClass('grid', 'grid-cols-[minmax(0,1fr)_auto]');
+    const [name, score, meta, change] = Array.from(grid.children);
+    expect(name).toHaveTextContent(/^PLTR$/);
+    expect(name).toHaveClass('text-sm', 'font-semibold', 'text-foreground');
+    expect(score).toHaveTextContent(/^42 觀望$/);
+    expect(within(score as HTMLElement).getByText('42')).toHaveAttribute('data-figure');
+    expect(meta).toHaveClass('font-mono', 'text-xs', 'text-muted-text');
+    expect(meta.textContent).toMatch(/^PLTR.*2026\/11\/16 17:57$/);
+    expect(grid.textContent?.endsWith('\u22122.09%')).toBe(true);
+    expect(within(change as HTMLElement).getByText('\u22122.09%')).toHaveClass('text-market-down');
+    expect(within(change as HTMLElement).getByText('\u22122.09%')).toHaveAttribute('data-figure');
+
+    // Plain row: the selected one keeps the shared row classes, no Badge, no stripe, no colored fill.
+    const row = container.querySelector('.home-history-item') as HTMLElement;
+    expect(row).toHaveClass('home-history-item-selected');
+    expect(row.querySelector('[data-variant], .rounded-full')).toBeNull();
+    expect(coloredBackground(row)).toEqual([]);
+  });
+
+  it.each([
+    [-2.09, '\u22122.09%', 'text-market-down'],
+    [0.5, '+0.50%', 'text-market-up'],
+    [0, '0.00%', 'text-muted-text'],
+    [undefined, '\u2014', 'text-muted-text'],
+  ])('shows the second-line change %s as %s in %s', (changePct, text, tone) => {
+    renderZhTw(
+      <HistoryListItem
+        item={{ ...pltrItem, changePct }}
+        isViewing={false}
+        isChecked={false}
+        isDeleting={false}
+        onToggleChecked={vi.fn()}
+        onClick={vi.fn()}
+      />,
+    );
+
+    const change = screen.getByTestId('history-card-change');
+    expect(change).toHaveTextContent(text);
+    expect(change).toHaveClass(tone, 'font-mono', 'text-xs');
   });
 });

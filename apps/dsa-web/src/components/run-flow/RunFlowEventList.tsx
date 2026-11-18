@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Filter, GitBranch, ListFilter, OctagonAlert, XCircle } from 'lucide-react';
-import { Badge, Button, StatusDot } from '../common';
+import { AlertTriangle, GitBranch, ListFilter, OctagonAlert, XCircle } from 'lucide-react';
+import { Badge, Button, EmptyState, StatusDot } from '../common';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { UiTextKey } from '../../i18n/uiText';
 import type { RunFlowEvent } from '../../types/runFlow';
@@ -111,7 +111,7 @@ export const RunFlowEventList: React.FC<RunFlowEventListProps> = ({
           const content = (
             <div
               className={`w-full rounded-lg border px-3 py-2 text-left transition-colors ${
-                selected ? 'border-primary/70 bg-primary/10' : 'border-subtle bg-base/30 hover:bg-hover/60'
+                selected ? 'border-primary bg-hover' : 'border-subtle bg-base/30 hover:bg-hover/60'
               }`}
             >
               <div className="flex flex-wrap items-center gap-2">
@@ -131,7 +131,7 @@ export const RunFlowEventList: React.FC<RunFlowEventListProps> = ({
               {metadata.length > 0 ? (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {metadata.map(([key, value]) => (
-                    <span key={key} className="home-accent-chip px-2 py-0.5 text-[11px] text-muted-text">
+                    <span key={key} className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-2 py-0.5 text-[11px]">
                       {key}: {formatMetadataValue(value)}
                     </span>
                   ))}
@@ -156,10 +156,7 @@ export const RunFlowEventList: React.FC<RunFlowEventListProps> = ({
             </button>
           );
         }) : (
-          <div className="flex min-h-32 flex-col items-center justify-center rounded-lg border border-dashed border-subtle px-4 py-8 text-center text-sm text-secondary-text">
-            <Filter className="mb-2 h-5 w-5 text-muted-text" aria-hidden="true" />
-            {t('runFlow.events.empty')}
-          </div>
+          <EmptyState title={t('runFlow.events.empty')} />
         )}
       </div>
     </div>

@@ -9,12 +9,14 @@ import {
   type DecisionActionLabelMap,
 } from '../../utils/decisionAction';
 import { formatDateTime } from '../../utils/format';
-import { Badge, Button } from '../common';
+import { Badge, Button, Tooltip } from '../common';
 import { TemplateFigures } from '../report/DeskPanel';
 import { cn } from '../../utils/cn';
-import { formatSignedNumber, signedToneClass } from '../../utils/signedNumber';
+import { MISSING_FIGURE, formatSignedFigure, signedToneClass } from '../../utils/signedNumber';
 import { DashboardStateBlock } from '../dashboard';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useTextOverflow } from '../../hooks/useTextOverflow';
 import type { UiTextKey } from '../../i18n/uiText';
 
 interface StockHistoryTrendDrawerProps {
@@ -39,15 +41,22 @@ const RANGE_OPTIONS: Array<{ value: StockHistoryRange; labelKey: UiTextKey }> = 
   { value: '90d', labelKey: 'stockTrend.window90' },
 ];
 
+/** Below 768px the records render as a two-line list instead of the table. */
+const NARROW_QUERY = '(max-width: 767px)';
+/** Volume ratio and turnover: shown once the table's container is 600px wide. */
+const SECONDARY_COLUMN_CLASS = 'hidden @min-[600px]:table-cell';
+/** Model: shown once the table's container is 760px wide. */
+const MODEL_COLUMN_CLASS = 'hidden @min-[760px]:table-cell';
+/** The price column drops out when the report column is narrow (about 426px at a 1180px viewport). */
+const PRICE_COLUMN_CLASS = 'hidden @min-[480px]:table-cell';
+
 const isPresent = <T,>(value: T | null | undefined): value is T =>
   value !== undefined && value !== null && value !== '';
 
 const formatNumber = (value?: number, digits = 2): string =>
-  typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '--';
+  typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : MISSING_FIGURE;
 
-const formatChangePct = (value?: number): string => (
-  typeof value === 'number' && Number.isFinite(value) ? `${formatSignedNumber(value, 2, { grouping: false })}%` : '--'
-);
+const formatChangePct = (value?: number): string => formatSignedFigure(value, 2, { grouping: false, suffix: '%' });
 
 const formatHistoryTime = (value?: string | null): string => {
   const formatted = formatDateTime(value);
@@ -76,7 +85,7 @@ const formatAdviceParts = (item: AdviceSource, actionLabels: DecisionActionLabel
   if (!actionLabel && adviceText) {
     return [adviceText, ...(item.trendPrediction?.trim() ? [item.trendPrediction.trim()] : [])];
   }
-  return parts.length ? parts : ['--'];
+  return parts.length ? parts : [MISSING_FIGURE];
 };
 
 const formatAdvice = (item: AdviceSource, actionLabels: DecisionActionLabelMap): string =>
@@ -125,28 +134,101 @@ const summarizeView = (
   };
 };
 
+/** Truncated text that shows `tooltip` in a Tooltip only while it is cut off. */
+const TruncatedText: React.FC<{ tooltip: string; className?: string; children: React.ReactNode }> = ({
+  tooltip,
+  className,
+  children,
+}) => {
+  const [ref, truncated] = useTextOverflow<HTMLSpanElement>(tooltip);
+  return (
+    <Tooltip content={tooltip} disabled={!truncated} className="flex w-full min-w-0">
+      <span ref={ref} className={cn('block min-w-0 truncate', className)}>
+        {children}
+      </span>
+    </Tooltip>
+  );
+};
+
 /** One cell of the summary strip (cells are split by 1px --border dividers). */
-const MetricCell: React.FC<{ label: string; value: React.ReactNode; hint?: React.ReactNode; title?: string }> = ({
+const MetricCell: React.FC<{ label: string; value: React.ReactNode; hint?: React.ReactNode; tooltip?: string }> = ({
   label,
   value,
   hint,
-  title,
+  tooltip,
 }) => (
   <div className="min-w-0 bg-card px-4 py-3">
     <p className="text-xs text-muted-text">{label}</p>
-    <p className="mt-1 truncate text-lg font-semibold text-foreground" title={title}>
-      {value}
-    </p>
+    {tooltip ? (
+      <div className="mt-1 text-lg font-semibold text-foreground">
+        <TruncatedText tooltip={tooltip}>{value}</TruncatedText>
+      </div>
+    ) : (
+      <p className="mt-1 truncate text-lg font-semibold text-foreground">
+        {value}
+      </p>
+    )}
     {hint ? <p className="mt-1 truncate text-xs text-muted-text">{hint}</p> : null}
   </div>
 );
 
 /** A tabular mono figure; missing values become a grey em dash. */
 const Figure: React.FC<{ value: string; className?: string; style?: React.CSSProperties }> = ({ value, className, style }) => (
-  value === '--'
+  value === MISSING_FIGURE
     ? <span className="text-muted-text">—</span>
     : <span className={cn('font-mono', className)} style={style} data-figure="">{value}</span>
 );
+
+/**
+ * Phone record row (night desk list): line 1 time + score / action word on the right; line 2
+ * price and signed change, with the model as 12px secondary text on the right. Tapping it opens
+ * the record's report.
+ */
+const TrendListRow: React.FC<{
+  item: HistoryItem;
+  isCurrent: boolean;
+  actionLabels: DecisionActionLabelMap;
+  onOpen: () => void;
+}> = ({ item, isCurrent, actionLabels, onOpen }) => {
+  const { t } = useUiLanguage();
+  const sentimentColor = isPresent(item.sentimentScore) ? getSentimentColor(item.sentimentScore) : undefined;
+  const advice = formatAdvice(item, actionLabels);
+  return (
+    <button
+      type="button"
+      aria-current={isCurrent ? 'true' : undefined}
+      onClick={onOpen}
+      className={cn(
+        'home-history-item grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-left',
+        isCurrent && 'home-history-item-selected',
+      )}
+      data-testid="stock-history-list-row"
+    >
+      <span className="whitespace-nowrap text-sm text-foreground">
+        <Figure value={formatHistoryTime(item.createdAt)} />
+      </span>
+      <span className="flex min-w-0 items-baseline justify-end gap-1 text-xs text-secondary-text">
+        <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold">
+          <Figure value={formatNumber(item.sentimentScore, 0)} style={sentimentColor ? { color: sentimentColor } : undefined} />
+        </span>
+        <span className="min-w-0">
+          <TruncatedText tooltip={advice}>{advice}</TruncatedText>
+        </span>
+      </span>
+      <span className="flex items-baseline gap-2 whitespace-nowrap text-xs">
+        <span className="text-secondary-text"><Figure value={formatNumber(item.currentPrice, 2)} /></span>
+        <Figure value={formatChangePct(item.changePct)} className={getChangeToneClass(item.changePct)} />
+      </span>
+      <span className="flex min-w-0 justify-end text-xs text-secondary-text">
+        <span className="min-w-0">
+          <TruncatedText tooltip={item.modelUsed || t('stockTrend.noModelTitle')}>
+            {formatModelName(item.modelUsed, t)}
+          </TruncatedText>
+        </span>
+      </span>
+    </button>
+  );
+};
 
 const RangeControls: React.FC<{
   filters: StockHistoryFilters;
@@ -193,6 +275,7 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
   onRetry,
 }) => {
   const { t } = useUiLanguage();
+  const isNarrow = useMediaQuery(NARROW_QUERY);
   const currentRecordId = report.meta.id;
   const [selectedRecordId, setSelectedRecordId] = useState(currentRecordId);
   const actionLabels = useMemo(() => buildDecisionActionLabelMap(t), [t]);
@@ -266,7 +349,7 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
               label={t('stockTrend.model')}
               value={summary.currentModel}
               hint={t('stockTrend.historyModelCount', { count: summary.modelCount })}
-              title={summary.modelSummary}
+              tooltip={summary.modelSummary}
             />
           </div>
 
@@ -298,92 +381,116 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
               </div>
             </div>
 
-            <div className="mt-3">
-              <table className="w-full table-fixed text-left text-sm">
-                <thead className="border-b border-border text-xs text-muted-text">
-                  <tr>
-                    <th className="w-[22%] whitespace-nowrap px-3 py-2 pl-4 font-normal md:w-[15%]">{t('stockTrend.time')}</th>
-                    <th className="w-[22%] whitespace-nowrap px-3 py-2 font-normal md:w-[13%]">{t('stockTrend.result')}</th>
-                    <th className="w-[52px] whitespace-nowrap px-2 py-2 text-right font-normal">{t('stockTrend.score')}</th>
-                    <th className="w-[84px] whitespace-nowrap px-2 py-2 text-right font-normal">{t('stockTrend.stockPrice')}</th>
-                    <th className="w-[84px] whitespace-nowrap px-2 py-2 text-right font-normal">{t('stockTrend.changePct')}</th>
-                    <th className="hidden w-[60px] whitespace-nowrap px-2 py-2 text-right font-normal md:table-cell">{t('stockTrend.volumeRatio')}</th>
-                    <th className="hidden w-[72px] whitespace-nowrap px-2 py-2 text-right font-normal md:table-cell">{t('stockTrend.turnoverRate')}</th>
-                    <th className="hidden w-[14%] whitespace-nowrap px-3 py-2 font-normal min-[1180px]:table-cell">{t('stockTrend.model')}</th>
-                    <th className="w-[92px] whitespace-nowrap py-2 pl-2 pr-4 text-right font-normal">{t('stockTrend.table.action')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item) => {
-                    const isSelected = item.id === selectedRecordId;
-                    const sentimentColor = isPresent(item.sentimentScore)
-                      ? getSentimentColor(item.sentimentScore)
-                      : undefined;
-                    return (
-                      <tr
-                        key={item.id}
-                        aria-selected={isSelected}
-                        className={cn(
-                          'cursor-pointer border-b border-border transition-colors last:border-b-0',
-                          isSelected ? 'bg-hover' : 'hover:bg-hover',
-                        )}
-                        onClick={() => setSelectedRecordId(item.id)}
-                      >
-                        <td
+            {isNarrow ? (
+              <ul className="mt-3" data-testid="stock-history-list">
+                {items.map((item) => (
+                  <li key={item.id}>
+                    <TrendListRow
+                      item={item}
+                      isCurrent={item.id === currentRecordId}
+                      actionLabels={actionLabels}
+                      onOpen={() => {
+                        onSelectRecord(item.id);
+                        onClose();
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              // Auto layout: the short figure columns size to their nowrap content and the result /
+              // model columns absorb (and truncate in) what is left, so no column overlaps another.
+              // Secondary columns drop out by container width (the report column is ~470px at 1180).
+              <div className="mt-3 @container">
+                <table className="w-full table-auto text-left text-sm" data-testid="stock-history-table">
+                  <thead className="border-b border-border text-xs text-muted-text">
+                    <tr>
+                      <th className="whitespace-nowrap px-3 py-2 pl-4 font-normal">{t('stockTrend.time')}</th>
+                      <th className="w-full whitespace-nowrap px-3 py-2 font-normal @min-[760px]:w-1/2">{t('stockTrend.result')}</th>
+                      <th className="whitespace-nowrap px-2 py-2 text-right font-normal">{t('stockTrend.score')}</th>
+                      <th className={cn(PRICE_COLUMN_CLASS, 'whitespace-nowrap px-2 py-2 text-right font-normal')}>{t('stockTrend.stockPrice')}</th>
+                      <th className="whitespace-nowrap px-2 py-2 text-right font-normal">{t('stockTrend.changePct')}</th>
+                      <th className={cn(SECONDARY_COLUMN_CLASS, 'whitespace-nowrap px-2 py-2 text-right font-normal')}>{t('stockTrend.volumeRatio')}</th>
+                      <th className={cn(SECONDARY_COLUMN_CLASS, 'whitespace-nowrap px-2 py-2 text-right font-normal')}>{t('stockTrend.turnoverRate')}</th>
+                      <th className={cn(MODEL_COLUMN_CLASS, 'w-1/2 whitespace-nowrap px-3 py-2 font-normal')}>{t('stockTrend.model')}</th>
+                      <th className="whitespace-nowrap py-2 pl-2 pr-4 text-right font-normal">{t('stockTrend.table.action')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((item) => {
+                      const isSelected = item.id === selectedRecordId;
+                      const sentimentColor = isPresent(item.sentimentScore)
+                        ? getSentimentColor(item.sentimentScore)
+                        : undefined;
+                      const advice = formatAdvice(item, actionLabels);
+                      return (
+                        <tr
+                          key={item.id}
+                          aria-selected={isSelected}
                           className={cn(
-                            'whitespace-nowrap px-3 py-2.5 pl-4 text-secondary-text',
-                            isSelected && 'shadow-[inset_1px_0_0_hsl(var(--primary))]',
+                            'cursor-pointer border-b border-border transition-colors last:border-b-0',
+                            isSelected ? 'bg-hover' : 'hover:bg-hover',
                           )}
+                          onClick={() => setSelectedRecordId(item.id)}
                         >
-                          <Figure value={formatHistoryTime(item.createdAt)} />
-                        </td>
-                        <td className="truncate whitespace-nowrap px-3 py-2.5">
-                          <Badge
-                            variant={getDecisionActionTone(item.action, item.actionLabel, item.operationAdvice)}
-                            size="sm"
-                            className="shadow-none"
+                          <td
+                            className={cn(
+                              'whitespace-nowrap px-3 py-2.5 pl-4 text-secondary-text',
+                              isSelected && 'shadow-[inset_1px_0_0_hsl(var(--primary))]',
+                            )}
                           >
-                            {formatAdvice(item, actionLabels)}
-                          </Badge>
-                        </td>
-                        <td className="px-2 py-2.5 text-right font-semibold">
-                          <Figure value={formatNumber(item.sentimentScore, 0)} style={sentimentColor ? { color: sentimentColor } : undefined} />
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-2.5 text-right text-secondary-text">
-                          <Figure value={formatNumber(item.currentPrice, 2)} />
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-2.5 text-right">
-                          <Figure value={formatChangePct(item.changePct)} className={getChangeToneClass(item.changePct)} />
-                        </td>
-                        <td className="hidden whitespace-nowrap px-2 py-2.5 text-right text-secondary-text md:table-cell">
-                          <Figure value={formatNumber(item.volumeRatio, 2)} />
-                        </td>
-                        <td className="hidden whitespace-nowrap px-2 py-2.5 text-right text-secondary-text md:table-cell">
-                          <Figure value={isPresent(item.turnoverRate) ? `${formatNumber(item.turnoverRate, 2)}%` : '--'} />
-                        </td>
-                        <td className="hidden truncate px-3 py-2.5 text-secondary-text min-[1180px]:table-cell" title={item.modelUsed || t('stockTrend.noModelTitle')}>
-                          {formatModelName(item.modelUsed, t)}
-                        </td>
-                        <td className="py-2.5 pl-2 pr-4 text-right">
-                          <Button
-                            variant="secondary"
-                            size="xsm"
-                            className="whitespace-nowrap rounded-[var(--radius)] text-xs"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              onSelectRecord(item.id);
-                              onClose();
-                            }}
-                          >
-                            {t('stockTrend.report')}
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                            <Figure value={formatHistoryTime(item.createdAt)} />
+                          </td>
+                          <td className="max-w-0 px-3 py-2.5">
+                            <Badge
+                              variant={getDecisionActionTone(item.action, item.actionLabel, item.operationAdvice)}
+                              size="sm"
+                              className="max-w-full shadow-none"
+                            >
+                              <TruncatedText tooltip={advice}>{advice}</TruncatedText>
+                            </Badge>
+                          </td>
+                          <td className="whitespace-nowrap px-2 py-2.5 text-right font-semibold">
+                            <Figure value={formatNumber(item.sentimentScore, 0)} style={sentimentColor ? { color: sentimentColor } : undefined} />
+                          </td>
+                          <td className={cn(PRICE_COLUMN_CLASS, 'whitespace-nowrap px-2 py-2.5 text-right text-secondary-text')}>
+                            <Figure value={formatNumber(item.currentPrice, 2)} />
+                          </td>
+                          <td className="whitespace-nowrap px-2 py-2.5 text-right">
+                            <Figure value={formatChangePct(item.changePct)} className={getChangeToneClass(item.changePct)} />
+                          </td>
+                          <td className={cn(SECONDARY_COLUMN_CLASS, 'whitespace-nowrap px-2 py-2.5 text-right text-secondary-text')}>
+                            <Figure value={formatNumber(item.volumeRatio, 2)} />
+                          </td>
+                          <td className={cn(SECONDARY_COLUMN_CLASS, 'whitespace-nowrap px-2 py-2.5 text-right text-secondary-text')}>
+                            <Figure value={isPresent(item.turnoverRate) ? `${formatNumber(item.turnoverRate, 2)}%` : MISSING_FIGURE} />
+                          </td>
+                          <td className={cn(MODEL_COLUMN_CLASS, 'max-w-0 px-3 py-2.5 text-secondary-text')}>
+                            <TruncatedText tooltip={item.modelUsed || t('stockTrend.noModelTitle')}>
+                              {formatModelName(item.modelUsed, t)}
+                            </TruncatedText>
+                          </td>
+                          <td className="whitespace-nowrap py-2.5 pl-2 pr-4 text-right">
+                            <Button
+                              variant="secondary"
+                              size="xsm"
+                              className="whitespace-nowrap rounded-[var(--radius)] text-xs"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onSelectRecord(item.id);
+                                onClose();
+                              }}
+                            >
+                              {t('stockTrend.report')}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         </>
       )}

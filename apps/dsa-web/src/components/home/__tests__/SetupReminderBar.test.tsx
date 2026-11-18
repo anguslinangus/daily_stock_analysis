@@ -30,6 +30,15 @@ const stockListCheck = {
   message: '尚未配置',
 };
 
+// jsdom has no layout: make every element report overflow (or not) for the CSS truncation check.
+const mockTextOverflow = (overflowing: boolean) => {
+  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(overflowing ? 240 : 120);
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(120);
+};
+
+// The full sentence is the desktop line (`hidden sm:inline`); the tooltip only repeats it when cut off.
+const fullMessage = () => screen.getByTestId('setup-reminder-message').querySelector('.sm\\:inline')?.textContent;
+
 const makeStatus = (overrides: Partial<SetupStatusResponse> = {}): SetupStatusResponse => ({
   isComplete: false,
   readyForSmoke: false,
@@ -60,7 +69,8 @@ describe('SetupReminderBar', () => {
 
     const bar = screen.getByTestId('setup-reminder-bar');
     expect(bar).toHaveAttribute('role', 'status');
-    expect(screen.getByTestId('setup-reminder-message')).toHaveAttribute('title', '設定未完成：缺少 LLM 主渠道');
+    expect(fullMessage()).toBe('設定未完成：缺少 LLM 主渠道');
+    expect(screen.getByTestId('setup-reminder-message')).not.toHaveAttribute('title');
 
     const link = screen.getByRole('link', { name: '前往設定' });
     expect(link).toHaveAttribute('href', '/settings?category=ai_model');
@@ -82,6 +92,24 @@ describe('SetupReminderBar', () => {
     // 手機上螢幕報讀器仍讀到完整句；桌面顯示完整句
     const fullSentences = within(message).getAllByText('設定未完成：缺少 LLM 主渠道');
     expect(fullSentences.map((node) => node.className)).toEqual(['hidden sm:inline', 'sr-only sm:hidden']);
+  });
+
+  it('shows the full sentence in a Tooltip only while the message is cut off', () => {
+    mockTextOverflow(true);
+    const { unmount } = renderWithUi('zh-TW', <SetupReminderBar status={makeStatus()} onNavigate={vi.fn()} />);
+    const trigger = screen.getByTestId('setup-reminder-message').parentElement as HTMLElement;
+    expect(trigger).toHaveClass('inline-flex', 'min-w-0', 'flex-1');
+    fireEvent.mouseEnter(trigger);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('設定未完成：缺少 LLM 主渠道');
+    fireEvent.mouseLeave(trigger);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    unmount();
+
+    vi.restoreAllMocks();
+    mockTextOverflow(false);
+    renderWithUi('zh-TW', <SetupReminderBar status={makeStatus()} onNavigate={vi.fn()} />);
+    fireEvent.mouseEnter(screen.getByTestId('setup-reminder-message').parentElement as HTMLElement);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
   it('keeps the generic copy as the compact text when no labels exist', () => {
@@ -106,18 +134,18 @@ describe('SetupReminderBar', () => {
         onNavigate={onNavigate}
       />
     ));
-    expect(screen.getByTestId('setup-reminder-message')).toHaveAttribute('title', '設定未完成，部分功能暫不可用');
+    expect(fullMessage()).toBe('設定未完成，部分功能暫不可用');
     expect(screen.getByRole('link', { name: '前往設定' })).toHaveAttribute('href', '/settings');
   });
 
   it('joins at most three labels with the language separator', () => {
     const checks = ['A', 'B', 'C', 'D'].map((title, index) => ({ ...llmCheck, key: `k${index}`, title }));
     const { unmount } = renderWithUi('en', <SetupReminderBar status={makeStatus({ checks })} onNavigate={vi.fn()} />);
-    expect(screen.getByTestId('setup-reminder-message')).toHaveAttribute('title', 'Setup incomplete: missing A, B, C');
+    expect(fullMessage()).toBe('Setup incomplete: missing A, B, C');
     expect(screen.getByRole('button', { name: 'Hide setup reminder for now' })).toBeInTheDocument();
     unmount();
     renderWithUi('zh', <SetupReminderBar status={makeStatus({ checks })} onNavigate={vi.fn()} />);
-    expect(screen.getByTestId('setup-reminder-message')).toHaveAttribute('title', '设置未完成：缺少 A、B、C');
+    expect(fullMessage()).toBe('设置未完成：缺少 A、B、C');
   });
 
   it('dismisses for this session keyed by the missing-key signature', () => {
@@ -148,7 +176,7 @@ describe('SetupReminderBar', () => {
       />
     ));
     expect(screen.getByTestId('setup-reminder-bar')).toBeInTheDocument();
-    expect(screen.getByTestId('setup-reminder-message')).toHaveAttribute('title', '設定未完成：缺少 LLM 主渠道、自选股');
+    expect(fullMessage()).toBe('設定未完成：缺少 LLM 主渠道、自选股');
   });
 
   it('shows again in a new session', () => {

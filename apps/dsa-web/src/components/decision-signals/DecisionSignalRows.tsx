@@ -4,6 +4,7 @@ import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import type { DecisionSignalItem } from '../../types/decisionSignals';
 import { cn } from '../../utils/cn';
+import { MISSING_FIGURE } from '../../utils/signedNumber';
 import {
   STATUS_LABEL_KEYS,
   STATUS_VARIANTS,
@@ -22,12 +23,10 @@ type DecisionSignalRowsProps = {
   'data-testid'?: string;
 };
 
-const MISSING = '—';
-
 /** A figure cell value: missing values become a grey em dash. */
 const Figure: React.FC<{ value: string; className?: string }> = ({ value, className }) => (
-  value === '-' || value === ''
-    ? <span className={cn('text-muted-text', className)}>{MISSING}</span>
+  value === MISSING_FIGURE || value === ''
+    ? <span className={cn('text-muted-text', className)}>{MISSING_FIGURE}</span>
     : <span className={cn('font-mono', className)} data-figure="">{value}</span>
 );
 

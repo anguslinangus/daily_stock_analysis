@@ -1,4 +1,5 @@
 import type React from 'react';
+import { Fragment } from 'react';
 import { AlertTriangle, Map, TrendingUp } from 'lucide-react';
 import type {
   MarketStructureContext,
@@ -8,7 +9,9 @@ import type {
   RankedThemeItem,
   ReportLanguage,
 } from '../../types/analysis';
+import { cn } from '../../utils/cn';
 import { resolveReportTextLanguage } from '../../utils/reportLanguage';
+import { formatSignedFigure, signedToneClass } from '../../utils/signedNumber';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { MARKET_STRUCTURE_RISK_TAG_TEXT_ZH, MARKET_STRUCTURE_TEXT_ZH } from '../../locales/reportComponents';
 import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
@@ -117,14 +120,23 @@ const RISK_TAG_TEXT = {
   },
 } as const;
 
-const formatItem = (item: RankedThemeItem): string => {
-  if (typeof item.changePct === 'number') {
-    return `${item.name} ${item.changePct > 0 ? '+' : ''}${item.changePct.toFixed(2)}%`;
+/** A theme name with its change figure: `+4.20%` / `−1.10%` (U+2212), toned by direction. */
+const formatItem = (item: RankedThemeItem): React.ReactNode => {
+  const change = item.changePct;
+  if (typeof change === 'number' && Number.isFinite(change)) {
+    return (
+      <span>
+        {item.name}{' '}
+        <span className={cn('font-mono', signedToneClass(change, 2))} data-figure="">
+          {formatSignedFigure(change, 2, { grouping: false, suffix: '%' })}
+        </span>
+      </span>
+    );
   }
   return item.name;
 };
 
-const itemList = (items?: RankedThemeItem[], limit = 4): string[] => {
+const itemList = (items?: RankedThemeItem[], limit = 4): React.ReactNode[] => {
   if (!Array.isArray(items)) {
     return [];
   }
@@ -270,7 +282,7 @@ export const MarketStructureCard: React.FC<MarketStructureCardProps> = ({ contex
 
 interface MetricLineProps {
   label: string;
-  values: string[];
+  values: React.ReactNode[];
   emptyText: string;
 }
 
@@ -278,7 +290,14 @@ const MetricLine: React.FC<MetricLineProps> = ({ label, values, emptyText }) => 
   <div className="grid gap-1 text-sm sm:grid-cols-[7rem_1fr]">
     <span className="text-secondary-text">{label}</span>
     <span className="min-w-0 break-words text-foreground">
-      {values.length > 0 ? values.join(' / ') : emptyText}
+      {values.length > 0
+        ? values.map((value, index) => (
+          <Fragment key={index}>
+            {index > 0 ? ' / ' : null}
+            {value}
+          </Fragment>
+        ))
+        : emptyText}
     </span>
   </div>
 );

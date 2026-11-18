@@ -420,7 +420,7 @@ export const AnalysisContextSummary: React.FC<AnalysisContextSummaryProps> = ({
         aria-expanded={expanded}
         aria-controls={detailsId}
         onClick={() => setExpanded((value) => !value)}
-        className="flex w-full min-h-11 sm:min-h-10 items-center gap-2 rounded-[var(--radius)] border border-subtle bg-card/60 px-3 py-2 text-left text-sm transition-colors hover:bg-hover active:bg-subtle-active motion-reduce:transition-none"
+        className="flex w-full min-h-11 sm:min-h-10 items-center gap-2 rounded-[var(--radius)] border border-subtle bg-card/60 px-3 py-2 text-left text-sm transition-colors hover:bg-hover active:bg-hover motion-reduce:transition-none"
       >
         <StatusDot tone={summary.tone} className="h-2 w-2" data-testid="analysis-context-summary-dot" />
         <span className="hidden shrink-0 text-secondary-text sm:inline">{text.summaryPrefix}</span>

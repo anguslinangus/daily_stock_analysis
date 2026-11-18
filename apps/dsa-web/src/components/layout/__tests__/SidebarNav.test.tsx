@@ -4,9 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { SidebarNav } from '../SidebarNav';
 
 const mockLogout = vi.fn().mockResolvedValue(undefined);
-const mockThemeToggle = vi.fn(({ collapsed }: { collapsed?: boolean }) => (
-  <button type="button">{collapsed ? '切换主题(折叠)' : '切换主题'}</button>
-));
 
 const completionBadgeState = { value: true };
 
@@ -20,10 +17,6 @@ vi.mock('../../../contexts/AuthContext', () => ({
 vi.mock('../../../stores/agentChatStore', () => ({
   useAgentChatStore: (selector: (state: { completionBadge: boolean }) => unknown) =>
     selector({ completionBadge: completionBadgeState.value }),
-}));
-
-vi.mock('../../theme/ThemeToggle', () => ({
-  ThemeToggle: (props: { collapsed?: boolean }) => mockThemeToggle(props),
 }));
 
 describe('SidebarNav', () => {
@@ -52,6 +45,9 @@ describe('SidebarNav', () => {
 
     expect(screen.getByTestId('chat-completion-badge')).toBeInTheDocument();
     expect(screen.getByLabelText('问股有新消息')).toBeInTheDocument();
+    // No aria-label on the link: its visible label and the unread dot's label are both announced.
+    const chatLink = screen.getByRole('link', { name: /^问股\s*问股有新消息$/ });
+    expect(chatLink).not.toHaveAttribute('aria-label');
 
     completionBadgeState.value = false;
     rerender(
@@ -63,19 +59,6 @@ describe('SidebarNav', () => {
     expect(screen.queryByTestId('chat-completion-badge')).not.toBeInTheDocument();
   });
 
-  it('renders the collapsed theme toggle variant when the sidebar is collapsed', () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <SidebarNav collapsed />
-      </MemoryRouter>,
-    );
-
-    expect(mockThemeToggle).toHaveBeenCalledWith(
-      expect.objectContaining({ variant: 'nav', collapsed: true }),
-    );
-    expect(screen.getByRole('button', { name: '切换主题(折叠)' })).toBeInTheDocument();
-  });
-
   it('renders the alerts navigation item and marks it active', () => {
     render(
       <MemoryRouter initialEntries={['/alerts']}>
@@ -85,7 +68,8 @@ describe('SidebarNav', () => {
 
     const alertsLink = screen.getByRole('link', { name: '告警' });
     expect(alertsLink).toHaveAttribute('href', '/alerts');
-    expect(alertsLink).toHaveClass('font-medium');
+    expect(alertsLink).toHaveAttribute('aria-current', 'page');
+    expect(alertsLink).toHaveClass('text-foreground', 'after:bg-primary');
   });
 
   it('renders the AI signals navigation item and marks it active', () => {
@@ -97,7 +81,8 @@ describe('SidebarNav', () => {
 
     const signalsLink = screen.getByRole('link', { name: '决策信号' });
     expect(signalsLink).toHaveAttribute('href', '/decision-signals');
-    expect(signalsLink).toHaveClass('font-medium');
+    expect(signalsLink).toHaveAttribute('aria-current', 'page');
+    expect(signalsLink).toHaveClass('text-foreground', 'after:bg-primary');
   });
 
   it('renders the data center navigation item and marks it active', () => {
@@ -109,11 +94,20 @@ describe('SidebarNav', () => {
 
     const link = screen.getByRole('link', { name: '数据中心' });
     expect(link).toHaveAttribute('href', '/data');
-    expect(link).toHaveClass('font-medium');
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(link).toHaveClass('text-foreground', 'after:bg-primary');
+  });
+
+  it('renders only the icon rail: no drawer variant, no theme or language switches', () => {
+    render(<MemoryRouter><SidebarNav /></MemoryRouter>);
+
+    expect(screen.queryByRole('button', { name: '切换主题' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '切换界面语言' })).not.toBeInTheDocument();
+    expect(screen.getByText('DSA')).toHaveClass('font-mono');
   });
 
   it('keeps rail controls outside the scrollable navigation links', () => {
-    render(<MemoryRouter><SidebarNav variant="rail" /></MemoryRouter>);
+    render(<MemoryRouter><SidebarNav /></MemoryRouter>);
 
     const nav = screen.getByRole('navigation', { name: '主导航' });
     expect(nav).toHaveClass('min-h-0', 'overflow-y-auto');
@@ -126,11 +120,12 @@ describe('SidebarNav', () => {
   const RAIL_LABELS = ['首页', '问股', '选股', '持仓', '决策信号', '回测', '告警', '数据中心', '用量', '设置'];
 
   it('lists all ten routes in the rail with settings last, marked by aria-current', () => {
-    render(<MemoryRouter initialEntries={['/']}><SidebarNav variant="rail" /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/']}><SidebarNav /></MemoryRouter>);
 
     const nav = screen.getByRole('navigation', { name: '主导航' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => link.getAttribute('aria-label'))).toEqual(RAIL_LABELS);
+    expect(links.map((link) => link.textContent)).toEqual(RAIL_LABELS);
+    links.forEach((link) => expect(link).not.toHaveAttribute('aria-label'));
     expect(within(nav).getByRole('link', { name: '首页' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: '首页' })).toHaveClass('text-foreground', 'after:bg-primary');
     expect(within(nav).getByRole('link', { name: '回测' })).toHaveClass('text-muted-text');
@@ -142,7 +137,7 @@ describe('SidebarNav', () => {
       const navigate = useNavigate();
       return <button type="button" onClick={() => navigate('/backtest')}>go backtest</button>;
     };
-    render(<MemoryRouter initialEntries={['/']}><SidebarNav variant="rail" /><GoBacktest /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/']}><SidebarNav /><GoBacktest /></MemoryRouter>);
 
     fireEvent.click(screen.getByRole('button', { name: 'go backtest' }));
 

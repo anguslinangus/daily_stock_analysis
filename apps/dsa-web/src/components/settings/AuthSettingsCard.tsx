@@ -110,14 +110,14 @@ export const AuthSettingsCard: React.FC = () => {
         <Badge
           variant={authEnabled ? 'success' : 'default'}
           size="sm"
-          className={authEnabled ? '' : 'border-[var(--settings-border)] bg-[var(--settings-surface-hover)] text-secondary-text'}
+          className={authEnabled ? '' : 'border-border bg-hover text-secondary-text'}
         >
           {authEnabled ? t('settings.authEnabled') : t('settings.authDisabled')}
         </Badge>
       }
     >
       <form className="space-y-4" onSubmit={handleSubmit}>
-        <div className="rounded-[var(--radius)] border border-[var(--settings-border)] bg-[var(--settings-surface)] p-4 transition-[background-color,border-color] duration-200 hover:border-[var(--settings-border-strong)] hover:bg-[var(--settings-surface-hover)]">
+        <div className="rounded-[var(--radius)] border border-border bg-card p-4 transition-[background-color,border-color] duration-200 hover:border-input hover:bg-hover">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <p className="text-sm font-semibold text-foreground">{t('settings.authStatus')}</p>
@@ -128,7 +128,7 @@ export const AuthSettingsCard: React.FC = () => {
               disabled={isSubmitting}
               label={desiredEnabled ? t('common.enabled') : t('common.disabled')}
               onChange={(event) => setDesiredEnabled(event.target.checked)}
-              containerClassName="rounded-full border border-[var(--settings-border)] bg-[var(--settings-surface-hover)] px-4 py-2 transition-[background-color,border-color] duration-200 hover:border-[var(--settings-border-strong)] hover:bg-[var(--settings-surface)]"
+              containerClassName="rounded-full border border-border bg-hover px-4 py-2 transition-[background-color,border-color] duration-200 hover:border-input hover:bg-card"
             />
           </div>
         </div>
@@ -206,12 +206,12 @@ export const AuthSettingsCard: React.FC = () => {
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" variant="settings-primary" isLoading={isSubmitting} disabled={!isDirty}>
+          <Button type="submit" variant="primary" isLoading={isSubmitting} disabled={!isDirty}>
             {targetActionLabel}
           </Button>
           <Button
             type="button"
-            variant="settings-secondary"
+            variant="secondary"
             onClick={() => {
               setDesiredEnabled(authEnabled);
               setError(null);

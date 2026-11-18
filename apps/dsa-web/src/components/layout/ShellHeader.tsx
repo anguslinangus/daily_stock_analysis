@@ -1,26 +1,13 @@
 import type React from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
-import type { UiTextKey } from '../../i18n/uiText';
 import { UiLanguageToggle } from '../i18n/UiLanguageToggle';
 import { ThemeToggle } from '../theme/ThemeToggle';
 import { DesktopUpdateIndicator } from './DesktopUpdateIndicator';
+import { NAV_ITEMS } from './navItems';
 import { MarketClock } from './MarketClock';
 import { useShellSlotContent } from './ShellSlotContext';
 import { cn } from '../../utils/cn';
-
-const ROUTE_TITLES: Array<{ path: string; end: boolean; title: UiTextKey }> = [
-  { path: '/', end: true, title: 'layout.route.home.title' },
-  { path: '/chat', end: false, title: 'layout.route.chat.title' },
-  { path: '/screening', end: false, title: 'layout.route.screening.title' },
-  { path: '/portfolio', end: false, title: 'layout.route.portfolio.title' },
-  { path: '/decision-signals', end: false, title: 'layout.route.decisionSignals.title' },
-  { path: '/backtest', end: false, title: 'layout.route.backtest.title' },
-  { path: '/alerts', end: false, title: 'layout.route.alerts.title' },
-  { path: '/data', end: false, title: 'layout.route.dataCenter.title' },
-  { path: '/usage', end: false, title: 'layout.route.usage.title' },
-  { path: '/settings', end: false, title: 'layout.route.settings.title' },
-];
 
 /**
  * Night desk top bar: page title, a page-owned slot, New York / Taipei time and the theme and
@@ -31,8 +18,8 @@ export const ShellHeader: React.FC = () => {
   const location = useLocation();
   const { t } = useUiLanguage();
   const slot = useShellSlotContent();
-  const route = ROUTE_TITLES.find(({ path, end }) => matchPath({ path, end }, location.pathname));
-  const title = route ? t(route.title) : t('layout.appFallbackTitle');
+  const item = NAV_ITEMS.find(({ to, exact }) => matchPath({ path: to, end: Boolean(exact) }, location.pathname));
+  const title = item ? t(item.titleKey) : t('layout.appFallbackTitle');
 
   return (
     <header

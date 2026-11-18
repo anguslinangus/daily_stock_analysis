@@ -569,7 +569,8 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "sellSignals": "賣出",
     "reduceSignals": "減碼",
     "alertSignals": "預警",
-    "noAiRiskSignals": "暫無防禦型訊號"
+    "noAiRiskSignals": "暫無防禦型訊號",
+    "riskDetailsTitle": "風險明細"
   },
   "PORTFOLIO_RISK_DASHBOARD_TEXT": {
     "title": "風險與暴露看板",

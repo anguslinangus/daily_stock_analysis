@@ -35,12 +35,12 @@ export const HomeDeskLayout: React.FC<HomeDeskLayoutProps> = ({ showLeft, left, 
       )}
     >
       {showLeft ? (
-        <aside
+        <div
           data-desk-column="left"
           className="sticky top-[68px] flex h-[calc(100dvh-92px)] min-h-0 min-w-0 flex-col gap-4"
         >
           {left}
-        </aside>
+        </div>
       ) : null}
       <div data-desk-column="center" className="flex min-w-0 flex-col gap-3 md:gap-4">
         {center}

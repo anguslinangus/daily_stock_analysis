@@ -7,13 +7,12 @@ interface CardProps {
   children: React.ReactNode;
   className?: string;
   style?: React.CSSProperties;
-  variant?: 'default' | 'bordered';
   hoverable?: boolean;
   padding?: 'none' | 'sm' | 'md' | 'lg';
 }
 
 /**
- * Card component with terminal-inspired variants and optional hover styling.
+ * Card: a 1px --border panel on --card; `hoverable` steps the border to --input on hover.
  */
 export const Card: React.FC<CardProps> = ({
   title,
@@ -21,7 +20,6 @@ export const Card: React.FC<CardProps> = ({
   children,
   className = '',
   style,
-  variant = 'default',
   hoverable = false,
   padding = 'md',
 }) => {
@@ -32,18 +30,14 @@ export const Card: React.FC<CardProps> = ({
     lg: 'p-6',
   };
 
-  const variantStyles = {
-    default: 'terminal-card',
-    bordered: 'terminal-card',
-  };
-
-  const hoverStyles = hoverable ? 'terminal-card-hover cursor-pointer' : '';
+  // Night desk: a hoverable card only steps its border to --input; it never lifts or casts a shadow.
+  const hoverStyles = hoverable ? 'card-hover-border cursor-pointer' : '';
 
   return (
     <div
       style={style}
       data-surface="card"
-      className={cn('rounded-[var(--radius)]', variantStyles[variant], hoverStyles, paddingStyles[padding], className)}
+      className={cn('rounded-[var(--radius)] terminal-card', hoverStyles, paddingStyles[padding], className)}
     >
       {(title || subtitle) && (
         <div className="mb-3">

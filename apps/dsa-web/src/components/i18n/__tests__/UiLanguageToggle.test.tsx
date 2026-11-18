@@ -34,4 +34,22 @@ describe('UiLanguageToggle', () => {
     expect(screen.getByRole('button', { name: '切換介面語言' })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('zh-TW');
   });
+
+  it('marks the selected language with a check and a neutral fill', () => {
+    localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+
+    render(
+      <UiLanguageProvider>
+        <UiLanguageToggle variant="nav" />
+      </UiLanguageProvider>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Switch UI language' });
+    expect(trigger).toHaveClass('rounded-[var(--radius)]');
+    fireEvent.click(trigger);
+    const selected = screen.getByRole('menuitemradio', { name: 'EN' });
+    expect(selected).toHaveClass('bg-foreground/10', 'text-foreground', 'rounded-[var(--radius)]');
+    expect(selected.className).not.toMatch(/bg-primary|rounded-xl/);
+    expect(selected.querySelector('svg.lucide-check')).toHaveClass('text-foreground');
+  });
 });

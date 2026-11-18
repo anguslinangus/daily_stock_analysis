@@ -98,7 +98,7 @@ export const SettingsCategoryNav: React.FC<SettingsCategoryNavProps> = ({
     <nav
       data-surface="card"
       data-nav-layout="list"
-      className="rounded-[var(--radius)] border settings-border bg-card p-1.5"
+      className="rounded-[var(--radius)] border border-border bg-card p-1.5"
       aria-label={t('settings.categoryNavTitle')}
     >
       <div className="space-y-0.5">

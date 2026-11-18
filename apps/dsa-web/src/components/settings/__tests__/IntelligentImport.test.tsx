@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IntelligentImport } from '../IntelligentImport';
 import { SystemConfigConflictError } from '../../../api/systemConfig';
@@ -169,5 +169,34 @@ describe('IntelligentImport', () => {
     await waitFor(() => {
       expect(onMerged).toHaveBeenCalledWith('SH600000,SH600519,AAPL,HK00700');
     });
+  });
+
+  it('Import area during drag: shows a solid --ring border on --hover only while a file is dragged over it', () => {
+    render(
+      <IntelligentImport
+        stockListValue="SH600000"
+        configVersion="v1"
+        maskToken="******"
+        onMerged={onMerged}
+      />,
+    );
+
+    const area = screen.getByTestId('intelligent-import-drop-area');
+    // At rest: no dashed border and no visible border of its own.
+    expect(area).not.toHaveClass('border-dashed');
+    expect(area).toHaveClass('border-transparent');
+    expect(area).not.toHaveClass('border-ring', 'bg-hover');
+    // The hint and both pickers share one row with the paste field after it.
+    expect(within(area).getByRole('button', { name: '选择图片' })).toBeInTheDocument();
+    expect(within(area).getByRole('button', { name: '选择文件' })).toBeInTheDocument();
+    expect(within(area).getByRole('textbox')).toBeInTheDocument();
+
+    fireEvent.dragOver(area);
+    expect(area).toHaveClass('border', 'border-solid', 'border-ring', 'bg-hover');
+    expect(area).not.toHaveClass('border-dashed', 'border-transparent');
+
+    fireEvent.dragLeave(area);
+    expect(area).toHaveClass('border-transparent');
+    expect(area).not.toHaveClass('border-ring', 'bg-hover', 'border-dashed');
   });
 });

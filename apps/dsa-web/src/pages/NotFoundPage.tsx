@@ -16,7 +16,6 @@ const NotFoundPage: React.FC = () => {
   return (
     <div className="max-w-xl">
       <EmptyState
-        variant="desk"
         data-testid="not-found-page"
         titleAs="h1"
         title={t('notFound.title')}

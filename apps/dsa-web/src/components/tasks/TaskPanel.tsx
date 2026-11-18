@@ -213,7 +213,6 @@ export const TaskPanel: React.FC<TaskPanelProps> = ({
 
   return (
     <Card
-      variant="bordered"
       padding="none"
       className={`home-panel-card shrink-0 overflow-hidden ${className}`}
     >

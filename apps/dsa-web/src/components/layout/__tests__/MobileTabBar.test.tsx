@@ -51,7 +51,10 @@ describe('MobileTabBar', () => {
 
     const bar = screen.getByTestId('mobile-tab-bar');
     const links = within(bar).getAllByRole('link');
-    expect(links.map((link) => link.getAttribute('aria-label'))).toEqual(['首页', '问股', '选股', '持仓']);
+    expect(links.map((link) => link.textContent?.trim())).toEqual(['首页', '问股', '选股', '持仓']);
+    for (const name of ['首页', '问股', '选股', '持仓']) {
+      expect(within(bar).getByRole('link', { name })).toBeInTheDocument();
+    }
     expect(within(bar).getByRole('button', { name: '更多' })).toBeInTheDocument();
   });
 

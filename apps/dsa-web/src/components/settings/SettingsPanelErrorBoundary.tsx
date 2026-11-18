@@ -97,7 +97,7 @@ class SettingsPanelErrorBoundaryImpl extends Component<
     }
 
     return (
-      <div className={cn('rounded-lg border settings-border bg-card p-5', this.props.className)}>
+      <div className={cn('rounded-lg border border-border bg-card p-5', this.props.className)}>
         <InlineAlert
           title={`${this.props.title}${this.props.labels.loadFailedSuffix}`}
           variant="danger"

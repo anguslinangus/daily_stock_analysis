@@ -12,6 +12,7 @@ import { getUiIntlLocale } from '../utils/uiLanguage';
 import { cn } from '../utils/cn';
 import { MissingValue, Subline as SharedSubline } from '../components/common/TableText';
 import { SHELL_SLOT_BUTTON_CLASS } from '../components/layout/shellSlotStyles';
+import { MISSING_FIGURE } from '../utils/signedNumber';
 
 type Translate = (key: UiTextKey, params?: UiTextParams) => string;
 
@@ -55,7 +56,7 @@ function formatDateTime(value: string, language: UiLanguage): string | null {
 
 function getCallTypeLabel(callType: string, t: Translate): string {
   const key = CALL_TYPE_LABEL_KEYS[callType];
-  return key ? t(key) : t('usage.callType.unknown', { type: callType || '-' });
+  return key ? t(key) : t('usage.callType.unknown', { type: callType || MISSING_FIGURE });
 }
 
 function buildParsedError(error: unknown, t: Translate): ParsedApiError {
@@ -324,7 +325,7 @@ const TokenUsagePage: React.FC = () => {
             />
 
             {dashboard.totalCalls === 0 ? (
-              <EmptyState variant="desk" title={t('usage.emptyTitle')} description={t('usage.emptyDescription')} />
+              <EmptyState title={t('usage.emptyTitle')} description={t('usage.emptyDescription')} />
             ) : (
               <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
                 <DeskPanel title={t('usage.modelUsage')}>
@@ -363,7 +364,6 @@ const TokenUsagePage: React.FC = () => {
                   ) : (
                     <div className="px-4 pb-4">
                       <EmptyState
-                        variant="desk"
                         title={t('usage.callTypeEmptyTitle')}
                         description={t('usage.callTypeEmptyDescription')}
                       />
@@ -379,7 +379,7 @@ const TokenUsagePage: React.FC = () => {
                 <RecentCallsTable calls={dashboard.recentCalls} language={language} t={t} />
               ) : (
                 <div className="px-4 pb-4">
-                  <EmptyState variant="desk" title={t('usage.noRecentCalls')} />
+                  <EmptyState title={t('usage.noRecentCalls')} />
                 </div>
               )}
             </DeskPanel>

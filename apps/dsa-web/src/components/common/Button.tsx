@@ -3,7 +3,7 @@ import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { cn } from '../../utils/cn';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'danger-subtle' | 'settings-primary' | 'settings-secondary' | 'action-primary' | 'action-secondary' | 'home-action-ai' | 'home-action-report';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'danger-subtle';
   size?: 'xsm' | 'sm' | 'md' | 'lg' | 'xl';
   isLoading?: boolean;
   /** Custom loading text. */
@@ -18,9 +18,6 @@ const BUTTON_SIZE_STYLES = {
   xl: 'h-12 rounded-[var(--radius)] px-6 text-sm',
 } as const;
 
-const ACTION_AI_STYLES = 'bg-[var(--home-action-ai-bg)] border border-[var(--home-action-ai-border)] text-[var(--home-action-ai-text)] hover:bg-[var(--home-action-ai-hover-bg)]';
-const ACTION_REPORT_STYLES = 'bg-[var(--home-action-report-bg)] border border-[var(--home-action-report-border)] text-[var(--home-action-report-text)] hover:bg-[var(--home-action-report-hover-bg)]';
-
 // Night desk: the primary action is an inverse neutral button; the selection hue never fills a control.
 const PRIMARY_STYLES = 'border border-foreground bg-foreground text-background hover:border-foreground/88 hover:bg-foreground/88 active:border-foreground/78 active:bg-foreground/78';
 const NEUTRAL_STYLES = 'border border-input bg-transparent text-foreground hover:bg-hover';
@@ -28,16 +25,10 @@ const NEUTRAL_STYLES = 'border border-input bg-transparent text-foreground hover
 const BUTTON_VARIANT_STYLES = {
   primary: PRIMARY_STYLES,
   secondary: NEUTRAL_STYLES,
-  'settings-primary': PRIMARY_STYLES,
-  'settings-secondary': NEUTRAL_STYLES,
   outline: NEUTRAL_STYLES,
   ghost: 'border border-transparent bg-transparent text-secondary-text hover:border-input hover:bg-hover hover:text-foreground',
   danger: 'border border-danger bg-danger text-destructive-foreground hover:brightness-105',
   'danger-subtle': 'border border-danger/60 bg-danger/10 text-danger hover:bg-danger/15',
-  'action-primary': ACTION_AI_STYLES,
-  'action-secondary': ACTION_REPORT_STYLES,
-  'home-action-ai': ACTION_AI_STYLES,
-  'home-action-report': ACTION_REPORT_STYLES,
 } as const;
 
 /**

@@ -79,7 +79,7 @@ export const ReportDetails: React.FC<ReportDetailsProps> = ({
           <button
             type="button"
             onClick={() => copyToClipboard(jsonStr, panel)}
-            className="home-accent-link text-xs text-muted-text"
+            className="text-primary-text hover:underline text-xs"
             aria-label={copiedPanels[panel] ? text.copied : text.copy}
           >
             {copiedPanels[panel] ? text.copied : text.copy}
@@ -93,7 +93,7 @@ export const ReportDetails: React.FC<ReportDetailsProps> = ({
   };
 
   return (
-    <Card variant="bordered" padding="md" className="home-panel-card text-left">
+    <Card padding="md" className="home-panel-card text-left">
       <DashboardPanelHeader
         eyebrow={text.transparency}
         title={text.traceability}
@@ -104,7 +104,7 @@ export const ReportDetails: React.FC<ReportDetailsProps> = ({
       {recordId && (
         <div className="home-divider mb-3 flex items-center gap-2 border-b pb-3 text-xs text-muted-text">
           <span>{text.recordId}:</span>
-          <code className="home-accent-chip px-1.5 py-0.5 font-mono text-xs">
+          <code className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-hover text-secondary-text px-1.5 py-0.5 font-mono text-xs">
             {recordId}
           </code>
         </div>

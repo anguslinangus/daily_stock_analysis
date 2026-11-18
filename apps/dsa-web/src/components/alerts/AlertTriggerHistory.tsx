@@ -94,7 +94,7 @@ export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ trigge
           {triggers.map((trigger) => (
             <li key={trigger.id} data-testid="alert-trigger-row" className={ALERT_PHONE_ITEM}>
               <div data-line="1" className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 font-mono text-sm font-medium text-foreground [overflow-wrap:anywhere]">{trigger.target}</span>
+                <span className="min-w-0 font-mono text-sm font-medium text-foreground [overflow-wrap:anywhere]">{trigger.target?.trim() ? trigger.target : <MissingValue />}</span>
                 <AlertTime value={triggerTime(trigger)} className="shrink-0 text-sm text-secondary-text" />
               </div>
               <AlertSubline
@@ -130,7 +130,7 @@ export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ trigge
             {triggers.map((trigger) => (
               <tr key={trigger.id} className={ALERT_ROW}>
                 <td className={ALERT_CELL}>
-                  <div className="font-mono text-foreground [overflow-wrap:anywhere]">{trigger.target}</div>
+                  <div className="font-mono text-foreground [overflow-wrap:anywhere]">{trigger.target?.trim() ? trigger.target : <MissingValue />}</div>
                   <AlertSubline
                     className={ALERT_TABLET_SUBLINE}
                     parts={[...phaseQualityParts(trigger), trigger.dataSource ?? '', triggerReason(trigger)]}
@@ -166,7 +166,7 @@ export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ trigge
             <tr key={trigger.id} className={ALERT_ROW}>
               <td className={ALERT_CELL}>{statusBadge(trigger)}</td>
               <td className={ALERT_CELL}>{renderPhaseQuality(trigger)}</td>
-              <td className={cn(ALERT_CELL, 'font-mono text-secondary-text')}>{trigger.target}</td>
+              <td className={cn(ALERT_CELL, 'font-mono text-secondary-text')}>{trigger.target?.trim() ? trigger.target : <MissingValue />}</td>
               <td className={cn(ALERT_NUM_CELL, 'text-secondary-text')}><AlertFigure value={trigger.observedValue} /></td>
               <td className={cn(ALERT_NUM_CELL, 'text-secondary-text')}><AlertFigure value={trigger.threshold} /></td>
               <td className={cn(ALERT_CELL, 'text-secondary-text')}>{trigger.dataSource || <MissingValue />}</td>
@@ -185,7 +185,6 @@ export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ trigge
       {!isLoading && triggers.length === 0 ? (
         <div className="px-4 pb-4">
           <EmptyState
-            variant="desk"
             title="暂无触发历史"
             description="后台评估记录的 triggered、skipped、degraded 和 failed 结果会列在这里；正常未触发不会写入历史。"
           />

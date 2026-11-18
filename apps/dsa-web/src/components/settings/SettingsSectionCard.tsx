@@ -17,7 +17,7 @@ export const SettingsSectionCard: React.FC<SettingsSectionCardProps> = ({
   className = '',
 }) => {
   return (
-    <section data-surface="card" className={cn('min-w-0 rounded-[var(--radius)] border settings-border bg-card p-4', className)}>
+    <section data-surface="card" className={cn('min-w-0 rounded-[var(--radius)] border border-border bg-card p-4', className)}>
       <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
           <h2 className="text-xs font-medium text-muted-text">{title}</h2>

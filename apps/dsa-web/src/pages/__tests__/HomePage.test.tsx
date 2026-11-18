@@ -673,7 +673,7 @@ describe('HomePage', () => {
       expect(historyApi.getDetail).toHaveBeenCalledWith(21);
     });
     expect(await screen.findByText('自选股详情已打开')).toBeInTheDocument();
-    expect(rowButton).toHaveAttribute('aria-pressed', 'true');
+    expect(rowButton).toHaveAttribute('aria-current', 'true');
   });
 
   it('keeps index and same-code stock watchlist rows independent when stock-bar and active tasks coexist (PR #2312)', async () => {
@@ -3136,7 +3136,9 @@ describe('HomePage', () => {
     );
 
     const bar = await screen.findByTestId('setup-reminder-bar');
-    expect(within(bar).getByTestId('setup-reminder-message')).toHaveAttribute('title', '设置未完成：缺少 LLM 主渠道、自选股');
+    const message = within(bar).getByTestId('setup-reminder-message');
+    expect(message).not.toHaveAttribute('title');
+    expect(within(message).getAllByText('设置未完成：缺少 LLM 主渠道、自选股').length).toBeGreaterThan(0);
     expect(within(bar).getByTestId('setup-reminder-message-compact')).toHaveTextContent('缺少 LLM 主渠道、自选股');
     const link = within(bar).getByRole('link', { name: '前往设置' });
     expect(link).toHaveAttribute('href', '/settings?category=ai_model');
@@ -3621,7 +3623,7 @@ describe('HomePage', () => {
     expect(within(screen.getByTestId('report-conclusion-panel')).getByTestId('analysis-context-summary')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: '作战计划' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Apple AAPL 历史记录' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Apple/ }));
     expect(await within(await screen.findByTestId('report-conclusion-panel')).findByText('苹果结论')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '作战计划' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('此报告没有作战计划')).toBeInTheDocument();

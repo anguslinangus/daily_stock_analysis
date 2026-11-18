@@ -13,6 +13,7 @@ import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { DecisionSignalItem } from '../../types/decisionSignals';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../../utils/decisionAction';
 import { getDecisionSignalProfileLabel } from '../../utils/decisionSignalProfile';
+import { MISSING_FIGURE } from '../../utils/signedNumber';
 import {
   getDecisionSignalHorizonLabel,
 } from '../../utils/decisionSignalLabels';
@@ -154,7 +155,7 @@ export const TimelineTooltip: React.FC<TimelineTooltipProps> = ({ active, payloa
         <span>{t('decisionSignals.confidence')}: <span className="font-mono" data-figure="">{formatConfidence(item.confidence)}</span></span>
         <span>{t('decisionSignals.horizon')}: {getDecisionSignalHorizonLabel(item.horizon, t)}</span>
         <span>{t('decisionSignals.status')}: {t(STATUS_LABEL_KEYS[item.status])}</span>
-        <span>{t('decisionSignals.sourceReport')}: {item.sourceReportId ? `#${item.sourceReportId}` : '-'}</span>
+        <span>{t('decisionSignals.sourceReport')}: {item.sourceReportId ? `#${item.sourceReportId}` : <span className="text-muted-text">{MISSING_FIGURE}</span>}</span>
         <span>{t('decisionSignals.profile')}: {getDecisionSignalProfileLabel(item, t)}</span>
       </div>
     </div>
@@ -185,7 +186,6 @@ export const DecisionSignalTimeline: React.FC<DecisionSignalTimelineProps> = ({
   if (items.length === 0) {
     return (
       <EmptyState
-        variant="desk"
         title={t('decisionSignals.timelineEmptyTitle')}
         description={t('decisionSignals.timelineEmptyDescription')}
       />

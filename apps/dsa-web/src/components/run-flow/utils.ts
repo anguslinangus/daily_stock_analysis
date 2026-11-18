@@ -1,5 +1,6 @@
 import type { UiLanguage, UiTextKey } from '../../i18n/uiText';
 import { getUiIntlLocale } from '../../utils/uiLanguage';
+import { MISSING_FIGURE } from '../../utils/signedNumber';
 import type {
   RunFlowEdgeKind,
   RunFlowEventSeverity,
@@ -134,7 +135,7 @@ export const getNodeDisplayOrder = (node: RunFlowNode, index: number): number =>
 
 export const formatMetadataValue = (value: unknown): string => {
   if (value === null || value === undefined || value === '') {
-    return '-';
+    return MISSING_FIGURE;
   }
   if (typeof value === 'string') {
     return compactText(value, 120);

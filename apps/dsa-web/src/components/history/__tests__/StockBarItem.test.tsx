@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StockBarItemComponent } from '../StockBarItem';
 import type { StockBarItem } from '../../../types/analysis';
 
-// The score inside an action badge is its own tabular mono figure, so match the badge by its full text.
-const badgeText = (text: string) => (_content: string, element: Element | null) => (
+// Line 1, right column: the score (its own tabular mono figure) followed by its action word, e.g. `42 觀望`.
+const scoreText = (text: string) => (_content: string, element: Element | null) => (
   element?.textContent === text
   && element.querySelector('[data-figure]') !== null
   && ![...element.children].some((child) => child.textContent === text)
@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 describe('StockBarItemComponent', () => {
-  it('keeps market phase in the meta row instead of the action row', () => {
+  it('keeps market phase and the analysis count on the facts line instead of the action row', () => {
     render(
       <StockBarItemComponent
         item={issue1600Item}
@@ -49,16 +49,26 @@ describe('StockBarItemComponent', () => {
 
     const actions = screen.getByTestId('history-card-actions');
     const meta = screen.getByTestId('history-card-meta');
+    const facts = screen.getByTestId('history-card-facts');
 
-    expect(within(actions).getByText(badgeText('观望 62'))).toBeInTheDocument();
-    expect(within(actions).getByRole('button', { name: /删除 贵州茅台股票股份有限公司 历史记录/ })).toBeInTheDocument();
+    expect(within(actions).getByText(scoreText('62 观望'))).toBeInTheDocument();
+    // The delete button is a sibling of the row button (no nested interactive elements).
+    const rowButton = screen.getByRole('button', { name: /^贵州茅台股票股份有限公司/ });
+    const deleteButton = screen.getByRole('button', { name: '删除 贵州茅台股票股份有限公司 历史记录' });
+    expect(rowButton).not.toContainElement(deleteButton);
+    expect(rowButton).not.toHaveAttribute('aria-label');
+    expect(rowButton.querySelector('button')).toBeNull();
+    expect(deleteButton).toHaveClass('opacity-0', 'group-hover:opacity-100', 'focus-visible:opacity-100');
+    expect(deleteButton.parentElement).toHaveClass('home-history-item', 'group');
+    expect(within(actions).queryByRole('button')).toBeNull();
     expect(within(actions).queryByText('CN · 非交易日')).not.toBeInTheDocument();
-    expect(within(meta).getByText('CN · 非交易日')).toBeVisible();
+    expect(within(meta).queryByText('CN · 非交易日')).not.toBeInTheDocument();
+    expect(within(facts).getByText('CN · 非交易日')).toBeVisible();
 
     // Full name; CSS truncates it.
     const name = screen.getByText('贵州茅台股票股份有限公司');
     // Not cut off here, yet the Tooltip wrapper is still rendered (no wrap/unwrap flip on resize).
-    const wrapper = screen.getByRole('button', { name: /^贵州茅台股票股份有限公司 600519 历史记录$/ }).parentElement as HTMLElement;
+    const wrapper = rowButton.parentElement as HTMLElement;
     expect(wrapper.tagName).toBe('SPAN');
     expect(wrapper).toHaveClass('inline-flex', 'w-full', 'min-w-0', 'flex-1');
     fireEvent.mouseEnter(wrapper);
@@ -66,19 +76,17 @@ describe('StockBarItemComponent', () => {
     expect(name).toBeVisible();
     expect(name).toHaveClass('min-w-0', 'truncate');
     expect(screen.queryByText('贵州茅台股票股份.')).not.toBeInTheDocument();
-    // Count and phase badge are at least 11px.
-    expect(within(meta).getByText('CN · 非交易日')).toHaveClass('text-[11px]');
-    expect(within(meta).getByText('2次')).toHaveClass('text-label');
+    // Count and phase are plain 12px --secondary-text text joined by 「・」, not badges or dots.
+    expect(facts).toHaveTextContent(/^2次・CN · 非交易日$/);
+    expect(facts).toHaveClass('text-xs', 'text-secondary-text');
+    expect(facts.querySelector('.rounded-full, [data-variant]')).toBeNull();
     // Night desk: the score and analysis time are tabular mono figures.
     for (const figure of [within(actions).getByText('62'), within(meta).getByText(/2026/)]) {
       expect(figure).toHaveAttribute('data-figure');
-      expect(figure).toHaveClass('font-mono');
+      expect(figure.closest('.font-mono')).not.toBeNull();
     }
-    expect(
-      screen.getByRole('button', {
-        name: /^贵州茅台股票股份有限公司 600519 历史记录$/,
-      }),
-    ).toBeInTheDocument();
+    // Named by its visible text: the name, score, code and time.
+    expect(rowButton).toHaveAccessibleName(/^贵州茅台股票股份有限公司\s*62 观望\s*600519/);
   });
 
   it('uses structured action before legacy operation advice', () => {
@@ -97,8 +105,8 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).getByText(badgeText('回避 35'))).toBeInTheDocument();
-    expect(within(actions).queryByText(badgeText('买入 35'))).not.toBeInTheDocument();
+    expect(within(actions).getByText(scoreText('35 回避'))).toBeInTheDocument();
+    expect(within(actions).queryByText(scoreText('35 买入'))).not.toBeInTheDocument();
   });
 
   it('uses the unified legacy fallback for negated buy advice without structured action', () => {
@@ -117,8 +125,8 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).getByText(badgeText('回避 28'))).toBeInTheDocument();
-    expect(within(actions).queryByText(badgeText('买入 28'))).not.toBeInTheDocument();
+    expect(within(actions).getByText(scoreText('28 回避'))).toBeInTheDocument();
+    expect(within(actions).queryByText(scoreText('28 买入'))).not.toBeInTheDocument();
   });
 
   it('uses the unified legacy fallback for backend-aligned hold advice without structured action', () => {
@@ -137,7 +145,7 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).getByText(badgeText('持有 48'))).toBeInTheDocument();
+    expect(within(actions).getByText(scoreText('48 持有'))).toBeInTheDocument();
   });
 
   it('does not render ambiguous English legacy advice as a buy action', () => {
@@ -156,7 +164,7 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText(badgeText('buy 28'))).not.toBeInTheDocument();
+    expect(within(actions).queryByText(scoreText('28 buy'))).not.toBeInTheDocument();
     expect(within(actions).getByText(/28/)).toBeInTheDocument();
   });
 
@@ -176,7 +184,7 @@ describe('StockBarItemComponent', () => {
     );
 
     let actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText(badgeText('持有 28'))).not.toBeInTheDocument();
+    expect(within(actions).queryByText(scoreText('28 持有'))).not.toBeInTheDocument();
     expect(within(actions).getByText(/28/)).toBeInTheDocument();
 
     rerender(
@@ -194,7 +202,7 @@ describe('StockBarItemComponent', () => {
     );
 
     actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText(badgeText('卖出 31'))).not.toBeInTheDocument();
+    expect(within(actions).queryByText(scoreText('31 卖出'))).not.toBeInTheDocument();
     expect(within(actions).getByText(/31/)).toBeInTheDocument();
   });
 
@@ -214,7 +222,7 @@ describe('StockBarItemComponent', () => {
     );
 
     let actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText(badgeText('买入 32'))).not.toBeInTheDocument();
+    expect(within(actions).queryByText(scoreText('32 买入'))).not.toBeInTheDocument();
     expect(within(actions).getByText(/32/)).toBeInTheDocument();
 
     rerender(
@@ -232,7 +240,7 @@ describe('StockBarItemComponent', () => {
     );
 
     actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText(badgeText('卖出 34'))).not.toBeInTheDocument();
+    expect(within(actions).queryByText(scoreText('34 卖出'))).not.toBeInTheDocument();
     expect(within(actions).getByText(/34/)).toBeInTheDocument();
   });
 
@@ -252,8 +260,8 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText(badgeText('回避 28'))).not.toBeInTheDocument();
-    expect(within(actions).queryByText(badgeText('预警 28'))).not.toBeInTheDocument();
+    expect(within(actions).queryByText(scoreText('28 回避'))).not.toBeInTheDocument();
+    expect(within(actions).queryByText(scoreText('28 预警'))).not.toBeInTheDocument();
     expect(within(actions).getByText(/28/)).toBeInTheDocument();
   });
 
@@ -261,7 +269,7 @@ describe('StockBarItemComponent', () => {
     mockTextOverflow(true);
     render(<StockBarItemComponent item={issue1600Item} isViewing={false} onClick={vi.fn()} />);
 
-    const button = screen.getByRole('button', { name: /^贵州茅台股票股份有限公司 600519 历史记录$/ });
+    const button = screen.getByRole('button', { name: /^贵州茅台股票股份有限公司/ });
     expect(button).not.toHaveAttribute('title');
     fireEvent.mouseEnter(button.parentElement as HTMLElement);
     expect(screen.getByRole('tooltip')).toHaveTextContent('贵州茅台股票股份有限公司');
@@ -279,13 +287,47 @@ describe('StockBarItemComponent', () => {
   it('falls back to the stock code when the name is empty', () => {
     render(<StockBarItemComponent item={{ ...issue1600Item, stockName: '' }} isViewing={false} onClick={vi.fn()} />);
 
-    expect(screen.getByRole('button', { name: /^600519 600519 历史记录$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^600519\s*62 观望\s*600519/ })).toBeInTheDocument();
     expect(screen.getAllByText('600519')).toHaveLength(2);
   });
 
-  it('renders the market badge at 11px', () => {
+  it('renders the market word as 12px plain text, not a badge', () => {
     render(<StockBarItemComponent item={issue1600Item} isViewing={false} onClick={vi.fn()} isMarketReview />);
 
-    expect(screen.getByText('大盘')).toHaveClass('text-[11px]');
+    expect(screen.getByText('大盘')).toHaveClass('text-xs', 'text-secondary-text');
+    expect(screen.getByText('大盘').closest('[data-variant]')).toBeNull();
+  });
+
+  it('draws a market review row without a stripe or colored background, and marks it current when viewed', () => {
+    const { container } = render(
+      <StockBarItemComponent
+        item={{
+          id: 9,
+          stockCode: 'MARKET',
+          stockName: '大盘复盘',
+          analysisCount: 1,
+          lastAnalysisTime: '2026-11-16T17:57:00',
+        }}
+        isViewing
+        onClick={vi.fn()}
+        isMarketReview
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: /^大盘复盘/ })).toHaveAttribute('aria-current', 'true');
+    const row = container.firstElementChild as HTMLElement;
+    expect(row).toHaveClass('home-history-item', 'home-history-item-selected');
+    const descendants = [...row.querySelectorAll('*')];
+    expect(descendants.filter((node) => /(^|\s)bg-(?!card\b|hover\b|transparent\b)/.test(node.getAttribute('class') ?? ''))).toEqual([]);
+    expect(descendants.filter((node) => /background/.test(node.getAttribute('style') ?? ''))).toEqual([]);
+    expect(row.querySelector('.rounded-full, [data-variant="default"]')).toBeNull();
+  });
+
+  it.each([-2.09, 0, undefined])('omits the change figure (the /stock-bar payload has none), even for changePct %s', (changePct) => {
+    render(<StockBarItemComponent item={{ ...issue1600Item, changePct }} isViewing={false} onClick={vi.fn()} />);
+
+    expect(screen.queryByTestId('history-card-change')).toBeNull();
+    expect(screen.queryByText('\u2014')).toBeNull();
+    expect(screen.getByRole('button', { name: /^贵州茅台股票股份有限公司/ })).not.toHaveAttribute('aria-current');
   });
 });

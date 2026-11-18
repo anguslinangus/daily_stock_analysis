@@ -34,7 +34,7 @@ import { DeskPanel, TemplateFigures } from '../components/report/DeskPanel';
 import { useShellSlot } from '../components/layout/ShellSlotContext';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { cn } from '../utils/cn';
-import { formatSignedNumber, signedToneClass } from '../utils/signedNumber';
+import { MISSING_FIGURE, formatSignedNumber, signedToneClass } from '../utils/signedNumber';
 import { getUiIntlLocale } from '../utils/uiLanguage';
 import { MissingValue, Subline } from '../components/common/TableText';
 
@@ -151,14 +151,14 @@ const formatRecoverableScreenTaskPollingError = (language: UiLanguage, error: Pa
 
 const formatNumber = (value: unknown, digits = 2) => {
   if (value == null || value === '' || Number.isNaN(Number(value))) {
-    return '-';
+    return MISSING_FIGURE;
   }
   return Number(value).toFixed(digits);
 };
 
 const formatAmount = (language: UiLanguage, value: unknown) => {
   if (value == null || value === '' || Number.isNaN(Number(value))) {
-    return '-';
+    return MISSING_FIGURE;
   }
   const amount = Number(value);
   if (language === 'en') {
@@ -179,7 +179,7 @@ const formatAmount = (language: UiLanguage, value: unknown) => {
 
 const formatPercent = (value: unknown) => {
   if (value == null || value === '' || Number.isNaN(Number(value))) {
-    return '-';
+    return MISSING_FIGURE;
   }
   return `${(Number(value) * 100).toFixed(0)}%`;
 };
@@ -730,7 +730,7 @@ const buildHotspotPreviewDetail = (hotspot: ScreeningHotspot): ScreeningHotspotD
   const leaders = (hotspot.leaders || []).map((value) => String(value).trim()).filter(Boolean);
   const stage = hotspot.stage || hotspot.state || '';
   const heat = formatNumber(hotspot.heatScore, 1);
-  const descriptionParts = heat === '-' ? [] : [`${hotspot.name || hotspot.topic} heat ${heat}`];
+  const descriptionParts = heat === MISSING_FIGURE ? [] : [`${hotspot.name || hotspot.topic} heat ${heat}`];
   if (stage) {
     descriptionParts.push(`stage ${stage}`);
   }
@@ -792,7 +792,7 @@ const getHotspotRouteItems = (detail: ScreeningHotspotDetail) => {
 
 const formatHotspotMetric = (language: UiLanguage, value: unknown, digits = 1) => {
   const formatted = formatNumber(value, digits);
-  return formatted === '-' ? SCREENING_TEXT[language].watching : formatted;
+  return formatted === MISSING_FIGURE ? SCREENING_TEXT[language].watching : formatted;
 };
 
 const getHotspotLeadersText = (language: UiLanguage, item: ScreeningHotspot) => {
@@ -812,7 +812,7 @@ const getHotspotSampleText = (language: UiLanguage, item: ScreeningHotspot) => {
 
 const formatStockChangeText = (language: UiLanguage, value: unknown) => {
   const formatted = formatNumber(value);
-  return formatted === '-' ? SCREENING_TEXT[language].noQuote : `${formatted}%`;
+  return formatted === MISSING_FIGURE ? SCREENING_TEXT[language].noQuote : `${formatted}%`;
 };
 
 const formatHotspotUpdatedAt = (language: UiLanguage, value: string | null) => {
@@ -1620,7 +1620,7 @@ const StockScreeningPage: React.FC = () => {
               <p className="text-xs font-semibold text-secondary-text">{copy.llmInsights}</p>
               <p className="mt-1 text-sm leading-6 text-foreground">{item.llmThesis || item.reason}</p>
               <p className="mt-1 text-xs text-secondary-text">
-                {copy.sector} {item.llmSector || '-'} {copy.themeLabel} {item.llmTheme || '-'} {copy.confidenceLabel} {formatPercent(item.llmConfidence)}
+                {copy.sector} {item.llmSector || <MissingValue />} {copy.themeLabel} {item.llmTheme || <MissingValue />} {copy.confidenceLabel} {formatPercent(item.llmConfidence)}
               </p>
             </div>
           ) : null}
@@ -1676,7 +1676,7 @@ const StockScreeningPage: React.FC = () => {
               <ul className="mt-1 space-y-1 text-sm text-foreground">
                 {dsaNews.slice(0, 3).map((newsItem, newsIndex) => (
                   <li key={`${item.code}-dsa-news-${newsIndex}`}>
-                    {newsItem.title || newsItem.snippet || '-'}
+                    {newsItem.title || newsItem.snippet || <MissingValue />}
                   </li>
                 ))}
               </ul>
@@ -1690,7 +1690,7 @@ const StockScreeningPage: React.FC = () => {
               <ul className="mt-1 space-y-1 text-sm text-foreground">
                 {dsaEvents.slice(0, 3).map((eventItem, eventIndex) => (
                   <li key={`${item.code}-dsa-event-${eventIndex}`}>
-                    {eventItem.title || eventItem.snippet || '-'}
+                    {eventItem.title || eventItem.snippet || <MissingValue />}
                   </li>
                 ))}
               </ul>
@@ -1813,7 +1813,7 @@ const StockScreeningPage: React.FC = () => {
 
         {!hotspotsExpanded ? null : hotspots.length === 0 ? (
           <div className="px-4 pb-4">
-            <EmptyState variant="desk" title={copy.emptyHotspots} data-testid="screening-hotspots-empty" />
+            <EmptyState title={copy.emptyHotspots} data-testid="screening-hotspots-empty" />
           </div>
         ) : (
           <ol className="border-t border-border" aria-label={copy.hotspots} data-testid="screening-hotspot-list">
@@ -1971,8 +1971,8 @@ const StockScreeningPage: React.FC = () => {
                       <div key={`${stock.code || stock.name}`} className="rounded-[var(--radius)] border border-border bg-card p-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-foreground">{stock.name || stock.code || '-'}</p>
-                            <p className="mt-1 text-[11px] text-secondary-text">{stock.code || '-'}</p>
+                            <p className="truncate text-xs font-semibold text-foreground">{stock.name || stock.code || <MissingValue />}</p>
+                            <p className="mt-1 text-[11px] text-secondary-text">{stock.code || <MissingValue />}</p>
                           </div>
                           <div className="flex shrink-0 items-center gap-1">
                             <span className="rounded-full bg-hover px-2 py-1 text-[11px] font-semibold text-secondary-text">
@@ -2018,7 +2018,7 @@ const StockScreeningPage: React.FC = () => {
         <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr_180px_auto] lg:items-end">
           <label className="space-y-2 text-xs font-medium text-secondary-text">
             {copy.market}<select
-              className="h-11 w-full rounded-[var(--radius)] border border-input bg-surface px-3 text-sm text-foreground transition-colors"
+              className="h-11 w-full rounded-[var(--radius)] border border-input bg-transparent px-3 text-sm text-foreground transition-colors"
               value={market}
               disabled={loading}
               onChange={(event) => handleMarketChange(event.target.value)}
@@ -2057,7 +2057,7 @@ const StockScreeningPage: React.FC = () => {
             <label className="space-y-2 text-xs font-medium text-secondary-text lg:col-start-2">
               {copy.customStrategyId}<input
                 aria-label={copy.customStrategyId}
-                className="h-11 w-full rounded-[var(--radius)] border border-input bg-surface px-3 text-sm text-foreground transition-colors"
+                className="h-11 w-full rounded-[var(--radius)] border border-input bg-transparent px-3 text-sm text-foreground transition-colors"
                 value={strategy}
                 disabled={loading}
                 placeholder={copy.strategyPlaceholder}
@@ -2068,7 +2068,7 @@ const StockScreeningPage: React.FC = () => {
 
           <label className="space-y-2 text-xs font-medium text-secondary-text">
             {copy.resultLimit}<input
-              className="h-11 w-full rounded-[var(--radius)] border border-input bg-surface px-3 text-sm text-foreground transition-colors"
+              className="h-11 w-full rounded-[var(--radius)] border border-input bg-transparent px-3 text-sm text-foreground transition-colors"
               type="number"
               min={1}
               max={100}
@@ -2118,13 +2118,13 @@ const StockScreeningPage: React.FC = () => {
           <details className="mt-3 border-t border-border/70 pt-3 text-xs text-secondary-text">
             <summary className="w-fit cursor-pointer font-medium text-secondary-text">{copy.runDetails}</summary>
             <div className="mt-2 grid gap-1">
-              <span>{copy.taskLabel}{activeTaskId ? activeTaskId.slice(0, 12) : '-'}</span>
-              <span>{language === 'en' ? 'Run ID: ' : 'Run ID：'}{screenMeta?.runId || '-'}</span>
+              <span>{copy.taskLabel}{activeTaskId ? activeTaskId.slice(0, 12) : <MissingValue />}</span>
+              <span>{language === 'en' ? 'Run ID: ' : 'Run ID：'}{screenMeta?.runId || <MissingValue />}</span>
               <span>
-                {copy.snapshot} {screenMeta?.snapshotCount ?? '-'} {copy.filteredLabel} {screenMeta?.afterFilterCount ?? '-'} {copy.candidatesLabel} {screenMeta?.candidateCount ?? candidates.length}
+                {copy.snapshot} {screenMeta?.snapshotCount ?? <MissingValue />} {copy.filteredLabel} {screenMeta?.afterFilterCount ?? <MissingValue />} {copy.candidatesLabel} {screenMeta?.candidateCount ?? candidates.length}
               </span>
               <span>
-                {copy.rankingLabel}{screenMeta?.llmRanked ? copy.reranking : screenMeta ? copy.deterministicFactors : '-'}
+                {copy.rankingLabel}{screenMeta?.llmRanked ? copy.reranking : screenMeta ? copy.deterministicFactors : <MissingValue />}
                 {screenMeta?.llmModelUsed ? ` · ${screenMeta.llmModelUsed}` : ''}
                 {screenMeta?.llmCoverage != null ? screeningText(language, 'coverage', { percent: formatPercent(screenMeta.llmCoverage) }) : ''}
               </span>
@@ -2137,7 +2137,7 @@ const StockScreeningPage: React.FC = () => {
                 </span>
               ) : null}
               <span>
-                {copy.enrichmentLabel}{screenMeta?.dsaEnrichment?.enrichedCount ?? '-'} / {screenMeta?.dsaEnrichment?.requestedCount ?? '-'}
+                {copy.enrichmentLabel}{screenMeta?.dsaEnrichment?.enrichedCount ?? <MissingValue />} / {screenMeta?.dsaEnrichment?.requestedCount ?? <MissingValue />}
               </span>
             </div>
           </details>
@@ -2159,7 +2159,7 @@ const StockScreeningPage: React.FC = () => {
           </p>
           {candidates.length === 0 ? (
             <div className="px-4 pb-4">
-              <EmptyState variant="desk" title={copy.emptyCandidates} data-testid="screening-results-empty" />
+              <EmptyState title={copy.emptyCandidates} data-testid="screening-results-empty" />
             </div>
           ) : isPhone ? (
             <ul className="border-t border-border" aria-label={copy.results}>

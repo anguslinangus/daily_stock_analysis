@@ -11,19 +11,21 @@ import { PortfolioSignalSummary } from '../components/decision-signals/DecisionS
 import { DeskPanel, TemplateFigures } from '../components/report/DeskPanel';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { cn } from '../utils/cn';
-import { formatSignedNumber, signedToneClass } from '../utils/signedNumber';
+import { formatSignedNumber, MISSING_FIGURE, signedToneClass } from '../utils/signedNumber';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
 import { formatUiText, type UiLanguage } from '../i18n/uiText';
 import { PORTFOLIO_LIMITATION_LABELS, PORTFOLIO_RISK_DASHBOARD_TEXT, PORTFOLIO_TEXT } from '../locales/featureText';
 import type { FxRefreshFeedback } from '../utils/portfolioFormat';
 import {
   buildFxRefreshFeedback,
+  drawdownAsLoss,
   formatBrokerLabel,
   formatCashDirectionLabel,
   formatCorporateActionLabel,
   formatMoney,
   formatPct,
   formatPositionPrice,
+  formatSignedPct,
   formatSideLabel,
   getCsvCommitVariant,
   getCsvParseVariant,
@@ -114,6 +116,8 @@ type PortfolioRiskFlag = {
   value: string;
   detail: string;
   tone: PortfolioRiskFlagTone;
+  /** Text color of the value when it is a signed change (drawdown); other values stay --foreground. */
+  valueClassName?: string;
 };
 
 type PortfolioRiskAvailability = {
@@ -395,42 +399,43 @@ function buildPortfolioRiskFlags(
     {
       key: 'concentration',
       label: text.concentration,
-      value: availability.concentration ? formatPct(concentration?.topWeightPct) : '--',
+      value: availability.concentration ? formatPct(concentration?.topWeightPct) : MISSING_FIGURE,
       detail: availability.concentration ? `${text.topPosition}: ${topPosition?.symbol}` : text.unavailable,
       tone: availability.concentration ? (concentration?.alert ? 'danger' : 'success') : 'neutral',
     },
     {
       key: 'sector',
       label: text.sector,
-      value: availability.sectorConcentration ? formatPct(topClassifiedSector?.weightPct) : '--',
-      detail: availability.sectorConcentration ? `${text.topSector}: ${topClassifiedSector?.sector ?? '--'}` : text.unavailable,
+      value: availability.sectorConcentration ? formatPct(topClassifiedSector?.weightPct) : MISSING_FIGURE,
+      detail: availability.sectorConcentration ? `${text.topSector}: ${topClassifiedSector?.sector ?? MISSING_FIGURE}` : text.unavailable,
       tone: availability.sectorConcentration ? (sectorConcentration?.alert ? 'danger' : 'success') : 'neutral',
     },
     {
       key: 'drawdown',
       label: text.drawdown,
-      value: availability.drawdown ? formatPct(drawdown?.currentDrawdownPct) : '--',
-      detail: availability.drawdown ? `${text.maxDrawdown}: ${formatPct(drawdown?.maxDrawdownPct)}` : text.unavailable,
+      value: availability.drawdown ? formatSignedPct(drawdownAsLoss(drawdown?.currentDrawdownPct)) : MISSING_FIGURE,
+      detail: availability.drawdown ? `${text.maxDrawdown}: ${formatSignedPct(drawdownAsLoss(drawdown?.maxDrawdownPct))}` : text.unavailable,
       tone: availability.drawdown ? (drawdown?.alert ? 'danger' : 'success') : 'neutral',
+      valueClassName: availability.drawdown ? signedToneClass(drawdownAsLoss(drawdown?.currentDrawdownPct), 2) : undefined,
     },
     {
       key: 'stop-loss',
       label: text.stopLoss,
-      value: availability.stopLoss ? String(stopLoss?.triggeredCount ?? 0) : '--',
+      value: availability.stopLoss ? String(stopLoss?.triggeredCount ?? 0) : MISSING_FIGURE,
       detail: availability.stopLoss ? `${text.triggered}: ${stopLoss?.triggeredCount ?? 0} · ${text.near}: ${stopLoss?.nearCount ?? 0}` : text.unavailable,
       tone: availability.stopLoss ? (stopLoss?.nearAlert ? 'danger' : 'success') : 'neutral',
     },
     {
       key: 'ai-signal',
       label: text.aiSignal,
-      value: availability.decisionSignalRisk ? String(defensiveSignalCount) : '--',
+      value: availability.decisionSignalRisk ? String(defensiveSignalCount) : MISSING_FIGURE,
       detail: availability.decisionSignalRisk ? `${text.active}: ${defensiveSignalCount}` : text.unavailable,
       tone: availability.decisionSignalRisk ? (defensiveSignalCount > 0 ? 'warning' : 'success') : 'neutral',
     },
     {
       key: 'price-quality',
       label: text.priceQuality,
-      value: snapshotAvailable ? String(priceIssueCount) : '--',
+      value: snapshotAvailable ? String(priceIssueCount) : MISSING_FIGURE,
       detail: snapshotAvailable
         ? `${text.missingPrice}: ${missingPriceCount} · ${text.stalePrice}: ${stalePriceCount}`
         : text.unavailable,
@@ -474,16 +479,50 @@ const PortfolioRiskFlagRow: React.FC<{
           ) : null}
         </div>
         <span
-          className={cn('shrink-0 font-mono text-sm', isNeutral ? 'text-muted-text' : 'text-foreground')}
+          className={cn('shrink-0 font-mono text-sm', isNeutral ? 'text-muted-text' : (flag.valueClassName ?? 'text-foreground'))}
           data-figure=""
         >
-          {isNeutral ? '—' : flag.value}
+          {isNeutral ? MISSING_FIGURE : flag.value}
         </span>
       </div>
       <div className="mt-1 truncate pl-3.5 text-xs text-muted-text">{flag.detail}</div>
     </li>
   );
 };
+
+type RiskDetailRow = {
+  key: string;
+  label: React.ReactNode;
+  /** null renders the muted em dash. */
+  value: React.ReactNode | null;
+  /** Figures are mono `data-figure`; 是／否 and notes are plain text. */
+  figure?: boolean;
+  valueClassName?: string;
+};
+
+/** One group of the risk details panel: a 12px --secondary-text heading over label / right-aligned value rows. */
+const RiskDetailGroup: React.FC<{ title: string; rows: RiskDetailRow[]; children?: React.ReactNode }> = ({ title, rows, children }) => (
+  <div data-risk-detail-group="" className="min-w-0">
+    <h3 className="text-xs font-medium text-secondary-text">{title}</h3>
+    <dl className="mt-1.5 text-xs">
+      {rows.map((row) => (
+        <div key={row.key} className="flex min-w-0 items-baseline justify-between gap-3 py-1">
+          <dt className="min-w-0 truncate text-secondary-text">{row.label}</dt>
+          <dd className="min-w-0 text-right text-foreground">
+            {row.value === null ? (
+              <MissingValue />
+            ) : row.figure ? (
+              <span className={cn('font-mono', row.valueClassName)} data-figure="">{row.value}</span>
+            ) : (
+              <span className={row.valueClassName}>{row.value}</span>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+    {children}
+  </div>
+);
 
 const PortfolioExposureList: React.FC<{
   title: string;
@@ -699,6 +738,7 @@ const PortfolioPage: React.FC = () => {
   const hasAccounts = accounts.length > 0;
   const isPhone = useMediaQuery('(max-width: 767px)');
   const isWide = useMediaQuery('(min-width: 1180px)');
+  const isTabletUp = useMediaQuery('(min-width: 768px)');
   const writableAccount = selectedAccount === 'all' ? undefined : accounts.find((item) => item.id === selectedAccount);
   const writableAccountId = writableAccount?.id;
   const writeBlocked = !writableAccountId;
@@ -903,7 +943,7 @@ const PortfolioPage: React.FC = () => {
     return rows;
   }, [snapshot]);
   // A missing snapshot is unknown, not a successfully loaded empty portfolio.
-  const positionCount = snapshot === null ? '--' : positionRows.length;
+  const positionCount = snapshot === null ? MISSING_FIGURE : positionRows.length;
   const exposureTotal = snapshot?.totalMarketValue;
   const exposureEmptyLabel = snapshot !== null && positionRows.length === 0 && hasFreshFxEvidence(snapshot)
     ? riskDashboardText.noExposure
@@ -1717,7 +1757,6 @@ const PortfolioPage: React.FC = () => {
           {snapshot === null ? (
             <div className="px-4 pb-4">
               <EmptyState
-                variant="desk"
                 title={isLoading ? text.refreshing : riskDashboardText.snapshotUnavailable}
                 description={riskDashboardText.snapshotUnavailableDescription}
               />
@@ -1725,7 +1764,6 @@ const PortfolioPage: React.FC = () => {
           ) : positionRows.length === 0 ? (
             <div className="px-4 pb-4">
               <EmptyState
-                variant="desk"
                 title={text.noPositionsTitle}
                 description={text.noPositionsDescription}
               />
@@ -1879,7 +1917,6 @@ const PortfolioPage: React.FC = () => {
               />
             ) : (
               <EmptyState
-                variant="desk"
                 title={text.noConcentrationTitle}
                 description={text.noConcentrationDescription}
               />
@@ -1887,7 +1924,12 @@ const PortfolioPage: React.FC = () => {
             <div className="mt-3 space-y-1 border-t border-border pt-3 text-xs text-secondary-text">
               <div>{text.displayScope}: {concentrationMode === 'sector' ? text.sectorDimension : text.positionDimensionFallback}</div>
               <div>{text.sectorAlert}: {riskAvailability.sectorConcentration ? (risk?.sectorConcentration?.alert ? text.yes : text.no) : riskDashboardText.unavailable}</div>
-              <div>{text.topWeight}: <span className="font-mono" data-figure="">{formatPct(concentrationTopWeight)}</span></div>
+              <div>
+                {text.topWeight}:{' '}
+                {concentrationTopWeight === null || concentrationTopWeight === undefined
+                  ? <MissingValue />
+                  : <span className="font-mono" data-figure="">{formatPct(concentrationTopWeight)}</span>}
+              </div>
             </div>
           </div>
         </DeskPanel>
@@ -1901,62 +1943,89 @@ const PortfolioPage: React.FC = () => {
         />
       ) : null}
 
-      <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-        <DeskPanel title={text.drawdownMonitor}>
-          <div className="px-4 pb-4">
-          <div className="text-xs text-secondary space-y-1">
-            <div>{text.maxDrawdown}: {riskAvailability.drawdown ? formatPct(risk?.drawdown?.maxDrawdownPct) : '--'}</div>
-            <div>{text.currentDrawdown}: {riskAvailability.drawdown ? formatPct(risk?.drawdown?.currentDrawdownPct) : '--'}</div>
-            <div>{text.alert}: {riskAvailability.drawdown ? (risk?.drawdown?.alert ? text.yes : text.no) : riskDashboardText.unavailable}</div>
-          </div>
-          </div>
-        </DeskPanel>
-        <DeskPanel title={text.stopLossWarning}>
-          <div className="px-4 pb-4">
-          <div className="text-xs text-secondary space-y-1">
-            <div>{text.triggeredCount}: {riskAvailability.stopLoss ? (risk?.stopLoss?.triggeredCount ?? 0) : '--'}</div>
-            <div>{text.nearCount}: {riskAvailability.stopLoss ? (risk?.stopLoss?.nearCount ?? 0) : '--'}</div>
-            <div>{text.alert}: {riskAvailability.stopLoss ? (risk?.stopLoss?.nearAlert ? text.yes : text.no) : riskDashboardText.unavailable}</div>
-          </div>
-          </div>
-        </DeskPanel>
-        <DeskPanel title={text.scope}>
-          <div className="px-4 pb-4">
-          <div className="text-xs text-secondary space-y-1">
-            <div>{text.accountCount}: {snapshot?.accountCount ?? '--'}</div>
-            <div>{text.currency}: {snapshot?.currency || '--'}</div>
-            <div>{text.costMethodShort}: {(snapshot?.costMethod || costMethod).toUpperCase()}</div>
-          </div>
-          </div>
-        </DeskPanel>
-        <DeskPanel title={text.aiRiskSignals}>
-          <div className="px-4 pb-4">
-          <div className="text-xs text-secondary space-y-1">
-            {!riskAvailability.decisionSignalRisk ? (
-              <div className="text-warning">{text.aiRiskUnavailable}</div>
-            ) : (
-              <>
-                <div>{text.aiRiskTotal}: {risk?.decisionSignalRisk?.total ?? 0}</div>
-                <div>
-                  {text.sellSignals}: {risk?.decisionSignalRisk?.actions?.sell ?? 0} · {text.reduceSignals}: {risk?.decisionSignalRisk?.actions?.reduce ?? 0} · {text.alertSignals}: {risk?.decisionSignalRisk?.actions?.alert ?? 0}
-                </div>
-                {decisionSignalRiskPreviewItems.length > 0 ? (
-                  <div className="space-y-1 pt-1">
-                    {decisionSignalRiskPreviewItems.map((item) => (
-                      <div key={`${item.accountId ?? 'all'}-${item.market}-${item.symbol}-${item.signal.id ?? item.signal.action}`} className="truncate text-foreground">
-                        {item.symbol} · {formatDecisionSignalRiskAction(item.signal)}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div>{text.noAiRiskSignals}</div>
-                )}
-              </>
-            )}
-          </div>
-          </div>
-        </DeskPanel>
-      </section>
+      <DeskPanel title={text.riskDetailsTitle} data-testid="portfolio-risk-details">
+        <div
+          className={cn(
+            'grid gap-x-6 gap-y-4 px-4 pb-4',
+            isWide ? 'grid-cols-4' : isTabletUp ? 'grid-cols-2' : 'grid-cols-1',
+          )}
+        >
+          <RiskDetailGroup
+            title={text.drawdownMonitor}
+            rows={[
+              {
+                key: 'max',
+                label: text.maxDrawdown,
+                value: riskAvailability.drawdown ? formatSignedPct(drawdownAsLoss(risk?.drawdown?.maxDrawdownPct)) : null,
+                figure: true,
+                valueClassName: signedToneClass(drawdownAsLoss(risk?.drawdown?.maxDrawdownPct), 2),
+              },
+              {
+                key: 'current',
+                label: text.currentDrawdown,
+                value: riskAvailability.drawdown ? formatSignedPct(drawdownAsLoss(risk?.drawdown?.currentDrawdownPct)) : null,
+                figure: true,
+                valueClassName: signedToneClass(drawdownAsLoss(risk?.drawdown?.currentDrawdownPct), 2),
+              },
+              {
+                key: 'alert',
+                label: text.alert,
+                value: riskAvailability.drawdown ? (risk?.drawdown?.alert ? text.yes : text.no) : riskDashboardText.unavailable,
+              },
+            ]}
+          />
+          <RiskDetailGroup
+            title={text.stopLossWarning}
+            rows={[
+              {
+                key: 'triggered',
+                label: text.triggeredCount,
+                value: riskAvailability.stopLoss ? (risk?.stopLoss?.triggeredCount ?? 0) : null,
+                figure: true,
+              },
+              {
+                key: 'near',
+                label: text.nearCount,
+                value: riskAvailability.stopLoss ? (risk?.stopLoss?.nearCount ?? 0) : null,
+                figure: true,
+              },
+              {
+                key: 'alert',
+                label: text.alert,
+                value: riskAvailability.stopLoss ? (risk?.stopLoss?.nearAlert ? text.yes : text.no) : riskDashboardText.unavailable,
+              },
+            ]}
+          />
+          <RiskDetailGroup
+            title={text.scope}
+            rows={[
+              { key: 'accounts', label: text.accountCount, value: snapshot?.accountCount ?? null, figure: true },
+              { key: 'currency', label: text.currency, value: snapshot?.currency || null, figure: true },
+              { key: 'cost-method', label: text.costMethodShort, value: (snapshot?.costMethod || costMethod).toUpperCase(), figure: true },
+            ]}
+          />
+          <RiskDetailGroup
+            title={text.aiRiskSignals}
+            rows={!riskAvailability.decisionSignalRisk
+              ? [{ key: 'unavailable', label: text.aiRiskTotal, value: text.aiRiskUnavailable, valueClassName: 'text-warning' }]
+              : [
+                { key: 'total', label: text.aiRiskTotal, value: risk?.decisionSignalRisk?.total ?? 0, figure: true },
+                { key: 'sell', label: text.sellSignals, value: risk?.decisionSignalRisk?.actions?.sell ?? 0, figure: true },
+                { key: 'reduce', label: text.reduceSignals, value: risk?.decisionSignalRisk?.actions?.reduce ?? 0, figure: true },
+                { key: 'alert', label: text.alertSignals, value: risk?.decisionSignalRisk?.actions?.alert ?? 0, figure: true },
+                ...decisionSignalRiskPreviewItems.map((item) => ({
+                  key: `${item.accountId ?? 'all'}-${item.market}-${item.symbol}-${item.signal.id ?? item.signal.action}`,
+                  label: <span className="font-mono text-foreground" data-figure="">{item.symbol}</span>,
+                  value: formatDecisionSignalRiskAction(item.signal),
+                })),
+              ]}
+          >
+            {riskAvailability.decisionSignalRisk && decisionSignalRiskPreviewItems.length === 0 ? (
+              <p className="py-1 text-xs text-muted-text">{text.noAiRiskSignals}</p>
+            ) : null}
+          </RiskDetailGroup>
+        </div>
+      </DeskPanel>
 
       <section className="grid grid-cols-1 xl:grid-cols-3 gap-3">
         <DeskPanel title="手工录入：交易">
@@ -2212,7 +2281,6 @@ const PortfolioPage: React.FC = () => {
                   || (eventType === 'cash' && cashEvents.length === 0)
                   || (eventType === 'corporate' && corporateEvents.length === 0)) ? (
                     <EmptyState
-                      variant="desk"
                       title="暂无流水"
                       description="调整筛选条件或先录入一笔交易、资金流水或公司行为。"
                       className="border-0 bg-transparent px-1 py-2"

@@ -519,15 +519,19 @@ describe('RunFlowGraph', () => {
     );
 
     expect(screen.getByTestId('run-flow-node-request')).toHaveClass(
-      'border-2',
+      'border',
       'border-border',
       'bg-elevated',
     );
+    // Night desk: the selected node is marked by a 1px --primary border on a neutral --hover fill.
     expect(screen.getByTestId('run-flow-node-news')).toHaveClass(
-      'border-2',
+      'border',
       'border-primary',
-      'bg-primary-subtle',
+      'bg-hover',
     );
+    for (const id of ['run-flow-node-request', 'run-flow-node-news']) {
+      expect(screen.getByTestId(id).className).not.toMatch(/bg-primary|shadow-(soft-card|lg)|translate/);
+    }
   });
 
   it('emphasizes selected provider group paths including internal fallback attempts', () => {
@@ -710,10 +714,8 @@ describe('RunFlowGraph', () => {
     );
     const canvasMinHeight = parseFloat((groupBackground.parentElement as HTMLElement).style.minHeight);
     expect(canvasMinHeight).toBeGreaterThan(groupBackgroundBottom);
-    expect(screen.getByTestId('run-flow-node-provider_realtime_tushare_1')).toHaveClass(
-      'bg-base',
-      'shadow-none',
-    );
+    expect(screen.getByTestId('run-flow-node-provider_realtime_tushare_1')).toHaveClass('bg-base');
+    expect(screen.getByTestId('run-flow-node-provider_realtime_tushare_1').className).not.toMatch(/\bshadow-/);
     expect(nodeStyleFor('run-flow-node-provider_realtime_tushare_1').width).toBe('244px');
     expect(nodeStyleFor('run-flow-node-provider_realtime_tushare_1').height).toBe('96px');
     const toggle = screen.getByTestId('run-flow-node-topology_data_realtime_quote-toggle');

@@ -293,66 +293,69 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="settings-surface-panel settings-border-strong rounded-[var(--radius)] border p-4">
-        <p className="text-sm font-medium text-foreground">{t('settings.intelligentImportSupportedInputs')}</p>
-        <p className="mt-1 text-xs leading-5 text-secondary-text">
-          {t('settings.intelligentImportHint')}
-        </p>
-      </div>
-
       <div
+        data-testid="intelligent-import-drop-area"
+        data-dragging={isDragging || undefined}
         onDrop={onDrop}
         onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
         onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
-        className={`flex min-h-[96px] flex-col gap-4 rounded-[var(--radius)] border border-dashed p-4 transition-colors ${
-          isDragging ? 'settings-drag-active' : 'settings-border-strong settings-surface-overlay-soft'
+        className={`flex flex-col gap-3 rounded-[var(--radius)] border border-solid p-3 transition-colors ${
+          isDragging ? 'border-ring bg-hover' : 'border-transparent'
         } ${disabled || isLoading ? 'cursor-not-allowed opacity-60' : ''}`}
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="settings-secondary"
-            disabled={disabled || isLoading}
-            onClick={() => openFilePicker(imageInputRef)}
-          >
-            {t('settings.intelligentImportChooseImage')}
-          </Button>
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept=".jpg,.jpeg,.png,.webp,.gif"
-            className="hidden"
-            onChange={onImageInput}
-            disabled={disabled || isLoading}
-          />
-          <Button
-            type="button"
-            variant="settings-secondary"
-            disabled={disabled || isLoading}
-            onClick={() => openFilePicker(dataFileInputRef)}
-          >
-            {t('settings.intelligentImportChooseFile')}
-          </Button>
-          <input
-            ref={dataFileInputRef}
-            type="file"
-            accept=".csv,.xlsx,.txt"
-            className="hidden"
-            onChange={onDataFileInput}
-            disabled={disabled || isLoading}
-          />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground">{t('settings.intelligentImportSupportedInputs')}</p>
+            <p className="mt-1 text-xs leading-5 text-secondary-text">
+              {t('settings.intelligentImportHint')}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={disabled || isLoading}
+              onClick={() => openFilePicker(imageInputRef)}
+            >
+              {t('settings.intelligentImportChooseImage')}
+            </Button>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp,.gif"
+              className="hidden"
+              onChange={onImageInput}
+              disabled={disabled || isLoading}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={disabled || isLoading}
+              onClick={() => openFilePicker(dataFileInputRef)}
+            >
+              {t('settings.intelligentImportChooseFile')}
+            </Button>
+            <input
+              ref={dataFileInputRef}
+              type="file"
+              accept=".csv,.xlsx,.txt"
+              className="hidden"
+              onChange={onDataFileInput}
+              disabled={disabled || isLoading}
+            />
+          </div>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <textarea
             placeholder={t('settings.intelligentImportPastePlaceholder')}
-            className="input-surface settings-surface-strong settings-border-strong min-h-[72px] w-full rounded-[var(--radius)] border px-3 py-2 text-sm text-foreground shadow-none transition-colors placeholder:text-muted-text"
+            className="input-surface bg-card border-input min-h-[72px] w-full rounded-[var(--radius)] border px-3 py-2 text-sm text-foreground shadow-none transition-colors placeholder:text-muted-text"
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
             disabled={disabled || isLoading}
           />
           <Button
             type="button"
-            variant="settings-secondary"
+            variant="secondary"
             className="shrink-0 sm:self-start"
             onClick={handlePasteParse}
             disabled={disabled || isLoading || !pasteText.trim()}
@@ -394,7 +397,7 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
               </button>
             </div>
           </div>
-          <div className="max-h-[220px] space-y-1 overflow-y-auto rounded-[var(--radius)] border settings-border-strong settings-surface-overlay-soft p-2">
+          <div className="max-h-[220px] space-y-1 overflow-y-auto rounded-[var(--radius)] border border-input bg-secondary p-2">
             {items.map((it) => {
               const confidence = normalizeConfidence(it.confidence);
               const confidenceMeta = getConfidenceMeta(confidence, language);
@@ -403,7 +406,7 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
                 <div
                   key={it.id}
                   className={`flex items-center gap-2 rounded-[var(--radius)] border px-3 py-2 text-sm ${
-                    it.code ? 'settings-border bg-[var(--settings-surface-strong)]' : 'border-danger bg-[var(--settings-surface-strong)]'
+                    it.code ? 'border-border bg-card' : 'border-danger bg-card'
                   }`}
                 >
                   <input
@@ -411,7 +414,7 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
                     checked={it.checked}
                     onChange={() => toggleChecked(it.id)}
                     disabled={!it.code || disabled}
-                    className="settings-input-checkbox h-4 w-4 rounded border-border/70 bg-base"
+                    className="accent-foreground h-4 w-4 rounded border-border/70 bg-base"
                   />
                   <span className={it.code ? 'font-medium text-foreground' : 'font-medium text-danger'}>
                     {it.code || t('settings.intelligentImportParseFailed')}

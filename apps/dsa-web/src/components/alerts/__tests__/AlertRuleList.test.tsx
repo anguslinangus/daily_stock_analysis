@@ -143,6 +143,31 @@ describe('AlertRuleList', () => {
     expect(screen.getByText('未冷却')).toBeInTheDocument();
   });
 
+  it('renders an empty rule target as a muted em dash', () => {
+    renderList({
+      rules: [
+        {
+          id: 6,
+          name: '空目标规则',
+          targetScope: 'single_symbol',
+          target: '',
+          alertType: 'volume_spike',
+          parameters: { multiplier: 2 },
+          severity: 'info',
+          enabled: true,
+          source: 'api',
+          cooldownActive: false,
+        },
+      ],
+    });
+
+    const targetCell = screen.getAllByText('空目标规则')[0].closest('tr');
+    expect(targetCell).not.toBeNull();
+    const dashes = Array.from(targetCell!.querySelectorAll('.text-muted-text')).filter((node) => node.textContent === '—');
+    expect(dashes.length).toBeGreaterThan(0);
+    expect(screen.queryByText('-')).not.toBeInTheDocument();
+  });
+
   it('renders portfolio scope labels and child-target cooldown hint', () => {
     renderList({
       rules: [

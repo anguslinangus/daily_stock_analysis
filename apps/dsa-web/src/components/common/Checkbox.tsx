@@ -26,7 +26,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({
         id={checkboxId}
         type="checkbox"
         className={cn(
-          'h-4 w-4 cursor-pointer rounded border border-border/70 bg-base accent-[hsl(var(--primary))] text-primary transition-all',
+          'h-4 w-4 cursor-pointer rounded border border-border/70 bg-base accent-foreground transition-all',
           'disabled:cursor-not-allowed disabled:opacity-50',
           className
         )}

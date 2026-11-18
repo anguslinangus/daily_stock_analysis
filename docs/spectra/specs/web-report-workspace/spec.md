@@ -1654,3 +1654,184 @@ tests:
   - apps/dsa-web/src/components/settings/__tests__/SettingsCategoryNav.test.tsx
   - apps/dsa-web/src/pages/__tests__/AlertsPage.test.tsx
 -->
+
+---
+### Requirement: Home side lists are plain rows
+
+Each item of the history list (`HistoryListItem`), the stock bar (`StockBarItem`), and the watchlist workspace (`HomeStockWorkspace` rows) on the home route SHALL be a plain list row, following the history list of the chosen reference `c-night-desk.html`: a two-column grid whose first line holds the name (14px, weight 600, `--foreground`, truncating per the existing full-name rule) on the left and the score with its action word (for example `42 觀望`) as a right-aligned `data-figure` on the right, and whose second line holds the code and the last analysis time as 12px `--muted-text` mono text on the left and the signed change percent of the record (`changePct`, formatted per the signed-figures rule, `—` when missing) as a right-aligned `data-figure` on the right. When the record source carries no change percent (the `/stock-bar` endpoint), the stock-bar row omits the change figure instead of showing `—`. Further facts (analysis count, market phase, watchlist signals, running task) SHALL follow as 12px `--secondary-text` text joined by 「・」 on additional lines. Rows SHALL be separated by a 1px `--border` top rule and SHALL have a 1px transparent left edge that becomes `--primary` with a `--hover` background when the row is selected. A row SHALL NOT render a colored stripe or bar, a `Badge`, a pill, a dot separator element, a card border on its own, or a background other than `--card` at rest and `--hover` on hover or selection. The containers of these lists SHALL be panels with a 1px `--border` edge, `var(--radius)` corners, and `--card` background, and SHALL NOT use `glass-card`.
+
+#### Scenario: History row content and order
+
+- **WHEN** the history list renders a record for PLTR with score 42, action 觀望, time 2026-11-16 17:57, and change percent -2.09
+- **THEN** the first line reads PLTR then `42 觀望`, the second line ends with `−2.09%` in `--market-down`, and the row contains no element with a non-neutral background and no `Badge`
+
+#### Scenario: Market review row has no stripe
+
+- **WHEN** the history list renders a 大盤復盤 record with no change percent
+- **THEN** its change figure reads `—`, and no descendant of the row has a computed background color whose RGB channel spread is 40 or more
+
+##### Example: Row second-line figure
+
+| `changePct` | Figure text | Color |
+| ----------- | ----------- | ----- |
+| -2.09 | −2.09% | `--market-down` |
+| 0.5 | +0.50% | `--market-up` |
+| 0 | 0.00% | `--muted-text` |
+| undefined | — | `--muted-text` |
+
+<!-- @trace
+source: night-desk-contract
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/common/Collapsible.tsx
+  - src/schemas/analysis_context_pack.py
+  - apps/dsa-web/src/utils/portfolioFormat.ts
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - src/analysis_context_pack_overview.py
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/pages/ChatPage.tsx
+  - data_provider/realtime_types.py
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/components/report/index.ts
+  - docs/INDEX_EN.md
+  - apps/dsa-web/src/pages/PortfolioPage.tsx
+  - apps/dsa-web/src/components/decision-signals/DecisionSignalRows.tsx
+  - apps/dsa-web/src/components/report/ReportNews.tsx
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/components/common/Checkbox.tsx
+  - apps/dsa-web/src/components/common/PageHeader.tsx
+  - apps/dsa-web/src/components/history/StockHistoryTrendDrawer.tsx
+  - apps/dsa-web/src/components/common/Badge.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/components/alerts/AlertTriggerHistory.tsx
+  - apps/dsa-web/src/locales/featureText.ts
+  - apps/dsa-web/src/components/settings/SettingsCategoryNav.tsx
+  - apps/dsa-web/src/components/decision-signals/DecisionSignalDisplay.tsx
+  - apps/dsa-web/src/pages/AlertsPage.tsx
+  - src/core/trading_calendar.py
+  - apps/dsa-web/src/components/common/Button.tsx
+  - apps/dsa-web/src/components/run-flow/utils.ts
+  - apps/dsa-web/src/components/settings/SettingsLoading.tsx
+  - apps/dsa-web/src/components/common/StatCard.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/components/settings/NotificationTestPanel.tsx
+  - docs/architecture/api_spec.json
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - apps/dsa-web/src/components/common/Toolbar.tsx
+  - data_provider/base.py
+  - apps/dsa-web/src/utils/decisionSignalLabels.ts
+  - apps/dsa-web/src/components/decision-signals/DecisionSignalTimeline.tsx
+  - apps/dsa-web/src/components/report/ReportStrategy.tsx
+  - docs/web-design-system.md
+  - apps/dsa-web/src/components/common/ParticleBackground.tsx
+  - apps/dsa-web/src/components/run-flow/RunFlowPanel.tsx
+  - apps/dsa-web/index.html
+  - apps/dsa-web/src/pages/NotFoundPage.tsx
+  - apps/dsa-web/src/components/report/MarketStructureCard.tsx
+  - apps/dsa-web/src/pages/DataCenterPage.tsx
+  - apps/dsa-web/src/components/common/Card.tsx
+  - apps/dsa-web/src/components/history/HomeListRow.tsx
+  - apps/dsa-web/src/components/layout/navItems.ts
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/settings/SettingsSectionCard.tsx
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/settings/SettingsAlert.tsx
+  - apps/dsa-web/src/pages/DecisionSignalsPage.tsx
+  - apps/dsa-web/src/components/decision-signals/signalFormat.ts
+  - apps/dsa-web/src/pages/StockScreeningPage.tsx
+  - apps/dsa-web/src/components/settings/SettingsPanelErrorBoundary.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/settings/IntelligentImport.tsx
+  - apps/dsa-web/src/components/alerts/AlertNotificationHistory.tsx
+  - apps/dsa-web/src/components/settings/SettingsField.tsx
+  - apps/dsa-web/src/components/settings/SettingsHelpButton.tsx
+  - src/core/pipeline.py
+  - apps/dsa-web/src/components/common/SectionCard.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
+  - apps/dsa-web/src/pages/SettingsPage.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/layout/Shell.tsx
+  - apps/dsa-web/src/components/settings/GenerationBackendStatusPanel.tsx
+  - apps/dsa-web/src/components/common/Loading.tsx
+  - docs/analysis-context-pack.md
+  - apps/dsa-web/src/components/settings/AuthSettingsCard.tsx
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/utils/signedNumber.ts
+  - apps/dsa-web/src/components/run-flow/RunFlowEventList.tsx
+  - apps/dsa-web/src/pages/TokenUsagePage.tsx
+  - api/v1/schemas/history.py
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/run-flow/RunFlowGraph.tsx
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/components/layout/MobileTabBar.tsx
+  - apps/dsa-web/src/components/settings/LLMChannelEditor.tsx
+  - docs/CHANGELOG.md
+  - src/services/analysis_context_builder.py
+  - apps/dsa-web/tailwind.config.js
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/components/settings/AgentBackendStatusPanel.tsx
+  - apps/dsa-web/src/components/run-flow/RunFlowSummaryBar.tsx
+  - apps/dsa-web/src/components/common/ApiErrorAlert.tsx
+  - apps/dsa-web/public/favicon.svg
+  - apps/dsa-web/src/components/alerts/AlertRuleList.tsx
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/public/vite.svg
+  - docs/INDEX.md
+  - docs/portfolio-risk-exposure-dashboard.md
+  - apps/dsa-web/src/components/layout/DesktopUpdateIndicator.tsx
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/pages/BacktestPage.tsx
+tests:
+  - tests/test_pipeline_realtime_indicators.py
+  - apps/dsa-web/src/utils/__tests__/signedNumber.test.ts
+  - tests/test_analysis_context_builder.py
+  - tests/test_realtime_quote_fallback_logging.py
+  - apps/dsa-web/tests/home-mobile-scroll-styles.test.ts
+  - apps/dsa-web/src/components/common/__tests__/Badge.test.tsx
+  - apps/dsa-web/src/components/decision-signals/__tests__/signalFormat.test.ts
+  - apps/dsa-web/src/utils/__tests__/decisionSignalLabels.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/RouteBoundary.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/alerts/__tests__/AlertRuleList.test.tsx
+  - apps/dsa-web/src/App.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/EmptyState.test.tsx
+  - apps/dsa-web/src/pages/__tests__/SettingsPage.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/SetupReminderBar.test.tsx
+  - apps/dsa-web/src/components/i18n/__tests__/UiLanguageToggle.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Button.test.tsx
+  - tests/test_trading_calendar.py
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockHistoryTrendDrawer.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/SidebarNav.test.tsx
+  - apps/dsa-web/tests/card-hover-styles.test.ts
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/utils/__tests__/portfolioFormat.test.ts
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/report/__tests__/MarketStructureCard.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/ShellHeader.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/components/run-flow/__tests__/RunFlowGraph.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/MobileTabBar.test.tsx
+  - apps/dsa-web/tests/research-pages-styles.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/components/settings/__tests__/IntelligentImport.test.tsx
+  - apps/dsa-web/tests/theme-palette-tokens.test.ts
+  - tests/test_pipeline_market_phase_context.py
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - tests/test_analysis_context_pack_overview.py
+  - apps/dsa-web/src/components/theme/__tests__/ThemeToggle.test.tsx
+  - apps/dsa-web/tests/app-icon.test.ts
+  - apps/dsa-web/tests/tools-pages-styles.test.ts
+-->

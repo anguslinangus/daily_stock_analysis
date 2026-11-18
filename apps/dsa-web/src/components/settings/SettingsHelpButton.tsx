@@ -189,7 +189,7 @@ export const SettingsHelpButton: React.FC<SettingsHelpButtonProps> = ({
           <button
             ref={buttonRef}
             type="button"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius)] border border-transparent text-muted-text transition-colors hover:border-[var(--settings-border)] hover:bg-[var(--settings-surface-hover)] hover:text-foreground"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius)] border border-transparent text-muted-text transition-colors hover:border-border hover:bg-hover hover:text-foreground"
             aria-label={helpButtonLabel}
             aria-expanded={open}
             aria-controls={open ? titleId : undefined}

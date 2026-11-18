@@ -10,6 +10,7 @@ import type {
   DecisionSignalOutcomeValue,
 } from '../../types/decisionSignals';
 import { cn } from '../../utils/cn';
+import { MISSING_FIGURE } from '../../utils/signedNumber';
 import { getDecisionSignalProfileLabel } from '../../utils/decisionSignalProfile';
 import {
   getDecisionSignalHorizonLabel,
@@ -58,7 +59,7 @@ function asJsonViewerData(value: unknown): Record<string, unknown> | unknown[] |
 }
 
 function getOutcomeLabel(value: DecisionSignalOutcomeValue | null | undefined, t: (key: UiTextKey) => string): string {
-  if (!value) return '-';
+  if (!value) return MISSING_FIGURE;
   const key = `decisionSignals.outcome.${value}` as UiTextKey;
   return t(key);
 }
@@ -106,13 +107,13 @@ type DetailRowProps = {
 };
 
 const DetailRow: React.FC<DetailRowProps> = ({ label, value, figure = false }) => {
-  const missing = value === undefined || value === null || value === '' || value === '-';
+  const missing = value === undefined || value === null || value === '' || value === MISSING_FIGURE;
   return (
     <div className="rounded-[var(--radius)] border border-border/60 bg-elevated/40 px-3 py-2">
       <p className="text-xs text-secondary-text">{label}</p>
       <div className="mt-1 text-sm text-foreground">
         {missing
-          ? <span className="text-muted-text">—</span>
+          ? <span className="text-muted-text">{MISSING_FIGURE}</span>
           : figure ? <span className="font-mono" data-figure="">{value}</span> : value}
       </div>
     </div>
@@ -174,7 +175,7 @@ export const DecisionSignalDetails: React.FC<DecisionSignalDetailsProps> = ({
         <DetailRow label={t('decisionSignals.profile')} value={profileLabel} />
         <DetailRow label={t('decisionSignals.planQuality')} value={getDecisionSignalPlanQualityLabel(item.planQuality, t)} />
         <DetailRow label={t('decisionSignals.marketPhase')} value={getDecisionSignalMarketPhaseLabel(item.marketPhase, t)} />
-        <DetailRow label={t('decisionSignals.sourceReport')} value={item.sourceReportId ? `#${item.sourceReportId}` : '-'} />
+        <DetailRow label={t('decisionSignals.sourceReport')} value={item.sourceReportId ? `#${item.sourceReportId}` : null} />
         <DetailRow label={t('decisionSignals.createdAt')} value={formatDateTime(item.createdAt, language)} figure />
         <DetailRow label={t('decisionSignals.expiresAt')} value={formatDateTime(item.expiresAt, language)} figure />
       </div>
@@ -223,8 +224,8 @@ export const DecisionSignalDetails: React.FC<DecisionSignalDetailsProps> = ({
                 </div>
                 <div className="mt-3 grid gap-2 sm:grid-cols-3">
                   <DetailRow label={t('decisionSignals.returnPct')} value={formatPercent(outcome.stockReturnPct)} figure />
-                  <DetailRow label={t('decisionSignals.directionExpected')} value={outcome.directionExpected || '-'} />
-                  <DetailRow label={t('decisionSignals.unableReason')} value={outcome.unableReason || '-'} />
+                  <DetailRow label={t('decisionSignals.directionExpected')} value={outcome.directionExpected || null} />
+                  <DetailRow label={t('decisionSignals.unableReason')} value={outcome.unableReason || null} />
                 </div>
               </div>
             ))}

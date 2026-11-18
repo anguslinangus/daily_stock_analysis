@@ -73,7 +73,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({ items, moreItems }) 
   return (
     <>
       <nav
-        aria-label={t('layout.mainNav')}
+        aria-label={t('layout.tabBarNav')}
         data-testid="mobile-tab-bar"
         className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)]"
       >
@@ -85,7 +85,6 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({ items, moreItems }) 
               key={key}
               to={to}
               end={exact}
-              aria-label={label}
               className={({ isActive }) => cn(tabClass, isActive ? tabActiveClass : '')}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -95,6 +94,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({ items, moreItems }) 
                   tone="info"
                   data-testid="chat-completion-badge"
                   className="absolute right-[calc(50%-16px)] top-3 border-2 border-card bg-foreground"
+                  role="img"
                   aria-label={t('layout.newChatMessage')}
                 />
               ) : null}

@@ -10,9 +10,9 @@ describe('signalFormat', () => {
   });
 
   it('guards non-finite numbers', () => {
-    expect(formatNumber(Number.POSITIVE_INFINITY)).toBe('-');
-    expect(formatNumber(Number.NaN)).toBe('-');
-    expect(formatConfidence(Number.NEGATIVE_INFINITY)).toBe('-');
+    expect(formatNumber(Number.POSITIVE_INFINITY)).toBe('—');
+    expect(formatNumber(Number.NaN)).toBe('—');
+    expect(formatConfidence(Number.NEGATIVE_INFINITY)).toBe('—');
     expect(formatConfidence(0.645)).toBe('64.5%');
     expect(formatEntryRange({ entryLow: 165.2, entryHigh: 168 } as never, '–')).toBe('165.2–168');
   });

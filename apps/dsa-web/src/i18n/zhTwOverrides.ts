@@ -69,4 +69,7 @@ export const ZH_TW_UI_TEXT_KEY_OVERRIDES: Readonly<Record<string, string>> = {
   'layout.nav.alerts': '警示',
   'layout.route.alerts.title': '警示',
   'decisionSignals.sourceType.alert': '警示',
+  // 導覽地標：台灣用語「導覽」，OpenCC twp 會轉成「導航」
+  'layout.railNav': '主導覽',
+  'layout.tabBarNav': '底部導覽',
 };

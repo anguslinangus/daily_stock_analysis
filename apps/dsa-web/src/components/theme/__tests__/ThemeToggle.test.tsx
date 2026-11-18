@@ -37,6 +37,40 @@ describe('ThemeToggle', () => {
     expect(screen.getByRole('menuitemradio', { name: '跟随系统' })).toBeInTheDocument();
   });
 
+  it('marks the selected theme with a check and a neutral fill, never the selection hue', async () => {
+    localStorage.setItem('theme', 'dark');
+    try {
+      render(
+        <ThemeProvider>
+          <ThemeToggle />
+        </ThemeProvider>
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: '切换主题' }));
+      const selected = await screen.findByRole('menuitemradio', { name: '夜盘' });
+      expect(selected).toHaveAttribute('aria-checked', 'true');
+      expect(selected).toHaveClass('bg-foreground/10', 'text-foreground', 'rounded-[var(--radius)]');
+      expect(selected.className).not.toMatch(/bg-primary|rounded-xl/);
+      expect(selected.querySelector('svg.lucide-check')).toHaveClass('text-foreground');
+      const other = screen.getByRole('menuitemradio', { name: '日盘' });
+      expect(other.querySelector('svg.lucide-check')).toBeNull();
+    } finally {
+      localStorage.removeItem('theme');
+    }
+  });
+
+  it('draws the 更多 sheet trigger with the shared radius', () => {
+    render(
+      <ThemeProvider>
+        <ThemeToggle variant="nav" />
+      </ThemeProvider>
+    );
+
+    const trigger = screen.getByRole('button', { name: '切换主题' });
+    expect(trigger).toHaveClass('rounded-[var(--radius)]');
+    expect(trigger.className).not.toMatch(/rounded-(xl|2xl)|rounded-\[1\.35rem\]/);
+  });
+
   describe.each([
     ['en', 'Toggle theme', 'Night', 'Day', 'System'],
     ['zh-TW', '切換主題', '夜盤', '日盤', '跟隨系統'],

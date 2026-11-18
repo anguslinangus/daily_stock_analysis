@@ -7,7 +7,7 @@ import type { UiTextKey } from '../../i18n/uiText';
 import { cn } from '../../utils/cn';
 
 type ThemeOption = 'light' | 'dark' | 'system';
-type ThemeToggleVariant = 'default' | 'nav' | 'rail';
+type ThemeToggleVariant = 'default' | 'nav';
 
 const THEME_OPTIONS: Array<{
   value: ThemeOption;
@@ -32,21 +32,12 @@ function resolveThemeLabel(theme: string | undefined, t: (key: UiTextKey) => str
 
 interface ThemeToggleProps {
   variant?: ThemeToggleVariant;
-  collapsed?: boolean;
-  wrapperClassName?: string;
-  triggerClassName?: string;
-  triggerActiveClassName?: string;
-  iconClassName?: string;
+  /** Classes for the top bar label (the 更多 sheet always shows its label). */
   labelClassName?: string;
 }
 
 export const ThemeToggle: React.FC<ThemeToggleProps> = ({
   variant = 'default',
-  collapsed = false,
-  wrapperClassName,
-  triggerClassName,
-  triggerActiveClassName,
-  iconClassName,
   labelClassName,
 }) => {
   const { theme, resolvedTheme, setTheme } = useTheme();
@@ -75,34 +66,25 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
   const visualTheme = resolvedTheme ?? 'dark';
   const TriggerIcon = visualTheme === 'light' ? Sun : Moon;
   const isNavVariant = variant === 'nav';
-  const isRailVariant = variant === 'rail';
 
   return (
-    <div className={cn('relative', isRailVariant ? 'w-full' : '', wrapperClassName)} ref={containerRef}>
+    <div className="relative" ref={containerRef}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
         data-state={open ? 'open' : 'closed'}
         className={cn(
-          triggerClassName
-            ? triggerClassName
-            : isRailVariant
-              ? 'flex h-[var(--nav-item-height)] w-full items-center justify-center gap-2.5 rounded-2xl border border-transparent px-2 text-sm leading-none text-secondary-text transition-all hover:bg-[var(--nav-hover-bg)] hover:text-foreground data-[state=open]:border-[var(--nav-active-border)] data-[state=open]:bg-[var(--nav-active-bg)] data-[state=open]:text-[hsl(var(--primary))]'
-              : isNavVariant
-                ? 'group relative flex h-12 w-full select-none items-center gap-3 rounded-[1.35rem] border border-transparent px-4 text-sm text-secondary-text transition-all duration-300 hover:bg-hover hover:text-foreground data-[state=open]:border-subtle data-[state=open]:bg-subtle data-[state=open]:text-foreground'
-                : 'inline-flex h-[34px] items-center gap-2 rounded-full border border-input bg-transparent px-3 text-sm text-secondary-text transition-colors hover:bg-hover hover:text-foreground',
-          triggerClassName && open ? triggerActiveClassName : '',
-          isNavVariant && collapsed ? 'justify-center px-2' : ''
+          isNavVariant
+            ? 'group relative flex h-12 w-full select-none items-center gap-3 rounded-[var(--radius)] border border-transparent px-4 text-sm text-secondary-text transition-all duration-300 hover:bg-hover hover:text-foreground data-[state=open]:border-subtle data-[state=open]:bg-subtle data-[state=open]:text-foreground'
+            : 'inline-flex h-[34px] items-center gap-2 rounded-full border border-input bg-transparent px-3 text-sm text-secondary-text transition-colors hover:bg-hover hover:text-foreground'
         )}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t('theme.toggle')}
       >
-        <TriggerIcon className={iconClassName ?? cn('shrink-0', isRailVariant ? 'h-[18px] w-[18px]' : isNavVariant ? 'h-5 w-5' : 'h-4 w-4')} />
-        {isRailVariant ? (
-          <span className={labelClassName}>{t('theme.theme')}</span>
-        ) : isNavVariant ? (
-          collapsed ? null : <span className="truncate text-[1.02rem] font-medium">{t('theme.theme')}</span>
+        <TriggerIcon className={cn('shrink-0', isNavVariant ? 'h-5 w-5' : 'h-4 w-4')} />
+        {isNavVariant ? (
+          <span className="truncate text-[1.02rem] font-medium">{t('theme.theme')}</span>
         ) : (
           <span className={labelClassName ?? 'hidden sm:inline'}>{resolveThemeLabel(activeTheme, t)}</span>
         )}
@@ -114,7 +96,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
           aria-label={t('theme.menu')}
           className={cn(
             'z-[100] min-w-[8rem] overflow-hidden rounded-[var(--radius)] border border-border bg-popover p-1 shadow-[0_12px_28px_rgba(0,0,0,0.24)]',
-            isNavVariant || isRailVariant
+            isNavVariant
               ? 'absolute bottom-full left-0 mb-2 w-max min-w-[9rem]'
               : 'absolute right-0 mt-2'
           )}
@@ -132,17 +114,18 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
                   setOpen(false);
                 }}
                 className={cn(
-                  'flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm transition-colors',
+                  'flex w-full items-center justify-between rounded-[var(--radius)] px-3 py-2 text-sm transition-colors',
+                  // Selected option: a neutral --foreground tint (visible on --popover in both themes; --hover equals --popover at night), --foreground text and a check. Never the selection hue.
                   isActive
-                    ? 'bg-primary-subtle text-foreground'
-                    : 'text-secondary-text hover:bg-hover hover:text-foreground'
+                    ? 'bg-foreground/10 text-foreground'
+                    : 'text-secondary-text hover:bg-foreground/5 hover:text-foreground'
                 )}
               >
                 <span className="flex items-center gap-2">
                   <Icon className="h-4 w-4" />
                   {t(labelKey)}
                 </span>
-                {isActive ? <Check className="h-4 w-4 text-primary-text" /> : null}
+                {isActive ? <Check className="h-4 w-4 text-foreground" aria-hidden="true" /> : null}
               </button>
             );
           })}

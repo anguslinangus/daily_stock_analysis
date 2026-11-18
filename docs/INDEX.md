@@ -69,6 +69,7 @@
 | [云端 WebUI 部署](deploy-webui-cloud.md) | 云服务器访问 WebUI 的部署说明 |
 | [Zeabur 部署](docker/zeabur-deployment.md) | Zeabur 平台部署说明 |
 | [桌面端打包说明](desktop-package.md) | Electron 桌面端和 Web 构建产物打包说明 |
+| [Web 设计系统（夜盘）](web-design-system.md) | Web 前端 token、夜盘／日盘规则、选取色、阴影、圆角、字级与数字、空状态、允许例外与新增页面检查清单 |
 
 ## 参考与开发
 

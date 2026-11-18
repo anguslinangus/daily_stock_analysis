@@ -24,11 +24,11 @@ function statusTone(status: Status): 'success' | 'warning' | 'danger' | 'neutral
   return 'neutral';
 }
 
-function formatDatasetMarkets(datasetMarkets: Record<string, string[]>): string {
+/** One `dataset [markets]` entry per dataset; rendered as separate Subline parts so ・ never starts a line. */
+function formatDatasetMarkets(datasetMarkets: Record<string, string[]>): string[] {
   return Object.entries(datasetMarkets)
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([dataset, markets]) => `${dataset} [${markets.join(', ') || '—'}]`)
-    .join(' · ');
+    .map(([dataset, markets]) => `${dataset} [${markets.join(', ') || '—'}]`);
 }
 
 function formatDatasetSources(dataset: Dataset): string | null {
@@ -234,7 +234,6 @@ const DataCenterPage: React.FC = () => {
 
       {!loading && !error && overview && overview.providers.length === 0 && overview.datasets.length === 0 ? (
         <EmptyState
-          variant="desk"
           title={t('dataCenter.emptyTitle')}
           description={t('dataCenter.emptyDescription')}
           action={settingsLink}
@@ -294,11 +293,18 @@ const DataCenterPage: React.FC = () => {
                       className="text-[13px] text-muted-text"
                       parts={[
                         <span key="markets">{t('dataCenter.markets')}: {provider.markets.join(', ') || '—'}</span>,
-                        <span key="datasets">{t('dataCenter.datasets')}: {formatDatasetMarkets(provider.datasetMarkets) || '—'}</span>,
+                        ...(() => {
+                          const entries = formatDatasetMarkets(provider.datasetMarkets);
+                          return entries.length === 0
+                            ? [<span key="datasets">{t('dataCenter.datasets')}: —</span>]
+                            : entries.map((entry, index) => (
+                              <span key={`datasets-${entry}`}>{index === 0 ? `${t('dataCenter.datasets')}: ` : ''}{entry}</span>
+                            ));
+                        })(),
                       ]}
                     />
                     {provider.warnings.length > 0 ? (
-                      <div className="mt-0.5 text-xs text-warning">{provider.warnings.join(' · ')}</div>
+                      <div className="mt-0.5 text-xs text-warning">{provider.warnings.join('・')}</div>
                     ) : null}
                   </li>
                 ))}
@@ -310,7 +316,6 @@ const DataCenterPage: React.FC = () => {
             {overview.datasets.length === 0 ? (
               <div className="px-4 pb-4">
                 <EmptyState
-                  variant="desk"
                   title={t('dataCenter.noDatasetQuality')}
                   description={t('dataCenter.noDatasetQualityDescription')}
                 />
@@ -324,7 +329,6 @@ const DataCenterPage: React.FC = () => {
             {overview.priorities.length === 0 ? (
               <div className="px-4 pb-4">
                 <EmptyState
-                  variant="desk"
                   title={t('dataCenter.noPriorities')}
                   description={t('dataCenter.noPrioritiesDescription')}
                   action={settingsLink}

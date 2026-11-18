@@ -28,7 +28,7 @@ describe('decisionSignalLabels helpers', () => {
   });
 
   it('does not expose unknown runtime values as raw enum text', () => {
-    expect(getDecisionSignalHorizonLabel('30d' as never, t)).toBe('-');
-    expect(getDecisionSignalSourceTypeLabel('batch_job' as never, t)).toBe('-');
+    expect(getDecisionSignalHorizonLabel('30d' as never, t)).toBe('—');
+    expect(getDecisionSignalSourceTypeLabel('batch_job' as never, t)).toBe('—');
   });
 });

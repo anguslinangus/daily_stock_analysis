@@ -46,6 +46,8 @@ import type {
 } from '../types/decisionSignals';
 import type { Market, StockIndexItem } from '../types/stockIndex';
 import { cn } from '../utils/cn';
+import { MISSING_FIGURE } from '../utils/signedNumber';
+import { MissingValue } from '../components/common/TableText';
 import { buildDecisionActionLabelMap } from '../utils/decisionAction';
 import {
   getDecisionSignalMarketLabel,
@@ -1086,15 +1088,15 @@ const DecisionSignalsPage: React.FC = () => {
               </div>
               <div className="rounded-[var(--radius)] border border-border/50 bg-background/40 p-3">
                 <p className="text-xs text-secondary-text">{t('decisionSignals.score')}</p>
-                <p className="mt-1 text-sm font-semibold text-foreground">{preview.score ?? '-'}</p>
+                <p className="mt-1 text-sm font-semibold text-foreground">{preview.score ?? <MissingValue />}</p>
               </div>
               <div className="rounded-[var(--radius)] border border-border/50 bg-background/40 p-3">
                 <p className="text-xs text-secondary-text">{t('decisionSignals.confidence')}</p>
-                <p className="mt-1 text-sm font-semibold text-foreground">{preview.confidence ?? '-'}</p>
+                <p className="mt-1 text-sm font-semibold text-foreground">{preview.confidence ?? <MissingValue />}</p>
               </div>
               <div className="rounded-[var(--radius)] border border-border/50 bg-background/40 p-3">
                 <p className="text-xs text-secondary-text">{t('decisionSignals.horizon')}</p>
-                <p className="mt-1 text-sm font-semibold text-foreground">{preview.horizon ?? '-'}</p>
+                <p className="mt-1 text-sm font-semibold text-foreground">{preview.horizon ?? <MissingValue />}</p>
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1102,21 +1104,21 @@ const DecisionSignalsPage: React.FC = () => {
                 <p className="text-xs text-secondary-text">{t('decisionSignals.entryRange')}</p>
                 <p className="mt-1 text-sm text-foreground">
                   {preview.entryLow || preview.entryHigh
-                    ? `${preview.entryLow ?? '-'} ~ ${preview.entryHigh ?? '-'}`
-                    : '-'}
+                    ? `${preview.entryLow ?? MISSING_FIGURE} ~ ${preview.entryHigh ?? MISSING_FIGURE}`
+                    : <MissingValue />}
                 </p>
               </div>
               <div className="rounded-[var(--radius)] border border-border/50 bg-background/40 p-3">
                 <p className="text-xs text-secondary-text">{t('decisionSignals.stopLoss')}</p>
-                <p className="mt-1 text-sm text-foreground">{preview.stopLoss ?? '-'}</p>
+                <p className="mt-1 text-sm text-foreground">{preview.stopLoss ?? <MissingValue />}</p>
               </div>
               <div className="rounded-[var(--radius)] border border-border/50 bg-background/40 p-3">
                 <p className="text-xs text-secondary-text">{t('decisionSignals.targetPrice')}</p>
-                <p className="mt-1 text-sm text-foreground">{preview.targetPrice ?? '-'}</p>
+                <p className="mt-1 text-sm text-foreground">{preview.targetPrice ?? <MissingValue />}</p>
               </div>
               <div className="rounded-[var(--radius)] border border-border/50 bg-background/40 p-3">
                 <p className="text-xs text-secondary-text">{t('decisionSignals.reassessRawFinal')}</p>
-                <p className="mt-1 text-sm text-foreground">{rawAction ?? '-'} {'->'} {finalAction ?? '-'}</p>
+                <p className="mt-1 text-sm text-foreground">{rawAction ?? <MissingValue />} {'->'} {finalAction ?? <MissingValue />}</p>
               </div>
             </div>
             <div className="space-y-2 text-sm text-secondary-text">
@@ -1432,7 +1434,6 @@ const DecisionSignalsPage: React.FC = () => {
               </div>
             ) : (
               <EmptyState
-                variant="desk"
                 title={t('decisionSignals.noReviewedStatsTitle')}
                 description={t('decisionSignals.noReviewedStatsDescription')}
               />
@@ -1444,7 +1445,6 @@ const DecisionSignalsPage: React.FC = () => {
           <PanelBody description={t('decisionSignals.latestDescription')}>
             {!activeStockContext ? (
               <EmptyState
-                variant="desk"
                 title={t('decisionSignals.stockContextGuideTitle')}
                 description={t('decisionSignals.stockContextGuideDescription')}
               />
@@ -1452,7 +1452,6 @@ const DecisionSignalsPage: React.FC = () => {
             {latestError ? <ApiErrorAlert className="mt-3" error={latestError} /> : null}
             {latestSearched && !latestLoading && !latestError && latestItems.length === 0 ? (
               <EmptyState
-                variant="desk"
                 className="mt-3"
                 title={t('decisionSignals.noLatestTitle')}
                 description={t('decisionSignals.noLatestDescription')}
@@ -1536,7 +1535,6 @@ const DecisionSignalsPage: React.FC = () => {
             <div className="mt-4">
               {!timelineSearched ? (
                 <EmptyState
-                  variant="desk"
                   title={activeStockContext ? t('decisionSignals.timelineGuideTitle') : t('decisionSignals.stockContextGuideTitle')}
                   description={activeStockContext ? t('decisionSignals.timelineGuideDescription') : t('decisionSignals.stockContextGuideDescription')}
                 />
@@ -1575,7 +1573,6 @@ const DecisionSignalsPage: React.FC = () => {
           {!loading && items.length === 0 ? (
             <div className="px-4 pb-4">
               <EmptyState
-                variant="desk"
                 title={t('decisionSignals.emptyTitle')}
                 description={t('decisionSignals.emptyDescription')}
               />

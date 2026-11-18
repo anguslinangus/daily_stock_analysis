@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import type { ComponentProps } from 'react';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { Button } from '../Button';
 
 describe('Button', () => {
@@ -57,16 +58,21 @@ describe('Button', () => {
     expect(button.className).toContain('bg-danger/10');
   });
 
-  it.each([
-    ['action-primary', '--home-action-ai-bg', '--home-action-ai-border', '--home-action-ai-text'],
-    ['action-secondary', '--home-action-report-bg', '--home-action-report-border', '--home-action-report-text'],
-  ] as const)('supports the %s variant', (variant, bgToken, borderToken, textToken) => {
-    render(<Button variant={variant}>Quick Action</Button>);
+  it.each(['primary', 'secondary', 'outline', 'ghost', 'danger', 'danger-subtle'] as const)(
+    'offers the %s variant',
+    (variant) => {
+      render(<Button variant={variant}>Variant</Button>);
 
-    const button = screen.getByRole('button', { name: 'Quick Action' });
-    expect(button).toHaveAttribute('data-variant', variant);
-    expect(button.className).toContain(bgToken);
-    expect(button.className).toContain(borderToken);
-    expect(button.className).toContain(textToken);
+      const button = screen.getByRole('button', { name: 'Variant' });
+      expect(button).toHaveAttribute('data-variant', variant);
+      expect(button.className).not.toMatch(/var\(--(home-action|settings)/);
+    },
+  );
+
+  it('narrows the variant type to exactly the six night desk variants', () => {
+    // Checked by `tsc -b`: retired settings/action/home-action variants no longer type-check.
+    expectTypeOf<NonNullable<ComponentProps<typeof Button>['variant']>>().toEqualTypeOf<
+      'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'danger-subtle'
+    >();
   });
 });

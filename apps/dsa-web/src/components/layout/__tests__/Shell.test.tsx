@@ -124,7 +124,7 @@ describe('Shell', () => {
       </MemoryRouter>
     );
 
-    const rail = screen.getByRole('complementary', { name: '桌面侧边导航' });
+    const rail = screen.getByTestId('shell-rail');
     expect(rail).toHaveClass('w-[84px]', 'md:flex', 'bg-background', 'border-r');
     expect(rail).toHaveAttribute('data-surface', 'card');
     expect(rail.className).not.toMatch(/backdrop|shadow-/);
@@ -173,6 +173,66 @@ describe('Shell', () => {
     expect(within(topBar).getByRole('button', { name: '切换主题' })).toBeInTheDocument();
     expect(within(topBar).getByRole('button', { name: '切换界面语言' })).toBeInTheDocument();
     expect(screen.queryByTestId('shell-top-bar-slot')).not.toBeInTheDocument();
+  });
+
+  it('exposes the rail as the only 主導覽 landmark at desktop widths with no complementary wrapper (zh-TW)', () => {
+    localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    try {
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <UiLanguageProvider>
+            <ThemeProvider>
+              <Shell>
+                <div>page content</div>
+              </Shell>
+            </ThemeProvider>
+          </UiLanguageProvider>
+        </MemoryRouter>
+      );
+
+      // 1440px: the rail wrapper is shown from md and the tab bar wrapper is md:hidden.
+      const navs = screen.getAllByRole('navigation', { name: '主導覽' });
+      expect(navs).toHaveLength(1);
+      const rail = screen.getByTestId('shell-rail');
+      expect(rail).toContainElement(navs[0]);
+      expect(rail.tagName).toBe('DIV');
+      expect(rail).not.toHaveAttribute('aria-label');
+      expect(rail).not.toHaveAttribute('role');
+      expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+      const tabBarNav = screen.getByRole('navigation', { name: '底部導覽' });
+      expect(tabBarNav.closest('.md\\:hidden')).not.toBeNull();
+      expect(rail).not.toContainElement(tabBarNav);
+    } finally {
+      localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
+  });
+
+  it('names the phone tab bar landmark Bottom navigation in en, distinct from the hidden rail', () => {
+    localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+    try {
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <UiLanguageProvider>
+            <ThemeProvider>
+              <Shell>
+                <div>page content</div>
+              </Shell>
+            </ThemeProvider>
+          </UiLanguageProvider>
+        </MemoryRouter>
+      );
+
+      // 390px: only the md:hidden tab bar is displayed; the rail wrapper is `hidden` below md.
+      const bottom = screen.getAllByRole('navigation', { name: 'Bottom navigation' });
+      expect(bottom).toHaveLength(1);
+      expect(bottom[0].closest('.md\\:hidden')).not.toBeNull();
+      const main = screen.getAllByRole('navigation', { name: 'Main navigation' });
+      expect(main).toHaveLength(1);
+      expect(screen.getByTestId('shell-rail')).toHaveClass('hidden');
+      expect(screen.getByTestId('shell-rail')).toContainElement(main[0]);
+    } finally {
+      localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
   });
 
   it('names /decision-signals 決策訊號 in the rail and the top bar in zh-TW', () => {

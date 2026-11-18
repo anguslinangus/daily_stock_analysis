@@ -22,93 +22,45 @@ export default {
         foreground: 'hsl(var(--foreground))',
         primary: {
           DEFAULT: 'hsl(var(--primary))',
-          foreground: 'hsl(var(--primary-foreground))',
-          hover: 'hsl(var(--primary-hover))',
-          active: 'hsl(var(--primary-active))',
           text: 'hsl(var(--primary-text))',
-          subtle: 'hsl(var(--primary-subtle))',
         },
         market: {
           up: 'hsl(var(--market-up))',
           down: 'hsl(var(--market-down))',
         },
-        secondary: {
-          DEFAULT: 'hsl(var(--secondary))',
-          foreground: 'hsl(var(--secondary-foreground))',
-        },
+        secondary: 'hsl(var(--secondary))',
         destructive: {
           DEFAULT: 'hsl(var(--destructive))',
           foreground: 'hsl(var(--destructive-foreground))',
         },
-        muted: {
-          DEFAULT: 'hsl(var(--muted))',
-          foreground: 'hsl(var(--muted-foreground))',
-        },
-        accent: {
-          DEFAULT: 'hsl(var(--accent))',
-          foreground: 'hsl(var(--accent-foreground))',
-        },
+        muted: 'hsl(var(--muted))',
         popover: {
           DEFAULT: 'hsl(var(--popover))',
           foreground: 'hsl(var(--popover-foreground))',
         },
-        card: {
-          DEFAULT: 'hsl(var(--card))',
-          foreground: 'hsl(var(--card-foreground))',
-        },
-        success: {
-          DEFAULT: 'hsl(var(--success))',
-          dim: 'hsl(var(--success) / 0.8)',
-        },
-        warning: {
-          DEFAULT: 'hsl(var(--warning))',
-          dim: 'hsl(var(--warning) / 0.8)',
-        },
-        danger: {
-          DEFAULT: 'hsl(var(--destructive))',
-          dim: 'hsl(var(--destructive) / 0.8)',
-        },
+        card: 'hsl(var(--card))',
+        success: 'hsl(var(--success))',
+        warning: 'hsl(var(--warning))',
+        danger: 'hsl(var(--destructive))',
         base: 'hsl(var(--background))',
         elevated: 'hsl(var(--elevated))',
         hover: 'hsl(var(--hover))',
-        'secondary-bg': 'hsl(var(--secondary))',
-        'muted-bg': 'hsl(var(--muted))',
         'secondary-text': 'hsl(var(--secondary-text))',
         'muted-text': 'hsl(var(--muted-text))',
         // 设计令牌 (Design Tokens)
-        dim: 'hsl(var(--border-dim-raw) / 0.06)',
         subtle: 'hsl(var(--bg-subtle-raw) / 0.05)',
         'subtle-hover': 'hsl(var(--bg-subtle-raw) / 0.1)',
-        'subtle-soft': 'hsl(var(--bg-subtle-raw) / 0.03)',
-        'subtle-active': 'hsl(var(--bg-subtle-raw) / 0.15)',
-        'surface-1': 'var(--surface-1)',
-        'surface-2': 'var(--surface-2)',
-        'surface-3': 'var(--surface-3)',
-        'overlay-hover': 'var(--overlay-hover)',
-        'overlay-selected': 'var(--overlay-selected)',
       },
       borderColor: {
-        dim: 'hsl(var(--border-dim-raw) / 0.06)',
         subtle: 'hsl(var(--border-subtle-raw) / 0.08)',
         'subtle-hover': 'hsl(var(--border-subtle-raw) / 0.15)',
       },
       backgroundColor: {
         subtle: 'hsl(var(--bg-subtle-raw) / 0.05)',
-        'subtle-hover': 'hsl(var(--bg-subtle-raw) / 0.1)',
-        'subtle-soft': 'hsl(var(--bg-subtle-raw) / 0.03)',
-        'subtle-active': 'hsl(var(--bg-subtle-raw) / 0.15)',
-      },
-      boxShadow: {
-        'soft-card': 'var(--shadow-soft-card)',
-        'soft-card-strong': 'var(--shadow-soft-card-strong)',
       },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
-        xl: '12px',
-        '2xl': '16px',
-        '3xl': '20px',
       },
       fontFamily: {
         sans: ['var(--font-sans-stack)'],
@@ -118,16 +70,10 @@ export default {
       fontSize: {
         label: '11px',
       },
-      spacing: {
-        18: '4.5rem',
-        22: '5.5rem',
-      },
       animation: {
         'fade-in': 'fadeIn 0.3s ease-out',
         'slide-up': 'slideUp 0.4s ease-out',
         'slide-in-right': 'slideInRight 0.3s ease-out',
-        'spin-slow': 'spin 2s linear infinite',
-        'float-in': 'floatIn 0.45s ease-out',
       },
       keyframes: {
         fadeIn: {
@@ -141,10 +87,6 @@ export default {
         slideInRight: {
           from: { opacity: '0', transform: 'translateX(100%)' },
           to: { opacity: '1', transform: 'translateX(0)' },
-        },
-        floatIn: {
-          from: { opacity: '0', transform: 'translateY(16px)' },
-          to: { opacity: '1', transform: 'translateY(0)' },
         },
       },
     },

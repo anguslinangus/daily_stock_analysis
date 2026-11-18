@@ -718,7 +718,7 @@ export const RunFlowGraph: React.FC<RunFlowGraphProps> = ({
               key={group.id}
               data-testid={`run-flow-expanded-group-${group.id}`}
               aria-hidden="true"
-              className="pointer-events-none absolute rounded-lg border border-primary/25 bg-primary/7 shadow-inner"
+              className="pointer-events-none absolute rounded-lg border border-input bg-hover/60"
               style={{
                 left: group.x,
                 top: group.y,
@@ -751,13 +751,13 @@ export const RunFlowGraph: React.FC<RunFlowGraphProps> = ({
             const expanded = Boolean(expandedNodeIds?.has(node.id));
             const compact = Boolean(node.compact);
             const nodeStateClass = selected
-              ? 'border-primary bg-primary-subtle'
+              ? 'border-primary bg-hover'
               : compact
                 ? 'border-border bg-base'
                 : 'border-border bg-elevated';
             const nodeDensityClass = compact
-              ? 'px-2.5 py-2 shadow-none hover:shadow-soft-card'
-              : 'px-3 py-2 shadow-soft-card hover:shadow-lg';
+              ? 'px-2.5 py-2'
+              : 'px-3 py-2';
             return (
               <div
                 key={node.id}
@@ -773,7 +773,7 @@ export const RunFlowGraph: React.FC<RunFlowGraphProps> = ({
                   aria-label={t('runFlow.graph.nodeAria', { label: node.label, status: statusLabel })}
                   data-layout-lane={node.laneIndex}
                   data-layout-row={node.row}
-                  className={`box-border flex max-w-full min-w-0 flex-col items-start overflow-hidden rounded-lg border-2 text-left transition-all hover:-translate-y-0.5 hover:border-primary/60 ${nodeDensityClass} ${nodeStateClass} ${
+                  className={`box-border flex max-w-full min-w-0 flex-col items-start overflow-hidden rounded-lg border text-left transition-colors hover:border-input ${nodeDensityClass} ${nodeStateClass} ${
                     expandable ? 'pb-8' : ''
                   }`}
                   style={{ width: node.width, height: node.height }}

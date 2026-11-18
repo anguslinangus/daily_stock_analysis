@@ -13,11 +13,12 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { Badge, Button, InlineAlert, Input, ScrollArea, StatusDot, Tooltip } from '../common';
+import { Badge, Button, InlineAlert, Input, ScrollArea, Tooltip } from '../common';
 import { DashboardPanelHeader, DashboardStateBlock } from '../dashboard';
 import { StockBar } from '../history';
+import type { StockBarRowItem } from '../history/StockBarItem';
+import { RowChangeFigure, RowFacts, RowScoreFigure, type RowFact } from '../history/HomeListRow';
 import type { StockBarItem, TaskInfo } from '../../types/analysis';
-import { getSentimentColor } from '../../types/analysis';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../../utils/decisionAction';
 import { formatDateTime } from '../../utils/format';
 import { areAssetAwareCodesEquivalent, toAssetAwareCodeKey, type AssetAwareAssetType } from '../../utils/stockCode';
@@ -25,6 +26,7 @@ import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { useTextOverflow } from '../../hooks/useTextOverflow';
 import type { UiTextKey, UiTextParams } from '../../i18n/uiText';
 import { isWatchlistRowPendingAnalysis } from './watchlistRowState';
+import { MISSING_FIGURE } from '../../utils/signedNumber';
 
 export type HomeWorkspaceTab = 'watchlist' | 'today' | 'history';
 export type WatchlistAnalyzeMode = 'all' | 'pending';
@@ -40,7 +42,7 @@ export interface HomeWatchlistRow {
    * always selects its own alias-form row and never a same-code stock row.
    */
   identityKey?: string;
-  latestItem?: StockBarItem;
+  latestItem?: StockBarRowItem;
   analyzedToday: boolean;
   isTodayStatusLoading?: boolean;
   isTodayStatusUnknown?: boolean;
@@ -193,12 +195,12 @@ function rowHasSelectedIdentity(
   return areAssetAwareCodesEquivalent(selectedStockCode, selectedAssetType, row.code, row.assetType);
 }
 
-const ScoreBadge: React.FC<{ item?: StockBarItem }> = ({ item }) => {
+/** Line 1, right column of a watchlist / today row: `42 觀望`, or 暫無資料 without a score. */
+const RowScore: React.FC<{ item?: StockBarRowItem }> = ({ item }) => {
   const { t } = useUiLanguage();
   const score = typeof item?.sentimentScore === 'number' ? item.sentimentScore : null;
-  const color = score !== null ? getSentimentColor(score) : null;
-  if (score === null || !color) {
-    return <span className="text-[11px] text-muted-text">{t('common.noData')}</span>;
+  if (score === null) {
+    return <span className="whitespace-nowrap text-xs text-muted-text">{t('common.noData')}</span>;
   }
 
   const actionLabels = buildDecisionActionLabelMap(t);
@@ -210,28 +212,18 @@ const ScoreBadge: React.FC<{ item?: StockBarItem }> = ({ item }) => {
     actionLabels,
   );
 
-  return (
-    <Badge
-      variant="default"
-      size="sm"
-      className="shrink-0 shadow-none text-[11px] font-semibold leading-none"
-    >
-      {operationLabel} <span className="font-mono" data-figure="">{score}</span>
-    </Badge>
-  );
+  return <RowScoreFigure score={score} label={operationLabel} />;
 };
 
-const WatchlistSignalCell: React.FC<{ signal: WatchlistSignal }> = ({ signal }) => (
-  <span className="min-w-0 rounded-[var(--radius)] border border-subtle bg-base/35 px-2 py-1.5">
-    <span className="block text-label font-medium text-muted-text">
-      {signal.label}
-    </span>
-    <span className="mt-1 flex min-w-0 items-start gap-1.5 text-[11px] font-medium text-secondary-text">
-      <StatusDot tone={signal.tone} pulse={signal.pulse} className="h-1.5 w-1.5" />
-      <span className="min-w-0 whitespace-normal break-words leading-snug">{signal.value}</span>
-    </span>
-  </span>
-);
+/** A watchlist signal as plain text inside the row's 「・」 fact line. */
+const signalFact = (key: string, signal: WatchlistSignal): RowFact => ({
+  key,
+  node: (
+    <>
+      <span className="text-muted-text">{signal.label}</span> <span>{signal.value}</span>
+    </>
+  ),
+});
 
 const WatchlistRowItem: React.FC<{
   row: HomeWatchlistRow;
@@ -266,7 +258,7 @@ const WatchlistRowItem: React.FC<{
   const rowButton = (
     <button
       type="button"
-      aria-pressed={selected}
+      aria-current={selected ? 'true' : undefined}
       aria-label={canOpenDetail
         ? t('watchlist.openLatestDetailAria', { code: row.code })
         : isLatestDetailLoading
@@ -275,14 +267,14 @@ const WatchlistRowItem: React.FC<{
             ? t('watchlist.latestDetailUnavailableAria', { code: row.code })
           : t('watchlist.noLatestDetailAria', { code: row.code })}
       aria-describedby={signalDescriptionId}
-      className="grid w-full min-w-0 cursor-pointer gap-2 rounded-[var(--radius)] text-left"
+      className="block w-full min-w-0 cursor-pointer text-left"
       onClick={handleOpenDetail}
     >
       <span id={signalDescriptionId} className="sr-only">
         {signalDescription}
       </span>
-      <div className="min-w-0">
-        <div className="flex min-w-0 items-center gap-2">
+      <span className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2.5 gap-y-0.5">
+        <span className="flex min-w-0 items-center gap-2">
           <span ref={nameRef} className="min-w-0 truncate text-sm font-semibold text-foreground">
             {stockName}
           </span>
@@ -295,102 +287,99 @@ const WatchlistRowItem: React.FC<{
           ) : (
             <Clock3 className="h-3.5 w-3.5 shrink-0 text-muted-text" aria-label={t('watchlist.notAnalyzedToday')} />
           )}
-        </div>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[11px] text-secondary-text">{row.code}</span>
-          {item?.lastAnalysisTime ? (
-            <>
-              <span className="h-1 w-1 rounded-full bg-subtle-hover" />
-              <span className="font-mono text-[11px] text-muted-text" data-figure="">{formatDateTime(item.lastAnalysisTime)}</span>
-            </>
-          ) : null}
-        </div>
-        <div className="flex min-w-0 items-center justify-between gap-2 text-[11px]">
-          <span className={`truncate ${canOpenDetail ? 'text-primary' : isLatestDetailLoading ? 'text-muted-text' : 'text-warning'}`}>
-            {canOpenDetail
+        </span>
+        <span className="text-right">
+          <RowScore item={item} />
+        </span>
+        <span className="flex min-w-0 items-center gap-2 font-mono text-xs text-muted-text">
+          <span>{row.code}</span>
+          {item?.lastAnalysisTime ? <span data-figure="">{formatDateTime(item.lastAnalysisTime)}</span> : null}
+        </span>
+        <span className="text-right">
+          <RowChangeFigure value={item?.changePct} />
+        </span>
+      </span>
+      <RowFacts
+        testId={`watchlist-row-signals-${row.code}`}
+        facts={[
+          signalFact('change', signals.change),
+          signalFact('state', signals.state),
+          signalFact('next', signals.nextAction),
+        ]}
+      />
+      <RowFacts
+        facts={[
+          {
+            key: 'cta',
+            node: canOpenDetail
               ? t('common.details')
               : isLatestDetailLoading
                 ? t('watchlist.latestDetailLoadingCta')
                 : isLatestDetailUnavailable
                   ? t('watchlist.latestDetailUnavailableCta')
-                : t('watchlist.noLatestDetailCta')}
-          </span>
-        </div>
-        <div className="mt-2 grid min-w-0 grid-cols-1 gap-1.5">
-          <WatchlistSignalCell signal={signals.change} />
-          <WatchlistSignalCell signal={signals.state} />
-          <WatchlistSignalCell signal={signals.nextAction} />
-        </div>
-        {row.activeTask ? (
-          <div className="flex min-w-0 items-center gap-2 text-[11px] text-muted-text">
-            <StatusDot
-              tone={row.activeTask.status === 'processing' ? 'info' : 'neutral'}
-              pulse={row.activeTask.status === 'processing'}
-              className="h-1.5 w-1.5"
-            />
-            <span className="truncate">{t('watchlist.taskRunning', { status: taskLabel })}</span>
-          </div>
-        ) : null}
-      </div>
+                  : t('watchlist.noLatestDetailCta'),
+          },
+          ...(row.activeTask ? [{ key: 'task', node: t('watchlist.taskRunning', { status: taskLabel }) }] : []),
+        ]}
+      />
     </button>
   );
 
   return (
     <div
-      className={`home-subpanel group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 px-3 py-2.5 text-left transition-colors ${
-        selected
-          ? '!border-l-primary !bg-hover'
-          : 'hover:border-subtle-hover hover:bg-base/65'
-      }`}
+      className={`home-history-item ${selected ? 'home-history-item-selected' : ''} group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-4 py-2 text-left`}
       data-testid={`watchlist-row-${row.code}`}
     >
       <Tooltip content={stockName} disabled={!nameTruncated} className="min-w-0">
         {rowButton}
       </Tooltip>
-      <div className="flex shrink-0 items-start gap-1.5">
-        <ScoreBadge item={item} />
-        <Button
-          type="button"
-          variant="ghost"
-          size="xsm"
-          className="h-7 w-7 px-0"
-          disabled={disabled}
-          aria-label={t('watchlist.removeAria', { code: row.code })}
-          onClick={() => void onRemove(row.code)}
-        >
-          <Trash2 className="h-3.5 w-3.5 text-danger" aria-hidden="true" />
-        </Button>
-      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xsm"
+        className="h-7 w-7 px-0"
+        disabled={disabled}
+        aria-label={t('watchlist.removeAria', { code: row.code })}
+        onClick={() => void onRemove(row.code)}
+      >
+        <Trash2 className="h-3.5 w-3.5 text-danger" aria-hidden="true" />
+      </Button>
     </div>
   );
 };
 
-const TodayItem: React.FC<{ item: StockBarItem; onClick: (recordId: number) => void }> = ({ item, onClick }) => {
+const TodayItem: React.FC<{ item: StockBarRowItem; onClick: (recordId: number) => void }> = ({ item, onClick }) => {
   const stockName = item.stockName || item.stockCode;
   const [nameRef, nameTruncated] = useTextOverflow<HTMLSpanElement>(stockName);
 
   const itemButton = (
     <button
       type="button"
-      className="home-subpanel grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 text-left"
+      className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2.5 gap-y-0.5 text-left"
       onClick={() => onClick(item.id)}
     >
-      <div className="min-w-0">
-        <span ref={nameRef} className="block min-w-0 truncate text-sm font-semibold text-foreground">
-          {stockName}
-        </span>
-        <span className="mt-1 block truncate font-mono text-[11px] text-secondary-text">
-          {item.stockCode}
-        </span>
-      </div>
-      <ScoreBadge item={item} />
+      <span ref={nameRef} className="block min-w-0 truncate text-sm font-semibold text-foreground">
+        {stockName}
+      </span>
+      <span className="text-right">
+        <RowScore item={item} />
+      </span>
+      <span className="flex min-w-0 items-center gap-2 font-mono text-xs text-muted-text">
+        <span>{item.stockCode}</span>
+        {item.lastAnalysisTime ? <span data-figure="">{formatDateTime(item.lastAnalysisTime)}</span> : null}
+      </span>
+      <span className="text-right">
+        <RowChangeFigure value={item.changePct} />
+      </span>
     </button>
   );
 
   return (
-    <Tooltip content={stockName} disabled={!nameTruncated} className="flex w-full min-w-0">
-      {itemButton}
-    </Tooltip>
+    <div className="home-history-item px-4 py-2" data-testid={`today-row-${item.stockCode}`}>
+      <Tooltip content={stockName} disabled={!nameTruncated} className="flex w-full min-w-0">
+        {itemButton}
+      </Tooltip>
+    </div>
   );
 };
 
@@ -548,7 +537,7 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
   return (
     <aside
       data-testid="home-stock-workspace"
-      className={`glass-card home-stock-scroll-shell flex min-h-0 flex-1 flex-col ${className}`}
+      className={`home-stock-scroll-shell flex min-h-0 flex-1 flex-col rounded-[var(--radius)] border border-border bg-card ${className}`}
     >
       <div className="space-y-2.5 border-b border-subtle px-3 py-3 sm:px-4">
         {renderTabs}
@@ -592,7 +581,7 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
               <Button
                 type="button"
                 size="sm"
-                variant="home-action-ai"
+                variant="secondary"
                 className="h-8 flex-1 whitespace-nowrap px-2 text-xs sm:flex-none"
                 disabled={watchlistLoading || watchlistRows.length === 0 || isBatchAnalyzing}
                 isLoading={isBatchAnalyzing}
@@ -605,7 +594,7 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
               <Button
                 type="button"
                 size="sm"
-                variant="home-action-report"
+                variant="secondary"
                 className="h-8 flex-1 whitespace-nowrap px-2 text-xs sm:flex-none"
                 disabled={watchlistLoading || pendingWatchlistCount === 0 || isTodayStatusUnavailable || isBatchAnalyzing}
                 onClick={() => void onAnalyzeWatchlist('pending')}
@@ -667,7 +656,7 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
                 {t('watchlist.watchlistCoverage')} <span className="font-mono" data-figure="">{watchlistAnalyzedTodayCount}/{watchlistRows.length}</span>
               </Badge>
               <Badge variant="default" className="gap-1 shadow-none text-[11px]">
-                {t('watchlist.topScore')} <span className="font-mono" data-figure="">{topTodayItem?.sentimentScore ?? '-'}</span>
+                {t('watchlist.topScore')} <span className="font-mono" data-figure="">{topTodayItem?.sentimentScore ?? MISSING_FIGURE}</span>
               </Badge>
             </div>
           </>
@@ -690,33 +679,35 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
               description={t('watchlist.emptyDescription')}
             />
           ) : (
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-[11px] text-muted-text">
+            <div>
+              <div className="flex items-center gap-2 pb-2 text-[11px] text-muted-text">
                 <ArrowDownWideNarrow className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('watchlist.listHint')}
               </div>
-              {watchlistRows.map((row) => (
-                <WatchlistRowItem
-                  key={row.code}
-                  row={row}
-                  onRemove={async (code) => {
-                    setWorkspaceNotice(null);
-                    await onRemoveFromWatchlist(code);
-                  }}
-                  onOpenDetail={handleWatchlistRowOpen}
-                  disabled={watchlistActioning}
-                  selected={
-                    (typeof selectedRecordId === 'number' && selectedRecordId === row.latestItem?.id)
-                    || (
-                      Boolean(selectedStockCode)
-                      && (
-                        rowHasSelectedIdentity(row, selectedStockCode, selectedAssetType)
-                        || areAssetAwareCodesEquivalent(selectedStockCode ?? '', selectedAssetType, row.latestItem?.stockCode ?? '', row.latestItem?.assetType)
+              <div className="-mx-3 sm:-mx-4">
+                {watchlistRows.map((row) => (
+                  <WatchlistRowItem
+                    key={row.code}
+                    row={row}
+                    onRemove={async (code) => {
+                      setWorkspaceNotice(null);
+                      await onRemoveFromWatchlist(code);
+                    }}
+                    onOpenDetail={handleWatchlistRowOpen}
+                    disabled={watchlistActioning}
+                    selected={
+                      (typeof selectedRecordId === 'number' && selectedRecordId === row.latestItem?.id)
+                      || (
+                        Boolean(selectedStockCode)
+                        && (
+                          rowHasSelectedIdentity(row, selectedStockCode, selectedAssetType)
+                          || areAssetAwareCodesEquivalent(selectedStockCode ?? '', selectedAssetType, row.latestItem?.stockCode ?? '', row.latestItem?.assetType)
+                        )
                       )
-                    )
-                  }
-                />
-              ))}
+                    }
+                  />
+                ))}
+              </div>
             </div>
           )
         ) : isLoadingTodayItems ? (
@@ -736,14 +727,16 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
             description={t('watchlist.todayEmptyDescription')}
           />
         ) : (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-[11px] text-muted-text">
+          <div>
+            <div className="flex items-center gap-2 pb-2 text-[11px] text-muted-text">
               <ArrowDownWideNarrow className="h-3.5 w-3.5" aria-hidden="true" />
               {t('watchlist.todaySortHint')}
             </div>
-            {todayItems.map((item) => (
-              <TodayItem key={`${item.stockCode}-${item.id}`} item={item} onClick={onHistoryItemClick} />
-            ))}
+            <div className="-mx-3 sm:-mx-4">
+              {todayItems.map((item) => (
+                <TodayItem key={`${item.stockCode}-${item.id}`} item={item} onClick={onHistoryItemClick} />
+              ))}
+            </div>
           </div>
         )}
       </ScrollArea>

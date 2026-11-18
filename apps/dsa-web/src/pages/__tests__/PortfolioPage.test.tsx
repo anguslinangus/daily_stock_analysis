@@ -274,6 +274,19 @@ const byTextContent = (text: string) => (_: string, element: Element | null) => 
   && Array.from(element.children).every((child) => child.textContent !== text)
 );
 
+/** A group of the 风险明细 panel, found by its heading. */
+const riskDetailGroup = (title: string): HTMLElement => {
+  const group = screen.getByRole('heading', { level: 3, name: title }).closest('[data-risk-detail-group]');
+  expect(group).not.toBeNull();
+  return group as HTMLElement;
+};
+
+/** The <dd> of the row whose <dt> reads `label` in a risk detail group. */
+const riskDetailValue = (group: HTMLElement, label: string): HTMLElement => {
+  const term = within(group).getByText((_, el) => el?.tagName === 'DT' && el.textContent === label);
+  return term.nextElementSibling as HTMLElement;
+};
+
 async function waitForInitialLoad() {
   await waitFor(() => expect(getAccounts).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(getSnapshot).toHaveBeenCalledTimes(1));
@@ -593,7 +606,8 @@ describe('PortfolioPage FX refresh', () => {
     expect(dashboardScope.getByText('Top1: 600519')).toBeInTheDocument();
     expect(dashboardScope.getByText('行业集中')).toBeInTheDocument();
     expect(dashboardScope.getByText('Top1: 白酒')).toBeInTheDocument();
-    expect(dashboardScope.getByText('最大回撤: 18.50%')).toBeInTheDocument();
+    // The API reports drawdown as a non-negative loss; the flag shows it in the loss direction.
+    expect(dashboardScope.getByText('最大回撤: \u221218.50%')).toBeInTheDocument();
     expect(dashboardScope.getByText('触发: 1 · 接近: 2')).toBeInTheDocument();
     expect(dashboardScope.getByText('缺价: 0 · 过期价: 1')).toBeInTheDocument();
     expect(dashboardScope.getAllByText('市场暴露').length).toBeGreaterThan(0);
@@ -990,25 +1004,19 @@ describe('PortfolioPage FX refresh', () => {
     expect(concentrationCard).not.toBeNull();
     const concentrationScope = within(concentrationCard as HTMLElement);
     expect(concentrationScope.getByText('板块集中度告警: 不可用')).toBeInTheDocument();
-    expect(concentrationScope.getByText(byTextContent('Top1 权重: --'))).toBeInTheDocument();
+    expect(concentrationScope.getByText(byTextContent('Top1 权重: —'))).toBeInTheDocument();
 
-    const drawdownCard = screen.getByText('回撤监控').closest('[data-surface="card"]');
-    expect(drawdownCard).not.toBeNull();
-    const drawdownScope = within(drawdownCard as HTMLElement);
-    expect(drawdownScope.getByText('最大回撤: --')).toBeInTheDocument();
-    expect(drawdownScope.getByText('当前回撤: --')).toBeInTheDocument();
-    expect(drawdownScope.getByText('告警: 不可用')).toBeInTheDocument();
+    const drawdownGroup = riskDetailGroup('回撤监控');
+    expect(riskDetailValue(drawdownGroup, '最大回撤')).toHaveTextContent(/^—$/);
+    expect(riskDetailValue(drawdownGroup, '当前回撤')).toHaveTextContent(/^—$/);
+    expect(riskDetailValue(drawdownGroup, '告警')).toHaveTextContent(/^不可用$/);
 
-    const stopLossCard = screen.getByText('止损接近预警').closest('[data-surface="card"]');
-    expect(stopLossCard).not.toBeNull();
-    const stopLossScope = within(stopLossCard as HTMLElement);
-    expect(stopLossScope.getByText('触发数: --')).toBeInTheDocument();
-    expect(stopLossScope.getByText('接近数: --')).toBeInTheDocument();
-    expect(stopLossScope.getByText('告警: 不可用')).toBeInTheDocument();
+    const stopLossGroup = riskDetailGroup('止损接近预警');
+    expect(riskDetailValue(stopLossGroup, '触发数')).toHaveTextContent(/^—$/);
+    expect(riskDetailValue(stopLossGroup, '接近数')).toHaveTextContent(/^—$/);
+    expect(riskDetailValue(stopLossGroup, '告警')).toHaveTextContent(/^不可用$/);
 
-    const aiRiskCard = screen.getByText('AI 风险信号').closest('[data-surface="card"]');
-    expect(aiRiskCard).not.toBeNull();
-    expect(within(aiRiskCard as HTMLElement).getByText('信号风险暂不可用')).toBeInTheDocument();
+    expect(within(riskDetailGroup('AI 风险信号')).getByText('信号风险暂不可用')).toHaveClass('text-warning');
   });
 
   it('treats empty server risk blocks as unavailable instead of normal', async () => {
@@ -1218,7 +1226,7 @@ describe('PortfolioPage FX refresh', () => {
     const concentrationScope = within(concentrationCard as HTMLElement);
     expect(concentrationScope.getByText('暂无集中度数据')).toBeInTheDocument();
     expect(concentrationScope.getByText('板块集中度告警: 不可用')).toBeInTheDocument();
-    expect(concentrationScope.getByText(byTextContent('Top1 权重: --'))).toBeInTheDocument();
+    expect(concentrationScope.getByText(byTextContent('Top1 权重: —'))).toBeInTheDocument();
     const priceFlag = screen.getByText('价格质量').closest('[data-risk-flag], [data-exposure-list]');
     expect(priceFlag).not.toBeNull();
     expect(within(priceFlag as HTMLElement).getByText('缺价: 1 · 过期价: 0')).toBeInTheDocument();
@@ -1226,12 +1234,10 @@ describe('PortfolioPage FX refresh', () => {
     const stopLossFlag = screen.getByText('止损', { exact: true }).closest('[data-risk-flag], [data-exposure-list]');
     expect(stopLossFlag).not.toBeNull();
     expect(within(stopLossFlag as HTMLElement).getAllByText('不可用')).toHaveLength(1);
-    const stopLossCard = screen.getByText('止损接近预警').closest('[data-surface="card"]');
-    expect(stopLossCard).not.toBeNull();
-    const stopLossScope = within(stopLossCard as HTMLElement);
-    expect(stopLossScope.getByText('触发数: --')).toBeInTheDocument();
-    expect(stopLossScope.getByText('接近数: --')).toBeInTheDocument();
-    expect(stopLossScope.getByText('告警: 不可用')).toBeInTheDocument();
+    const stopLossGroup = riskDetailGroup('止损接近预警');
+    expect(riskDetailValue(stopLossGroup, '触发数')).toHaveTextContent(/^—$/);
+    expect(riskDetailValue(stopLossGroup, '接近数')).toHaveTextContent(/^—$/);
+    expect(riskDetailValue(stopLossGroup, '告警')).toHaveTextContent(/^不可用$/);
   });
 
   it.each([false, true])('keeps genuine 100%% concentration available with a usable quote (stale: %s)', async (priceStale) => {
@@ -1301,12 +1307,13 @@ describe('PortfolioPage FX refresh', () => {
     expect(within(priceFlag as HTMLElement).getByText('—')).toBeInTheDocument();
     expect(within(priceFlag as HTMLElement).getAllByText('不可用')).toHaveLength(1);
     const dashboard = screen.getByText('风险与暴露看板').closest('section');
-    expect(within(dashboard as HTMLElement).getByText(byTextContent('总市值: --'))).toBeInTheDocument();
+    expect(within(dashboard as HTMLElement).getByText(byTextContent('总市值: —'))).toBeInTheDocument();
     expect(within(dashboard as HTMLElement).queryByText(/总市值: CNY 0/)).not.toBeInTheDocument();
-    expect(within(dashboard as HTMLElement).getByText(byTextContent('持仓: --'))).toBeInTheDocument();
-    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '共 -- 项' && el.children.length > 0)).toBeInTheDocument();
-    expect(screen.getByText('账户数: --')).toBeInTheDocument();
-    expect(screen.getByText('计价币种: --')).toBeInTheDocument();
+    expect(within(dashboard as HTMLElement).getByText(byTextContent('持仓: —'))).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '共 — 项' && el.children.length > 0)).toBeInTheDocument();
+    const scopeGroup = riskDetailGroup('口径');
+    expect(riskDetailValue(scopeGroup, '账户数')).toHaveTextContent(/^—$/);
+    expect(riskDetailValue(scopeGroup, '计价币种')).toHaveTextContent(/^—$/);
     expect(screen.getByText('持仓快照不可用')).toBeInTheDocument();
     expect(screen.queryByText('当前无持仓数据')).not.toBeInTheDocument();
     expect(screen.queryByText('最新')).not.toBeInTheDocument();
@@ -1362,26 +1369,20 @@ describe('PortfolioPage FX refresh', () => {
     expect(concentrationCard).not.toBeNull();
     const concentrationScope = within(concentrationCard as HTMLElement);
     expect(concentrationScope.getByText('板块集中度告警: 不可用')).toBeInTheDocument();
-    expect(concentrationScope.getByText(byTextContent('Top1 权重: --'))).toBeInTheDocument();
+    expect(concentrationScope.getByText(byTextContent('Top1 权重: —'))).toBeInTheDocument();
     expect(concentrationScope.queryByText('600519')).not.toBeInTheDocument();
 
-    const drawdownCard = screen.getByText('回撤监控').closest('[data-surface="card"]');
-    expect(drawdownCard).not.toBeNull();
-    const drawdownScope = within(drawdownCard as HTMLElement);
-    expect(drawdownScope.getByText('最大回撤: --')).toBeInTheDocument();
-    expect(drawdownScope.getByText('当前回撤: --')).toBeInTheDocument();
-    expect(drawdownScope.getByText('告警: 不可用')).toBeInTheDocument();
+    const drawdownGroup = riskDetailGroup('回撤监控');
+    expect(riskDetailValue(drawdownGroup, '最大回撤')).toHaveTextContent(/^—$/);
+    expect(riskDetailValue(drawdownGroup, '当前回撤')).toHaveTextContent(/^—$/);
+    expect(riskDetailValue(drawdownGroup, '告警')).toHaveTextContent(/^不可用$/);
 
-    const stopLossCard = screen.getByText('止损接近预警').closest('[data-surface="card"]');
-    expect(stopLossCard).not.toBeNull();
-    const stopLossScope = within(stopLossCard as HTMLElement);
-    expect(stopLossScope.getByText('触发数: --')).toBeInTheDocument();
-    expect(stopLossScope.getByText('接近数: --')).toBeInTheDocument();
-    expect(stopLossScope.getByText('告警: 不可用')).toBeInTheDocument();
+    const stopLossGroup = riskDetailGroup('止损接近预警');
+    expect(riskDetailValue(stopLossGroup, '触发数')).toHaveTextContent(/^—$/);
+    expect(riskDetailValue(stopLossGroup, '接近数')).toHaveTextContent(/^—$/);
+    expect(riskDetailValue(stopLossGroup, '告警')).toHaveTextContent(/^不可用$/);
 
-    const aiRiskCard = screen.getByText('AI 风险信号').closest('[data-surface="card"]');
-    expect(aiRiskCard).not.toBeNull();
-    expect(within(aiRiskCard as HTMLElement).getByText('信号风险暂不可用')).toBeInTheDocument();
+    expect(within(riskDetailGroup('AI 风险信号')).getByText('信号风险暂不可用')).toHaveClass('text-warning');
   });
 
   it('draws sector concentration as ranked bars with 其他 and only the largest bar in the selection hue', async () => {
@@ -1501,7 +1502,7 @@ describe('PortfolioPage FX refresh', () => {
     expect(concentrationCard).not.toBeNull();
     const concentrationScope = within(concentrationCard as HTMLElement);
     expect(concentrationScope.getByText('板块集中度告警: 不可用')).toBeInTheDocument();
-    expect(concentrationScope.getByText(byTextContent('Top1 权重: --'))).toBeInTheDocument();
+    expect(concentrationScope.getByText(byTextContent('Top1 权重: —'))).toBeInTheDocument();
     expect(screen.queryByText('UNCLASSIFIED')).not.toBeInTheDocument();
   });
 
@@ -1785,9 +1786,7 @@ describe('PortfolioPage FX refresh', () => {
     expect(stopLossFlag).not.toBeNull();
     expect(within(stopLossFlag as HTMLElement).getByText('—')).toBeInTheDocument();
     expect(within(stopLossFlag as HTMLElement).getAllByText('不可用')).toHaveLength(1);
-    const stopLossCard = screen.getByText('止损接近预警').closest('[data-surface="card"]');
-    expect(stopLossCard).not.toBeNull();
-    expect(within(stopLossCard as HTMLElement).getByText('告警: 不可用')).toBeInTheDocument();
+    expect(riskDetailValue(riskDetailGroup('止损接近预警'), '告警')).toHaveTextContent(/^不可用$/);
   });
 
   it('uses the validated sector block alert when a top row disagrees', async () => {
@@ -1924,6 +1923,122 @@ describe('PortfolioPage FX refresh', () => {
     expect(screen.getByText(/汇率与成本基础为部分口径/)).toBeInTheDocument();
   });
 
+  // Realistic backend values: drawdown is reported as a non-negative loss ((peak − equity) / peak × 100).
+  const signedDrawdownRisk = () => makeRisk({
+    drawdown: { seriesPoints: 10, maxDrawdownPct: 3.2, currentDrawdownPct: 0.4, alert: false, fxStale: false },
+  });
+
+  it('Four groups in one panel: shows the risk details as one 風險明細 panel in zh-TW', async () => {
+    getRisk.mockResolvedValueOnce(signedDrawdownRisk());
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    render(
+      <UiLanguageProvider>
+        <PortfolioPage />
+      </UiLanguageProvider>,
+    );
+
+    await waitForInitialLoad();
+
+    const panels = screen.getAllByRole('heading', { level: 2, name: '風險明細' });
+    expect(panels).toHaveLength(1);
+    const panel = screen.getByTestId('portfolio-risk-details');
+    expect(panel).toHaveAttribute('aria-labelledby', panels[0].id);
+    const groups = panel.querySelectorAll('[data-risk-detail-group]');
+    expect(Array.from(groups, (group) => group.querySelector('h3')?.textContent)).toEqual(['回撤監控', '停損接近預警', '口徑', 'AI 風險訊號']);
+    for (const group of groups) {
+      expect(group.querySelector('h3')).toHaveClass('text-xs', 'text-secondary-text');
+      expect(group.querySelector('dl')).not.toBeNull();
+    }
+    // Four columns from 1180px; the old per-topic panels are gone.
+    expect(groups[0].parentElement).toHaveClass('grid-cols-4');
+    for (const title of ['回撤監控', '停損接近預警', '口徑', 'AI 風險訊號']) {
+      expect(screen.queryByRole('heading', { level: 2, name: title })).not.toBeInTheDocument();
+    }
+    window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+  });
+
+  it.each([
+    [1024, 'grid-cols-2'],
+    [390, 'grid-cols-1'],
+  ])('lays the risk detail groups out in columns by width (%ipx → %s)', async (width, columns) => {
+    viewportWidth = width;
+    render(<PortfolioPage />);
+
+    await waitForInitialLoad();
+
+    const group = riskDetailGroup('回撤监控');
+    expect(group.parentElement).toHaveClass(columns);
+  });
+
+  it('Drawdown values are signed: max and current drawdown use U+2212 and --market-down', async () => {
+    getRisk.mockResolvedValueOnce(signedDrawdownRisk());
+    render(<PortfolioPage />);
+
+    await waitForInitialLoad();
+
+    const group = riskDetailGroup('回撤监控');
+    for (const [label, text] of [['最大回撤', '\u22123.20%'], ['当前回撤', '\u22120.40%']]) {
+      const figure = riskDetailValue(group, label).querySelector('[data-figure]');
+      expect(figure).toHaveTextContent(new RegExp(`^${text}$`));
+      expect(figure).toHaveClass('text-market-down');
+    }
+    // 是／否 stays plain text with no status color.
+    const alertValue = riskDetailValue(group, '告警');
+    expect(alertValue).toHaveTextContent(/^否$/);
+    expect(alertValue.querySelector('[data-figure]')).toBeNull();
+    expect(alertValue.innerHTML).not.toMatch(/text-(market|destructive|success|warning)/);
+  });
+
+  it('Portfolio drawdown is signed and colored: the current drawdown figure reads −0.40% in --market-down', async () => {
+    getRisk.mockResolvedValueOnce(signedDrawdownRisk());
+    render(<PortfolioPage />);
+
+    await waitForInitialLoad();
+
+    const figure = riskDetailValue(riskDetailGroup('回撤监控'), '当前回撤').querySelector('[data-figure]');
+    expect(figure).not.toBeNull();
+    expect(figure?.textContent).toBe('\u22120.40%');
+    expect(figure).toHaveClass('text-market-down');
+    expect(figure).toHaveAttribute('data-figure');
+
+    const drawdownFlag = document.querySelector('[data-risk-flag="drawdown"] [data-figure]');
+    expect(drawdownFlag?.textContent).toBe('\u22120.40%');
+    expect(drawdownFlag).toHaveClass('text-market-down');
+  });
+
+  it('shows a zero drawdown as a neutral 0.00% in --muted-text', async () => {
+    getRisk.mockResolvedValueOnce(makeRisk({
+      drawdown: { seriesPoints: 10, maxDrawdownPct: 0, currentDrawdownPct: 0, alert: false, fxStale: false },
+    }));
+    render(<PortfolioPage />);
+
+    await waitForInitialLoad();
+
+    const group = riskDetailGroup('回撤监控');
+    for (const label of ['最大回撤', '当前回撤']) {
+      const figure = riskDetailValue(group, label).querySelector('[data-figure]');
+      expect(figure?.textContent).toBe('0.00%');
+      expect(figure).toHaveClass('text-muted-text');
+      expect(figure).not.toHaveClass('text-market-down');
+      expect(figure).not.toHaveClass('text-market-up');
+    }
+    const drawdownFlag = document.querySelector('[data-risk-flag="drawdown"] [data-figure]');
+    expect(drawdownFlag?.textContent).toBe('0.00%');
+    expect(drawdownFlag).toHaveClass('text-muted-text');
+  });
+
+  it('Missing weight shows an em dash: Top1 weight reads — in --muted-text without concentration data', async () => {
+    getRisk.mockRejectedValueOnce(createApiError(createParsedApiError({ title: '风险失败', message: '风险接口暂不可用' })));
+    render(<PortfolioPage />);
+
+    await waitForInitialLoad();
+
+    const line = screen.getByText(byTextContent('Top1 权重: —'));
+    const dash = within(line).getByText('—');
+    expect(dash).toHaveClass('text-muted-text');
+    expect(line.textContent).not.toContain('--');
+  });
+
   it('renders portfolio risk drawdown labels in English UI mode', async () => {
     renderEnglishPage();
 
@@ -1931,8 +2046,10 @@ describe('PortfolioPage FX refresh', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Portfolio' })).toHaveClass('sr-only');
     expect(screen.getByText('Drawdown monitor')).toBeInTheDocument();
-    expect(screen.getAllByText(/Max drawdown:/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Current drawdown:/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { level: 2, name: 'Risk details' })).toBeInTheDocument();
+    const drawdownGroup = riskDetailGroup('Drawdown monitor');
+    expect(riskDetailValue(drawdownGroup, 'Max drawdown')).toBeInTheDocument();
+    expect(riskDetailValue(drawdownGroup, 'Current drawdown')).toBeInTheDocument();
     expect(screen.getByText('Stop-loss proximity warning')).toBeInTheDocument();
     expect(screen.getByText('Scope')).toBeInTheDocument();
     expect(screen.getByText('AI risk signals')).toBeInTheDocument();
@@ -1967,13 +2084,15 @@ describe('PortfolioPage FX refresh', () => {
 
     await waitForInitialLoad();
 
-    expect(screen.getByText('AI 风险信号')).toBeInTheDocument();
-    expect(screen.getByText(/风险信号: 2/)).toBeInTheDocument();
-    expect(screen.getByText(/卖出: 1 · 减仓: 0 · 预警: 1/)).toBeInTheDocument();
-    expect(screen.getByText('600519 · 卖出')).toBeInTheDocument();
-    expect(screen.getByText('300750 · 预警')).toBeInTheDocument();
-    expect(screen.queryByText('600519 · sell')).not.toBeInTheDocument();
-    expect(screen.queryByText('300750 · alert')).not.toBeInTheDocument();
+    const aiGroup = riskDetailGroup('AI 风险信号');
+    expect(riskDetailValue(aiGroup, '风险信号')).toHaveTextContent(/^2$/);
+    expect(riskDetailValue(aiGroup, '卖出')).toHaveTextContent(/^1$/);
+    expect(riskDetailValue(aiGroup, '减仓')).toHaveTextContent(/^0$/);
+    expect(riskDetailValue(aiGroup, '预警')).toHaveTextContent(/^1$/);
+    expect(riskDetailValue(aiGroup, '600519')).toHaveTextContent(/^卖出$/);
+    expect(riskDetailValue(aiGroup, '300750')).toHaveTextContent(/^预警$/);
+    expect(within(aiGroup).queryByText('sell')).not.toBeInTheDocument();
+    expect(within(aiGroup).queryByText('alert')).not.toBeInTheDocument();
   });
 
   it('uses the current UI language for portfolio decision signal risk action labels', async () => {
@@ -1998,9 +2117,7 @@ describe('PortfolioPage FX refresh', () => {
     await waitForInitialLoad();
 
     expect(screen.getByText('AI risk signals')).toBeInTheDocument();
-    expect(screen.getByText('600519 · Sell')).toBeInTheDocument();
-    expect(screen.queryByText('600519 · 卖出')).not.toBeInTheDocument();
-    expect(screen.queryByText('600519 · sell')).not.toBeInTheDocument();
+    expect(riskDetailValue(riskDetailGroup('AI risk signals'), '600519')).toHaveTextContent(/^Sell$/);
   });
 
   it('renders portfolio decision signal risk fail-open state', async () => {

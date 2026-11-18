@@ -852,12 +852,11 @@ const ChatPage: React.FC = () => {
     <ScrollArea testId="chat-session-list-scroll" className="min-h-0 flex-1">
       {sessionsLoading && sessions.length === 0 ? (
         <div className="px-4 pb-4">
-          <EmptyState variant="desk" title={t('chat.loadingSession')} className="border-0 bg-transparent px-0 py-0" />
+          <EmptyState title={t('chat.loadingSession')} className="border-0 bg-transparent px-0 py-0" />
         </div>
       ) : sessions.length === 0 ? (
         <div className="px-4 pb-4">
           <EmptyState
-            variant="desk"
             title="暂无历史对话"
             description="开始提问后，这里会保留会话记录。"
             className="border-0 bg-transparent px-0 py-0"
@@ -983,10 +982,9 @@ const ChatPage: React.FC = () => {
             testId="chat-message-scroll"
           >
             {messages.length === 0 && !loading && detailLoading ? (
-              <EmptyState variant="desk" title={t('chat.loadingSession')} className="max-w-2xl" data-testid="chat-session-loading" />
+              <EmptyState title={t('chat.loadingSession')} className="max-w-2xl" data-testid="chat-session-loading" />
             ) : messages.length === 0 && !loading ? (
               <EmptyState
-                variant="desk"
                 title={t('chat.emptyTitle')}
                 description={t('chat.emptyDescriptionDefault')}
                 className="max-w-2xl"

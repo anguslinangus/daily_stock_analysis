@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const srcRoot = join(process.cwd(), 'src');
-const nativeTitlePattern = /<(button|a|input|textarea|select|div|span)\b[^>]*\btitle=/;
 const inputTerminalPattern = /\binput-terminal\b/;
 // Night desk: no translucent blurred surfaces anywhere in application source (TS/TSX and CSS).
 const backdropPattern = /backdrop-(blur|filter)/;
@@ -87,89 +86,8 @@ function findBackdropViolations(): string[] {
   return violations;
 }
 
-export type AccentFillRule = {
-  guardedPaths: RegExp[];
-  pattern: RegExp;
-  exempt?: ReadonlySet<string>;
-};
-
-/** `file:line match` for every line of a guarded file that matches the rule's pattern. */
-export function findAccentFillViolations(
-  files: Array<{ path: string; content: string }>,
-  rule: AccentFillRule,
-): string[] {
-  const violations: string[] = [];
-  for (const { path, content } of files) {
-    if (rule.exempt?.has(path) || !rule.guardedPaths.some((pattern) => pattern.test(path))) {
-      continue;
-    }
-    content.split('\n').forEach((line, index) => {
-      const match = line.match(rule.pattern);
-      if (match) violations.push(`${path}:${index + 1} ${match[0]}`);
-    });
-  }
-  return violations;
-}
-
-// Night desk home: the selection hue only draws 1px lines (an ::after line via `after:bg-primary`
-// is a line, not a fill), checkboxes use the neutral accent, and panels never use rounded-2xl.
-const homeAccentFillPattern = /(?<!after:)(?<!before:)\bbg-primary\b|\baccent-primary\b|\brounded-2xl\b/;
-const HOME_GUARDED_PATHS = [
-  /^pages\/HomePage\.tsx$/,
-  /^components\/home\//,
-  /^components\/report\//,
-  /^components\/history\//,
-  /^components\/watchlist\//,
-];
-const HOME_ACCENT_RULE: AccentFillRule = {
-  guardedPaths: HOME_GUARDED_PATHS,
-  pattern: homeAccentFillPattern,
-};
-
-/** `file:line match` for every accent fill, primary accent or rounded-2xl in the home-route sources. */
-export function findHomeAccentFillViolations(files: Array<{ path: string; content: string }>): string[] {
-  return findAccentFillViolations(files, HOME_ACCENT_RULE);
-}
-
-// Night desk research pages (/chat, /decision-signals, /portfolio): no accent fills or tints, no
-// large or arbitrary radii other than var(--radius), no glass surfaces, no resting shadows.
-export const researchAccentFillPattern =
-  /(?<!after:)(?<!before:)\bbg-primary\b|\baccent-primary\b|\bring-primary\b|\bborder-primary\/\d+|\brounded-(xl|2xl|3xl)\b|\brounded-\[(?!var\(--radius\))|\bglass-(card|panel)|\bshadow-(sm|md|lg|xl|2xl|card|soft-card)\b/;
-/** Every source path of the research pages (used by the helper tests). */
-const RESEARCH_SOURCE_PATHS = [
-  /^pages\/ChatPage\.tsx$/,
-  /^pages\/DecisionSignalsPage\.tsx$/,
-  /^pages\/PortfolioPage\.tsx$/,
-  /^components\/chat\//,
-  /^components\/decision-signals\//,
-];
-/** Research page sources already migrated to the night desk; each migration task adds its paths. */
-export const RESEARCH_GUARDED_PATHS: RegExp[] = [
-  /^pages\/ChatPage\.tsx$/,
-  /^components\/chat\//,
-  /^pages\/DecisionSignalsPage\.tsx$/,
-  /^components\/decision-signals\//,
-  /^pages\/PortfolioPage\.tsx$/,
-];
-
-/** Tool page sources migrated to the night desk; each migration task adds its paths (reuses the research pattern). */
-export const TOOLS_GUARDED_PATHS: RegExp[] = [
-  /^pages\/StockScreeningPage\.tsx$/,
-  /^pages\/BacktestPage\.tsx$/,
-  /^pages\/AlertsPage\.tsx$/,
-  /^components\/alerts\//,
-  /^pages\/SettingsPage\.tsx$/,
-  /^components\/settings\//,
-  /^pages\/DataCenterPage\.tsx$/,
-  /^pages\/TokenUsagePage\.tsx$/,
-  /^pages\/LoginPage\.tsx$/,
-  /^pages\/NotFoundPage\.tsx$/,
-  /^components\/layout\/RouteBoundary\.tsx$/,
-  /^components\/market-review\//,
-];
-
-const smallPxPattern = /\btext-\[(\d+(?:\.\d+)?)px\]/g;
-const smallRemPattern = /\btext-\[(\d*\.?\d+)rem\]/g;
+const smallPxPattern = /\btext-\[(?:length:)?(\d+(?:\.\d+)?)px\]/g;
+const smallRemPattern = /\btext-\[(?:length:)?(\d*\.?\d+)rem\]/g;
 const smallCssPattern = /font-size:\s*(\d*\.?\d+)(px|rem)\b/g;
 
 /**
@@ -226,32 +144,399 @@ function findOpeningTagEnd(content: string, start: number): number {
   return content.length;
 }
 
-/** `file:line <EmptyState` for every `<EmptyState …>` opening tag (multi-line) without `variant="desk"`. */
-export function findDefaultEmptyStateCalls(files: Array<{ path: string; content: string }>): string[] {
+
+// ===================== App-wide night desk contract (night-desk-contract) =====================
+
+type SourceEntry = { path: string; content: string };
+
+/** Floating component files: the only `.tsx` files allowed to cast a shadow. */
+const FLOATING_SHADOW_FILES = new Set([
+  'components/common/Drawer.tsx',
+  'components/common/ConfirmDialog.tsx',
+  'components/common/Tooltip.tsx',
+  'components/StockAutocomplete/SuggestionsList.tsx',
+  'components/layout/MobileTabBar.tsx',
+  'components/theme/ThemeToggle.tsx',
+  'components/i18n/UiLanguageToggle.tsx',
+  'components/layout/DesktopUpdateIndicator.tsx',
+  'components/market-review/MarketReviewRegionSelector.tsx',
+  'components/settings/SettingsAlert.tsx',
+  'components/settings/SettingsHelpButton.tsx',
+]);
+/** The largest allocation bar is the chart's main data series, the only allowed `bg-primary` fill. */
+const PRIMARY_FILL_FILES = new Set(['components/common/AllocationBarList.tsx']);
+
+/** Start of a class token (after whitespace, a quote, a brace or a paren) plus its variant prefixes. */
+/**
+ * Start of a class token (after whitespace, a quote, a brace or a paren) plus its variant prefixes
+ * (`hover:`, `md:`, `min-[1180px]:`, `[&>svg]:`, `data-[state=open]:`, `group-hover/x:`), and an
+ * optional `!` important marker.
+ */
+const TOKEN = String.raw`(?<=^|[\s'"\x60{(,])((?:[\w[\]().%&/=>*_~+#!@-]+:)*)!?`;
+const END = String.raw`(?![\w-])`;
+const primaryFillPattern = new RegExp(String.raw`${TOKEN}(?:bg-primary(?:-subtle|-hover|-active|-text)?(?:\/\d+)?|bg-\[[^\]\s]*--primary[^\]\s]*\])${END}`, 'g');
+const primaryAccentPattern = new RegExp(String.raw`${TOKEN}(?:accent-primary|accent-\[[^\]\s]*--primary[^\]\s]*\]|ring-primary|border-primary\/\d+)${END}`, 'g');
+const radiusPattern = new RegExp(String.raw`${TOKEN}rounded(?:-[trblse]{1,2})?-(?:xl|2xl|3xl|\[(?!var\(--radius\)\]|2px\])[^\]]*\])${END}`, 'g');
+const glassPattern = new RegExp(String.raw`${TOKEN}glass-(?:card|panel)(?:-lg)?${END}`, 'g');
+/** Resting shadow utilities; an arbitrary `shadow-[…]` / `[box-shadow:…]` is allowed only when every layer is `inset`. */
+const restingShadowUtilityPattern = new RegExp(String.raw`${TOKEN}(?:shadow(?:-(?:sm|md|lg|xl|2xl|card|soft-card(?:-strong)?|\[([^\]\s]*)\]))?|\[box-shadow:([^\]\s]*)\])${END}`, 'g');
+const missingDashPattern = /(['"])--?\1/g;
+/** Inline style shadows and radii bypass the utility checks; only floating files may set a shadow. */
+const inlineShadowPattern = /\bboxShadow:\s*(['"`])((?:(?!\1).)*)\1/g;
+const inlineRadiusPattern = /\bborderRadius:\s*([^,}\n]+)/g;
+/** Names the night desk removed; reintroducing any of them fails (spec "Legacy tokens, classes, and components removed"). */
+export const FORBIDDEN_LEGACY_NAMES = /--settings-|--chat-avatar-|--shell-sidebar-border|--nav-indicator-|--surface-[123]\b|--overlay-(?:hover|selected)\b|shadow-soft-card|\bglass-card\b|\bglass-panel\b|terminal-card-hover|home-accent-|dashboard-card/;
+
+const STRING_OP_BEFORE_DASH = /(?:\.(?:replace|replaceAll)\([^)]*,\s*|\.(?:split|join|replaceAll|startsWith|endsWith|includes)\(\s*)$/;
+const COMMENT_LINE = /^\s*(?:\/\/|\/?\*)/;
+
+/** True when every comma-separated layer of an arbitrary shadow value starts with `inset`. */
+function isInsetOnly(value: string): boolean {
+  return value.split(',').every((layer) => /^inset[_\s]/.test(layer.trim()));
+}
+
+/** The utility a TOKEN match names, without its variant prefixes (`hover:`, `md:`) or `!` marker. */
+function utilityName(match: RegExpMatchArray): string {
+  return match[0].slice(match[1].length).replace(/^!/, '');
+}
+
+/** The tag text with every `{…}` expression removed (string literals inside are skipped too). */
+function topLevelAttributes(tag: string): string {
+  let depth = 0;
+  let quote: string | null = null;
+  let out = '';
+  for (const char of tag) {
+    if (quote) {
+      if (char === quote) quote = null;
+      if (depth === 0) out += char;
+      continue;
+    }
+    if (char === '{') depth += 1;
+    else if (char === '}') depth -= 1;
+    else if (depth === 0) {
+      if (char === '"' || char === "'") quote = char;
+      out += char;
+    } else if (char === '"' || char === "'" || char === '`') quote = char;
+  }
+  return out;
+}
+
+function lineOf(content: string, index: number): number {
+  return content.slice(0, index).split('\n').length;
+}
+
+/**
+ * `file:line match` for every night desk violation in application `.ts`/`.tsx` sources:
+ * selection-hue fills and tints, large or arbitrary radii, glass, resting shadows, text below 11px,
+ * `<EmptyState variant|icon>`, native `title=` on intrinsic elements, and `'--'` missing values.
+ */
+export function findNightDeskViolations(files: SourceEntry[]): string[] {
   const violations: string[] = [];
   for (const { path, content } of files) {
-    if (!path.endsWith('.tsx')) continue;
-    const tagPattern = /<EmptyState\b/g;
-    let match: RegExpExecArray | null;
-    while ((match = tagPattern.exec(content)) !== null) {
-      const end = findOpeningTagEnd(content, match.index + match[0].length);
-      const tag = content.slice(match.index, end + 1);
-      if (!/\bvariant="desk"/.test(tag)) {
-        const line = content.slice(0, match.index).split('\n').length;
-        violations.push(`${path}:${line} <EmptyState`);
+    if (!/\.tsx?$/.test(path)) continue;
+    const lines = content.split('\n');
+    lines.forEach((line, index) => {
+      const at = `${path}:${index + 1}`;
+      // Comment lines describe rules ("never casts a shadow"); they are not class lists.
+      if (COMMENT_LINE.test(line)) return;
+      const report = (pattern: RegExp) => {
+        for (const match of line.matchAll(pattern)) violations.push(`${at} ${utilityName(match)}`);
+      };
+      if (!PRIMARY_FILL_FILES.has(path)) {
+        for (const match of line.matchAll(primaryFillPattern)) {
+          if (!/(^|:)(after|before):/.test(match[1])) violations.push(`${at} ${utilityName(match)}`);
+        }
       }
+      report(primaryAccentPattern);
+      report(radiusPattern);
+      report(glassPattern);
+      if (!FLOATING_SHADOW_FILES.has(path)) {
+        for (const match of line.matchAll(restingShadowUtilityPattern)) {
+          const arbitrary = match[2] ?? match[3];
+          if (arbitrary !== undefined && isInsetOnly(arbitrary)) continue;
+          violations.push(`${at} ${utilityName(match)}`);
+        }
+        for (const match of line.matchAll(inlineShadowPattern)) {
+          if (!/^none$/.test(match[2]) && !isInsetOnly(match[2])) violations.push(`${at} boxShadow`);
+        }
+      }
+      for (const match of line.matchAll(inlineRadiusPattern)) {
+        if (!/^(['"`])?(?:var\(--radius\)|2px|9999px|50%)\1?\s*$|^0\s*$/.test(match[1].trim())) violations.push(`${at} borderRadius`);
+      }
+      for (const match of line.matchAll(missingDashPattern)) {
+        // A dash used as a string-operation argument (`replace(x, '-')`, `split('-')`) is not a display value.
+        if (STRING_OP_BEFORE_DASH.test(line.slice(0, match.index))) continue;
+        violations.push(`${at} ${match[0]}`);
+      }
+      const legacy = line.match(FORBIDDEN_LEGACY_NAMES);
+      if (legacy && !violations.includes(`${at} ${legacy[0]}`)) violations.push(`${at} ${legacy[0]}`);
+    });
+    violations.push(...findSmallTextViolations([{ path, content }]));
+    if (!path.endsWith('.tsx')) continue;
+    const emptyStatePattern = /<EmptyState\b/g;
+    let match: RegExpExecArray | null;
+    while ((match = emptyStatePattern.exec(content)) !== null) {
+      const tag = content.slice(match.index, findOpeningTagEnd(content, match.index + match[0].length) + 1);
+      // Only the tag's own attributes count: `action={<Button variant="primary">}` is not an EmptyState prop.
+      const prop = /\s(variant|icon)=/.exec(topLevelAttributes(tag));
+      if (prop) violations.push(`${path}:${lineOf(content, match.index)} <EmptyState ${prop[1]}`);
+    }
+    const intrinsicPattern = /(?<![\w$.])<([a-z][\w-]*)(?=[\s/>])/g;
+    while ((match = intrinsicPattern.exec(content)) !== null) {
+      const start = match.index + match[0].length;
+      const end = findOpeningTagEnd(content, start);
+      const tag = content.slice(start, end);
+      const title = /(?:^|\s)title=/.exec(tag);
+      if (title) violations.push(`${path}:${lineOf(content, start + title.index)} <${match[1]} title=`);
     }
   }
   return violations;
 }
 
+const FLOATING_SELECTOR_PATTERN = /tooltip|popover|menu|dropdown|dialog|drawer|suggestion|toast/;
+const INTERACTION_STATE_PATTERN = /:(hover|focus|focus-visible|focus-within|active)\b/;
+const cssTintPattern = /--primary-subtle|hsl\(var\(--primary\)\s*\//;
+
+/** Declared values of every custom property in a stylesheet. */
+function customPropertyValues(css: string): Map<string, string[]> {
+  const values = new Map<string, string[]>();
+  for (const match of css.matchAll(/(?:^|[\s;{])(--[\w-]+)\s*:\s*([^;}]+)/g)) {
+    values.set(match[1], [...(values.get(match[1]) ?? []), match[2].trim()]);
+  }
+  return values;
+}
+
+/** True when a box-shadow value draws elevation (not `none`, not an `inset` line), resolving `var()`. */
+function isElevationShadow(value: string, values: Map<string, string[]>, seen = new Set<string>()): boolean {
+  const trimmed = value.trim();
+  if (/^(none|inset\b)/.test(trimmed) || trimmed === '') return false;
+  const ref = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(trimmed);
+  if (!ref) return true;
+  const [, name, fallback] = ref;
+  if (seen.has(name)) return false;
+  seen.add(name);
+  const declared = values.get(name);
+  if (!declared) return fallback ? isElevationShadow(fallback, values, seen) : false;
+  return declared.some((declaredValue) => isElevationShadow(declaredValue, values, seen));
+}
+
+/**
+ * `index.css:line selector match` for stylesheet rules that break the night desk contract:
+ * text below 11px, selection-hue tints outside the `:root`/`.dark` token blocks, and resting
+ * elevation shadows on non-floating, non-interaction-state rules.
+ */
+export function findCssContractViolations(css: string): string[] {
+  const values = customPropertyValues(css);
+  const violations: string[] = [];
+  css.split('\n').forEach((text, index) => {
+    const legacy = text.match(FORBIDDEN_LEGACY_NAMES);
+    if (legacy) violations.push(`index.css:${index + 1} ${legacy[0]}`);
+  });
+  for (const { selector, body, line } of parseCssRules(css)) {
+    const name = selector.replace(/\s+/g, ' ');
+    for (const match of body.matchAll(/font-size:\s*(\d*\.?\d+)(px|rem)\b/g)) {
+      const px = match[2] === 'rem' ? Number(match[1]) * 16 : Number(match[1]);
+      if (px < 11) violations.push(`index.css:${line} ${name} ${match[0]}`);
+    }
+    // Token blocks define the palette; `::selection` paints the text selection, not an element background.
+    if (name === ':root' || name === '.dark' || name === '::selection') continue;
+    for (const declaration of body.matchAll(/(background(?:-color)?|border(?:-[\w-]+)?)\s*:\s*([^;]+)/g)) {
+      const tint = declaration[2].match(cssTintPattern);
+      if (tint) violations.push(`index.css:${line} ${name} ${tint[0]}`);
+    }
+    if (name.split(',').every((part) => /:hover\b/.test(part))) {
+      // Rows, cards and controls never move on hover, and hover never draws a selection-hue edge.
+      const moved = body.match(/transform:\s*(?!none\b)[^;]+/);
+      if (moved) violations.push(`index.css:${line} ${name} ${moved[0].trim()}`);
+      for (const declaration of body.matchAll(/border(?:-[\w-]+)?\s*:\s*([^;]+)/g)) {
+        if (/--primary\b|--border-accent\b/.test(declaration[1])) violations.push(`index.css:${line} ${name} hover primary border`);
+      }
+    }
+    if (INTERACTION_STATE_PATTERN.test(name) || FLOATING_SELECTOR_PATTERN.test(name)) continue;
+    for (const shadow of body.matchAll(/box-shadow:\s*([^;]+)/g)) {
+      if (isElevationShadow(shadow[1], values)) violations.push(`index.css:${line} ${name} box-shadow`);
+    }
+  }
+  return violations;
+}
+
+/** Regexes for the class prefixes that source builds through template literals (`chat-progress-dot-${state}`). */
+function templateClassPrefixes(sources: string): string[] {
+  return [...new Set([...sources.matchAll(/([A-Za-z][\w-]*-)\$\{/g)].map((match) => match[1]))];
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function usedAsWord(name: string, haystack: string): boolean {
+  return new RegExp(`(?<![\\w-])${escapeRegExp(name)}(?![\\w-])`).test(haystack);
+}
+
+/**
+ * Names of the custom properties and class selectors in `index.css` that nothing uses.
+ * A property is used through `var(<name>)` in the stylesheet or by name in a source; a class is
+ * used when a source names it or builds it from a template-literal prefix.
+ */
+export function findUnusedTokensAndClasses(css: string, sources: string[]): string[] {
+  const joined = sources.join('\n');
+  const unused: string[] = [];
+  const declared = [...new Set([...css.matchAll(/(?:^|[\s;{])(--[\w-]+)\s*:/g)].map((match) => match[1]))];
+  for (const name of declared) {
+    const viaVar = new RegExp(`var\\(\\s*${escapeRegExp(name)}(?![\\w-])`).test(css);
+    if (!viaVar && !usedAsWord(name, joined)) unused.push(name);
+  }
+  const prefixes = templateClassPrefixes(joined);
+  const classes = new Set<string>();
+  for (const { selector } of parseCssRules(css)) {
+    if (selector.startsWith('@')) continue;
+    for (const match of selector.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)) classes.add(match[1]);
+  }
+  for (const name of classes) {
+    if (usedAsWord(name, joined)) continue;
+    if (prefixes.some((prefix) => name.startsWith(prefix))) continue;
+    unused.push(`.${name}`);
+  }
+  return unused;
+}
+
+type TailwindTheme = Record<string, unknown>;
+
+/** Flattened Tailwind color keys (`primary`, `primary-hover`, `muted-text`). */
+function flattenColorKeys(colors: Record<string, unknown>): string[] {
+  return Object.entries(colors).flatMap(([key, value]) => (
+    value && typeof value === 'object'
+      ? Object.keys(value as Record<string, unknown>).map((sub) => (sub === 'DEFAULT' ? key : `${key}-${sub}`))
+      : [key]
+  ));
+}
+
+const COLOR_UTILITIES = 'bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|outline|fill|stroke|from|via|to|divide|placeholder|accent|caret|decoration|shadow';
+const SPACING_UTILITIES = '-?(?:p|px|py|pt|pr|pb|pl|ps|pe|m|mx|my|mt|mr|mb|ml|ms|me|w|h|min-w|min-h|max-w|max-h|size|gap|gap-x|gap-y|inset|inset-x|inset-y|top|right|bottom|left|start|end|space-x|space-y|translate-x|translate-y|scroll-m|scroll-p|basis)';
+
+/** `theme.extend.<group>.<key>` for every custom Tailwind key that no source or stylesheet uses. */
+export function findUnusedTailwindKeys(extend: TailwindTheme, sources: string[]): string[] {
+  const joined = sources.join('\n');
+  const uses = (utilities: string, key: string) => new RegExp(
+    `(?<![\\w-])(?:${utilities})-${escapeRegExp(key)}(?:\\/[\\d.]+)?(?![\\w-])`,
+  ).test(joined);
+  const groups: Array<[string, string, string[]]> = [
+    ['colors', COLOR_UTILITIES, flattenColorKeys((extend.colors ?? {}) as Record<string, unknown>)],
+    ['borderColor', 'border(?:-[trblxyse])?', Object.keys(extend.borderColor ?? {})],
+    ['backgroundColor', 'bg', Object.keys(extend.backgroundColor ?? {})],
+    ['boxShadow', 'shadow', Object.keys(extend.boxShadow ?? {})],
+    ['borderRadius', 'rounded(?:-[trblse]{1,2})?', Object.keys(extend.borderRadius ?? {})],
+    ['fontFamily', 'font', Object.keys(extend.fontFamily ?? {})],
+    ['fontSize', 'text', Object.keys(extend.fontSize ?? {})],
+    ['spacing', SPACING_UTILITIES, Object.keys(extend.spacing ?? {})],
+    ['animation', 'animate', Object.keys(extend.animation ?? {})],
+  ];
+  const unused = groups.flatMap(([group, utilities, keys]) => (
+    keys.filter((key) => !uses(utilities, key)).map((key) => `theme.extend.${group}.${key}`)
+  ));
+  const animationValues = Object.values((extend.animation ?? {}) as Record<string, string>).join(' ');
+  for (const key of Object.keys(extend.keyframes ?? {})) {
+    if (!usedAsWord(key, animationValues) && !usedAsWord(key, joined)) unused.push(`theme.extend.keyframes.${key}`);
+  }
+  return unused;
+}
+
+const TAILWIND_PALETTE = /^(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}$/;
+/** Non-color values of the `bg-`, `text-` and `border-` utility families. */
+const NON_COLOR_VALUES = new Set([
+  'transparent', 'current', 'inherit', 'black', 'white', 'none', 'color',
+  // text
+  'xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', 'left', 'center', 'right', 'justify', 'start', 'end',
+  'wrap', 'nowrap', 'balance', 'pretty', 'ellipsis', 'clip',
+  // bg
+  'fixed', 'local', 'scroll', 'cover', 'contain', 'auto', 'top', 'bottom', 'no-repeat', 'repeat', 'repeat-x', 'repeat-y',
+  'clip-border', 'clip-padding', 'clip-content', 'clip-text', 'origin-border', 'origin-padding', 'origin-content',
+  'left-top', 'left-bottom', 'right-top', 'right-bottom', 'blend-normal', 'blend-multiply',
+  // border
+  '0', '2', '4', '8', 'x', 'y', 't', 'b', 'l', 'r', 's', 'e', 'x-0', 'y-0', 't-0', 'b-0', 'l-0', 'r-0', 's-0', 'e-0',
+  't-2', 'b-2', 'l-2', 'r-2', 'x-2', 'y-2', 'l-4', 'b-4', 't-4',
+  'solid', 'dashed', 'dotted', 'double', 'hidden', 'collapse', 'separate', 'spacing-0',
+]);
+
+/**
+ * `bg-x` / `text-x` / `border-x` color classes used in source whose color is defined nowhere:
+ * not a Tailwind theme color, not a default palette color, and not a class in `index.css`.
+ * Such a class silently renders nothing (for example `bg-surface`).
+ */
+export function findUndefinedColorClasses(files: SourceEntry[], extend: TailwindTheme, css: string): string[] {
+  const colors = new Set([
+    ...flattenColorKeys((extend.colors ?? {}) as Record<string, unknown>),
+    ...Object.keys(extend.borderColor ?? {}),
+    ...Object.keys(extend.backgroundColor ?? {}),
+    ...Object.keys(extend.fontSize ?? {}),
+  ]);
+  const cssClasses = new Set([...css.matchAll(/\.((?:bg|text|border)-[\w-]+)/g)].map((match) => match[1]));
+  const pattern = new RegExp(String.raw`${TOKEN}((?:bg|text|border(?:-[trblxyse])?)-([a-z][a-z0-9-]*))(?:\/[\d.]+)?${END}`, 'g');
+  const found: string[] = [];
+  for (const { path, content } of files) {
+    content.split('\n').forEach((line, index) => {
+      if (COMMENT_LINE.test(line)) return;
+      for (const match of line.matchAll(pattern)) {
+        const [, , utility, value] = match;
+        if (colors.has(value) || NON_COLOR_VALUES.has(value) || TAILWIND_PALETTE.test(value) || cssClasses.has(utility)) continue;
+        if (/^(?:opacity|gradient|\[)/.test(value) || /^(?:x|y|t|b|l|r|s|e)-/.test(value) && colors.has(value.slice(2))) continue;
+        found.push(`${path}:${index + 1} ${utility}`);
+      }
+    });
+  }
+  return found;
+}
+
+/** Keys of the `zh` table in `uiText.ts`. */
+function uiTextKeys(uiTextSource: string): string[] {
+  const block = /const zh = \{([\s\S]*?)\n\}(?: as const)?;/.exec(uiTextSource)?.[1] ?? '';
+  return [...block.matchAll(/^\s*'([^']+)':/gm)].map((match) => match[1]);
+}
+
+/** Regexes for keys built at run time: `` `layout.route.${id}.title` `` and `'prefix.' + x`. */
+function dynamicKeyPatterns(sources: string): RegExp[] {
+  const patterns: RegExp[] = [];
+  for (const match of sources.matchAll(/`([^`]*\$\{[^`]*)`/g)) {
+    const parts = match[1].split(/\$\{[^}]*\}/);
+    const statics = parts.join('');
+    // The leading literal must name a key namespace (`layout.route.`), so `${base}.${suffix}` is not a key.
+    if (!/^[A-Za-z][\w-]*\./.test(parts[0]) || !/^[\w.-]+$/.test(statics)) continue;
+    patterns.push(new RegExp(`^${parts.map(escapeRegExp).join('[\\w.-]+')}$`));
+  }
+  for (const match of sources.matchAll(/(['"])([\w-]+(?:\.[\w-]+)*\.)\1\s*\+/g)) {
+    patterns.push(new RegExp(`^${escapeRegExp(match[2])}`));
+  }
+  return patterns;
+}
+
+/** `zh` keys of `uiText.ts` that no application source names as a quoted literal or builds from a template. */
+export function findUnusedUiTextKeys(uiTextSource: string, sources: string[]): string[] {
+  const joined = sources.join('\n');
+  const patterns = dynamicKeyPatterns(joined);
+  return uiTextKeys(uiTextSource).filter((key) => {
+    const quoted = new RegExp(`(['"\`])${escapeRegExp(key)}\\1`);
+    return !quoted.test(joined) && !patterns.some((pattern) => pattern.test(key));
+  });
+}
+
+type CssRule = { selector: string; body: string; line: number };
+
+/** Innermost `selector { body }` rules of a stylesheet (comments removed, @media bodies included). */
+export function parseCssRules(css: string): CssRule[] {
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const rules: CssRule[] = [];
+  const rulePattern = /([^{}]+)\{([^{}]*)\}/g;
+  let match: RegExpExecArray | null;
+  while ((match = rulePattern.exec(withoutComments)) !== null) {
+    const selector = match[1].trim();
+    const line = withoutComments.slice(0, match.index + match[1].length).split('\n').length;
+    rules.push({ selector, body: match[2], line });
+  }
+  return rules;
+}
+
 
 describe('web UI governance guards', () => {
-  it('does not reintroduce native title attributes on common interactive elements', () => {
-    const violations = sourceFiles.filter((filePath) => nativeTitlePattern.test(readFileSync(filePath, 'utf8')));
-    expect(violations).toEqual([]);
-  });
-
   it('keeps the neutral palette free of cyan/purple aliases, glows and decorative gradients', () => {
     expect(findLegacyPaletteViolations()).toEqual([]);
   });
@@ -263,76 +548,6 @@ describe('web UI governance guards', () => {
   it('keeps input-terminal out of application source', () => {
     const violations = sourceFiles.filter((filePath) => inputTerminalPattern.test(readFileSync(filePath, 'utf8')));
     expect(violations).toEqual([]);
-  });
-
-  it('keeps accent fills, primary checkbox accents and rounded-2xl out of the home route', () => {
-    const files = sourceFiles.map((filePath) => ({
-      path: filePath.slice(srcRoot.length + 1).split('\\').join('/'),
-      content: readFileSync(filePath, 'utf8'),
-    }));
-    expect(findHomeAccentFillViolations(files)).toEqual([]);
-  });
-
-  it('keeps accent fills, large radii, glass and resting shadows out of the migrated research pages', () => {
-    const files = sourceFiles.map((filePath) => ({
-      path: filePath.slice(srcRoot.length + 1).split('\\').join('/'),
-      content: readFileSync(filePath, 'utf8'),
-    }));
-    expect(findAccentFillViolations(files, {
-      guardedPaths: RESEARCH_GUARDED_PATHS,
-      pattern: researchAccentFillPattern,
-    })).toEqual([]);
-  });
-
-  it('reports a research page violation and allows selection lines', () => {
-    const rule = { guardedPaths: RESEARCH_SOURCE_PATHS, pattern: researchAccentFillPattern };
-    expect(findAccentFillViolations([
-      { path: 'pages/PortfolioPage.tsx', content: 'a\nb\n<div className="h-full rounded-full bg-primary" />' },
-    ], rule)).toEqual(['pages/PortfolioPage.tsx:3 bg-primary']);
-    expect(findAccentFillViolations([
-      { path: 'pages/ChatPage.tsx', content: 'className="after:bg-primary"' },
-    ], rule)).toEqual([]);
-    expect(findAccentFillViolations([
-      { path: 'components/chat/X.tsx', content: 'rounded-[var(--radius)] shadow-none\nrounded-xl\nrounded-[1.25rem]\nglass-card\nshadow-2xl\nborder-primary/35\nring-primary' },
-      { path: 'components/report/X.tsx', content: 'rounded-xl' },
-    ], rule)).toEqual([
-      'components/chat/X.tsx:2 rounded-xl',
-      'components/chat/X.tsx:3 rounded-[',
-      'components/chat/X.tsx:4 glass-card',
-      'components/chat/X.tsx:5 shadow-2xl',
-      'components/chat/X.tsx:6 border-primary/35',
-      'components/chat/X.tsx:7 ring-primary',
-    ]);
-  });
-
-  it('guards StockHistoryTrendDrawer without an exemption', () => {
-    expect(findHomeAccentFillViolations([
-      { path: 'components/history/StockHistoryTrendDrawer.tsx', content: '<div className="bg-primary/12" />' },
-    ])).toEqual(['components/history/StockHistoryTrendDrawer.tsx:1 bg-primary']);
-  });
-
-  it('keeps accent fills, large radii, glass and resting shadows out of the migrated tool pages', () => {
-    expect(findAccentFillViolations(readSourceEntries(), {
-      guardedPaths: TOOLS_GUARDED_PATHS,
-      pattern: researchAccentFillPattern,
-    })).toEqual([]);
-  });
-
-  it('guards every tool page source path', () => {
-    const samples = [
-      'pages/StockScreeningPage.tsx', 'pages/BacktestPage.tsx', 'pages/SettingsPage.tsx', 'components/settings/X.tsx',
-      'pages/AlertsPage.tsx', 'components/alerts/X.tsx', 'pages/DataCenterPage.tsx', 'pages/TokenUsagePage.tsx',
-      'pages/LoginPage.tsx', 'pages/NotFoundPage.tsx', 'components/layout/RouteBoundary.tsx', 'components/market-review/X.tsx',
-    ];
-    expect(TOOLS_GUARDED_PATHS).toHaveLength(12);
-    expect(samples.filter((path) => !TOOLS_GUARDED_PATHS.some((pattern) => pattern.test(path)))).toEqual([]);
-  });
-
-  it('reports a tool page violation with its file and line', () => {
-    const rule = { guardedPaths: [/^pages\/TokenUsagePage\.tsx$/], pattern: researchAccentFillPattern };
-    expect(findAccentFillViolations([
-      { path: 'pages/TokenUsagePage.tsx', content: 'a\n<div className="h-full rounded-full bg-primary" />' },
-    ], rule)).toEqual(['pages/TokenUsagePage.tsx:2 bg-primary']);
   });
 
   it('keeps text below 11px out of application source and the Tailwind font sizes', () => {
@@ -361,24 +576,211 @@ describe('web UI governance guards', () => {
     expect(findSmallTextViolations([{ path, content }]).length > 0).toBe(reported);
   });
 
-  it('keeps default-variant EmptyState calls out of application source', () => {
-    expect(findDefaultEmptyStateCalls(readSourceEntries())).toEqual([]);
+
+});
+
+const contractCss = readFileSync(join(srcRoot, 'index.css'), 'utf8');
+const contractSourceEntries = readSourceEntries().filter(({ path }) => /\.tsx?$/.test(path));
+const tailwindConfigSource = readFileSync(join(process.cwd(), 'tailwind.config.js'), 'utf8');
+const indexHtmlSource = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+const censusSources = [...contractSourceEntries.map(({ content }) => content), tailwindConfigSource, indexHtmlSource];
+const UI_TEXT_TABLE_FILES = /^i18n\/(uiText\.ts|uiText\.zhTW\.generated\.ts|zhTwOverrides\.ts|zhTwInline\.generated\.ts)$/;
+const uiTextSources = contractSourceEntries.filter(({ path }) => !UI_TEXT_TABLE_FILES.test(path)).map(({ content }) => content);
+const uiTextSource = readFileSync(join(srcRoot, 'i18n', 'uiText.ts'), 'utf8');
+
+
+describe('app-wide night desk contract', () => {
+  it('finds no night desk violation in any application source file', () => {
+    expect(findNightDeskViolations(contractSourceEntries)).toEqual([]);
   });
 
-  it('parses multi-line EmptyState tags including JSX attribute values', () => {
-    expect(findDefaultEmptyStateCalls([
-      {
-        path: 'pages/X.tsx',
-        content: '<EmptyState\n  title="a"\n  action={<Button>go</Button>}\n/>\n<EmptyState\n  action={<b>x</b>}\n  variant="desk"\n/>',
-      },
-    ])).toEqual(['pages/X.tsx:1 <EmptyState']);
+  it('finds no tint, resting shadow or small text in index.css', () => {
+    expect(findCssContractViolations(contractCss)).toEqual([]);
   });
 
-  it('reports the file and line of a home accent fill', () => {
-    expect(findHomeAccentFillViolations([
-      { path: 'components/home/Example.tsx', content: 'const a = 1;\n<div className="bg-primary-subtle" />' },
-      { path: 'components/report/Tabs.tsx', content: '<b className="after:bg-primary" />' },
-      { path: 'pages/ChatPage.tsx', content: '<div className="bg-primary" />' },
-    ])).toEqual(['components/home/Example.tsx:2 bg-primary']);
+  it('leaves no unused custom property or class in index.css', () => {
+    expect(findUnusedTokensAndClasses(contractCss, censusSources)).toEqual([]);
+  });
+
+  it('leaves no unused custom Tailwind key', async () => {
+    const { default: config } = await import('../tailwind.config.js');
+    expect(findUnusedTailwindKeys(config.theme.extend, [...censusSources, contractCss])).toEqual([]);
+  });
+
+  it('uses no undefined bg-/text-/border- color class', async () => {
+    const { default: config } = await import('../tailwind.config.js');
+    expect(findUndefinedColorClasses(contractSourceEntries, config.theme.extend, contractCss)).toEqual([]);
+  });
+
+  it('leaves no unused uiText key', () => {
+    expect(findUnusedUiTextKeys(uiTextSource, uiTextSources)).toEqual([]);
+  });
+
+  it('keeps the form control font reset in the base layer', () => {
+    expect(contractCss).toMatch(/@layer base \{\s*button,\s*input,\s*select,\s*textarea \{\s*font: inherit;\s*\}\s*\}/);
+  });
+
+  it('reports a violation on a page that had no guard before', () => {
+    expect(findNightDeskViolations([
+      { path: 'components/run-flow/RunFlowGraph.tsx', content: 'a\nb\nc\n<div className="px-3 py-2 shadow-soft-card" />' },
+    ])).toEqual(['components/run-flow/RunFlowGraph.tsx:4 shadow-soft-card']);
+  });
+
+  it('passes the allowed forms', () => {
+    expect(findNightDeskViolations([
+      { path: 'pages/HomePage.tsx', content: '<div className="after:bg-primary rounded-[var(--radius)]" />' },
+      { path: 'components/common/Drawer.tsx', content: '<div className="shadow-2xl" />' },
+    ])).toEqual([]);
+  });
+
+  it.each([
+    ['components/run-flow/RunFlowEventList.tsx', '<b className="bg-primary" />', true],
+    ['components/common/AllocationBarList.tsx', '<b className="bg-primary" />', false],
+    ['pages/SettingsPage.tsx', '<b className="before:bg-primary" />', false],
+    ['components/theme/ThemeToggle.tsx', '<b className="bg-primary-subtle" />', true],
+    ['components/history/StockHistoryTrendDrawer.tsx', '<p className="truncate" title={title}>', true],
+    ['components/report/KLineChart.tsx', '<b className="rounded-[2px]" />', false],
+    ['components/common/Loading.tsx', '<b className="shadow-soft-card" />', true],
+    ['components/common/Tooltip.tsx', '<b className="shadow-[0_8px_24px_rgba(0,0,0,0.2)]" />', false],
+    ['pages/PortfolioPage.tsx', "const v = x ?? null ? x : '--';", true],
+    ['pages/AlertsPage.tsx', '<EmptyState variant="desk" title="a" />', true],
+  ])('guard decision: %s %s reported=%s', (path, content, reported) => {
+    expect(findNightDeskViolations([{ path, content }]).length > 0).toBe(reported);
+  });
+
+  it('ignores variant props of elements nested in an EmptyState action', () => {
+    expect(findNightDeskViolations([{
+      path: 'pages/X.tsx',
+      content: '<EmptyState\n  title="a"\n  action={<Button variant="primary" onClick={() => go({ x: 1 })}>go</Button>}\n/>',
+    }])).toEqual([]);
+  });
+
+  it.each([
+    ['important prefix', '<b className="!bg-primary" />', 'bg-primary'],
+    ['data-state variant', '<b className="data-[state=open]:bg-primary-subtle" />', 'bg-primary-subtle'],
+    ['arbitrary child variant', '<b className="[&>svg]:shadow-lg" />', 'shadow-lg'],
+    ['bare shadow', '<b className="px-2 shadow" />', 'shadow'],
+    ['mixed arbitrary shadow', '<b className="shadow-[inset_0_1px_0_red,0_2px_4px_black]" />', 'shadow-[inset_0_1px_0_red,0_2px_4px_black]'],
+    ['arbitrary box-shadow property', '<b className="[box-shadow:0_2px_4px_black]" />', '[box-shadow:0_2px_4px_black]'],
+    ['inline boxShadow', "<b style={{ boxShadow: '0 2px 4px black' }} />", 'boxShadow'],
+    ['inline borderRadius', "<b style={{ borderRadius: '12px' }} />", 'borderRadius'],
+    ['arbitrary primary fill', '<b className="bg-[hsl(var(--primary)/0.1)]" />', 'bg-[hsl(var(--primary)/0.1)]'],
+    ['primary text fill', '<b className="bg-primary-text" />', 'bg-primary-text'],
+    ['arbitrary primary accent', '<input className="accent-[hsl(var(--primary))]" />', 'accent-[hsl(var(--primary))]'],
+    ['length-typed small text', '<b className="text-[length:10px]" />', 'text-[length:10px]'],
+    ['single dash missing value', "const v = x ?? '-';", "'-'"],
+    ['legacy name', '<b className="terminal-card-hover" />', 'terminal-card-hover'],
+  ])('reports %s', (_label, content, match) => {
+    expect(findNightDeskViolations([{ path: 'components/x/Y.tsx', content }])).toEqual([`components/x/Y.tsx:1 ${match}`]);
+  });
+
+  it.each([
+    ['inset-only arbitrary shadow', '<b className="shadow-[inset_0_1px_0_red]" />'],
+    ['inline inset shadow', "<b style={{ boxShadow: 'inset 0 1px 0 red' }} />"],
+    ['inline radius token', "<b style={{ borderRadius: 'var(--radius)' }} />"],
+    ['dash as a string-operation argument', "const slug = name.replace(/\\s+/g, '-').split('-');"],
+    ['comment mentioning a shadow', '// cards never cast a shadow'],
+    ['shadow-none', '<b className="shadow-none" />'],
+  ])('allows %s', (_label, content) => {
+    expect(findNightDeskViolations([{ path: 'components/x/Y.tsx', content }])).toEqual([]);
+  });
+
+  it('reports a hover lift and a hover primary edge in index.css but not a selected row line', () => {
+    const css = [
+      '.a:hover { transform: translateY(-1px); }',
+      '.b:hover { border-color: var(--border-accent); }',
+      '.row-selected, .row-selected:hover { border-left-color: hsl(var(--primary)); }',
+      '.c { --glass: 1; }',
+      '.glass-card { color: red; }',
+    ].join('\n');
+    expect(findCssContractViolations(css)).toEqual([
+      'index.css:5 glass-card',
+      'index.css:1 .a:hover transform: translateY(-1px)',
+      'index.css:2 .b:hover hover primary border',
+    ]);
+  });
+
+  it('reports a color class that nothing defines', () => {
+    const files = [{ path: 'pages/X.tsx', content: '<b className="bg-surface text-secondary-text border-input bg-red-500 text-sm bg-card/60" />' }];
+    expect(findUndefinedColorClasses(files, { colors: { card: 'x', input: 'y' } }, '.text-secondary-text { color: red; }')).toEqual([
+      'pages/X.tsx:1 bg-surface',
+    ]);
+  });
+
+  it('reads multi-line tags for EmptyState props and native titles', () => {
+    expect(findNightDeskViolations([{
+      path: 'pages/X.tsx',
+      content: '<EmptyState\n  title="a"\n  action={<Button title="x">go</Button>}\n/>\n<EmptyState\n  title="b"\n  icon={<Inbox />}\n/>\n<td\n  className="x"\n  title={t}\n>',
+    }])).toEqual(['pages/X.tsx:5 <EmptyState icon', 'pages/X.tsx:11 <td title=']);
+  });
+
+  it('reports hover shadows, arbitrary radii and tints with their variant stripped', () => {
+    expect(findNightDeskViolations([{
+      path: 'components/x/Y.tsx',
+      content: '<b className="hover:shadow-lg md:rounded-xl rounded-[1.35rem] hover:bg-primary/10 ring-primary border-primary/40 glass-card shadow-[inset_0_1px_0_red] rounded-t-[var(--radius)]" />',
+    }])).toEqual([
+      'components/x/Y.tsx:1 hover:bg-primary/10'.replace('hover:', ''),
+      'components/x/Y.tsx:1 ring-primary',
+      'components/x/Y.tsx:1 border-primary/40',
+      'components/x/Y.tsx:1 rounded-xl',
+      'components/x/Y.tsx:1 rounded-[1.35rem]',
+      'components/x/Y.tsx:1 glass-card',
+      'components/x/Y.tsx:1 shadow-lg',
+    ]);
+  });
+
+  it('reports index.css small text, tints and resting shadows, and allows floating and interaction rules', () => {
+    const css = [
+      ':root {\n  --primary-subtle: 1;\n  --rest: 0 1px 2px black;\n  --flat: none;\n}',
+      '.a { font-size: 10px; }',
+      '.b { background: hsl(var(--primary) / 0.1); }',
+      '.c { box-shadow: var(--rest); }',
+      '.d { box-shadow: var(--flat); }',
+      '.e:hover { box-shadow: 0 0 0 1px red; }',
+      '.f-tooltip { box-shadow: 0 8px 24px black; }',
+      '.g { box-shadow: inset 0 1px 0 red; }',
+      '::selection { background-color: hsl(var(--primary-subtle)); }',
+    ].join('\n');
+    expect(findCssContractViolations(css)).toEqual([
+      'index.css:6 .a font-size: 10px',
+      'index.css:7 .b hsl(var(--primary) /',
+      'index.css:8 .c box-shadow',
+    ]);
+  });
+
+  it('reports an unused token', () => {
+    expect(findUnusedTokensAndClasses(':root {\n  --chat-avatar-ai-bg: 1;\n  --used: 2;\n}\n.x { color: var(--used); }', ['className="x"'])).toEqual([
+      '--chat-avatar-ai-bg',
+    ]);
+  });
+
+  it('counts a template-literal class as used', () => {
+    expect(findUnusedTokensAndClasses('.chat-progress-dot-running { color: red; }\n.unused-one { color: red; }', [
+      'const c = `chat-progress-dot-${state}`;',
+    ])).toEqual(['.unused-one']);
+  });
+
+  it('reports unused Tailwind keys by group', () => {
+    expect(findUnusedTailwindKeys({
+      colors: { primary: { DEFAULT: 'x', subtle: 'y' }, dim: 'z' },
+      boxShadow: { 'soft-card': 'x' },
+      borderRadius: { lg: 'x', xl: 'y' },
+      animation: { 'fade-in': 'fadeIn 1s' },
+      keyframes: { fadeIn: {}, floatIn: {} },
+    }, ['<b className="hover:text-primary rounded-lg animate-fade-in" />'])).toEqual([
+      'theme.extend.colors.primary-subtle',
+      'theme.extend.colors.dim',
+      'theme.extend.boxShadow.soft-card',
+      'theme.extend.borderRadius.xl',
+      'theme.extend.keyframes.floatIn',
+    ]);
+  });
+
+  it('reports unused uiText keys and honours template-built keys', () => {
+    const table = "const zh = {\n  'a.used': 'x',\n  'a.route.home.title': 'x',\n  'a.route.home.description': 'x',\n  'a.unused': 'x',\n} as const;";
+    expect(findUnusedUiTextKeys(table, ["t('a.used')", 't(`a.route.${id}.title`)', 'const k = `${base}.${suffix}`;'])).toEqual([
+      'a.route.home.description',
+      'a.unused',
+    ]);
   });
 });
