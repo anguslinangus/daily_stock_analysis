@@ -1,5 +1,5 @@
 import type React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { historyApi } from '../../../api/history';
 import type {
@@ -16,7 +16,11 @@ import {
   getDataStatusTier,
   summarizeDataStatus,
 } from '../AnalysisContextSummary';
-import { ReportSummary } from '../ReportSummary';
+import { HomeReportCenter } from '../../home/HomeReportCenter';
+
+vi.mock('../../../api/stocks', () => ({
+  stocksApi: { getHistory: vi.fn().mockResolvedValue([]) },
+}));
 
 vi.mock('../../../api/history', () => ({
   historyApi: {
@@ -451,12 +455,12 @@ describe('AnalysisContextSummary details disclosure', () => {
   });
 });
 
-describe('ReportSummary analysis context placement', () => {
+describe('Report data status line placement (night desk core conclusion panel)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('renders the data status line first, then overview, strategy, news, diagnostics and traceability', async () => {
+  it('renders the data status line inside the core conclusion panel, after the conclusion sentence', () => {
     vi.mocked(historyApi.getNews).mockResolvedValue({
       total: 0,
       items: [],
@@ -516,39 +520,36 @@ describe('ReportSummary analysis context placement', () => {
       createdAt: '2026-04-10T12:00:00',
     };
 
-    const { container } = render(<ReportSummary data={result} />);
+    render(
+      <HomeReportCenter
+        data={result}
+        tab="raw"
+        onTabChange={() => undefined}
+        isAnalyzing={false}
+        isHistoryTrendOpen={false}
+        isHistoryTrendUnavailable={false}
+        historyTrend={null}
+        onReanalyze={() => undefined}
+        onAskFollowUp={() => undefined}
+        onToggleHistoryTrend={() => undefined}
+        onOpenFullReport={() => undefined}
+      />,
+    );
 
-    await waitFor(() => {
-      expect(screen.getByText('暂无相关资讯')).toBeInTheDocument();
-    });
-
-    expect(screen.getByText('市场阶段: CN · 盘中')).toBeInTheDocument();
-    expect(screen.getByText('日线未完成')).toBeInTheDocument();
-    expect(screen.getByText('品质 82/100')).toBeInTheDocument();
-
-    const strategy = screen.getByText('狙击点位');
-    const news = screen.getByText('相关资讯');
-    const diagnostics = screen.getByTestId('run-diagnostics');
-    const contextSummary = screen.getByTestId('analysis-context-summary');
-    const reportRoot = container.firstElementChild as HTMLElement;
-    expect(reportRoot.firstElementChild).toBe(contextSummary);
+    const panel = screen.getByTestId('report-conclusion-panel');
+    const contextSummary = within(panel).getByTestId('analysis-context-summary');
+    const conclusion = within(panel).getByText('summary');
+    expect(conclusion.compareDocumentPosition(contextSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(contextSummary).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
-    expect(diagnostics).not.toHaveAttribute('open');
-    const traceability = screen.getByText('数据追溯');
-
-    expect(contextSummary.compareDocumentPosition(strategy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(strategy.compareDocumentPosition(news) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(news.compareDocumentPosition(diagnostics) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(diagnostics.compareDocumentPosition(traceability) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(contextSummary).getByText('品质 82/100')).toBeInTheDocument();
+    // Visible whichever tab is selected: here the 原始資料 tab shows the run diagnostics.
+    expect(within(screen.getByRole('tabpanel')).getByTestId('run-diagnostics')).toBeInTheDocument();
     fireEvent.click(within(contextSummary).getByRole('button'));
     expect(within(contextSummary).getByText(/新闻未进入本次 LLM 分析，结论未使用新闻上下文/)).toBeInTheDocument();
     expect(within(contextSummary).getByText(/报告页相关资讯由独立接口补充，显示与否不代表已进入本次分析/)).toBeInTheDocument();
-    expect(screen.queryByText('AI 建议 / 决策信号')).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: '题材主线与个股位置' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Robotics')).not.toBeInTheDocument();
   });
 
-  it('puts the overview first when the report has no analysis context overview', () => {
+  it('ends the conclusion text with the sentence when the report has no analysis context overview', () => {
     vi.mocked(historyApi.getNews).mockResolvedValue({ total: 0, items: [] });
     vi.mocked(historyApi.getDiagnostics).mockReturnValue(new Promise(() => {}));
     const report: AnalysisReport = {
@@ -570,10 +571,26 @@ describe('ReportSummary analysis context placement', () => {
       details: {},
     };
 
-    const { container } = render(<ReportSummary data={report} />);
+    render(
+      <HomeReportCenter
+        data={report}
+        tab="kline"
+        onTabChange={() => undefined}
+        isAnalyzing={false}
+        isHistoryTrendOpen={false}
+        isHistoryTrendUnavailable={false}
+        historyTrend={null}
+        onReanalyze={() => undefined}
+        onAskFollowUp={() => undefined}
+        onToggleHistoryTrend={() => undefined}
+        onOpenFullReport={() => undefined}
+      />,
+    );
 
-    expect(screen.queryByTestId('analysis-context-summary')).toBeNull();
-    const firstChild = (container.firstElementChild as HTMLElement).firstElementChild as HTMLElement;
-    expect(within(firstChild).getByText('操作建议')).toBeInTheDocument();
+    const panel = screen.getByTestId('report-conclusion-panel');
+    expect(within(panel).queryByTestId('analysis-context-summary')).toBeNull();
+    // The conclusion sentence is followed only by the report actions row.
+    const conclusion = within(panel).getByText('summary');
+    expect(conclusion.nextElementSibling).toBe(within(panel).getByRole('group'));
   });
 });

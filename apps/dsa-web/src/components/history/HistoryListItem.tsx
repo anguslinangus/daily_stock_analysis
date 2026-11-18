@@ -46,7 +46,7 @@ export const HistoryListItem: React.FC<HistoryListItemProps> = ({
           checked={isChecked}
           onChange={() => onToggleChecked(item.id)}
           disabled={isDeleting}
-          className="h-3.5 w-3.5 cursor-pointer rounded border-subtle-hover bg-transparent accent-primary focus:ring-primary/30 disabled:opacity-50"
+          className="h-3.5 w-3.5 cursor-pointer rounded border-subtle-hover bg-transparent accent-foreground disabled:opacity-50"
         />
       </div>
       <button
@@ -78,7 +78,7 @@ export const HistoryListItem: React.FC<HistoryListItemProps> = ({
                     size="sm"
                     className="home-history-sentiment-badge shrink-0 shadow-none text-[11px] font-semibold leading-none transition-opacity duration-200"
                   >
-                    {operationLabel} {item.sentimentScore}
+                    {operationLabel} <span className="font-mono" data-figure="">{item.sentimentScore}</span>
                   </Badge>
                 )}
               </div>
@@ -88,7 +88,7 @@ export const HistoryListItem: React.FC<HistoryListItemProps> = ({
                 {item.stockCode}
               </span>
               <span className="w-1 h-1 rounded-full bg-subtle-hover" />
-              <span className="text-[11px] text-muted-text">
+              <span className="font-mono text-[11px] text-muted-text" data-figure="">
                 {formatDateTime(item.createdAt)}
               </span>
               {phaseLabel ? (

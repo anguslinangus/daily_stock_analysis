@@ -93,4 +93,21 @@ describe('MarketReviewRegionSelector', () => {
     fireEvent.click(cnCheckbox);
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('closes only its own menu on Escape and returns focus to its trigger', () => {
+    const outerKeyDown = vi.fn();
+    render(
+      <UiLanguageProvider>
+        <div onKeyDown={outerKeyDown}>
+          <MarketReviewRegionSelector value={['us']} onChange={vi.fn()} />
+        </div>
+      </UiLanguageProvider>,
+    );
+    const trigger = screen.getByRole('button', { name: '选择大盘复盘市场' });
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('dialog', { name: '选择大盘复盘市场' }), { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: '选择大盘复盘市场' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(outerKeyDown).not.toHaveBeenCalled();
+  });
 });

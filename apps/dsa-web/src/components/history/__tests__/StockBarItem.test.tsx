@@ -3,6 +3,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { StockBarItemComponent } from '../StockBarItem';
 import type { StockBarItem } from '../../../types/analysis';
 
+// The score inside an action badge is its own tabular mono figure, so match the badge by its full text.
+const badgeText = (text: string) => (_content: string, element: Element | null) => (
+  element?.textContent === text
+  && element.querySelector('[data-figure]') !== null
+  && ![...element.children].some((child) => child.textContent === text)
+);
+
+
 const issue1600Item: StockBarItem = {
   id: 1,
   stockCode: '600519',
@@ -32,12 +40,17 @@ describe('StockBarItemComponent', () => {
     const actions = screen.getByTestId('history-card-actions');
     const meta = screen.getByTestId('history-card-meta');
 
-    expect(within(actions).getByText('观望 62')).toBeInTheDocument();
+    expect(within(actions).getByText(badgeText('观望 62'))).toBeInTheDocument();
     expect(within(actions).getByRole('button', { name: /删除 贵州茅台股票股份有限公司 历史记录/ })).toBeInTheDocument();
     expect(within(actions).queryByText('CN · 非交易日')).not.toBeInTheDocument();
     expect(within(meta).getByText('CN · 非交易日')).toBeVisible();
 
     expect(screen.getByText('贵州茅台股票股份.')).toBeVisible();
+    // Night desk: the score and analysis time are tabular mono figures.
+    for (const figure of [within(actions).getByText('62'), within(meta).getByText(/2026/)]) {
+      expect(figure).toHaveAttribute('data-figure');
+      expect(figure).toHaveClass('font-mono');
+    }
     expect(
       screen.getByRole('button', {
         name: /^贵州茅台股票股份有限公司 600519 历史记录$/,
@@ -61,8 +74,8 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).getByText('回避 35')).toBeInTheDocument();
-    expect(within(actions).queryByText('买入 35')).not.toBeInTheDocument();
+    expect(within(actions).getByText(badgeText('回避 35'))).toBeInTheDocument();
+    expect(within(actions).queryByText(badgeText('买入 35'))).not.toBeInTheDocument();
   });
 
   it('uses the unified legacy fallback for negated buy advice without structured action', () => {
@@ -81,8 +94,8 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).getByText('回避 28')).toBeInTheDocument();
-    expect(within(actions).queryByText('买入 28')).not.toBeInTheDocument();
+    expect(within(actions).getByText(badgeText('回避 28'))).toBeInTheDocument();
+    expect(within(actions).queryByText(badgeText('买入 28'))).not.toBeInTheDocument();
   });
 
   it('uses the unified legacy fallback for backend-aligned hold advice without structured action', () => {
@@ -101,7 +114,7 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).getByText('持有 48')).toBeInTheDocument();
+    expect(within(actions).getByText(badgeText('持有 48'))).toBeInTheDocument();
   });
 
   it('does not render ambiguous English legacy advice as a buy action', () => {
@@ -120,7 +133,7 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText('buy 28')).not.toBeInTheDocument();
+    expect(within(actions).queryByText(badgeText('buy 28'))).not.toBeInTheDocument();
     expect(within(actions).getByText(/28/)).toBeInTheDocument();
   });
 
@@ -140,7 +153,7 @@ describe('StockBarItemComponent', () => {
     );
 
     let actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText('持有 28')).not.toBeInTheDocument();
+    expect(within(actions).queryByText(badgeText('持有 28'))).not.toBeInTheDocument();
     expect(within(actions).getByText(/28/)).toBeInTheDocument();
 
     rerender(
@@ -158,7 +171,7 @@ describe('StockBarItemComponent', () => {
     );
 
     actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText('卖出 31')).not.toBeInTheDocument();
+    expect(within(actions).queryByText(badgeText('卖出 31'))).not.toBeInTheDocument();
     expect(within(actions).getByText(/31/)).toBeInTheDocument();
   });
 
@@ -178,7 +191,7 @@ describe('StockBarItemComponent', () => {
     );
 
     let actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText('买入 32')).not.toBeInTheDocument();
+    expect(within(actions).queryByText(badgeText('买入 32'))).not.toBeInTheDocument();
     expect(within(actions).getByText(/32/)).toBeInTheDocument();
 
     rerender(
@@ -196,7 +209,7 @@ describe('StockBarItemComponent', () => {
     );
 
     actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText('卖出 34')).not.toBeInTheDocument();
+    expect(within(actions).queryByText(badgeText('卖出 34'))).not.toBeInTheDocument();
     expect(within(actions).getByText(/34/)).toBeInTheDocument();
   });
 
@@ -216,8 +229,8 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText('回避 28')).not.toBeInTheDocument();
-    expect(within(actions).queryByText('预警 28')).not.toBeInTheDocument();
+    expect(within(actions).queryByText(badgeText('回避 28'))).not.toBeInTheDocument();
+    expect(within(actions).queryByText(badgeText('预警 28'))).not.toBeInTheDocument();
     expect(within(actions).getByText(/28/)).toBeInTheDocument();
   });
 });

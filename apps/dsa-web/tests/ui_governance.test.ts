@@ -76,6 +76,34 @@ function findBackdropViolations(): string[] {
   return violations;
 }
 
+// Night desk home: the selection hue only draws 1px lines (an ::after line via `after:bg-primary`
+// is a line, not a fill), checkboxes use the neutral accent, and panels never use rounded-2xl.
+const homeAccentFillPattern = /(?<!after:)(?<!before:)\bbg-primary\b|\baccent-primary\b|\brounded-2xl\b/;
+const HOME_GUARDED_PATHS = [
+  /^pages\/HomePage\.tsx$/,
+  /^components\/home\//,
+  /^components\/report\//,
+  /^components\/history\//,
+  /^components\/watchlist\//,
+];
+// StockHistoryTrendDrawer's inner tints belong to the change night-desk-pages-research (roadmap #3).
+const HOME_GUARD_EXEMPT = new Set(['components/history/StockHistoryTrendDrawer.tsx']);
+
+/** `file:line match` for every accent fill, primary accent or rounded-2xl in the home-route sources. */
+export function findHomeAccentFillViolations(files: Array<{ path: string; content: string }>): string[] {
+  const violations: string[] = [];
+  for (const { path, content } of files) {
+    if (HOME_GUARD_EXEMPT.has(path) || !HOME_GUARDED_PATHS.some((pattern) => pattern.test(path))) {
+      continue;
+    }
+    content.split('\n').forEach((line, index) => {
+      const match = line.match(homeAccentFillPattern);
+      if (match) violations.push(`${path}:${index + 1} ${match[0]}`);
+    });
+  }
+  return violations;
+}
+
 describe('web UI governance guards', () => {
   it('does not reintroduce native title attributes on common interactive elements', () => {
     const violations = sourceFiles.filter((filePath) => nativeTitlePattern.test(readFileSync(filePath, 'utf8')));
@@ -93,5 +121,21 @@ describe('web UI governance guards', () => {
   it('keeps input-terminal out of application source', () => {
     const violations = sourceFiles.filter((filePath) => inputTerminalPattern.test(readFileSync(filePath, 'utf8')));
     expect(violations).toEqual([]);
+  });
+
+  it('keeps accent fills, primary checkbox accents and rounded-2xl out of the home route', () => {
+    const files = sourceFiles.map((filePath) => ({
+      path: filePath.slice(srcRoot.length + 1).split('\\').join('/'),
+      content: readFileSync(filePath, 'utf8'),
+    }));
+    expect(findHomeAccentFillViolations(files)).toEqual([]);
+  });
+
+  it('reports the file and line of a home accent fill', () => {
+    expect(findHomeAccentFillViolations([
+      { path: 'components/home/Example.tsx', content: 'const a = 1;\n<div className="bg-primary-subtle" />' },
+      { path: 'components/report/Tabs.tsx', content: '<b className="after:bg-primary" />' },
+      { path: 'pages/ChatPage.tsx', content: '<div className="bg-primary" />' },
+    ])).toEqual(['components/home/Example.tsx:2 bg-primary']);
   });
 });

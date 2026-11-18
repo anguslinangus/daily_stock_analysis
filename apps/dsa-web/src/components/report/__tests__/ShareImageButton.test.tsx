@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { historyApi } from '../../../api/history';
 import { ShareImageButton } from '../ShareImageButton';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 
 vi.mock('../../../api/history', () => ({
   historyApi: {
@@ -248,5 +250,16 @@ describe('ShareImageButton', () => {
     });
 
     expect(screen.getByRole('button', { name: '分享' })).toBeInTheDocument();
+  });
+
+  it('labels the button in the interface language, not the report language', () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+    render(
+      <UiLanguageProvider>
+        <ShareImageButton recordId={7} reportTitle="PLTR" reportLanguage="zh" />
+      </UiLanguageProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
+    window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
   });
 });

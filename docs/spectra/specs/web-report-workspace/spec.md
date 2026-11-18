@@ -1,0 +1,1151 @@
+# web-report-workspace Specification
+
+## Purpose
+
+Defines the home report workspace of the DSA web workbench: the three-column desk that pairs the analysis history with the selected report, the self-drawn K-line chart, the report tabs, the key levels and entry checklist panels, the home analysis controls placed in the shell top bar, and the market phase taken from the selected report. It exists so that the most frequent task, entering a code and reading its report, happens on one screen without accent fills or overflowing layouts.
+
+## Requirements
+
+### Requirement: Three-column report workspace
+
+The home route SHALL arrange its content into up to three columns marked with `data-desk-column="left"`, `"center"`, and `"right"`. At viewport widths of 1180px and above all three columns SHALL be visible side by side: the left column holds the task panel, the history / watchlist / today workspace, and the risk and catalyst panel; the center column holds the quote panel (title, figures, report tabs, and the active tab body) followed by the core conclusion panel; the right column holds the score panel, the key levels panel, and the entry checklist panel. From 1024px to 1179px the left column SHALL NOT be rendered inline; its history workspace SHALL open in a left-side drawer from a top-bar button whose accessible name is 歷史報告 (zh-TW), and the risk and catalyst panel SHALL move to the end of the right column. Below 1024px the workspace SHALL be a single column. Below 768px the reading order SHALL be: quote panel (holding the watchlist and share controls), core conclusion panel (ending with the report actions 重新分析, 追問 AI, 歷史趨勢, and 完整分析報告), score panel, key levels panel, entry checklist panel, risk and catalyst panel, and a compact history list of the latest 6 history records in time order (not grouped per stock) followed by a 查看全部 control that opens the history drawer. At every width the document SHALL NOT scroll horizontally. When the selected report is a market review, the market review view SHALL occupy the center and right columns together and the K-line chart, tabs, and right-column panels SHALL NOT render.
+
+#### Scenario: Desktop shows three columns
+
+- **WHEN** a stock report is selected on the home route at 1440×900
+- **THEN** elements with `data-desk-column` values `left`, `center`, and `right` are all visible and their bounding boxes do not overlap
+
+#### Scenario: Tablet folds the history column into a drawer
+
+- **WHEN** the home route is rendered at 1024×768 with a stock report selected
+- **THEN** no visible element has `data-desk-column="left"`, the top bar contains a button named 歷史報告, and activating it opens a dialog that lists the history items
+
+#### Scenario: Phone reading order
+
+- **WHEN** the home route is rendered at 390×844 with a stock report selected
+- **THEN** the quote panel, core conclusion panel, score panel, key levels panel, entry checklist panel, risk and catalyst panel, and the compact history list (at most 6 records, newest first, and a 查看全部 control) appear in that vertical order and `document.documentElement.scrollWidth` equals 390
+
+#### Scenario: Market review report spans center and right
+
+- **WHEN** a market review history item is selected at 1440×900
+- **THEN** the market review view is rendered, no K-line chart or report tab list is rendered, and no element has `data-desk-column="right"`
+
+
+<!-- @trace
+source: night-desk-report-workspace
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/components/report/RiskCatalystPanel.tsx
+  - apps/dsa-web/src/utils/reportFigures.ts
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/report/ScoreSegmentBar.tsx
+  - apps/dsa-web/src/components/report/MarketStructureCard.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useMediaQuery.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/report/ReportQuoteHeader.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/hooks/useCssColors.ts
+  - apps/dsa-web/src/api/stocks.ts
+  - apps/dsa-web/src/components/common/ScoreGauge.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/utils/kline.ts
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/common/Tooltip.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - apps/dsa-web/src/components/home/CompactHistoryList.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/report/DeskPanel.tsx
+  - apps/dsa-web/src/hooks/useStockKline.ts
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/components/layout/MarketClock.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/components/layout/ShellSlotContext.tsx
+tests:
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/api/__tests__/stocks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportTabs.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/market-review/__tests__/MarketReviewRegionSelector.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportDesk.test.ts
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
+  - apps/dsa-web/src/utils/__tests__/kline.test.ts
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MarketClock.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
+-->
+
+---
+### Requirement: Home analysis controls in the top bar slot
+
+The home route SHALL place its analysis controls in the shell top bar slot through the shell slot context instead of rendering an in-page header. The slot SHALL contain, in order: the history drawer button (only below 1180px), the stock search input with accessible name 股票代碼 (zh-TW), the 分析 primary action, the 大盤復盤 action (only at 1024px and above), and an 分析選項 button that opens a popover holding the strategy selection, the market review region selection, the push-notification checkbox, and, below 1024px, the 大盤復盤 action. The 分析 action SHALL be an inverse neutral button and SHALL be disabled while the input is empty or an analysis is being submitted. Below 768px the slot SHALL render as a second row of the top bar spanning its full width, every control in it SHALL be at least 44px tall, and the search input text SHALL be at least 16px so that mobile browsers do not zoom on focus. The history drawer button SHALL use a clock-history icon, not a three-line menu icon. Leaving the home route SHALL clear the slot.
+
+#### Scenario: Search and analyze live in the top bar
+
+- **WHEN** the home route is rendered at 1440×900
+- **THEN** the element with `data-testid="shell-top-bar-slot"` contains the input named 股票代碼 and the button named 分析, and the home content contains no other stock search input
+
+#### Scenario: Analyze from the top bar
+
+- **WHEN** the user types `PLTR` into the top-bar input and activates 分析
+- **THEN** the same analysis request is submitted as the previous in-page form submitted for `PLTR`, with the selected strategy and the notify preference
+
+#### Scenario: Phone slot row
+
+- **WHEN** the home route is rendered at 390×844
+- **THEN** the slot is on its own row below the page title, the input and the 分析 button are each at least 44px tall, the input's computed font size is at least 16px, and no visible element is a button named with a three-line menu icon
+
+#### Scenario: Slot cleared on navigation
+
+- **WHEN** the user navigates from `/` to `/chat`
+- **THEN** the top bar slot is empty and takes no width
+
+
+<!-- @trace
+source: night-desk-report-workspace
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/components/report/RiskCatalystPanel.tsx
+  - apps/dsa-web/src/utils/reportFigures.ts
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/report/ScoreSegmentBar.tsx
+  - apps/dsa-web/src/components/report/MarketStructureCard.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useMediaQuery.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/report/ReportQuoteHeader.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/hooks/useCssColors.ts
+  - apps/dsa-web/src/api/stocks.ts
+  - apps/dsa-web/src/components/common/ScoreGauge.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/utils/kline.ts
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/common/Tooltip.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - apps/dsa-web/src/components/home/CompactHistoryList.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/report/DeskPanel.tsx
+  - apps/dsa-web/src/hooks/useStockKline.ts
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/components/layout/MarketClock.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/components/layout/ShellSlotContext.tsx
+tests:
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/api/__tests__/stocks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportTabs.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/market-review/__tests__/MarketReviewRegionSelector.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportDesk.test.ts
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
+  - apps/dsa-web/src/utils/__tests__/kline.test.ts
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MarketClock.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
+-->
+
+---
+### Requirement: K-line chart with volume and moving averages
+
+When the selected report is a stock report with a stock code, the K 線 tab SHALL render a daily candlestick chart built with recharts from `GET /api/v1/stocks/{code}/history`, with a volume pane below the price pane and MA5, MA10, and MA20 lines computed in the browser as simple moving averages of the close. A range control SHALL offer 1M, 2M, 6M, and 1Y, displaying the latest 22, 42, 126, and 252 bars respectively, with 2M selected by default. The displayed bars SHALL end at the report's effective daily bar date (`meta.marketPhaseSummary.effectiveDailyBarDate`, else the report date) when the response reaches that day, so the chart matches the report's quote; when newer bars exist, one line below the chart SHALL state the newest bar's date and close. The request SHALL ask for enough extra bars to compute MA20 from the first displayed bar and to reach back to the report day, and a moving average point SHALL be omitted when fewer than its window of closes exist before it. A bar whose close is greater than or equal to its open SHALL be an up candle drawn with a `--market-up` outline and wick and a `--card` fill (hollow); any other bar SHALL be a down candle filled and outlined with `--market-down`; this holds in both the night and the day theme. Volume bars SHALL take their candle's direction color at reduced opacity. MA5 SHALL be drawn in `--foreground`, MA10 in `--muted-text`, and MA20 in `--primary`, which is the only selection-hue series in the chart. When the report's strategy has a numeric take-profit or stop-loss level, the chart SHALL draw it as a 1px dashed horizontal reference line in `--market-up` or `--market-down`, name it with its value in the legend, and tag the value on the price axis. The latest close SHALL be tagged on the price axis with text in its direction color on a `--card` background; price-axis tags SHALL NOT overlap each other or the candles. Axis ticks SHALL use IBM Plex Mono with tabular figures. The chart SHALL expose `role="img"` with an accessible name that states the code, the displayed date range with years, the moving averages, and the latest close, an `aria-roledescription`, and a description of its keyboard use; axis dates SHALL include the year when the displayed range crosses a year. While loading, the chart SHALL keep its final height and show its frame without data; on request failure it SHALL show one sentence and a 重試 button inside the chart area; when the response has no bars it SHALL show one sentence stating that no daily bars are available and a 重試 button, and an empty response SHALL NOT be cached. Hovering a bar or stepping with the Left and Right arrow keys SHALL show a plain tooltip with the date, open, high, low, close, volume, and change percent; only keyboard stepping SHALL be announced to screen readers, and the tooltip SHALL close on blur and on resize.
+
+#### Scenario: Candle direction and fill
+
+- **WHEN** the chart renders bars `{open: 171.74, close: 167.99}` and `{open: 168.21, close: 168.82}`
+- **THEN** the first candle body is filled with `--market-down` and the second candle body is filled with `--card` and outlined with `--market-up`
+
+##### Example: Direction per bar
+
+| Open | Close | Direction | Body fill |
+| ---- | ----- | --------- | --------- |
+| 171.74 | 167.99 | down | `--market-down` |
+| 168.21 | 168.82 | up | `--card` |
+| 170.00 | 170.00 | up | `--card` |
+
+#### Scenario: Moving average computation
+
+- **WHEN** the closes are 10, 11, 12, 13, 14, 15 and MA5 is computed
+- **THEN** the first four MA5 points are omitted, the fifth is 12, and the sixth is 13
+
+#### Scenario: Range switch
+
+- **WHEN** the user selects 6M
+- **THEN** the chart displays at most 126 bars, the 6M control is marked as selected with a 1px `--primary` line, and the other range controls are not marked
+
+#### Scenario: History request fails
+
+- **WHEN** `GET /api/v1/stocks/PLTR/history` responds with an error
+- **THEN** the chart area shows one sentence stating that the K-line data could not be loaded and a 重試 button, the rest of the report remains usable, and activating 重試 issues the request again
+
+
+<!-- @trace
+source: night-desk-report-workspace
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/components/report/RiskCatalystPanel.tsx
+  - apps/dsa-web/src/utils/reportFigures.ts
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/report/ScoreSegmentBar.tsx
+  - apps/dsa-web/src/components/report/MarketStructureCard.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useMediaQuery.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/report/ReportQuoteHeader.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/hooks/useCssColors.ts
+  - apps/dsa-web/src/api/stocks.ts
+  - apps/dsa-web/src/components/common/ScoreGauge.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/utils/kline.ts
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/common/Tooltip.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - apps/dsa-web/src/components/home/CompactHistoryList.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/report/DeskPanel.tsx
+  - apps/dsa-web/src/hooks/useStockKline.ts
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/components/layout/MarketClock.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/components/layout/ShellSlotContext.tsx
+tests:
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/api/__tests__/stocks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportTabs.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/market-review/__tests__/MarketReviewRegionSelector.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportDesk.test.ts
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
+  - apps/dsa-web/src/utils/__tests__/kline.test.ts
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MarketClock.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
+-->
+
+---
+### Requirement: Report tabs
+
+The center quote panel SHALL present the report body as tabs with an ARIA `tablist` containing, in order, K 線, 報告, 消息, 作戰計畫, and 原始資料 (zh-TW labels). K 線 SHALL be selected when the home route first shows a stock report; the selected tab SHALL persist when the user selects another stock report in the same session. The tab bodies SHALL be: K 線 — the K-line chart and its legend; 報告 — the operation advice, trend prediction, related boards, and market structure of the report; 消息 — the report news list; 作戰計畫 — the position strategy, the full action checklist, the phase decision watch conditions, and the next check time when present; 原始資料 — the run diagnostics and the raw details disclosure. The selected tab SHALL have `aria-selected="true"`, `--foreground` text, and a 1px `--primary` line on its bottom edge over a full-width 1px `--border` rule; unselected tabs SHALL use `--secondary-text` and SHALL have no background fill. Left and Right arrow keys SHALL move focus and selection to the previous and next tab, wrapping from the last tab to the first and from the first to the last, and Home and End SHALL move to the first and last tab. Below 768px the tab list SHALL scroll horizontally inside its own row without making the page scroll horizontally.
+
+#### Scenario: Default tab
+
+- **WHEN** a stock report is opened for the first time in a session
+- **THEN** the K 線 tab has `aria-selected="true"` and its panel shows the K-line chart
+
+#### Scenario: Keyboard navigation
+
+- **WHEN** focus is on the K 線 tab and the user presses ArrowRight twice
+- **THEN** the 消息 tab is focused and selected and its panel shows the report news
+
+##### Example: Key presses from each starting tab
+
+| Focused tab | Key | Selected tab after |
+| ----------- | --- | ------------------ |
+| K 線 | ArrowRight | 報告 |
+| K 線 | ArrowLeft | 原始資料 |
+| 原始資料 | ArrowRight | K 線 |
+| 消息 | Home | K 線 |
+| 報告 | End | 原始資料 |
+
+#### Scenario: Selected tab persists across reports
+
+- **WHEN** the user selects 作戰計畫 and then selects another stock report from the history list
+- **THEN** the 作戰計畫 tab is still selected for the newly opened report
+
+
+<!-- @trace
+source: night-desk-report-workspace
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/components/report/RiskCatalystPanel.tsx
+  - apps/dsa-web/src/utils/reportFigures.ts
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/report/ScoreSegmentBar.tsx
+  - apps/dsa-web/src/components/report/MarketStructureCard.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useMediaQuery.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/report/ReportQuoteHeader.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/hooks/useCssColors.ts
+  - apps/dsa-web/src/api/stocks.ts
+  - apps/dsa-web/src/components/common/ScoreGauge.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/utils/kline.ts
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/common/Tooltip.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - apps/dsa-web/src/components/home/CompactHistoryList.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/report/DeskPanel.tsx
+  - apps/dsa-web/src/hooks/useStockKline.ts
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/components/layout/MarketClock.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/components/layout/ShellSlotContext.tsx
+tests:
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/api/__tests__/stocks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportTabs.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/market-review/__tests__/MarketReviewRegionSelector.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportDesk.test.ts
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
+  - apps/dsa-web/src/utils/__tests__/kline.test.ts
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MarketClock.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
+-->
+
+---
+### Requirement: Key levels and entry checklist panels
+
+The right column SHALL show a key levels panel and an entry checklist panel derived from the selected report. The key levels panel SHALL list the take-profit, ideal buy, secondary buy, and stop-loss levels from the report strategy together with a current price row taken from the report's current price, sorted by their numeric value from high to low. The numeric value of a level SHALL be the first decimal number in its text, and the remaining text SHALL be shown as the row's note. Each row with a numeric value SHALL show its signed distance from the current price as a percentage with two decimals, and the current price row SHALL be marked with a 1px `--primary` left edge and an em dash in place of the distance. A level without a numeric value SHALL show its text and an em dash and SHALL be placed after the numeric rows. The take-profit value SHALL use `--market-up` and the stop-loss value SHALL use `--market-down`; other values SHALL use `--foreground`. When the report's dashboard has a suggested position, the panel SHALL show it below the table. The entry checklist panel SHALL list the report's `dashboard.battle_plan.action_checklist` items, mapping a leading ✅ to 通過 in `--market-up`, ⚠️ to 待查 in `--color-warning`, ❌ to 不符 in `--market-down`, and anything else to an em dash in `--muted-text`; the emoji and any leading 檢查項N： (or 检查项N：) prefix SHALL be removed from the item text. The panel title SHALL state the pass count and the item count. When `dashboard.phase_decision.next_check_time` is present it SHALL be shown below the list. A panel without data SHALL keep its title and show one sentence stating that the report has no such data.
+
+#### Scenario: Levels sorted with distances
+
+- **WHEN** the report current price is 167.99 and the strategy has take profit `181.05（突破看 195–200）`, ideal buy `168.00 MA10 縮量確認`, secondary buy `161.00`, and stop loss `159.50`
+- **THEN** the rows read in order 181.05, 168.00, 167.99 (current), 161.00, 159.50 with distances +7.77%, +0.01%, —, −4.16%, −5.05%
+
+##### Example: Level text parsing
+
+| Level text | Numeric value | Note |
+| ---------- | ------------- | ---- |
+| `181.05（突破看 195–200）` | 181.05 | （突破看 195–200） |
+| `168.00 MA10 縮量確認` | 168.00 | MA10 縮量確認 |
+| `等待回測確認` | none | 等待回測確認 |
+
+#### Scenario: Checklist mapping
+
+- **WHEN** the checklist is `["⚠️ 检查项1：多头排列", "✅ 检查项2：乖离率合理", "❌ 检查项4：无重大利空"]`
+- **THEN** the panel shows 待查 多头排列, 通過 乖离率合理, 不符 无重大利空, and its title states 1 of 3 passed
+
+#### Scenario: Report without dashboard data
+
+- **WHEN** the selected report has no `dashboard.battle_plan.action_checklist`
+- **THEN** the entry checklist panel keeps its title and shows one sentence stating that the report has no entry checklist
+
+
+<!-- @trace
+source: night-desk-report-workspace
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/components/report/RiskCatalystPanel.tsx
+  - apps/dsa-web/src/utils/reportFigures.ts
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/report/ScoreSegmentBar.tsx
+  - apps/dsa-web/src/components/report/MarketStructureCard.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useMediaQuery.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/report/ReportQuoteHeader.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/hooks/useCssColors.ts
+  - apps/dsa-web/src/api/stocks.ts
+  - apps/dsa-web/src/components/common/ScoreGauge.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/utils/kline.ts
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/common/Tooltip.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - apps/dsa-web/src/components/home/CompactHistoryList.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/report/DeskPanel.tsx
+  - apps/dsa-web/src/hooks/useStockKline.ts
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/components/layout/MarketClock.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/components/layout/ShellSlotContext.tsx
+tests:
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/api/__tests__/stocks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportTabs.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/market-review/__tests__/MarketReviewRegionSelector.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportDesk.test.ts
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
+  - apps/dsa-web/src/utils/__tests__/kline.test.ts
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MarketClock.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
+-->
+
+---
+### Requirement: Risk and catalyst panel
+
+The workspace SHALL show a risk and catalyst panel listing the selected report's `dashboard.intelligence.risk_alerts` prefixed with a − sign in `--market-down` and its `dashboard.intelligence.positive_catalysts` prefixed with a + sign in `--market-up`, risks first. The panel title SHALL state both counts. When the two lists hold more than 8 items together, the panel SHALL show the first 8 and a 顯示全部 control that reveals the rest. When both lists are empty or absent the panel SHALL keep its title and show one sentence stating that the report lists no risks or catalysts.
+
+#### Scenario: Counts in the title
+
+- **WHEN** a report has 4 risk alerts and 4 positive catalysts
+- **THEN** the panel title reads 風險 4・利多 4 and all 8 items are listed, risks first
+
+
+<!-- @trace
+source: night-desk-report-workspace
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/components/report/RiskCatalystPanel.tsx
+  - apps/dsa-web/src/utils/reportFigures.ts
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/report/ScoreSegmentBar.tsx
+  - apps/dsa-web/src/components/report/MarketStructureCard.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useMediaQuery.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/report/ReportQuoteHeader.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/hooks/useCssColors.ts
+  - apps/dsa-web/src/api/stocks.ts
+  - apps/dsa-web/src/components/common/ScoreGauge.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/utils/kline.ts
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/common/Tooltip.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - apps/dsa-web/src/components/home/CompactHistoryList.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/report/DeskPanel.tsx
+  - apps/dsa-web/src/hooks/useStockKline.ts
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/components/layout/MarketClock.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/components/layout/ShellSlotContext.tsx
+tests:
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/api/__tests__/stocks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportTabs.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/market-review/__tests__/MarketReviewRegionSelector.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportDesk.test.ts
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
+  - apps/dsa-web/src/utils/__tests__/kline.test.ts
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MarketClock.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
+-->
+
+---
+### Requirement: Home provides the selected report's market phase
+
+The home route SHALL provide the selected report's `meta.marketPhaseSummary` to the shell context that drives the top bar market phase label, SHALL provide null when no report is selected, when the selected report is a market review, or when the selected report has no market phase summary, and SHALL clear it when the home route unmounts.
+
+#### Scenario: Pre-market report selected
+
+- **WHEN** the user opens a report whose meta has `marketPhaseSummary` `{market: "us", phase: "premarket"}` at 1440×900 with the interface language zh-TW
+- **THEN** the top bar clock shows 報告時 US · 盤前
+
+#### Scenario: Report without a phase summary
+
+- **WHEN** the user opens a report without `marketPhaseSummary`
+- **THEN** the top bar clock shows only the zone times
+
+#### Scenario: Leaving the home route
+
+- **WHEN** the user navigates from `/` with a pre-market report open to `/chat`
+- **THEN** the top bar clock shows no phase label
+
+
+<!-- @trace
+source: night-desk-report-workspace
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/components/report/RiskCatalystPanel.tsx
+  - apps/dsa-web/src/utils/reportFigures.ts
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/report/ScoreSegmentBar.tsx
+  - apps/dsa-web/src/components/report/MarketStructureCard.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useMediaQuery.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/report/ReportQuoteHeader.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/hooks/useCssColors.ts
+  - apps/dsa-web/src/api/stocks.ts
+  - apps/dsa-web/src/components/common/ScoreGauge.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/utils/kline.ts
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/common/Tooltip.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - apps/dsa-web/src/components/home/CompactHistoryList.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/report/DeskPanel.tsx
+  - apps/dsa-web/src/hooks/useStockKline.ts
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/components/layout/MarketClock.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/components/layout/ShellSlotContext.tsx
+tests:
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/api/__tests__/stocks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportTabs.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/market-review/__tests__/MarketReviewRegionSelector.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportDesk.test.ts
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
+  - apps/dsa-web/src/utils/__tests__/kline.test.ts
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MarketClock.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
+-->
+
+---
+### Requirement: Home selection marks are lines
+
+On the home route, the selected state of tabs, ranges, and list rows SHALL be shown only by `--foreground` text plus a 1px `--primary` line on the item's edge: the 歷史, 自選, and 今日 workspace switch SHALL be an ARIA tab list with a bottom-edge line on the selected tab (a 1px border or `::after` line); the selected history item SHALL have a 1px `--primary` left edge, its other borders neutral, and a `--hover` background. Report chips that used `home-accent-chip` SHALL use neutral tokens (`--hover` background, `--border` edge, `--secondary-text` text). Checkboxes in the history and stock lists and in the 分析選項 popover SHALL use `--foreground` as their accent color. Panels, cards, and inputs on the home route SHALL use a corner radius of `var(--radius)` or less, except fully rounded pills and buttons whose radius is at least half their height.
+
+#### Scenario: Selected history row
+
+- **WHEN** the history item for the open report is rendered
+- **THEN** its left border color equals `--primary`, its top, right, and bottom border colors do not equal `--primary`, and its background color equals `--hover`
+
+#### Scenario: Neutral checkboxes
+
+- **WHEN** the history list enters selection mode
+- **THEN** every checkbox's computed `accent-color` equals `--foreground`
+
+
+<!-- @trace
+source: night-desk-report-workspace
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/components/report/RiskCatalystPanel.tsx
+  - apps/dsa-web/src/utils/reportFigures.ts
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/report/ScoreSegmentBar.tsx
+  - apps/dsa-web/src/components/report/MarketStructureCard.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useMediaQuery.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/report/ReportQuoteHeader.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/hooks/useCssColors.ts
+  - apps/dsa-web/src/api/stocks.ts
+  - apps/dsa-web/src/components/common/ScoreGauge.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/utils/kline.ts
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/common/Tooltip.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - apps/dsa-web/src/components/home/CompactHistoryList.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/report/DeskPanel.tsx
+  - apps/dsa-web/src/hooks/useStockKline.ts
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/components/layout/MarketClock.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/components/layout/ShellSlotContext.tsx
+tests:
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/api/__tests__/stocks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportTabs.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/market-review/__tests__/MarketReviewRegionSelector.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportDesk.test.ts
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
+  - apps/dsa-web/src/utils/__tests__/kline.test.ts
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MarketClock.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
+-->
+
+---
+### Requirement: Tabular figures across the home report
+
+Every numeric figure on the home route SHALL be set in IBM Plex Mono with `font-variant-numeric: tabular-nums`: prices, changes, open/high/low/close, amplitude and volume figures, chart axis ticks and tooltip values, scores, level values and distances, checklist and risk counts, history item scores, times, and change percents, and market review index figures. Columns of figures SHALL be right-aligned. Labels next to figures SHALL stay in the text face.
+
+#### Scenario: Figures use the mono face
+
+- **WHEN** any element marked `data-figure` on the home route is inspected
+- **THEN** its computed `font-family` starts with `"IBM Plex Mono"` and its `font-variant-numeric` includes `tabular-nums`
+
+
+<!-- @trace
+source: night-desk-report-workspace
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/components/report/RiskCatalystPanel.tsx
+  - apps/dsa-web/src/utils/reportFigures.ts
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/report/ScoreSegmentBar.tsx
+  - apps/dsa-web/src/components/report/MarketStructureCard.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useMediaQuery.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/report/ReportQuoteHeader.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/hooks/useCssColors.ts
+  - apps/dsa-web/src/api/stocks.ts
+  - apps/dsa-web/src/components/common/ScoreGauge.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/utils/kline.ts
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/common/Tooltip.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - apps/dsa-web/src/components/home/CompactHistoryList.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/report/DeskPanel.tsx
+  - apps/dsa-web/src/hooks/useStockKline.ts
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/components/layout/MarketClock.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/components/layout/ShellSlotContext.tsx
+tests:
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/api/__tests__/stocks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportTabs.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/market-review/__tests__/MarketReviewRegionSelector.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportDesk.test.ts
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
+  - apps/dsa-web/src/utils/__tests__/kline.test.ts
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MarketClock.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
+-->
+
+---
+### Requirement: Report title fits narrow phones
+
+The report quote header SHALL fit the viewport at 390px and 360px: the stock code, the stock name, and the exchange SHALL wrap or truncate within the header, the price and change SHALL move to their own line below the title below 768px, and the open/high/low/close row SHALL wrap onto additional lines instead of overflowing.
+
+#### Scenario: Long stock name at 360px
+
+- **WHEN** a report for a stock whose name is 40 characters long is shown at 360×780
+- **THEN** the quote header's `scrollWidth` is less than or equal to its `clientWidth` and `document.documentElement.scrollWidth` equals 360
+
+<!-- @trace
+source: night-desk-report-workspace
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/components/report/RiskCatalystPanel.tsx
+  - apps/dsa-web/src/utils/reportFigures.ts
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/report/ScoreSegmentBar.tsx
+  - apps/dsa-web/src/components/report/MarketStructureCard.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useMediaQuery.ts
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/report/ReportQuoteHeader.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/hooks/useCssColors.ts
+  - apps/dsa-web/src/api/stocks.ts
+  - apps/dsa-web/src/components/common/ScoreGauge.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/utils/kline.ts
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/common/Tooltip.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - apps/dsa-web/src/components/home/CompactHistoryList.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/report/DeskPanel.tsx
+  - apps/dsa-web/src/hooks/useStockKline.ts
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/components/layout/MarketClock.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/components/layout/ShellSlotContext.tsx
+tests:
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/api/__tests__/stocks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportTabs.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/market-review/__tests__/MarketReviewRegionSelector.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportDesk.test.ts
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
+  - apps/dsa-web/src/utils/__tests__/kline.test.ts
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MarketClock.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
+-->

@@ -11,7 +11,37 @@ import { useStockPoolStore } from '../../stores';
 import type { RunFlowSnapshot } from '../../types/runFlow';
 import { getReportText, normalizeReportLanguage } from '../../utils/reportLanguage';
 import { UI_LANGUAGE_STORAGE_KEY } from '../../utils/uiLanguage';
+import { MarketClock } from '../../components/layout/MarketClock';
+import { ShellSlotProvider, useShellSlotContent } from '../../components/layout/ShellSlotContext';
+import { clearStockKlineCache } from '../../hooks/useStockKline';
 import HomePage from '../HomePage';
+
+// HomePage places its search and analysis controls in the shell top bar slot; render the slot
+// next to the page the way ShellHeader does.
+const ShellSlotOutlet = () => {
+  const slot = useShellSlotContent();
+  return slot ? <div data-testid="shell-top-bar-slot">{slot}</div> : null;
+};
+
+// Viewport width used by the matchMedia stub; the desk layout reads its breakpoints from it.
+let viewportWidth = 1440;
+const stubViewport = (width: number) => {
+  viewportWidth = width;
+};
+const matchesQuery = (query: string): boolean => {
+  const min = /min-width:\s*(\d+)px/.exec(query);
+  const max = /max-width:\s*(\d+)px/.exec(query);
+  if (min) return viewportWidth >= Number(min[1]);
+  if (max) return viewportWidth <= Number(max[1]);
+  return false;
+};
+
+const HomeWithShellSlot = () => (
+  <ShellSlotProvider>
+    <ShellSlotOutlet />
+    <HomePage />
+  </ShellSlotProvider>
+);
 
 const navigateMock = vi.fn();
 
@@ -79,6 +109,10 @@ let stockIndexItems: Array<{
 let stockIndexLoading = false;
 let stockIndexFallback = false;
 let stockIndexLoaded = true;
+
+vi.mock('../../api/stocks', () => ({
+  stocksApi: { getHistory: vi.fn().mockResolvedValue([]) },
+}));
 
 vi.mock('../../hooks/useStockIndex', () => ({
   useStockIndex: () => ({
@@ -229,6 +263,22 @@ const runFlowSnapshot: RunFlowSnapshot = {
 describe('HomePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearStockKlineCache();
+    stubViewport(1440);
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: (query: string) => ({
+        matches: matchesQuery(query),
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }),
+    });
     navigateMock.mockReset();
     stockIndexItems = [];
     stockIndexLoading = false;
@@ -279,19 +329,21 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
     const dashboard = await screen.findByTestId('home-dashboard');
     expect(dashboard).toBeInTheDocument();
-    // Shell top bar (52px) + main padding + phone tab bar (64px + safe area) are subtracted.
-    expect(dashboard.className).toContain('h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))]');
-    expect(dashboard.className).toContain('md:h-[calc(100dvh-5.25rem)]');
-    expect(dashboard.firstElementChild?.className).toContain('min-h-0');
-    expect(dashboard.querySelector('.flex-1.flex.min-h-0.overflow-hidden')).toBeTruthy();
     expect(screen.getByTestId('home-dashboard-scroll')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('输入股票代码或名称，如 600519、贵州茅台、AAPL')).toBeInTheDocument();
+    // 1440 wide: history, report and evidence columns side by side.
+    const desk = screen.getByTestId('home-desk');
+    expect(desk).toHaveClass('grid-cols-[264px_minmax(0,1fr)_300px]');
+    await waitFor(() => {
+      expect(['left', 'center', 'right'].every((column) => dashboard.querySelector(`[data-desk-column="${column}"]`))).toBe(true);
+    });
+    expect(within(dashboard.querySelector('[data-desk-column="left"]') as HTMLElement).getByTestId('home-stock-workspace')).toBeInTheDocument();
+    expect(screen.getByLabelText('股票代码')).toBeInTheDocument();
     expect(await screen.findByText('趋势维持强势')).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
@@ -313,7 +365,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -340,13 +392,14 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
     expect(await screen.findByText('开始分析')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '开始分析', level: 3 })).toBeInTheDocument();
-    expect(screen.getByText('输入股票代码进行分析，或从左侧选择历史报告查看。')).toBeInTheDocument();
+    // The hint no longer says “left”: below 1180px the history lives in a drawer.
+    expect(screen.getByText('输入股票代码进行分析，或从历史报告中选一份查看。')).toBeInTheDocument();
     expect(screen.getByText('暂无个股记录')).toBeInTheDocument();
   });
 
@@ -378,7 +431,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -402,10 +455,12 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
+    // Run diagnostics live in the 原始資料 tab of the report.
+    fireEvent.click(await screen.findByRole('tab', { name: '原始资料' }));
     fireEvent.click(await screen.findByText('运行状态'));
     fireEvent.click(screen.getByRole('button', { name: '查看历史记录 1 运行流' }));
 
@@ -450,7 +505,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -496,11 +551,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
 
     expect(await screen.findByLabelText('今日已分析')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '仅未分析' })).toBeDisabled();
@@ -542,11 +597,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
 
     const rowButton = await screen.findByRole('button', { name: '打开 600519 最新分析详情' });
     fireEvent.click(rowButton);
@@ -630,11 +685,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
 
     // The alias-form watchlist row (`000016.SH`) must pair with the INDEX
     // stock-bar row and the INDEX task through the registry-resolved identity;
@@ -671,11 +726,11 @@ describe('HomePage', () => {
 
     const view = render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
 
     // Registry still loading: the watchlist stays in the loading state, rows
     // are not rendered, and no per-code history lookup runs — no transient
@@ -693,7 +748,7 @@ describe('HomePage', () => {
     stockIndexLoaded = true;
     view.rerender(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -737,11 +792,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
 
     const row = await screen.findByTestId('watchlist-row-000016.SH');
     expect(row).toHaveTextContent('深康佳A');
@@ -773,11 +828,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     fireEvent.click(await screen.findByRole('button', { name: '从自选股移除 600519' }));
 
     await waitFor(() => {
@@ -812,11 +867,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     const rowButton = await screen.findByRole('button', { name: '暂无 AAPL 的分析详情，可先分析' });
     fireEvent.click(rowButton);
 
@@ -864,11 +919,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     expect(await screen.findByLabelText('今日未分析')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '仅未分析' })).toBeEnabled();
 
@@ -946,11 +1001,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     expect(await screen.findByLabelText('今日未分析')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '仅未分析' })).toBeEnabled();
 
@@ -1018,11 +1073,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     expect(await screen.findByRole('button', { name: '打开 600519 最新分析详情' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '刷新自选股列表' }));
@@ -1077,11 +1132,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     expect(await screen.findByRole('button', { name: '打开 AAPL 最新分析详情' })).toBeInTheDocument();
 
     const taskStreamOptions = vi.mocked(useTaskStream).mock.calls.at(-1)?.[0];
@@ -1199,11 +1254,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
 
     expect(await screen.findByLabelText('今日已分析')).toBeInTheDocument();
     const analyzePendingButton = screen.getByRole('button', { name: '仅未分析' });
@@ -1211,7 +1266,7 @@ describe('HomePage', () => {
     fireEvent.click(analyzePendingButton);
     expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
     expect(screen.queryByText('今天还没有分析结果')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '今日' }));
+    fireEvent.click(screen.getByRole('tab', { name: '今日' }));
     expect(await screen.findByRole('button', { name: /Apple/ })).toBeInTheDocument();
   });
 
@@ -1257,7 +1312,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -1324,11 +1379,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
 
     await waitFor(() => {
       expect(historyApi.getList).toHaveBeenCalledWith(
@@ -1417,11 +1472,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     await waitFor(() => {
       expect(historyApi.getList).toHaveBeenCalledWith(
         { stockCode: 'AAPL', limit: 1 },
@@ -1485,11 +1540,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
 
     await waitFor(() => {
       expect(historyApi.getList).toHaveBeenCalledWith(
@@ -1560,11 +1615,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     await waitFor(() => {
       expect(historyApi.getList).toHaveBeenCalledWith(
         { stockCode: 'AAPL', limit: 1 },
@@ -1643,11 +1698,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     expect(await screen.findByRole('button', { name: 'AAPL 的最新分析详情暂时无法确认，请稍后重试' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '刷新自选股列表' }));
@@ -1676,11 +1731,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
 
     expect(await screen.findByLabelText('确认今日状态中')).toBeInTheDocument();
     expect(
@@ -1733,11 +1788,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
 
     expect(await screen.findByLabelText('今日状态未知')).toBeInTheDocument();
     const analyzePendingButton = screen.getByRole('button', { name: '仅未分析' });
@@ -1820,11 +1875,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '今日' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '今日' }));
 
     await waitFor(() => {
       expect(historyApi.getList).toHaveBeenCalledWith({
@@ -1882,7 +1937,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -1964,7 +2019,7 @@ describe('HomePage', () => {
 
       render(
         <MemoryRouter>
-          <HomePage />
+          <HomeWithShellSlot />
         </MemoryRouter>,
       );
 
@@ -2023,11 +2078,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '今日' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '今日' }));
 
     expect(await screen.findByRole('button', { name: /Apple/ })).toBeInTheDocument();
   });
@@ -2068,11 +2123,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '今日' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '今日' }));
 
     expect(await screen.findByText('今日排行加载失败')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Apple/ })).not.toBeInTheDocument();
@@ -2134,11 +2189,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '今日' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '今日' }));
     expect(await screen.findByRole('button', { name: /Apple/ })).toBeInTheDocument();
 
     const taskStreamOptions = vi.mocked(useTaskStream).mock.calls.at(-1)?.[0];
@@ -2188,11 +2243,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '今日' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '今日' }));
     expect(await screen.findByRole('button', { name: /Apple/ })).toBeInTheDocument();
 
     refreshed = true;
@@ -2222,11 +2277,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     const taskRefreshCallsBeforeSubmit = vi.mocked(analysisApi.getTasks).mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: '分析全部' }));
 
@@ -2287,11 +2342,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     fireEvent.click(await screen.findByRole('button', { name: '分析全部' }));
 
     await waitFor(() => expect(analysisApi.analyzeAsync).toHaveBeenCalledTimes(1));
@@ -2321,11 +2376,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     const taskRefreshCallsBeforeSubmit = vi.mocked(analysisApi.getTasks).mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: '分析全部' }));
 
@@ -2350,11 +2405,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     const taskRefreshCallsBeforeSubmit = vi.mocked(analysisApi.getTasks).mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: '分析全部' }));
 
@@ -2370,11 +2425,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     const taskRefreshCallsBeforeSubmit = vi.mocked(analysisApi.getTasks).mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: '分析全部' }));
 
@@ -2392,11 +2447,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     fireEvent.click(screen.getByRole('button', { name: '分析全部' }));
 
     expect(await screen.findByText('已提交 0 个任务，1 个正在运行')).toBeInTheDocument();
@@ -2435,11 +2490,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
     const taskRefreshCallsBeforeSubmit = vi.mocked(analysisApi.getTasks).mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: '分析全部' }));
 
@@ -2479,7 +2534,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -2506,15 +2561,16 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    const input = await screen.findByPlaceholderText('输入股票代码或名称，如 600519、贵州茅台、AAPL');
+    const input = await screen.findByLabelText('股票代码');
     fireEvent.change(input, { target: { value: '600519' } });
-    // Night desk: the analyze action is the inverse neutral .btn-primary, never a --primary fill.
-    const analyzeButton = screen.getByRole('button', { name: '分析' });
-    expect(analyzeButton).toHaveClass('btn-primary');
+    // Night desk: the analyze action is the inverse neutral primary button, never a --primary fill.
+    const analyzeButton = within(screen.getByTestId('shell-top-bar-slot')).getByRole('button', { name: '分析' });
+    expect(analyzeButton).toHaveAttribute('data-variant', 'primary');
+    expect(analyzeButton.className).toContain('bg-foreground');
     expect(analyzeButton.className).not.toMatch(/\bbg-primary\b/);
     fireEvent.click(analyzeButton);
 
@@ -2534,11 +2590,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    await screen.findByPlaceholderText('输入股票代码或名称，如 600519、贵州茅台、AAPL');
+    await screen.findByLabelText('股票代码');
 
     act(() => {
       useStockPoolStore.setState({ duplicateError: '股票 600519 正在分析中，请等待完成' });
@@ -2563,7 +2619,7 @@ describe('HomePage', () => {
 
       render(
         <MemoryRouter>
-          <HomePage />
+          <HomeWithShellSlot />
         </MemoryRouter>,
       );
 
@@ -2604,7 +2660,7 @@ describe('HomePage', () => {
 
       render(
         <MemoryRouter>
-          <HomePage />
+          <HomeWithShellSlot />
         </MemoryRouter>,
       );
 
@@ -2668,16 +2724,18 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
+    // The region selector lives in the 分析選項 popover of the top bar slot.
+    fireEvent.click(await screen.findByRole('button', { name: '分析选项' }));
     const regionSelector = await screen.findByRole('button', { name: '选择大盘复盘市场' });
     expect(regionSelector).toHaveTextContent('服务器默认');
     expect(regionSelector).not.toHaveTextContent('A 股');
     expect(systemConfigApi.getConfig).not.toHaveBeenCalled();
 
-    fireEvent.click(await screen.findByRole('button', { name: '大盘复盘' }));
+    fireEvent.click(within(screen.getByTestId('shell-top-bar-slot')).getByRole('button', { name: '大盘复盘' }));
 
     await waitFor(() => {
       expect(analysisApi.triggerMarketReview).toHaveBeenCalledWith({
@@ -2713,14 +2771,15 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
+    fireEvent.click(await screen.findByRole('button', { name: '分析选项' }));
     fireEvent.click(await screen.findByRole('button', { name: '选择大盘复盘市场' }));
     fireEvent.click(screen.getByRole('checkbox', { name: /A 股/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /美股/ }));
-    fireEvent.click(screen.getByRole('button', { name: '大盘复盘' }));
+    fireEvent.click(within(screen.getByTestId('shell-top-bar-slot')).getByRole('button', { name: '大盘复盘' }));
 
     await waitFor(() => {
       expect(analysisApi.triggerMarketReview).toHaveBeenCalledWith({
@@ -2765,12 +2824,12 @@ describe('HomePage', () => {
     render(
       <UiLanguageProvider>
         <MemoryRouter>
-          <HomePage />
+          <HomeWithShellSlot />
         </MemoryRouter>
       </UiLanguageProvider>,
     );
 
-    fireEvent.change(await screen.findByPlaceholderText('Enter a stock code or name, e.g. 600519, Kweichow Moutai, AAPL'), {
+    fireEvent.change(await screen.findByLabelText('Stock code'), {
       target: { value: 'AAPL' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Analyze' }));
@@ -2821,7 +2880,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -2855,7 +2914,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -2952,7 +3011,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -3009,7 +3068,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -3043,7 +3102,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -3067,7 +3126,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -3091,7 +3150,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -3103,31 +3162,71 @@ describe('HomePage', () => {
     );
   });
 
-  it('opens and closes the mobile history drawer without changing dashboard styles', async () => {
-    vi.mocked(historyApi.getList).mockResolvedValue({
-      total: 0,
-      page: 1,
-      limit: 20,
-      items: [],
-    });
+  it('folds the history column into a left drawer below 1180px', async () => {
+    stubViewport(1024);
+    vi.mocked(historyApi.getStockBarList).mockResolvedValue({
+      total: 1,
+      items: [{
+        id: 1,
+        stockCode: '600519',
+        stockName: '贵州茅台',
+        sentimentScore: 70,
+        operationAdvice: '持有',
+        analysisCount: 1,
+        lastAnalysisTime: '2026-03-18T08:00:00Z',
+      }],
+    } as never);
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 0, page: 1, limit: 20, items: [] });
 
-    const { container } = render(
+    render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    const trigger = await screen.findByRole('button', { name: '历史记录' });
+    const dashboard = await screen.findByTestId('home-dashboard');
+    expect(dashboard.querySelector('[data-desk-column="left"]')).toBeNull();
+    expect(screen.queryByTestId('home-compact-history')).not.toBeInTheDocument();
+    const trigger = within(screen.getByTestId('shell-top-bar-slot')).getByRole('button', { name: '历史报告' });
     fireEvent.click(trigger);
 
-    expect(container.querySelector('.page-drawer-overlay')).toBeTruthy();
-    expect(container.querySelector('.dashboard-card')).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: '历史报告' });
+    expect(within(dialog).getByTestId('home-stock-workspace')).toBeInTheDocument();
+    expect(await within(dialog).findByText('贵州茅台')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '历史报告' })).not.toBeInTheDocument());
+  });
 
-    fireEvent.click(container.querySelector('.fixed.inset-0.z-40') as HTMLElement);
+  it('ends the phone layout with the latest six history records (not grouped per stock) and 查看全部', async () => {
+    stubViewport(390);
+    // Eight records of only two stocks: the phone list shows records, newest first.
+    const records = Array.from({ length: 8 }, (_, index) => ({
+      id: index + 1,
+      queryId: `q-${index + 1}`,
+      stockCode: index % 2 === 0 ? 'PLTR' : 'AAPL',
+      stockName: index % 2 === 0 ? 'Palantir' : 'Apple',
+      sentimentScore: 40 + index,
+      operationAdvice: '观望',
+      createdAt: `2026-03-18T0${index}:00:00Z`,
+    }));
+    vi.mocked(historyApi.getStockBarList).mockResolvedValue({ total: 0, items: [] });
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 8, page: 1, limit: 20, items: records });
+    vi.mocked(historyApi.getDetail).mockResolvedValue(historyReport);
 
-    await waitFor(() => {
-      expect(container.querySelector('.page-drawer-overlay')).toBeFalsy();
-    });
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    const compact = await screen.findByTestId('home-compact-history');
+    await waitFor(() => expect(within(compact).getAllByRole('listitem')).toHaveLength(6));
+    const scores = within(compact).getAllByText(/^4\d$/).map((node) => node.textContent);
+    expect(scores).toEqual(['47', '46', '45', '44', '43', '42']);
+    const desk = screen.getByTestId('home-desk');
+    expect(desk.lastElementChild?.contains(compact)).toBe(true);
+    fireEvent.click(within(compact).getByRole('button', { name: '查看全部' }));
+    expect(await screen.findByRole('dialog', { name: '历史报告' })).toBeInTheDocument();
   });
 
   it('keeps same-stock history range controls in empty result state and allows switching back', async () => {
@@ -3176,7 +3275,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -3235,7 +3334,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -3303,11 +3402,11 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '自选' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
 
     const analyzePendingButton = screen.getByRole('button', { name: '仅未分析' });
     expect(analyzePendingButton).toBeEnabled();
@@ -3337,7 +3436,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -3345,7 +3444,7 @@ describe('HomePage', () => {
     await screen.findByText('趋势维持强势');
 
     // Type something else in the search box
-    const input = screen.getByPlaceholderText('输入股票代码或名称，如 600519、贵州茅台、AAPL');
+    const input = screen.getByLabelText('股票代码');
     fireEvent.change(input, { target: { value: 'AAPL' } });
 
     // Click "Reanalyze"
@@ -3359,6 +3458,179 @@ describe('HomePage', () => {
       forceRefresh: true,
     }));
     expect(vi.mocked(analysisApi.analyzeAsync).mock.calls[0]?.[0]).not.toHaveProperty('reportLanguage');
+  });
+
+  it('places search and analyze in the top bar slot and submits with strategy and notify', async () => {
+    vi.mocked(agentApi.getSkills).mockResolvedValue({
+      default_skill_id: 'bull_trend',
+      skills: [{ id: 'growth_quality', name: '成长质量', description: '成长股分析' }],
+    });
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 0, page: 1, limit: 20, items: [] });
+    vi.mocked(analysisApi.analyzeAsync).mockResolvedValue({ taskId: 'task-slot-1', status: 'pending' });
+
+    // Keeps the shell provider mounted while the page itself can leave (like navigating to /chat).
+    const RoutedHome = ({ showHome }: { showHome: boolean }) => (
+      <ShellSlotProvider>
+        <ShellSlotOutlet />
+        {showHome ? <HomePage /> : <div>chat</div>}
+      </ShellSlotProvider>
+    );
+    const view = render(
+      <MemoryRouter>
+        <RoutedHome showHome />
+      </MemoryRouter>,
+    );
+
+    const slot = await screen.findByTestId('shell-top-bar-slot');
+    const input = within(slot).getByLabelText('股票代码');
+    expect(within(slot).getByRole('button', { name: '分析' })).toBeInTheDocument();
+    const dashboard = screen.getByTestId('home-dashboard');
+    expect(dashboard.querySelector('input[role="combobox"], input[type="text"]')).toBeNull();
+    expect(dashboard.querySelector('path[d="M4 6h16M4 12h16M4 18h16"]')).toBeNull();
+
+    fireEvent.click(within(slot).getByRole('button', { name: '分析选项' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /成长质量/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: '推送通知' }));
+    fireEvent.change(input, { target: { value: 'PLTR' } });
+    fireEvent.click(within(slot).getByRole('button', { name: '分析' }));
+
+    await waitFor(() => {
+      expect(analysisApi.analyzeAsync).toHaveBeenCalledWith(expect.objectContaining({
+        stockCode: 'PLTR',
+        originalQuery: 'PLTR',
+        selectionSource: 'manual',
+        notify: false,
+        skills: ['growth_quality'],
+      }));
+    });
+
+    // Leaving the home route unmounts the page, which clears the slot.
+    view.rerender(
+      <MemoryRouter>
+        <RoutedHome showHome={false} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('chat')).toBeInTheDocument();
+    expect(screen.queryByTestId('shell-top-bar-slot')).not.toBeInTheDocument();
+  });
+
+  it('shows the report in the night desk center column with tabs and the conclusion panel', async () => {
+    const overview = {
+      blocks: [
+        { key: 'quote', label: 'Quote', status: 'fallback' },
+        { key: 'daily_bars', label: 'Daily bars', status: 'available' },
+      ],
+    };
+    const firstReport = {
+      ...historyReport,
+      details: { analysisContextPackOverview: overview },
+    };
+    const secondReport = {
+      ...historyReport,
+      meta: { ...historyReport.meta, id: 2, queryId: 'q-2', stockCode: 'AAPL', stockName: 'Apple' },
+      summary: { ...historyReport.summary, analysisSummary: '苹果结论' },
+    };
+    vi.mocked(historyApi.getStockBarList).mockResolvedValue({
+      total: 2,
+      items: [
+        { id: 1, stockCode: '600519', stockName: '贵州茅台', sentimentScore: 82, analysisCount: 1, lastAnalysisTime: '2026-03-18T08:00:00Z' },
+        { id: 2, stockCode: 'AAPL', stockName: 'Apple', sentimentScore: 50, analysisCount: 1, lastAnalysisTime: '2026-03-17T08:00:00Z' },
+      ],
+    } as never);
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 1, page: 1, limit: 20, items: [historyItem] });
+    vi.mocked(historyApi.getDetail).mockImplementation(async (id: number) => (id === 2 ? secondReport : firstReport) as never);
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    const conclusion = await screen.findByTestId('report-conclusion-panel');
+    expect(within(conclusion).getByText('趋势维持强势')).toBeInTheDocument();
+    expect(within(conclusion).getByTestId('analysis-context-summary')).toBeInTheDocument();
+    expect(within(conclusion).getByRole('button', { name: '重新分析' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'K 线' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('report-quote-header')).toHaveTextContent('600519');
+
+    fireEvent.click(screen.getByRole('tab', { name: '原始资料' }));
+    expect(screen.getByRole('tab', { name: '原始资料' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(screen.getByTestId('report-conclusion-panel')).getByTestId('analysis-context-summary')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: '作战计划' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apple AAPL 历史记录' }));
+    expect(await within(await screen.findByTestId('report-conclusion-panel')).findByText('苹果结论')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '作战计划' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('此报告没有作战计划')).toBeInTheDocument();
+  });
+
+  it('renders a market review report across the center and right columns without tabs', async () => {
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 1, page: 1, limit: 20, items: [marketReviewHistoryItem] });
+    vi.mocked(historyApi.getDetail).mockResolvedValue(marketReviewHistoryReport as never);
+    vi.mocked(historyApi.getStockBarList).mockResolvedValue({ total: 0, items: [] });
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('大盘复盘摘要')).toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: '报告分页' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('kline-chart')).not.toBeInTheDocument();
+    expect(screen.getByTestId('home-dashboard').querySelector('[data-desk-column="right"]')).toBeNull();
+  });
+
+  it('fills the right column and hands the report market phase to the top bar clock', async () => {
+    const premarketReport = {
+      ...historyReport,
+      meta: {
+        ...historyReport.meta,
+        currentPrice: 167.99,
+        marketPhaseSummary: { market: 'us', phase: 'premarket' as const, warnings: [] },
+      },
+      strategy: { takeProfit: '181.05', idealBuy: '168.00', secondaryBuy: '161.00', stopLoss: '159.50' },
+      details: {
+        rawResult: {
+          dashboard: {
+            intelligence: { riskAlerts: ['r1', 'r2'], positiveCatalysts: ['c1'] },
+            battlePlan: { actionChecklist: ['✅ 检查项1：乖离率合理', '❌ 检查项2：无重大利空'] },
+          },
+        },
+      },
+    };
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 1, page: 1, limit: 20, items: [historyItem] });
+    vi.mocked(historyApi.getDetail).mockResolvedValue(premarketReport as never);
+
+    const RoutedHome = ({ showHome }: { showHome: boolean }) => (
+      <ShellSlotProvider>
+        <MarketClock now={() => new Date('2026-11-16T09:54:00Z')} />
+        {showHome ? <HomePage /> : <div>chat</div>}
+      </ShellSlotProvider>
+    );
+    const view = render(
+      <MemoryRouter>
+        <RoutedHome showHome />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByTestId('market-clock-phase')).toHaveTextContent('报告时 US · 盘前');
+    const right = screen.getByTestId('home-dashboard').querySelector('[data-desk-column="right"]') as HTMLElement;
+    expect(within(right).getByTestId('score-panel')).toBeInTheDocument();
+    expect(within(right).getByTestId('key-levels-panel')).toHaveTextContent('181.05');
+    expect(within(right).getByTestId('entry-checklist-panel')).toHaveTextContent('进场检查 1 / 2 通过');
+    // At 1440 the risk panel sits at the end of the left column.
+    const left = screen.getByTestId('home-dashboard').querySelector('[data-desk-column="left"]') as HTMLElement;
+    expect(within(left).getByTestId('risk-catalyst-panel')).toHaveTextContent('风险 2・利好 1');
+    expect(screen.queryByTestId('score-gauge-arc')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('report-overview-price')).not.toBeInTheDocument();
+
+    view.rerender(
+      <MemoryRouter>
+        <RoutedHome showHome={false} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTestId('market-clock-phase')).not.toBeInTheDocument();
   });
 
   it('passes the selected strategy when submitting stock analysis', async () => {
@@ -3382,14 +3654,14 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '策略' }));
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /成长质量/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '分析选项' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /成长质量/ }));
 
-    const input = screen.getByPlaceholderText('输入股票代码或名称，如 600519、贵州茅台、AAPL');
+    const input = screen.getByLabelText('股票代码');
     fireEvent.change(input, { target: { value: '600519' } });
     fireEvent.click(screen.getByRole('button', { name: '分析' }));
 
@@ -3418,28 +3690,30 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
-    const trigger = await screen.findByRole('button', { name: '策略' });
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const trigger = await screen.findByRole('button', { name: '分析选项' });
+    await screen.findByRole('button', { name: '分析' });
+    await waitFor(() => expect(agentApi.getSkills).toHaveBeenCalled());
+    fireEvent.click(trigger);
 
-    const defaultOption = await screen.findByRole('menuitemradio', { name: /默认策略/ });
+    const defaultOption = await screen.findByRole('radio', { name: /默认策略/ });
     await waitFor(() => {
       expect(defaultOption).toHaveFocus();
     });
 
-    const menu = screen.getByRole('menu');
-    fireEvent.keyDown(menu, { key: 'ArrowDown' });
-    expect(screen.getByRole('menuitemradio', { name: /默认多头趋势/ })).toHaveFocus();
+    fireEvent.keyDown(defaultOption, { key: 'ArrowDown' });
+    const bullOption = screen.getByRole('radio', { name: /默认多头趋势/ });
+    expect(bullOption).toHaveFocus();
 
-    fireEvent.keyDown(menu, { key: 'End' });
-    expect(screen.getByRole('menuitemradio', { name: /成长质量/ })).toHaveFocus();
+    fireEvent.keyDown(bullOption, { key: 'End' });
+    expect(screen.getByRole('radio', { name: /成长质量/ })).toHaveFocus();
 
-    fireEvent.keyDown(menu, { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('dialog', { name: '分析选项' }), { key: 'Escape' });
     await waitFor(() => {
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: '分析选项' })).not.toBeInTheDocument();
     });
     expect(trigger).toHaveFocus();
   });
@@ -3468,7 +3742,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 
@@ -3554,7 +3828,7 @@ describe('HomePage', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <HomeWithShellSlot />
       </MemoryRouter>,
     );
 

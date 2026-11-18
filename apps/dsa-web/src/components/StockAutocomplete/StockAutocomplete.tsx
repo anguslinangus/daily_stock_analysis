@@ -16,7 +16,7 @@ import { cn } from '../../utils/cn';
 import type { Market } from '../../types/stockIndex';
 
 const AUTOCOMPLETE_INPUT_CLASS =
-  'input-surface input-focus h-11 w-full rounded-xl border bg-transparent px-4 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60';
+  'input-surface input-focus h-11 w-full rounded-[var(--radius)] border bg-transparent px-4 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60';
 
 export interface StockAutocompleteProps {
   /** Input value */

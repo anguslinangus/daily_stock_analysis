@@ -197,6 +197,35 @@ describe('Shell', () => {
     expect(within(screen.getByTestId('shell-top-bar')).getByText('首页')).toBeInTheDocument();
   });
 
+  it('wraps the slot onto its own full-width row after the title below 768px', () => {
+    const PageWithSlot = () => {
+      const { setSlot } = useShellSlot();
+      useEffect(() => {
+        setSlot(<button type="button">page action</button>);
+        return () => setSlot(null);
+      }, [setSlot]);
+      return <div>page content</div>;
+    };
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <ThemeProvider>
+          <Shell>
+            <PageWithSlot />
+          </Shell>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    const topBar = screen.getByTestId('shell-top-bar');
+    const slot = screen.getByTestId('shell-top-bar-slot');
+    // Phone: the bar wraps and the slot is ordered last at full width; md and up stay one 52px row.
+    expect(topBar).toHaveClass('flex-wrap', 'min-h-[52px]', 'md:h-[52px]', 'md:flex-nowrap');
+    expect(slot).toHaveClass('order-last', 'basis-full', 'md:order-none', 'md:basis-auto');
+    const title = within(topBar).getByText('首页');
+    expect(title.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('shows a confirmation dialog before logout', async () => {
     render(
       <MemoryRouter initialEntries={['/chat']}>

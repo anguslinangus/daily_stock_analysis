@@ -193,6 +193,10 @@ export const MARKET_REVIEW_TEXT_ZH = {
   conceptBoards: '概念板块',
   leading: '领涨',
   lagging: '领跌',
+  reportKicker: '大盘复盘报告',
+  overview: '概览',
+  sectionFallback: '复盘',
+  titleFallback: '大盘复盘',
 } as const;
 
 export const REPORT_NEWS_SOURCE_TEXT_ZH = {
@@ -202,7 +206,7 @@ export const REPORT_NEWS_SOURCE_TEXT_ZH = {
 
 export const ANALYSIS_CONTEXT_UNKNOWN_REASON_DETAILS_ZH = '未记录明确原因；请结合状态、来源和告警排查';
 
-/** ScoreGauge 情緒標籤：key 為 getSentimentLabel 回傳的簡體原文，value 由產生腳本轉為繁體。 */
+/** 評分條情緒標籤（resolveSentimentLabel）：key 為 getSentimentLabel 回傳的簡體原文，value 由產生腳本轉為繁體。 */
 export const SENTIMENT_LABEL_ZH = {
   极度悲观: '极度悲观',
   悲观: '悲观',

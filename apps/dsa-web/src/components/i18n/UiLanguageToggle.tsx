@@ -93,7 +93,7 @@ export const UiLanguageToggle: React.FC<UiLanguageToggleProps> = ({
         ) : isNavVariant ? (
           collapsed ? null : <span className="truncate text-[1.02rem] font-medium">{label}</span>
         ) : (
-          <span className="hidden sm:inline">{label}</span>
+          <span className={labelClassName ?? 'hidden sm:inline'}>{label}</span>
         )}
       </button>
 

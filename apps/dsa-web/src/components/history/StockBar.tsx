@@ -88,7 +88,7 @@ export const StockBar: React.FC<StockBarProps> = ({
             title={t('stockBar.title')}
             titleClassName="text-sm font-medium"
             leading={(
-              <svg className="h-4 w-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="h-4 w-4 text-secondary-text" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
               </svg>
             )}
@@ -107,7 +107,7 @@ export const StockBar: React.FC<StockBarProps> = ({
           {items.length > 0 && onDeleteStock && (
             <div className="flex items-center gap-2">
               <label
-                className="flex flex-1 cursor-pointer items-center gap-2 rounded-lg px-2 py-1"
+                className="flex flex-1 cursor-pointer items-center gap-2 rounded-[var(--radius)] px-2 py-1"
                 htmlFor={selectAllId}
               >
                 <input
@@ -118,7 +118,7 @@ export const StockBar: React.FC<StockBarProps> = ({
                   onChange={toggleSelectAll}
                   disabled={isDeleting}
                   aria-label={t('history.selectAllStockAria')}
-                  className="h-3.5 w-3.5 cursor-pointer bg-transparent accent-primary focus:ring-primary/30 disabled:opacity-50"
+                  className="h-3.5 w-3.5 cursor-pointer bg-transparent accent-foreground disabled:opacity-50"
                 />
                 <span className="text-[11px] text-muted-text select-none">{t('common.selectAllCurrent')}</span>
               </label>
@@ -169,7 +169,7 @@ export const StockBar: React.FC<StockBarProps> = ({
                         checked={isChecked}
                         onChange={() => toggleCode(code)}
                         disabled={isDeleting}
-                        className="h-3.5 w-3.5 cursor-pointer rounded border-subtle-hover bg-transparent accent-primary focus:ring-primary/30 disabled:opacity-50"
+                        className="h-3.5 w-3.5 cursor-pointer rounded border-subtle-hover bg-transparent accent-foreground disabled:opacity-50"
                       />
                     </div>
                   )}

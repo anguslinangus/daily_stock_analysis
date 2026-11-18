@@ -216,13 +216,13 @@ const ScoreBadge: React.FC<{ item?: StockBarItem }> = ({ item }) => {
       size="sm"
       className="shrink-0 shadow-none text-[11px] font-semibold leading-none"
     >
-      {operationLabel} {score}
+      {operationLabel} <span className="font-mono" data-figure="">{score}</span>
     </Badge>
   );
 };
 
 const WatchlistSignalCell: React.FC<{ signal: WatchlistSignal }> = ({ signal }) => (
-  <span className="min-w-0 rounded-lg border border-subtle bg-base/35 px-2 py-1.5">
+  <span className="min-w-0 rounded-[var(--radius)] border border-subtle bg-base/35 px-2 py-1.5">
     <span className="block text-[10px] font-medium text-muted-text">
       {signal.label}
     </span>
@@ -266,7 +266,7 @@ const WatchlistRowItem: React.FC<{
     <div
       className={`home-subpanel group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 px-3 py-2.5 text-left transition-colors ${
         selected
-          ? 'border-primary/35 bg-primary/10'
+          ? '!border-l-primary !bg-hover'
           : 'hover:border-subtle-hover hover:bg-base/65'
       }`}
       data-testid={`watchlist-row-${row.code}`}
@@ -282,7 +282,7 @@ const WatchlistRowItem: React.FC<{
               ? t('watchlist.latestDetailUnavailableAria', { code: row.code })
             : t('watchlist.noLatestDetailAria', { code: row.code })}
         aria-describedby={signalDescriptionId}
-        className="grid min-w-0 cursor-pointer gap-2 rounded-lg text-left"
+        className="grid min-w-0 cursor-pointer gap-2 rounded-[var(--radius)] text-left"
         onClick={handleOpenDetail}
       >
         <span id={signalDescriptionId} className="sr-only">
@@ -308,7 +308,7 @@ const WatchlistRowItem: React.FC<{
             {item?.lastAnalysisTime ? (
               <>
                 <span className="h-1 w-1 rounded-full bg-subtle-hover" />
-                <span className="text-[11px] text-muted-text">{formatDateTime(item.lastAnalysisTime)}</span>
+                <span className="font-mono text-[11px] text-muted-text" data-figure="">{formatDateTime(item.lastAnalysisTime)}</span>
               </>
             ) : null}
           </div>
@@ -469,21 +469,38 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
     setWorkspaceNotice({ code: row.code, assetType: row.assetType ?? 'stock' });
   };
 
+  // Night desk: 歷史／自選／今日 are underline tabs on a 1px rule; the selected tab carries a
+  // 1px --primary line drawn as ::after, never a fill.
   const renderTabs = (
-    <div className="grid grid-cols-3 gap-1 rounded-xl border border-subtle bg-base/40 p-1">
+    <div role="tablist" aria-label={t('home.historyDrawer')} className="flex gap-[22px] border-b border-border px-1">
       {tabs.map((tab) => {
         const selected = activeTab === tab.key;
         return (
           <button
             key={tab.key}
             type="button"
-            aria-pressed={selected}
-            className={`h-8 rounded-lg px-2 text-xs font-medium transition-colors ${
-              selected ? 'bg-primary-subtle text-primary-text' : 'text-secondary-text hover:bg-hover hover:text-foreground'
+            role="tab"
+            aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
+            className={`relative min-h-10 px-0.5 text-[13px] transition-colors after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-px after:h-px after:content-[''] ${
+              selected ? 'text-foreground after:bg-primary' : 'text-secondary-text hover:text-foreground'
             }`}
             onClick={() => {
               setWorkspaceNotice(null);
               onTabChange(tab.key);
+            }}
+            onKeyDown={(event) => {
+              const index = tabs.findIndex((item) => item.key === tab.key);
+              let next: number | null = null;
+              if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+              else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+              if (next !== null) {
+                event.preventDefault();
+                setWorkspaceNotice(null);
+                onTabChange(tabs[next].key);
+                const tablist = event.currentTarget.parentElement;
+                window.setTimeout(() => tablist?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next as number]?.focus(), 0);
+              }
             }}
           >
             {tab.label}
@@ -528,7 +545,7 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
               className="mb-0"
               title={t('watchlist.title')}
               titleClassName="text-sm font-medium"
-              leading={<Star className="h-4 w-4 text-primary" aria-hidden="true" />}
+              leading={<Star className="h-4 w-4 text-secondary-text" aria-hidden="true" />}
               actions={(
                 <div className="flex items-center gap-1.5">
                   <span className="text-[11px] text-muted-text">{t('common.itemsCount', { count: watchlistRows.length })}</span>
@@ -588,7 +605,7 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
                 value={draftCode}
                 onChange={(event) => setDraftCode(event.target.value)}
                 placeholder={t('watchlist.addPlaceholder')}
-                className="h-8 rounded-lg px-3 text-xs"
+                className="h-8 rounded-[var(--radius)] px-3 text-xs"
                 disabled={watchlistActioning}
                 aria-label={t('watchlist.addPlaceholder')}
               />
@@ -605,12 +622,12 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
               </Button>
             </form>
             {batchStatus ? (
-              <div className={`rounded-xl border px-3 py-2 text-xs ${statusClassName}`}>
+              <div className={`rounded-[var(--radius)] border px-3 py-2 text-xs ${statusClassName}`}>
                 {batchStatus.message}
               </div>
             ) : null}
             {watchlistMessage ? (
-              <div className="rounded-xl border border-subtle bg-base/35 px-3 py-2 text-xs text-secondary-text">
+              <div className="rounded-[var(--radius)] border border-subtle bg-base/35 px-3 py-2 text-xs text-secondary-text">
                 {watchlistMessage}
               </div>
             ) : null}
@@ -618,7 +635,7 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
               <InlineAlert
                 variant="warning"
                 message={visibleWorkspaceNotice.message}
-                className="rounded-xl px-3 py-2 text-xs shadow-none"
+                className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
               />
             ) : null}
           </>
@@ -633,10 +650,10 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
             />
             <div className="flex flex-wrap gap-1.5">
               <Badge variant="default" className="gap-1 shadow-none text-[11px]">
-                {t('watchlist.watchlistCoverage')} {watchlistAnalyzedTodayCount}/{watchlistRows.length}
+                {t('watchlist.watchlistCoverage')} <span className="font-mono" data-figure="">{watchlistAnalyzedTodayCount}/{watchlistRows.length}</span>
               </Badge>
               <Badge variant="default" className="gap-1 shadow-none text-[11px]">
-                {t('watchlist.topScore')} {topTodayItem?.sentimentScore ?? '-'}
+                {t('watchlist.topScore')} <span className="font-mono" data-figure="">{topTodayItem?.sentimentScore ?? '-'}</span>
               </Badge>
             </div>
           </>

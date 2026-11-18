@@ -3,6 +3,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { HistoryList } from '../HistoryList';
 import type { HistoryItem } from '../../../types/analysis';
 
+// The score inside an action badge is its own tabular mono figure, so match the badge by its full text.
+const badgeText = (text: string) => (_content: string, element: Element | null) => (
+  element?.textContent === text
+  && element.querySelector('[data-figure]') !== null
+  && ![...element.children].some((child) => child.textContent === text)
+);
+
+
 const baseProps = {
   isLoading: false,
   isLoadingMore: false,
@@ -68,7 +76,9 @@ describe('HistoryList', () => {
     );
 
     expect(screen.getByText('已选 1')).toBeInTheDocument();
-    expect(screen.getByText('买入 82')).toBeInTheDocument();
+    expect(screen.getByText(badgeText('买入 82'))).toBeInTheDocument();
+    expect(screen.getByText('82')).toHaveAttribute('data-figure');
+    expect(screen.getByText('82')).toHaveClass('font-mono');
 
     fireEvent.click(screen.getByRole('button', { name: /贵州茅台/i }));
     expect(onItemClick).toHaveBeenCalledWith(1);
@@ -93,8 +103,8 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('回避 35')).toBeInTheDocument();
-    expect(screen.queryByText('买入 35')).not.toBeInTheDocument();
+    expect(screen.getByText(badgeText('回避 35'))).toBeInTheDocument();
+    expect(screen.queryByText(badgeText('买入 35'))).not.toBeInTheDocument();
   });
 
   it('uses the unified legacy fallback for negated buy advice without structured action', () => {
@@ -113,8 +123,8 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('回避 28')).toBeInTheDocument();
-    expect(screen.queryByText('买入 28')).not.toBeInTheDocument();
+    expect(screen.getByText(badgeText('回避 28'))).toBeInTheDocument();
+    expect(screen.queryByText(badgeText('买入 28'))).not.toBeInTheDocument();
   });
 
   it('uses the unified legacy fallback for backend-aligned hold advice without structured action', () => {
@@ -133,8 +143,8 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('持有 48')).toBeInTheDocument();
-    expect(screen.queryByText('情绪 48')).not.toBeInTheDocument();
+    expect(screen.getByText(badgeText('持有 48'))).toBeInTheDocument();
+    expect(screen.queryByText(badgeText('情绪 48'))).not.toBeInTheDocument();
   });
 
   it('does not render ambiguous English legacy advice as a buy action', () => {
@@ -153,8 +163,8 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('情绪 28')).toBeInTheDocument();
-    expect(screen.queryByText('buy 28')).not.toBeInTheDocument();
+    expect(screen.getByText(badgeText('情绪 28'))).toBeInTheDocument();
+    expect(screen.queryByText(badgeText('buy 28'))).not.toBeInTheDocument();
   });
 
   it('does not render financial compound English advice as an action badge', () => {
@@ -191,12 +201,12 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('情绪 28')).toBeInTheDocument();
-    expect(screen.getByText('情绪 31')).toBeInTheDocument();
-    expect(screen.getByText('情绪 33')).toBeInTheDocument();
-    expect(screen.queryByText('回避 28')).not.toBeInTheDocument();
-    expect(screen.queryByText('持有 31')).not.toBeInTheDocument();
-    expect(screen.queryByText('卖出 33')).not.toBeInTheDocument();
+    expect(screen.getByText(badgeText('情绪 28'))).toBeInTheDocument();
+    expect(screen.getByText(badgeText('情绪 31'))).toBeInTheDocument();
+    expect(screen.getByText(badgeText('情绪 33'))).toBeInTheDocument();
+    expect(screen.queryByText(badgeText('回避 28'))).not.toBeInTheDocument();
+    expect(screen.queryByText(badgeText('持有 31'))).not.toBeInTheDocument();
+    expect(screen.queryByText(badgeText('卖出 33'))).not.toBeInTheDocument();
   });
 
   it('does not render Chinese financial context legacy advice as an action badge', () => {
@@ -224,10 +234,10 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('情绪 32')).toBeInTheDocument();
-    expect(screen.getByText('情绪 34')).toBeInTheDocument();
-    expect(screen.queryByText('买入 32')).not.toBeInTheDocument();
-    expect(screen.queryByText('卖出 34')).not.toBeInTheDocument();
+    expect(screen.getByText(badgeText('情绪 32'))).toBeInTheDocument();
+    expect(screen.getByText(badgeText('情绪 34'))).toBeInTheDocument();
+    expect(screen.queryByText(badgeText('买入 32'))).not.toBeInTheDocument();
+    expect(screen.queryByText(badgeText('卖出 34'))).not.toBeInTheDocument();
   });
 
   it('does not render multi-guard legacy advice as an avoid or alert action', () => {
@@ -246,9 +256,9 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('情绪 28')).toBeInTheDocument();
-    expect(screen.queryByText('回避 28')).not.toBeInTheDocument();
-    expect(screen.queryByText('预警 28')).not.toBeInTheDocument();
+    expect(screen.getByText(badgeText('情绪 28'))).toBeInTheDocument();
+    expect(screen.queryByText(badgeText('回避 28'))).not.toBeInTheDocument();
+    expect(screen.queryByText(badgeText('预警 28'))).not.toBeInTheDocument();
   });
 
   it('toggles select-all when clicking the label text', () => {

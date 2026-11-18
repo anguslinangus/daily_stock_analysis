@@ -105,7 +105,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
             title={title ?? t('history.defaultTitle')}
             titleClassName="text-sm font-medium"
             leading={(
-              <svg className="h-4 w-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="h-4 w-4 text-secondary-text" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             )}
@@ -122,7 +122,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
           {items.length > 0 && (
             <div className="flex items-center gap-2">
               <label
-                className="flex flex-1 cursor-pointer items-center gap-2 rounded-lg px-2 py-1"
+                className="flex flex-1 cursor-pointer items-center gap-2 rounded-[var(--radius)] px-2 py-1"
                 htmlFor={selectAllId}
               >
                 <input
@@ -133,7 +133,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                   onChange={onToggleSelectAll}
                   disabled={isDeleting}
                   aria-label={t('history.selectAllHistoryAria')}
-                  className="history-select-all-checkbox h-3.5 w-3.5 cursor-pointer bg-transparent accent-primary focus:ring-primary/30 disabled:opacity-50"
+                  className="history-select-all-checkbox h-3.5 w-3.5 cursor-pointer bg-transparent accent-foreground disabled:opacity-50"
                 />
                 <span className="text-[11px] text-muted-text select-none">{t('common.selectAllCurrent')}</span>
               </label>

@@ -104,7 +104,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
         ) : isNavVariant ? (
           collapsed ? null : <span className="truncate text-[1.02rem] font-medium">{t('theme.theme')}</span>
         ) : (
-          <span className="hidden sm:inline">{resolveThemeLabel(activeTheme, t)}</span>
+          <span className={labelClassName ?? 'hidden sm:inline'}>{resolveThemeLabel(activeTheme, t)}</span>
         )}
       </button>
 

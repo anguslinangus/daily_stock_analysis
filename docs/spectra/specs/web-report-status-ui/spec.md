@@ -8,12 +8,12 @@ Defines how the web workbench surfaces two kinds of status without crowding the 
 
 ### Requirement: Report data status summary line
 
-When a stock report carries an analysis context pack overview with at least one block, the web report view SHALL render a single collapsed summary line as the first element of the report, above the report overview. The line SHALL group every block into one of four tiers and show the count of each non-empty tier, derived from the overview's `blocks` array so that the tier counts sum to the number of blocks. Tier mapping SHALL be: `available` → ok; `fallback`, `stale`, `estimated`, `partial` → limited; `missing`, `fetch_failed`, and any unrecognized status → unavailable; `not_supported` → not applicable. The not-applicable tier SHALL use neutral styling and SHALL NOT be presented as a problem. The summary line SHALL NOT render status badges in danger styling; its single status indicator SHALL take its tone from `dataQuality.level` (`good` → success, `usable` → neutral, `limited` → warning, `poor` → danger), and when `dataQuality.level` is absent the tone SHALL be warning if any block is unavailable and neutral otherwise. When the overview is absent or has no blocks, the view SHALL render nothing for this component.
+When a stock report carries an analysis context pack overview with at least one block, the web report view SHALL render a single collapsed summary line inside the core conclusion panel, directly below the conclusion sentence, so that it is visible on first load whichever report tab is selected. The line SHALL group every block into one of four tiers and show the count of each non-empty tier, derived from the overview's `blocks` array so that the tier counts sum to the number of blocks. Tier mapping SHALL be: `available` → ok; `fallback`, `stale`, `estimated`, `partial` → limited; `missing`, `fetch_failed`, and any unrecognized status → unavailable; `not_supported` → not applicable. The not-applicable tier SHALL use neutral styling and SHALL NOT be presented as a problem. The summary line SHALL NOT render status badges in danger styling; its single status indicator SHALL take its tone from `dataQuality.level` (`good` → success, `usable` → neutral, `limited` → warning, `poor` → danger), and when `dataQuality.level` is absent the tone SHALL be warning if any block is unavailable and neutral otherwise. When the overview is absent or has no blocks, the view SHALL render nothing for this component and the core conclusion panel SHALL end with the conclusion sentence.
 
 #### Scenario: US stock report with fallback quote and missing chips
 
 - **WHEN** a report is opened whose overview has blocks quote=`fallback`, daily_bars=`available`, technical=`partial`, chip=`missing`, fundamentals=`available`, news=`available` and `dataQuality.level`=`usable`
-- **THEN** the first element of the report is one line reading the ok, limited and unavailable counts with a neutral status indicator and no danger-styled badge
+- **THEN** the core conclusion panel shows, below the conclusion sentence, one line reading the ok, limited and unavailable counts with a neutral status indicator and no danger-styled badge
 
 ##### Example: summary text per interface language
 
@@ -36,27 +36,105 @@ When a stock report carries an analysis context pack overview with at least one 
 #### Scenario: Overview missing
 
 - **WHEN** a report has no analysis context pack overview or its `blocks` array is empty
-- **THEN** no data status summary line is rendered and the report overview is the first element
+- **THEN** no data status summary line is rendered and the core conclusion panel ends with the conclusion sentence
+
+#### Scenario: Visible on a non-default tab
+
+- **WHEN** the user selects the 原始資料 tab of a report whose overview has blocks
+- **THEN** the data status summary line is still visible in the core conclusion panel
 
 
 <!-- @trace
-source: compact-report-data-status-and-setup-banner
-updated: 2026-11-17
+source: night-desk-report-workspace
+updated: 2026-11-18
 code:
-  - apps/dsa-web/src/components/report/ReportSummary.tsx
-  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
-  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/components/report/RiskCatalystPanel.tsx
+  - apps/dsa-web/src/utils/reportFigures.ts
   - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/report/ScoreSegmentBar.tsx
+  - apps/dsa-web/src/components/report/MarketStructureCard.tsx
   - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useMediaQuery.ts
   - apps/dsa-web/src/components/home/SetupReminderBar.tsx
-  - apps/dsa-web/src/pages/HomePage.tsx
-  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/report/ReportQuoteHeader.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/components/report/ReportSummary.tsx
+  - apps/dsa-web/src/hooks/useCssColors.ts
+  - apps/dsa-web/src/api/stocks.ts
+  - apps/dsa-web/src/components/common/ScoreGauge.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
   - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/utils/kline.ts
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/components/common/Tooltip.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - apps/dsa-web/src/components/home/CompactHistoryList.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/report/DeskPanel.tsx
+  - apps/dsa-web/src/hooks/useStockKline.ts
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/components/layout/MarketClock.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/components/layout/ShellSlotContext.tsx
 tests:
-  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
-  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/api/__tests__/stocks.test.ts
   - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
-  - apps/dsa-web/src/components/home/__tests__/SetupReminderBar.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportTabs.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/market-review/__tests__/MarketReviewRegionSelector.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportDesk.test.ts
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
+  - apps/dsa-web/src/utils/__tests__/kline.test.ts
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MarketClock.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
 -->
 
 ---

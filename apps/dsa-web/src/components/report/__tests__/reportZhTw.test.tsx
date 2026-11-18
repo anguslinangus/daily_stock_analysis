@@ -15,6 +15,7 @@ import { MarketReviewReportView } from '../MarketReviewReportView';
 import { MarketStructureCard } from '../MarketStructureCard';
 import { ReportDiagnostics } from '../ReportDiagnostics';
 import { ReportOverview } from '../ReportOverview';
+import { resolveSentimentLabel } from '../../../utils/reportDesk';
 import { ReportStrategy } from '../ReportStrategy';
 
 vi.mock('../../../api/history', () => ({
@@ -178,8 +179,8 @@ describe('report area labels follow Traditional Chinese interface', () => {
     renderWithUi('zh-TW', <ReportOverview meta={meta} summary={summary} />);
     expect(screen.getByText('操作建議')).toBeInTheDocument();
     expect(screen.queryByText('操作建议')).not.toBeInTheDocument();
-    expect(screen.getByText('恐懼貪婪指數')).toBeInTheDocument();
-    expect(screen.getByText('樂觀')).toBeInTheDocument();
+    // The score's sentiment label (shown by the right-column score bar) is Traditional too.
+    expect(resolveSentimentLabel(summary.sentimentScore, 'zh-TW')).toBe('樂觀');
   });
 
   it('shows the Traditional analysis data summary and details for a US stock', () => {

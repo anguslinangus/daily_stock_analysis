@@ -27,6 +27,7 @@ export const ZH_TW_PHRASE_OVERRIDES: Readonly<Record<string, string>> = {
   死叉: '死亡交叉',
   换手率: '週轉率',
   利好: '利多',
+  作战计划: '作戰計畫', // OpenCC twp 會轉成「作戰計劃」
   主力资金: '主力資金',
   复盘: '復盤', // OpenCC twp 會轉成「覆盤」
   实时: '即時', // OpenCC twp 會保留「實時」；台灣慣用「即時」
@@ -55,4 +56,10 @@ export const ZH_TW_UI_TEXT_KEY_OVERRIDES: Readonly<Record<string, string>> = {
   'language.option.en': 'EN',
   // 頂欄市場時鐘：規格寫「台北」，OpenCC twp 會轉成「臺北」
   'layout.marketClock.taipei': '台北',
+  // 報告分頁：規格與稿子寫「消息」，OpenCC twp 會轉成「訊息」
+  'report.tabs.news': '消息',
+  // 首頁手機歷史清單：規格與稿子寫「查看全部」，OpenCC twp 會轉成「檢視全部」
+  'home.viewAllHistory': '查看全部',
+  // 作戰計畫分頁：台灣慣用「計畫」，OpenCC twp 會轉成「計劃」
+  'report.plan.entryPlan': '進場計畫',
 };

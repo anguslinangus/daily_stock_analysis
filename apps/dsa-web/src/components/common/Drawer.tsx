@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { cn } from '../../utils/cn';
 
@@ -33,15 +33,51 @@ export const Drawer: React.FC<DrawerProps> = ({
   closeLabel,
 }) => {
   const { t } = useUiLanguage();
-  // Close the drawer when Escape is pressed.
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  // Escape closes; Tab and Shift+Tab cycle inside the dialog (it is modal).
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !panelRef.current) {
+        return;
+      }
+      const focusable = [...panelRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )].filter((element) => !element.closest('[hidden], [aria-hidden="true"]'));
+      if (focusable.length === 0) {
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !panelRef.current.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !panelRef.current.contains(active))) {
+        e.preventDefault();
+        first.focus();
       }
     },
     [onClose]
   );
+
+  // Move focus into the dialog on open and give it back to the opener on close.
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus();
+    return () => {
+      if (opener && opener.isConnected) {
+        opener.focus();
+      }
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -89,6 +125,7 @@ export const Drawer: React.FC<DrawerProps> = ({
 
       <div className={cn('absolute flex w-full', sidePositionClass)}>
         <div
+          ref={panelRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -96,15 +133,13 @@ export const Drawer: React.FC<DrawerProps> = ({
         >
           <div className="flex items-center justify-between border-b border-border/60 px-6 py-4">
             {title ? (
-              <div>
-                {isBottom ? null : <span className="label-uppercase">DETAIL VIEW</span>}
-                <h2 id={titleId} className={cn('text-lg font-semibold text-foreground', isBottom ? '' : 'mt-1')}>{title}</h2>
-              </div>
+              <h2 id={titleId} className="text-lg font-semibold text-foreground">{title}</h2>
             ) : <div />}
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-input bg-card text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-input bg-card text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
               aria-label={closeLabel ?? t('common.closeDrawer')}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -46,8 +46,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ collapsed = false, onNav
     ? railItemActiveClass
     : 'border-[var(--nav-active-border)] bg-[var(--nav-active-bg)] font-medium text-foreground';
   const itemIconClass = cn(isRail ? 'h-[18px] w-[18px] [stroke-width:1.5]' : 'h-5 w-5', 'shrink-0');
-  // Label size sits on the span: the global `button { font: inherit }` rule in index.css overrides utility font sizes on buttons.
-  const itemLabelClass = cn('truncate', isRail ? 'max-w-full text-center text-[11px] leading-tight' : '');
+  const itemLabelClass = cn('truncate', isRail ? 'max-w-full text-center' : '');
   const railNavItems = isRail ? NAV_ITEMS.filter((item) => item.key !== 'settings') : NAV_ITEMS;
   const railSettingsItem = isRail ? NAV_ITEMS.find((item) => item.key === 'settings') : undefined;
 

@@ -81,7 +81,7 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
                   size="sm"
                   className="home-history-sentiment-badge shrink-0 shadow-none text-[11px] font-semibold leading-none transition-opacity duration-200"
                 >
-                  {operationLabel} {sentimentScore}
+                  {operationLabel} <span className="font-mono" data-figure="">{sentimentScore}</span>
                 </Badge>
               ) : null}
               {onDelete && (
@@ -110,7 +110,7 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
             {item.lastAnalysisTime && (
               <>
                 <span className="w-1 h-1 rounded-full bg-subtle-hover" />
-                <span className="text-[11px] text-muted-text">
+                <span className="font-mono text-[11px] text-muted-text" data-figure="">
                   {formatDateTime(item.lastAnalysisTime)}
                 </span>
               </>

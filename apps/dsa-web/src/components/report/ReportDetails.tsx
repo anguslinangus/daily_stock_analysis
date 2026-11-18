@@ -85,7 +85,7 @@ export const ReportDetails: React.FC<ReportDetailsProps> = ({
             {copiedPanels[panel] ? text.copied : text.copy}
           </button>
         </span>
-        <pre className="home-trace-pre home-trace-pre-content text-xs text-foreground font-mono overflow-x-auto p-3 bg-base rounded-lg max-h-80 overflow-y-auto text-left w-0 min-w-full">
+        <pre className="home-trace-pre home-trace-pre-content text-xs text-foreground font-mono overflow-x-auto p-3 bg-base rounded-[var(--radius)] max-h-80 overflow-y-auto text-left w-0 min-w-full">
           {jsonStr}
         </pre>
       </div>
@@ -118,7 +118,7 @@ export const ReportDetails: React.FC<ReportDetailsProps> = ({
             <button
               type="button"
               onClick={() => setShowRaw(!showRaw)}
-              className="home-surface-button home-trace-toggle flex w-full items-center justify-between rounded-lg p-2.5"
+              className="home-surface-button home-trace-toggle flex w-full items-center justify-between rounded-[var(--radius)] p-2.5"
             >
               <span className="text-xs text-foreground">{text.rawResult}</span>
               <svg
@@ -144,7 +144,7 @@ export const ReportDetails: React.FC<ReportDetailsProps> = ({
             <button
               type="button"
               onClick={() => setShowSnapshot(!showSnapshot)}
-              className="home-surface-button home-trace-toggle flex w-full items-center justify-between rounded-lg p-2.5"
+              className="home-surface-button home-trace-toggle flex w-full items-center justify-between rounded-[var(--radius)] p-2.5"
             >
               <span className="text-xs text-foreground">{text.analysisSnapshot}</span>
               <svg

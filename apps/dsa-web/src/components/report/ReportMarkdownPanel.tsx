@@ -88,7 +88,7 @@ export const ReportMarkdownPanel: React.FC<ReportMarkdownPanelProps> = ({
     <>
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex flex-1 items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--home-action-report-bg)] text-[var(--home-action-report-text)]">
+          <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius)] bg-[var(--home-action-report-bg)] text-[var(--home-action-report-text)]">
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
@@ -111,7 +111,7 @@ export const ReportMarkdownPanel: React.FC<ReportMarkdownPanelProps> = ({
                 type="button"
                 onClick={handleCopyMarkdown}
                 disabled={isLoading || !content || copiedType !== null}
-                className="home-surface-button flex h-10 w-10 items-center justify-center rounded-lg text-secondary-text hover:text-foreground disabled:opacity-50"
+                className="home-surface-button flex h-10 w-10 items-center justify-center rounded-[var(--radius)] text-secondary-text hover:text-foreground disabled:opacity-50"
                 aria-label={text.copyMarkdownSource}
               >
                 {copiedType === 'markdown' ? (
@@ -133,7 +133,7 @@ export const ReportMarkdownPanel: React.FC<ReportMarkdownPanelProps> = ({
                 type="button"
                 onClick={handleCopyPlainText}
                 disabled={isLoading || !content || copiedType !== null}
-                className="home-surface-button flex h-10 w-10 items-center justify-center rounded-lg text-secondary-text hover:text-foreground disabled:opacity-50"
+                className="home-surface-button flex h-10 w-10 items-center justify-center rounded-[var(--radius)] text-secondary-text hover:text-foreground disabled:opacity-50"
                 aria-label={text.copyPlainText}
               >
                 {copiedType === 'text' ? (
@@ -158,7 +158,7 @@ export const ReportMarkdownPanel: React.FC<ReportMarkdownPanelProps> = ({
         </div>
       ) : error ? (
         <div className="flex h-64 flex-col items-center justify-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-danger/10">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--radius)] bg-danger/10">
             <svg className="h-6 w-6 text-danger" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
@@ -167,7 +167,7 @@ export const ReportMarkdownPanel: React.FC<ReportMarkdownPanelProps> = ({
           <button
             type="button"
             onClick={onRequestClose}
-            className="home-surface-button mt-4 rounded-lg px-4 py-2 text-sm text-secondary-text"
+            className="home-surface-button mt-4 rounded-[var(--radius)] px-4 py-2 text-sm text-secondary-text"
           >
             {text.dismiss}
           </button>
@@ -180,7 +180,7 @@ export const ReportMarkdownPanel: React.FC<ReportMarkdownPanelProps> = ({
         <button
           type="button"
           onClick={onRequestClose}
-          className="home-surface-button rounded-lg px-4 py-2 text-sm text-secondary-text hover:text-foreground"
+          className="home-surface-button rounded-[var(--radius)] px-4 py-2 text-sm text-secondary-text hover:text-foreground"
         >
           {text.dismiss}
         </button>

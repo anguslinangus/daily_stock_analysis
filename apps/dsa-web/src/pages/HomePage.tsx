@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, Check, SlidersHorizontal, X } from 'lucide-react';
+import { BarChart3, FileText, LineChart, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getParsedApiError, type ParsedApiError } from '../api/error';
 import { analysisApi, DuplicateTaskError } from '../api/analysis';
@@ -9,11 +9,9 @@ import { agentApi, type SkillInfo } from '../api/agent';
 import { systemConfigApi } from '../api/systemConfig';
 import { ApiErrorAlert, Button, Drawer, EmptyState, InlineAlert } from '../components/common';
 import { DashboardStateBlock } from '../components/dashboard';
-import { StockAutocomplete } from '../components/StockAutocomplete';
 import { StockHistoryTrendDrawer } from '../components/history';
 import { ReportMarkdownDrawer } from '../components/report/ReportMarkdownDrawer';
 import { MarketReviewReportView } from '../components/report/MarketReviewReportView';
-import { MarketReviewRegionSelector } from '../components/market-review/MarketReviewRegionSelector';
 import { ReportSummary } from '../components/report/ReportSummary';
 import { RunFlowPanel } from '../components/run-flow';
 import { TaskPanel } from '../components/tasks';
@@ -29,7 +27,19 @@ import { useWatchlist } from '../hooks/useWatchlist';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
 import type { SetupStatusResponse } from '../types/systemConfig';
 import { SetupReminderBar } from '../components/home/SetupReminderBar';
-import { normalizeReportLanguage } from '../utils/reportLanguage';
+import { HomeAnalysisBar } from '../components/home/HomeAnalysisBar';
+import { HomeDeskLayout } from '../components/home/HomeDeskLayout';
+import { HomeReportCenter } from '../components/home/HomeReportCenter';
+import type { ReportTabKey } from '../components/report/ReportTabs';
+import { CompactHistoryList } from '../components/home/CompactHistoryList';
+import { useSetShellMarketPhase, useShellSlot } from '../components/layout/ShellSlotContext';
+import { EntryChecklistPanel } from '../components/report/EntryChecklistPanel';
+import { KeyLevelsPanel } from '../components/report/KeyLevelsPanel';
+import { RiskCatalystPanel } from '../components/report/RiskCatalystPanel';
+import { ScoreSegmentBar } from '../components/report/ScoreSegmentBar';
+import { resolveSentimentLabel, selectDashboard } from '../utils/reportDesk';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { normalizeReportLanguage, resolveReportTextLanguage } from '../utils/reportLanguage';
 import type {
   AnalyzeAsyncResponse,
   HistoryItem,
@@ -253,7 +263,7 @@ async function getTodayAnalysisItems(dateKey: string): Promise<StockBarItem[]> {
 const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useUiLanguage();
+  const { t, language: uiLanguage } = useUiLanguage();
   const {
     index: stockIndexItems,
     fallback: isStockIndexFallback,
@@ -289,6 +299,8 @@ const HomePage: React.FC = () => {
   );
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // The report tab persists while the user switches between stock reports.
+  const [reportTab, setReportTab] = useState<ReportTabKey>('kline');
   const [isSubmittingMarketReview, setIsSubmittingMarketReview] = useState(false);
   const [marketReviewNotice, setMarketReviewNotice] = useState<MarketReviewNotice>(null);
   const [marketReviewError, setMarketReviewError] = useState<ParsedApiError | null>(null);
@@ -297,7 +309,6 @@ const HomePage: React.FC = () => {
   const [marketReviewRegionOverride, setMarketReviewRegionOverride] = useState<MarketReviewRegion[] | undefined>();
   const [analysisSkills, setAnalysisSkills] = useState<SkillInfo[]>([]);
   const [selectedStrategyId, setSelectedStrategyId] = useState('');
-  const [strategyMenuOpen, setStrategyMenuOpen] = useState(false);
   const [runFlowDrawer, setRunFlowDrawer] = useState<RunFlowDrawerState>({ open: false });
   const [duplicateBannerVisible, setDuplicateBannerVisible] = useState(false);
   const [sidebarWorkspaceTab, setSidebarWorkspaceTab] = useState<HomeWorkspaceTab>('history');
@@ -326,10 +337,6 @@ const HomePage: React.FC = () => {
   const stockBarLoadStartedRef = useRef(false);
   const taskPanelPreferenceSettledRef = useRef(readTaskPanelCollapsedPreference() !== null);
   const dashboardScrollRef = useRef<HTMLElement | null>(null);
-  const strategyMenuRef = useRef<HTMLDivElement | null>(null);
-  const strategyButtonRef = useRef<HTMLButtonElement | null>(null);
-  const strategyItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const strategyInitialFocusIndexRef = useRef<number | null>(null);
 
   const stopMarketReviewPolling = useCallback(() => {
     if (marketReviewPollTimer.current !== null) {
@@ -344,6 +351,10 @@ const HomePage: React.FC = () => {
       return;
     }
 
+    // The desk scrolls with the document; bring the top of the center column into view.
+    if (typeof scrollContainer.scrollIntoView === 'function') {
+      scrollContainer.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
     if (typeof scrollContainer.scrollTo === 'function') {
       scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -365,6 +376,7 @@ const HomePage: React.FC = () => {
     isLoadingReport,
     isHistoryTrendOpen,
     marketReviewHistoryItems,
+    historyItems,
     stockHistoryItems,
     stockHistoryTotal,
     stockHistoryHasMore,
@@ -491,23 +503,6 @@ const HomePage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!strategyMenuOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: MouseEvent) => {
-      const target = event.target;
-      if (target instanceof Node && strategyMenuRef.current?.contains(target)) {
-        return;
-      }
-      setStrategyMenuOpen(false);
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    return () => document.removeEventListener('mousedown', handlePointerDown);
-  }, [strategyMenuOpen]);
-
-  useEffect(() => {
     if (selectedStrategyId && !analysisSkills.some((skill) => skill.id === selectedStrategyId)) {
       setSelectedStrategyId('');
     }
@@ -525,10 +520,6 @@ const HomePage: React.FC = () => {
     closeHistoryTrend();
   }, [closeHistoryTrend, isHistoryTrendOpen, isHistoryTrendUnavailable]);
 
-  const selectedStrategy = useMemo(
-    () => analysisSkills.find((skill) => skill.id === selectedStrategyId),
-    [analysisSkills, selectedStrategyId],
-  );
   const selectedAnalysisSkills = useMemo(
     () => (selectedStrategyId ? [selectedStrategyId] : undefined),
     [selectedStrategyId],
@@ -544,90 +535,6 @@ const HomePage: React.FC = () => {
     ],
     [analysisSkills, t],
   );
-  const closeStrategyMenu = useCallback((restoreFocus = false) => {
-    setStrategyMenuOpen(false);
-    if (restoreFocus) {
-      strategyButtonRef.current?.focus();
-    }
-  }, []);
-  const selectStrategy = useCallback((strategyId: string) => {
-    setSelectedStrategyId(strategyId);
-    setStrategyMenuOpen(false);
-  }, []);
-  const focusStrategyItem = useCallback((index: number) => {
-    const itemCount = strategyOptions.length;
-    if (itemCount === 0) {
-      return;
-    }
-    const nextIndex = (index + itemCount) % itemCount;
-    strategyItemRefs.current[nextIndex]?.focus();
-  }, [strategyOptions.length]);
-  const getSelectedStrategyIndex = useCallback(() => {
-    const selectedIndex = strategyOptions.findIndex((option) => option.id === selectedStrategyId);
-    return selectedIndex >= 0 ? selectedIndex : 0;
-  }, [selectedStrategyId, strategyOptions]);
-  useEffect(() => {
-    strategyItemRefs.current = strategyItemRefs.current.slice(0, strategyOptions.length);
-  }, [strategyOptions.length]);
-  useEffect(() => {
-    if (!strategyMenuOpen) {
-      return undefined;
-    }
-
-    const targetIndex = strategyInitialFocusIndexRef.current ?? getSelectedStrategyIndex();
-    strategyInitialFocusIndexRef.current = null;
-    const timeout = window.setTimeout(() => focusStrategyItem(targetIndex), 0);
-    return () => window.clearTimeout(timeout);
-  }, [focusStrategyItem, getSelectedStrategyIndex, strategyMenuOpen]);
-  const handleStrategyButtonKeyDown = useCallback((event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
-      return;
-    }
-
-    event.preventDefault();
-    const targetIndex = event.key === 'ArrowUp' ? strategyOptions.length - 1 : 0;
-    if (strategyMenuOpen) {
-      focusStrategyItem(targetIndex);
-      return;
-    }
-    strategyInitialFocusIndexRef.current = targetIndex;
-    setStrategyMenuOpen(true);
-  }, [focusStrategyItem, strategyMenuOpen, strategyOptions.length]);
-  const handleStrategyMenuKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    const itemCount = strategyOptions.length;
-    if (itemCount === 0) {
-      return;
-    }
-
-    const currentIndex = strategyItemRefs.current.findIndex((item) => item === document.activeElement);
-    switch (event.key) {
-      case 'Escape':
-        event.preventDefault();
-        closeStrategyMenu(true);
-        break;
-      case 'ArrowDown':
-        event.preventDefault();
-        focusStrategyItem(currentIndex >= 0 ? currentIndex + 1 : 0);
-        break;
-      case 'ArrowUp':
-        event.preventDefault();
-        focusStrategyItem(currentIndex >= 0 ? currentIndex - 1 : itemCount - 1);
-        break;
-      case 'Home':
-        event.preventDefault();
-        focusStrategyItem(0);
-        break;
-      case 'End':
-        event.preventDefault();
-        focusStrategyItem(itemCount - 1);
-        break;
-      case 'Tab':
-        setStrategyMenuOpen(false);
-        break;
-      default:
-        break;
-    }
-  }, [closeStrategyMenu, focusStrategyItem, strategyOptions.length]);
   const focusDashboardScroll = useCallback(() => {
     dashboardScrollRef.current?.focus({ preventScroll: true });
   }, []);
@@ -1508,147 +1415,127 @@ const HomePage: React.FC = () => {
     ],
   );
 
-  return (
-    <div
-      data-testid="home-dashboard"
-      className="flex h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] w-full flex-col overflow-hidden md:flex-row md:h-[calc(100dvh-5.25rem)]"
-    >
-      <div className="flex-1 flex flex-col min-h-0 min-w-0 max-w-full lg:max-w-6xl mx-auto w-full">
-        <header className="relative z-30 flex min-w-0 flex-shrink-0 items-center overflow-visible px-3 py-3 md:px-4 md:py-4">
-          <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:flex-row md:items-center">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <button
-                onClick={() => setSidebarOpen(true)}
-                className="md:hidden -ml-1 flex-shrink-0 rounded-lg p-1.5 text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
-                aria-label={t('home.historyButton')}
-              >
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              </button>
-              <div className="relative min-w-0 flex-1">
-                <StockAutocomplete
-                  value={query}
-                  onChange={setQuery}
-                  onSubmit={(stockCode, stockName, selectionSource) => {
-                    handleSubmitAnalysis(stockCode, stockName, selectionSource);
-                  }}
-                  placeholder={t('home.placeholder')}
-                  disabled={isAnalyzing}
-                  className={inputError ? 'border-danger/50' : undefined}
-                />
-              </div>
-              {analysisSkills.length > 0 ? (
-                <div ref={strategyMenuRef} className="relative flex-shrink-0">
-                  <button
-                    ref={strategyButtonRef}
-                    id="strategy-menu-button"
-                    type="button"
-                    aria-haspopup="menu"
-                    aria-expanded={strategyMenuOpen}
-                    aria-controls={strategyMenuOpen ? 'strategy-menu' : undefined}
-                    onClick={() => setStrategyMenuOpen((open) => !open)}
-                    onKeyDown={handleStrategyButtonKeyDown}
-                    disabled={isAnalyzing}
-                    className="home-surface-button flex h-10 max-w-[8.5rem] items-center gap-1.5 rounded-xl px-3 text-xs text-foreground disabled:cursor-not-allowed disabled:opacity-60 sm:max-w-[11rem]"
-                  >
-                    <SlidersHorizontal className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                    <span className="truncate">{selectedStrategy?.name || t('home.strategy')}</span>
-                  </button>
-                  {strategyMenuOpen ? (
-                    <div
-                      id="strategy-menu"
-                      role="menu"
-                      aria-labelledby="strategy-menu-button"
-                      onKeyDown={handleStrategyMenuKeyDown}
-                      className="absolute right-0 top-11 z-[120] max-h-80 w-[min(18rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-subtle bg-elevated p-1.5 text-sm text-foreground shadow-2xl"
-                    >
-                      {strategyOptions.map((option, index) => {
-                        const selected = selectedStrategyId === option.id;
-                        return (
-                          <button
-                            key={option.id || 'default'}
-                            ref={(node) => {
-                              strategyItemRefs.current[index] = node;
-                            }}
-                            type="button"
-                            role="menuitemradio"
-                            aria-checked={selected}
-                            tabIndex={-1}
-                            onClick={() => selectStrategy(option.id)}
-                            className="flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-hover"
-                          >
-                            <Check className={`mt-0.5 h-4 w-4 flex-shrink-0 ${selected ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" />
-                            <span className="min-w-0">
-                              <span className="block font-medium">{option.name}</span>
-                              <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-muted-text">{option.description}</span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-              <MarketReviewRegionSelector
-                value={marketReviewRegionOverride}
-                disabled={isSubmittingMarketReview}
-                onChange={setMarketReviewRegionOverride}
-              />
-              <label className="flex h-10 flex-shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-subtle bg-surface/60 px-3 text-xs text-secondary-text select-none transition-colors hover:border-subtle-hover hover:text-foreground has-disabled:cursor-not-allowed has-disabled:opacity-50">
-                <input
-                  type="checkbox"
-                  checked={notify}
-                  disabled={isSubmittingMarketReview}
-                  onChange={(e) => setNotify(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-border accent-foreground"
-                />
-                {t('home.notify')}
-              </label>
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                isLoading={isSubmittingMarketReview}
-                loadingText={t('home.submitMarketReview')}
-                onClick={() => void handleTriggerMarketReview()}
-                className="h-10 flex-1 whitespace-nowrap md:flex-none"
-              >
-                <BarChart3 className="h-4 w-4" aria-hidden="true" />
-                {t('home.marketReview')}
-              </Button>
-              <button
-                type="button"
-                onClick={() => handleSubmitAnalysis()}
-                disabled={!query || isAnalyzing}
-                className="btn-primary flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap md:flex-none"
-              >
-                {isAnalyzing ? (
-                  <>
-                    <svg className="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                    </svg>
-                    {t('home.analyzing')}
-                  </>
-                ) : (
-                  t('home.analyze')
-                )}
-              </button>
-            </div>
-          </div>
-        </header>
+  const { setSlot } = useShellSlot();
+  const isWideDesk = useMediaQuery('(min-width: 1180px)');
+  const isPhone = useMediaQuery('(max-width: 767px)');
+  const openHistoryDrawer = useCallback(() => setSidebarOpen(true), []);
+  const closeHistoryDrawer = useCallback(() => setSidebarOpen(false), []);
+  const hasDeskRightColumn = Boolean(selectedReport && !isMarketReviewHistoryReport && !marketReviewReport && !isLoadingReport);
+  const handleAnalysisBarSubmit = useCallback(
+    (stockCode?: string, stockName?: string, selectionSource?: 'manual' | 'autocomplete') => {
+      handleSubmitAnalysis(stockCode, stockName, selectionSource);
+    },
+    [handleSubmitAnalysis],
+  );
+  const handleAnalysisBarMarketReview = useCallback(() => {
+    void handleTriggerMarketReview();
+  }, [handleTriggerMarketReview]);
 
+  // The search, 分析, 大盤復盤 and analysis options live in the shell top bar slot.
+  useEffect(() => {
+    setSlot(
+      <HomeAnalysisBar
+        query={query}
+        onQueryChange={setQuery}
+        onSubmit={handleAnalysisBarSubmit}
+        isAnalyzing={isAnalyzing}
+        hasInputError={Boolean(inputError)}
+        strategyOptions={strategyOptions}
+        selectedStrategyId={selectedStrategyId}
+        onStrategyChange={setSelectedStrategyId}
+        marketReviewRegion={marketReviewRegionOverride}
+        onMarketReviewRegionChange={setMarketReviewRegionOverride}
+        notify={notify}
+        onNotifyChange={setNotify}
+        isSubmittingMarketReview={isSubmittingMarketReview}
+        onTriggerMarketReview={handleAnalysisBarMarketReview}
+        showHistoryButton={!isWideDesk}
+        onOpenHistory={openHistoryDrawer}
+      />,
+    );
+  }, [
+    handleAnalysisBarMarketReview,
+    handleAnalysisBarSubmit,
+    inputError,
+    isAnalyzing,
+    isSubmittingMarketReview,
+    isWideDesk,
+    marketReviewRegionOverride,
+    notify,
+    openHistoryDrawer,
+    query,
+    selectedStrategyId,
+    setNotify,
+    setQuery,
+    setSlot,
+    strategyOptions,
+  ]);
+  useEffect(() => () => setSlot(null), [setSlot]);
+
+  // The top bar clock labels the market phase captured when the selected stock report ran.
+  const setShellMarketPhase = useSetShellMarketPhase();
+  const selectedMarketPhase = selectedReport && !isMarketReviewHistoryReport && !marketReviewReport
+    ? selectedReport.meta.marketPhaseSummary ?? null
+    : null;
+  useEffect(() => {
+    setShellMarketPhase(selectedMarketPhase);
+  }, [selectedMarketPhase, setShellMarketPhase]);
+  useEffect(() => () => setShellMarketPhase(null), [setShellMarketPhase]);
+
+  // Phone tail: the latest history records in time order (not grouped per stock).
+  const recentHistoryItems = useMemo(
+    () => [...historyItems]
+      .sort((left, right) => getShanghaiTimeValue(right.createdAt) - getShanghaiTimeValue(left.createdAt))
+      .slice(0, 6)
+      .map(toStockBarItemFromHistoryItem),
+    [historyItems],
+  );
+  const isDeskStockReport = Boolean(selectedReport && !isMarketReviewHistoryReport && !marketReviewReport);
+  const deskDashboard = useMemo(
+    () => selectDashboard(isDeskStockReport ? selectedReport : null),
+    [isDeskStockReport, selectedReport],
+  );
+  const riskCatalystPanel = isDeskStockReport ? (
+    <RiskCatalystPanel risks={deskDashboard.riskAlerts} catalysts={deskDashboard.positiveCatalysts} />
+  ) : null;
+  const deskRight: [React.ReactNode, React.ReactNode] | null = hasDeskRightColumn && selectedReport ? [
+    <>
+      <ScoreSegmentBar
+        score={selectedReport.summary.sentimentScore}
+        actionLabel={selectedReport.summary.actionLabel || selectedReport.summary.operationAdvice || undefined}
+        sentimentLabel={resolveSentimentLabel(
+          selectedReport.summary.sentimentScore,
+          resolveReportTextLanguage(uiLanguage, reportLanguage),
+        )}
+      />
+      <KeyLevelsPanel
+        strategy={selectedReport.strategy}
+        currentPrice={selectedReport.meta.currentPrice}
+        suggestedPosition={deskDashboard.suggestedPosition}
+        reportLanguage={reportLanguage}
+      />
+    </>,
+    <>
+      <EntryChecklistPanel items={deskDashboard.actionChecklist} nextCheckTime={deskDashboard.nextCheckTime} />
+      {isWideDesk ? null : riskCatalystPanel}
+    </>,
+  ] : null;
+
+  const centerContent = (
+    <section
+      ref={dashboardScrollRef}
+      data-testid="home-dashboard-scroll"
+      tabIndex={-1}
+      className="min-w-0 scroll-mt-[68px] outline-none"
+    >
         {inputError || (duplicateError && duplicateBannerVisible) ? (
-          <div className="px-3 pb-2 md:px-4">
+          <div className="pb-3">
             {inputError ? (
               <InlineAlert
                 variant="danger"
                 title={t('home.inputInvalid')}
                 message={inputError}
-                className="rounded-xl px-3 py-2 text-xs shadow-none"
+                className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
               />
             ) : null}
             {!inputError && duplicateError && duplicateBannerVisible ? (
@@ -1661,19 +1548,19 @@ const HomePage: React.FC = () => {
                     type="button"
                     onClick={dismissDuplicateBanner}
                     aria-label={t('common.close')}
-                    className="-my-1 -mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg opacity-70 transition-colors hover:bg-warning/15 hover:opacity-100"
+                    className="-my-1 -mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius)] opacity-70 transition-colors hover:bg-warning/15 hover:opacity-100"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
-                className="rounded-xl px-3 py-2 text-xs shadow-none"
+                className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
               />
             ) : null}
           </div>
         ) : null}
 
         {setupStatus && !setupStatus.isComplete ? (
-          <div className="px-3 pb-2 md:px-4">
+          <div className="pb-3">
             <SetupReminderBar
               status={setupStatus}
               onNavigate={navigate}
@@ -1682,36 +1569,13 @@ const HomePage: React.FC = () => {
           </div>
         ) : null}
 
-        <div className="flex-1 flex min-h-0 overflow-hidden">
-          <div className="hidden min-h-0 w-64 shrink-0 flex-col overflow-hidden pl-4 pb-4 md:flex lg:w-72">
-            {sidebarContent}
-          </div>
-
-          {sidebarOpen ? (
-            <div className="fixed inset-0 z-40 md:hidden" onClick={() => setSidebarOpen(false)}>
-              <div className="page-drawer-overlay absolute inset-0" />
-              <div
-                className="dashboard-card absolute bottom-0 left-0 top-0 flex w-72 flex-col overflow-hidden !rounded-none !rounded-r-xl p-3 shadow-2xl"
-                onClick={(event) => event.stopPropagation()}
-              >
-                {sidebarContent}
-              </div>
-            </div>
-          ) : null}
-
-          <section
-            ref={dashboardScrollRef}
-            data-testid="home-dashboard-scroll"
-            tabIndex={-1}
-            className="flex-1 min-w-0 min-h-0 overflow-x-auto overflow-y-auto px-3 pb-4 outline-none md:px-6 touch-pan-y"
-          >
             {marketReviewNotice ? (
               <div className="mb-3">
                 <InlineAlert
                   variant={marketReviewNotice.variant}
                   title={marketReviewNotice.title}
                   message={marketReviewNotice.message}
-                  className="rounded-xl px-3 py-2 text-xs shadow-none"
+                  className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
                 />
               </div>
             ) : null}
@@ -1746,52 +1610,27 @@ const HomePage: React.FC = () => {
               <div className="flex h-full flex-col items-center justify-center">
                 <DashboardStateBlock title={t('home.loadingReport')} loading />
               </div>
-            ) : !marketReviewReport && selectedReport ? (
-              <div className={isHistoryTrendOpen ? 'max-w-6xl space-y-4 pb-8' : 'max-w-4xl space-y-4 pb-8'}>
+            ) : !marketReviewReport && selectedReport && isMarketReviewHistoryReport ? (
+              <div className="space-y-4 pb-8">
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {!isMarketReviewHistoryReport ? (
-                    <>
-                      <Button
-                        variant="home-action-ai"
-                        size="sm"
-                        disabled={isAnalyzing || selectedReport.meta.id === undefined}
-                        onClick={handleReanalyze}
-                      >
-                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                        </svg>
-                        {t('home.reanalyze')}
-                      </Button>
-                      <Button
-                        variant="home-action-ai"
-                        size="sm"
-                        disabled={selectedReport.meta.id === undefined}
-                        onClick={handleAskFollowUp}
-                      >
-                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                        </svg>
-                        {t('home.askAi')}
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
-                      variant="home-action-ai"
-                      size="sm"
-                      disabled={isSubmittingMarketReview}
-                      isLoading={isSubmittingMarketReview}
-                      loadingText={t('home.submitMarketReview')}
-                      onClick={() => void handleTriggerMarketReview()}
-                    >
-                      <BarChart3 className="h-4 w-4" />
-                      {t('home.rerunMarketReview')}
-                    </Button>
-                  )}
                   <Button
-                    variant="home-action-ai"
+                    variant="ghost"
                     size="sm"
+                    disabled={isSubmittingMarketReview}
+                    isLoading={isSubmittingMarketReview}
+                    loadingText={t('home.submitMarketReview')}
+                    onClick={() => void handleTriggerMarketReview()}
+                    className="h-11 rounded-full px-3 md:h-[34px]"
+                  >
+                    <BarChart3 className="h-4 w-4" strokeWidth={1.5} />
+                    {t('home.rerunMarketReview')}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-pressed={isHistoryTrendOpen}
                     disabled={selectedReport.meta.id === undefined || isHistoryTrendUnavailable}
-                    className={isHistoryTrendOpen ? 'border-primary bg-primary-subtle text-primary-text' : undefined}
+                    className={`relative h-11 rounded-full px-3 md:h-[34px] after:pointer-events-none after:absolute after:inset-x-3 after:bottom-0 after:h-px after:content-[''] ${isHistoryTrendOpen ? 'text-foreground after:bg-primary' : ''}`}
                     onClick={() => {
                       if (isHistoryTrendOpen) {
                         closeHistoryTrend();
@@ -1800,18 +1639,17 @@ const HomePage: React.FC = () => {
                       void openHistoryTrend();
                     }}
                   >
-                    <BarChart3 className="h-4 w-4" />
+                    <LineChart className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                     {t('home.historyTrend')}
                   </Button>
                   <Button
-                    variant="home-action-ai"
+                    variant="ghost"
                     size="sm"
                     disabled={selectedReport.meta.id === undefined}
                     onClick={openMarkdownDrawer}
+                    className="h-11 rounded-full px-3 md:h-[34px]"
                   >
-                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
+                    <FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                     {t('home.fullReport')}
                   </Button>
                 </div>
@@ -1833,19 +1671,53 @@ const HomePage: React.FC = () => {
                     onRetry={() => void openHistoryTrend()}
                   />
                 ) : (
-                  <ReportSummary
-                    data={selectedReport}
-                    isHistory
-                    onOpenRunFlow={openHistoryRunFlow}
-                    watchlist={{
-                      isInWatchlist: watchlistState.isInWatchlist,
-                      onToggle: watchlistState.toggleWatchlist,
-                      isActioning: watchlistState.isActioning,
-                      actionMessage: watchlistState.actionMessage,
-                    }}
-                  />
+                  <ReportSummary data={selectedReport} onOpenRunFlow={openHistoryRunFlow} />
                 )}
               </div>
+            ) : !marketReviewReport && selectedReport ? (
+              <HomeReportCenter
+                data={selectedReport}
+                tab={reportTab}
+                onTabChange={setReportTab}
+                isAnalyzing={isAnalyzing}
+                isHistoryTrendOpen={isHistoryTrendOpen}
+                isHistoryTrendUnavailable={isHistoryTrendUnavailable}
+                historyTrend={isHistoryTrendOpen ? (
+                      <StockHistoryTrendDrawer
+                        key={`stock-history-${selectedReport.meta.id}`}
+                        report={selectedReport}
+                        items={stockHistoryItems}
+                        total={stockHistoryTotal}
+                        hasMore={stockHistoryHasMore}
+                        isLoading={isLoadingStockHistory}
+                        isLoadingMore={isLoadingMoreStockHistory}
+                        error={stockHistoryError}
+                        filters={stockHistoryFilters}
+                        onClose={closeHistoryTrend}
+                        onRangeChange={(range) => void setStockHistoryRange(range)}
+                        onLoadMore={() => void loadMoreStockHistory()}
+                        onSelectRecord={(recordId) => void selectHistoryItem(recordId)}
+                        onRetry={() => void openHistoryTrend()}
+                      />
+                ) : null}
+                onReanalyze={handleReanalyze}
+                onAskFollowUp={handleAskFollowUp}
+                onToggleHistoryTrend={() => {
+                  if (isHistoryTrendOpen) {
+                    closeHistoryTrend();
+                    return;
+                  }
+                  void openHistoryTrend();
+                }}
+                onOpenFullReport={openMarkdownDrawer}
+                onOpenRunFlow={openHistoryRunFlow}
+                watchlist={{
+                  isInWatchlist: watchlistState.isInWatchlist,
+                  onToggle: watchlistState.toggleWatchlist,
+                  isActioning: watchlistState.isActioning,
+                  actionMessage: watchlistState.actionMessage,
+                }}
+              />
             ) : !marketReviewReport ? (
               <div className="flex h-full items-center justify-center">
                 <EmptyState
@@ -1860,9 +1732,43 @@ const HomePage: React.FC = () => {
                 />
               </div>
             ) : null}
-          </section>
-        </div>
-      </div>
+    </section>
+  );
+
+  return (
+    <div data-testid="home-dashboard" className="w-full min-w-0">
+      <HomeDeskLayout
+        showLeft={isWideDesk}
+        left={(
+          <>
+            <div className="flex min-h-0 flex-1 flex-col">{sidebarContent}</div>
+            {riskCatalystPanel ? <div className="max-h-[40%] shrink-0 overflow-y-auto">{riskCatalystPanel}</div> : null}
+          </>
+        )}
+        center={centerContent}
+        right={deskRight}
+        footer={isPhone ? (
+          <CompactHistoryList
+            items={recentHistoryItems}
+            selectedRecordId={selectedReport?.meta.id}
+            onItemClick={handleHistoryItemClick}
+            onViewAll={openHistoryDrawer}
+          />
+        ) : null}
+      />
+
+      {!isWideDesk ? (
+        <Drawer
+          isOpen={sidebarOpen}
+          onClose={closeHistoryDrawer}
+          title={t('home.historyDrawer')}
+          side="left"
+          width="max-w-[min(22rem,92vw)]"
+          zIndex={60}
+        >
+          <div className="flex h-full min-h-[60vh] flex-col">{sidebarContent}</div>
+        </Drawer>
+      ) : null}
 
       {markdownDrawerOpen && selectedReport?.meta.id ? (
         <ReportMarkdownDrawer

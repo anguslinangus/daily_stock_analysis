@@ -191,7 +191,11 @@ export const REPORT_COMPONENT_TEXT_ZH_TW: ReportComponentTextZhTw = {
       "industryBoards": "行業板塊",
       "conceptBoards": "概念板塊",
       "leading": "領漲",
-      "lagging": "領跌"
+      "lagging": "領跌",
+      "reportKicker": "大盤復盤報告",
+      "overview": "概覽",
+      "sectionFallback": "復盤",
+      "titleFallback": "大盤復盤"
     }
   },
   "reportNews": {

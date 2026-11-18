@@ -921,11 +921,26 @@ a {
   color: inherit;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
+/* Form controls inherit the surrounding font. Layered as base so Tailwind font-size/weight
+   utilities on a button or input still win (an unlayered rule would override every utility). */
+@layer base {
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+}
+
+/* Phones: text fields stay at 16px so iOS does not zoom on focus. Intentionally unlayered so it
+   wins over smaller text utilities below 768px (it was the de facto size before the reset moved
+   into the base layer). */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 .terminal-card {
@@ -971,6 +986,8 @@ textarea {
 .home-stock-scroll-shell,
 .glass-card.home-stock-scroll-shell {
   overflow: visible;
+  /* Night desk: home panels use the 6px card radius. */
+  border-radius: var(--radius);
 }
 
 @media (min-width: 48rem) {
@@ -1010,7 +1027,7 @@ textarea {
 .home-subpanel {
   position: relative;
   overflow: hidden;
-  border-radius: 0.875rem;
+  border-radius: var(--radius);
   border: 1px solid var(--home-panel-border);
   background: var(--home-panel-subtle-bg);
   box-shadow: none;
@@ -1030,7 +1047,7 @@ textarea {
 .home-history-item {
   position: relative;
   overflow: hidden;
-  border-radius: 0.875rem;
+  border-radius: var(--radius);
   border: 1px solid var(--home-panel-border);
   background: var(--home-history-item-bg);
   box-shadow: none;
@@ -1047,9 +1064,12 @@ textarea {
   transform: translateY(-1px);
 }
 
-.home-history-item-selected {
-  border-color: var(--home-panel-border-selected);
-  background: var(--home-history-item-selected-bg);
+/* Night desk: the selected row is marked only by a 1px --primary left edge on a neutral --hover row. */
+.home-history-item-selected,
+.home-history-item-selected:hover {
+  border-color: hsl(var(--border));
+  border-left-color: hsl(var(--primary));
+  background: hsl(var(--hover));
 }
 
 .home-surface-button {
@@ -1095,10 +1115,10 @@ textarea {
   align-items: center;
   gap: 0.25rem;
   border-radius: 9999px;
-  border: 1px solid var(--home-accent-border);
-  background: var(--home-accent-bg);
-  color: var(--home-accent-text);
-  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.36);
+  /* Night desk: report chips are neutral; the selection hue never fills a chip. */
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--hover));
+  color: hsl(var(--secondary-text));
 }
 
 .home-accent-link {
@@ -1277,10 +1297,9 @@ textarea {
   align-items: center;
   gap: 0.25rem;
   border-radius: 9999px;
-  border: 1px solid var(--home-accent-border);
-  background: var(--home-accent-bg);
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--hover));
   color: var(--home-accent-text);
-  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.32);
   transition:
     color 0.2s ease,
     background-color 0.2s ease,
@@ -1289,7 +1308,7 @@ textarea {
 
 .home-accent-pill-link:hover {
   border-color: var(--home-accent-border-hover);
-  background: var(--home-accent-bg-hover);
+  background: hsl(var(--hover));
   color: hsl(var(--foreground));
 }
 

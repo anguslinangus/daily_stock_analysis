@@ -108,7 +108,17 @@ export const Tooltip: React.FC<TooltipProps> = ({
         className={cn('inline-flex', className)}
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
-        onFocus={() => setOpen(true)}
+        onFocus={(event) => {
+          // Keyboard focus only: focus given back after a dialog closes (mouse use) must not
+          // leave the tooltip pinned open.
+          let keyboardFocus = true;
+          try {
+            keyboardFocus = (event.target as Element).matches(':focus-visible');
+          } catch {
+            keyboardFocus = true;
+          }
+          if (keyboardFocus) setOpen(true);
+        }}
         onBlur={() => setOpen(false)}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {

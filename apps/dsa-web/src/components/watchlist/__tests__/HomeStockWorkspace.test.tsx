@@ -62,6 +62,22 @@ function renderWorkspace({
 }
 
 describe('HomeStockWorkspace', () => {
+  it('switches 历史／自选／今日 with underline tabs instead of filled pills', () => {
+    renderWorkspace({ watchlistRows: [], activeTab: 'watchlist' });
+
+    const tablist = screen.getByRole('tablist');
+    const tabs = within(tablist).getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['历史', '自选', '今日']);
+    const selected = within(tablist).getByRole('tab', { name: '自选' });
+    expect(selected).toHaveAttribute('aria-selected', 'true');
+    expect(selected.className).toContain('after:bg-primary');
+    expect(selected.className).toContain('after:h-px');
+    expect(tablist).toHaveClass('border-b', 'border-border');
+    for (const tab of tabs) {
+      expect(tab.className).not.toMatch(/(^|\s)bg-primary/);
+    }
+  });
+
   it('uses the mobile scroll-shell contract for watchlist and today content', () => {
     renderWorkspace({ watchlistRows: [] });
 

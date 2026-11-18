@@ -11,6 +11,7 @@ import type {
 } from '../../types/analysis';
 import { markdownToPlainText } from '../../utils/markdown';
 import { getReportText, resolveReportTextLanguage, type ReportTextLanguage } from '../../utils/reportLanguage';
+import { stripLeadingEmoji } from '../../utils/reportDesk';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { MARKET_REVIEW_TEXT_ZH } from '../../locales/reportComponents';
 import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
@@ -167,7 +168,7 @@ const getPayloadSections = (payload?: MarketReviewPayload | null): MarketReviewS
     .filter((section: MarketReviewPayloadSection) => normalizeHeading(section.title || '') !== payloadTitle)
     .map((section, index) => ({
       id: `${section.key || index}-${normalizeHeading(section.title).replace(/[^a-z0-9\u4e00-\u9fa5]+/g, '-') || 'section'}`,
-      title: section.title || 'Review',
+      title: section.title || '',
       content: section.markdown,
       icon: getSectionIcon(section.title || ''),
     }));
@@ -282,6 +283,10 @@ const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
   conceptBoards: string;
   leading: string;
   lagging: string;
+  reportKicker: string;
+  overview: string;
+  sectionFallback: string;
+  titleFallback: string;
 }> = {
   zh: MARKET_REVIEW_TEXT_ZH,
   'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.marketReview.text,
@@ -307,6 +312,10 @@ const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
     conceptBoards: 'Concept Themes',
     leading: 'Leading',
     lagging: 'Lagging',
+    reportKicker: 'Market review report',
+    overview: 'Overview',
+    sectionFallback: 'Review',
+    titleFallback: 'Market Review',
   },
   ko: {
     reviewSummary: '리뷰 요약',
@@ -330,6 +339,10 @@ const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
     conceptBoards: '테마 섹터',
     leading: '강세',
     lagging: '약세',
+    reportKicker: '시장 리뷰 보고서',
+    overview: '개요',
+    sectionFallback: '리뷰',
+    titleFallback: '시장 리뷰',
   },
 };
 
@@ -368,7 +381,14 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
   const error = loadError && loadError.recordId === recordId ? loadError.message : null;
   const hasStructuredContent = Boolean(marketReviewPayload?.sections?.length || marketReviewPayload?.markets);
   const isLoading = Boolean(recordId && !providedContent && !hasStructuredContent && loadedMarkdown?.recordId !== recordId && !error);
-  const displayTitle = marketReviewPayload?.rootTitle || marketReviewPayload?.title || meta?.stockName || 'Market Review';
+  // Night desk: no status emoji in the title; English payload headings follow the report language.
+  const displayTitle = stripLeadingEmoji(marketReviewPayload?.rootTitle || marketReviewPayload?.title || meta?.stockName || '')
+    || marketReviewText.titleFallback;
+  const localizeSectionTitle = (title: string): string => {
+    const trimmed = title.trim();
+    if (!trimmed) return marketReviewText.sectionFallback;
+    return /^overview$/i.test(trimmed) ? marketReviewText.overview : trimmed;
+  };
   const structuredContent = useMemo(
     () => stripTopHeading(content, displayTitle),
     [content, displayTitle],
@@ -461,7 +481,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
           <div className="min-w-0">
             <div className="mb-2 inline-flex items-center gap-2 text-xs font-semibold text-secondary-text">
               <BarChart3 className="h-4 w-4" aria-hidden="true" />
-              <span>MARKET REVIEW</span>
+              <span>{marketReviewText.reportKicker}</span>
             </div>
             <h2 className="text-[26px] font-bold leading-tight text-foreground sm:text-[30px]">
               {displayTitle}
@@ -486,7 +506,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenRunFlow(recordId)}
-                    className="home-surface-button flex h-10 w-10 items-center justify-center rounded-lg text-secondary-text hover:text-foreground"
+                    className="home-surface-button flex h-10 w-10 items-center justify-center rounded-[var(--radius)] text-secondary-text hover:text-foreground"
                     aria-label={formatUiText(runFlowText['runFlow.openHistoryAria'], { recordId })}
                   >
                     <Workflow className="h-5 w-5" aria-hidden="true" />
@@ -500,7 +520,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
                   type="button"
                   onClick={() => void handleCopy('markdown')}
                   disabled={isLoading || !content || copiedType !== null}
-                  className="home-surface-button flex h-10 w-10 items-center justify-center rounded-lg text-secondary-text hover:text-foreground disabled:opacity-50"
+                  className="home-surface-button flex h-10 w-10 items-center justify-center rounded-[var(--radius)] text-secondary-text hover:text-foreground disabled:opacity-50"
                   aria-label={text.copyMarkdownSource}
                 >
                   {copiedType === 'markdown' ? (
@@ -519,7 +539,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
                   type="button"
                   onClick={() => void handleCopy('text')}
                   disabled={isLoading || !content || copiedType !== null}
-                  className="home-surface-button flex h-10 w-10 items-center justify-center rounded-lg text-secondary-text hover:text-foreground disabled:opacity-50"
+                  className="home-surface-button flex h-10 w-10 items-center justify-center rounded-[var(--radius)] text-secondary-text hover:text-foreground disabled:opacity-50"
                   aria-label={text.copyPlainText}
                 >
                   {copiedType === 'text' ? (
@@ -541,7 +561,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
           {insightCards.map(({ icon: Icon, label, value }) => (
             <Card key={label} variant="bordered" padding="sm" className="home-panel-card text-left">
               <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius)] bg-hover text-secondary-text">
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
@@ -557,7 +577,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
       {structuredMarketData.length > 0 ? (
         <Card variant="bordered" padding="md" className="home-panel-card text-left">
           <div className="mb-3 flex items-center gap-2">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius)] bg-hover text-secondary-text">
               <BarChart3 className="h-4 w-4" aria-hidden="true" />
             </span>
             <h3 className="text-base font-semibold text-foreground">{marketReviewText.structuredMarketData}</h3>
@@ -570,53 +590,53 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
                 ) : null}
                 {marketData.breadth ? (
                   <div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
-                    <div className="rounded-lg border border-subtle p-3">
+                    <div className="rounded-[var(--radius)] border border-subtle p-3">
                       <p className="label-uppercase">{marketReviewText.advancers}</p>
                       <p className="mt-1 font-semibold text-foreground">
                         {formatMarketCount(marketData.breadth.upCount)}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-subtle p-3">
+                    <div className="rounded-[var(--radius)] border border-subtle p-3">
                       <p className="label-uppercase">{marketReviewText.decliners}</p>
                       <p className="mt-1 font-semibold text-foreground">
                         {formatMarketCount(marketData.breadth.downCount)}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-subtle p-3">
+                    <div className="rounded-[var(--radius)] border border-subtle p-3">
                       <p className="label-uppercase">{marketReviewText.limitUpDown}</p>
                       <p className="mt-1 font-semibold text-foreground">
                         {formatMarketCount(marketData.breadth.limitUpCount)} /{' '}
                         {formatMarketCount(marketData.breadth.limitDownCount)}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-subtle p-3">
+                    <div className="rounded-[var(--radius)] border border-subtle p-3">
                       <p className="label-uppercase">{marketReviewText.turnover}</p>
                       <p className="mt-1 font-semibold text-foreground">
                         {formatMarketAmount(marketData.breadth.totalAmount, marketData.breadth.turnoverUnit)}
                       </p>
                     </div>
                   </div>
-                ) : (
+                ) : marketData.indices.length === 0 ? (
                   <p className="text-sm text-secondary-text">{marketReviewText.noBreadthData}</p>
-                )}
+                ) : null}
                 {marketData.indices.length > 0 ? (
                   <div className="overflow-x-auto">
                     <table className="min-w-full text-sm">
                       <thead className="text-left text-xs uppercase text-muted-text">
                         <tr>
                           <th className="px-2 py-2">{marketReviewText.index}</th>
-                          <th className="px-2 py-2">{marketReviewText.last}</th>
-                          <th className="px-2 py-2">{marketReviewText.change}</th>
-                          <th className="px-2 py-2">{marketReviewText.highLow}</th>
+                          <th className="px-2 py-2 text-right">{marketReviewText.last}</th>
+                          <th className="px-2 py-2 text-right">{marketReviewText.change}</th>
+                          <th className="px-2 py-2 text-right">{marketReviewText.highLow}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-subtle">
                         {marketData.indices.map((index) => (
                           <tr key={index.code || index.name}>
                             <td className="px-2 py-2 font-medium text-foreground">{index.name}</td>
-                            <td className="px-2 py-2 text-secondary-text">{formatMarketNumber(index.current)}</td>
-                            <td className="px-2 py-2 text-secondary-text">{formatMarketPercent(index.changePct)}</td>
-                            <td className="px-2 py-2 text-secondary-text">{formatMarketHighLow(index.high, index.low)}</td>
+                            <td className="px-2 py-2 text-right font-mono text-secondary-text" data-figure="">{formatMarketNumber(index.current)}</td>
+                            <td className="px-2 py-2 text-right font-mono text-secondary-text" data-figure="">{formatMarketPercent(index.changePct)}</td>
+                            <td className="px-2 py-2 text-right font-mono text-secondary-text" data-figure="">{formatMarketHighLow(index.high, index.low)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -646,7 +666,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
                       return null;
                     }
                     return (
-                      <div key={`${key}-${side}`} className="rounded-lg border border-subtle p-3">
+                      <div key={`${key}-${side}`} className="rounded-[var(--radius)] border border-subtle p-3">
                         <div className="mb-2 flex items-center justify-between gap-2">
                           <p className="label-uppercase">{title}</p>
                           <span className="text-xs text-secondary-text">
@@ -701,7 +721,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
       ) : error ? (
         <Card variant="bordered" padding="md" className="home-panel-card text-left">
           <div className="flex h-64 flex-col items-center justify-center">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-danger/10">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--radius)] bg-danger/10">
               <ShieldAlert className="h-6 w-6 text-danger" aria-hidden="true" />
             </div>
             <p className="text-sm text-danger">{error}</p>
@@ -712,10 +732,10 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
           {sections.map(({ id, title, content: sectionContent, icon: Icon }) => (
             <Card key={id} variant="bordered" padding="md" className="home-panel-card text-left">
               <div className="mb-3 flex items-center gap-2">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius)] bg-hover text-secondary-text">
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <h3 className="text-base font-semibold text-foreground">{title}</h3>
+                <h3 className="text-base font-semibold text-foreground">{localizeSectionTitle(title)}</h3>
               </div>
               <ReportMarkdownBody
                 content={sectionContent}

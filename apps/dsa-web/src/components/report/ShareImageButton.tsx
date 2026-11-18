@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Loader2, Share2, TriangleAlert } from 'lucide-react';
 import { historyApi } from '../../api/history';
 import type { ReportLanguage } from '../../types/analysis';
-import { getReportText, resolveReportTextLanguage } from '../../utils/reportLanguage';
+import { getReportText, normalizeReportTextLanguage } from '../../utils/reportLanguage';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { Tooltip } from '../common/Tooltip';
 
@@ -18,6 +18,7 @@ type ShareState = 'idle' | 'loading' | 'ready' | 'success' | 'error';
 interface ShareImageButtonProps {
   recordId?: number;
   reportTitle: string;
+  /** Kept for callers; the label follows the UI language and the server renders the image. */
   reportLanguage?: ReportLanguage;
   className?: string;
 }
@@ -39,14 +40,15 @@ const downloadBlob = (blob: Blob, filename: string): void => {
 export const ShareImageButton: React.FC<ShareImageButtonProps> = ({
   recordId,
   reportTitle,
-  reportLanguage = 'zh',
   className = '',
 }) => {
   const desktopRuntime = typeof window !== 'undefined' ? (window as DesktopWindow).dsaDesktop : undefined;
   const renderDesktopShareImage = desktopRuntime?.renderShareImage;
   const activeRecordId = desktopRuntime && !renderDesktopShareImage ? undefined : recordId;
   const { language: uiLanguage } = useUiLanguage();
-  const text = getReportText(resolveReportTextLanguage(uiLanguage, reportLanguage));
+  // The button is interface chrome: its label follows the UI language (the image keeps the
+  // report language because the server renders it).
+  const text = getReportText(normalizeReportTextLanguage(uiLanguage));
   const [stateSnapshot, setStateSnapshot] = useState<{
     recordId?: number;
     state: ShareState;
@@ -183,7 +185,7 @@ export const ShareImageButton: React.FC<ShareImageButtonProps> = ({
           type="button"
           onClick={() => void handleShare()}
           disabled={state === 'loading'}
-          className={`home-surface-button flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium text-secondary-text hover:text-foreground disabled:opacity-50 ${className}`}
+          className={`home-surface-button flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius)] px-3 text-sm font-medium text-secondary-text hover:text-foreground disabled:opacity-50 ${className}`}
           aria-label={tooltipText}
         >
           {state === 'loading' ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}

@@ -46,7 +46,6 @@ export const REPORT_TEXT_ZH_TW: Record<ReportTextKey, string> = {
   "shareImageReady": "已生成",
   "shareImageFailed": "重試",
   "analysisModel": "分析模型",
-  "fearGreedIndex": "恐懼貪婪指數",
   "boardLinkage": "板塊聯動",
   "relatedBoards": "關聯板塊",
   "leadingBoard": "領漲",

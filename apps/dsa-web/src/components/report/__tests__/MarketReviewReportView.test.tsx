@@ -184,7 +184,7 @@ describe('MarketReviewReportView', () => {
     expect(screen.queryByText('Index')).not.toBeInTheDocument();
   });
 
-  it('shows "No data" when breadth is not available for a market review payload', () => {
+  it('omits the contradictory "No data" note when indices exist without breadth', () => {
     render(
       <MarketReviewReportView
         payload={noBreadthMarketReviewPayload}
@@ -194,8 +194,13 @@ describe('MarketReviewReportView', () => {
     );
 
     expect(screen.getByText('Structured Market Data')).toBeInTheDocument();
-    expect(screen.getByText('No data')).toBeInTheDocument();
+    expect(screen.queryByText('No data')).not.toBeInTheDocument();
     expect(screen.getByText('S&P 500')).toBeInTheDocument();
+    // Index figures are tabular mono, right-aligned.
+    const row = screen.getByText('S&P 500').closest('tr') as HTMLElement;
+    const figures = row.querySelectorAll('td[data-figure]');
+    expect(figures).toHaveLength(3);
+    figures.forEach((cell) => expect(cell).toHaveClass('font-mono', 'text-right'));
     expect(screen.getAllByText('Industry Sectors').length).toBeGreaterThan(0);
     expect(screen.getByText('Technology')).toBeInTheDocument();
     expect(screen.getByText('Energy')).toBeInTheDocument();
@@ -303,5 +308,24 @@ describe('MarketReviewReportView', () => {
     fireEvent.click(screen.getByRole('button', { name: '查看历史记录 7 运行流' }));
 
     expect(onOpenRunFlow).toHaveBeenCalledWith(7);
+  });
+
+  it('localizes the kicker and an English Overview heading, and drops title emoji', () => {
+    render(
+      <MarketReviewReportView
+        payload={{
+          ...noBreadthMarketReviewPayload,
+          language: 'zh',
+          title: '🎯 大盘复盘',
+          rootTitle: '🎯 大盘复盘',
+          sections: [{ title: 'Overview', markdown: '三大指数分化收盘' }],
+        }}
+        reportLanguage="zh"
+      />,
+    );
+    expect(screen.queryByText('MARKET REVIEW')).not.toBeInTheDocument();
+    expect(screen.getByText('大盘复盘报告')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toContain('大盘复盘');
+    expect(screen.getByRole('heading', { name: '概览' })).toBeInTheDocument();
   });
 });
