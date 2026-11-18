@@ -16,7 +16,7 @@ from src.analysis_context_pack_prompt import (
     iter_analysis_context_pack_block_keys,
 )
 from src.market_phase_summary import MARKET_PHASE_SUMMARY_KEY
-from src.schemas.analysis_context_pack import ContextFieldStatus
+from src.schemas.analysis_context_pack import SOURCE_ROLES, ContextFieldStatus
 
 
 ANALYSIS_CONTEXT_PACK_OVERVIEW_KEY = "analysis_context_pack_overview"
@@ -63,6 +63,7 @@ def render_analysis_context_pack_overview(
                     **_public_timestamps(block),
                     "warnings": _list_strings(block.get("warnings")),
                     "missing_reasons": _item_missing_reasons(block.get("items")),
+                    "source_role": _safe_source_role(_nested(block, "metadata", "source_role")),
                 }
             )
 
@@ -165,6 +166,7 @@ def _sanitize_persisted_overview(overview: Mapping[str, Any]) -> Optional[Dict[s
                 **_public_timestamps(block),
                 "warnings": _list_strings(block.get("warnings")),
                 "missing_reasons": _list_strings(block.get("missing_reasons"), limit=3),
+                "source_role": _safe_source_role(block.get("source_role")),
             }
         )
 
@@ -226,6 +228,11 @@ def _sanitize_data_quality(value: Any) -> Optional[Dict[str, Any]]:
 def _safe_status(value: Any) -> Optional[str]:
     text = _safe_text(value)
     return text if text in _ALL_STATUSES else None
+
+
+def _safe_source_role(value: Any) -> Optional[str]:
+    """Whitelist block source_role; legacy / unknown values become ``None``."""
+    return value if isinstance(value, str) and value in SOURCE_ROLES else None
 
 
 def _safe_quality_level(value: Any) -> Optional[str]:

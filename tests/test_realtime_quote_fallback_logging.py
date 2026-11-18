@@ -250,3 +250,76 @@ def test_pipeline_logs_disabled_realtime_once_without_fetching_quote(caplog):
         if "历史收盘价继续分析" in record.message
     ]
     assert downgrade_logs == ["贵州茅台(600519) 实时行情已禁用，使用历史收盘价继续分析"]
+
+
+@patch("src.config.get_config")
+def test_us_yfinance_primary_marks_primary_for_market(mock_get_config):
+    mock_get_config.return_value = SimpleNamespace(
+        enable_realtime_quote=True,
+        realtime_source_priority="efinance,akshare_em",
+    )
+    yf_quote = _make_quote(code="PLTR", name="Palantir", source=RealtimeSource.FALLBACK)
+    manager = DataFetcherManager(
+        fetchers=[_DummyFetcher("YfinanceFetcher", 4, result=yf_quote)]
+    )
+
+    quote = manager.get_realtime_quote("PLTR")
+
+    assert quote is yf_quote
+    assert quote.fallback_from is None
+    assert quote.source_role == "primary_for_market"
+    assert quote.source_provider == "yfinance"
+    assert quote.source == RealtimeSource.FALLBACK
+    payload = quote.to_dict()
+    assert payload["source_role"] == "primary_for_market"
+    assert payload["source_provider"] == "yfinance"
+    assert payload["source"] == "fallback"
+
+
+@patch("src.config.get_config")
+def test_us_longbridge_failure_marks_fallback_role(mock_get_config):
+    mock_get_config.return_value = SimpleNamespace(
+        enable_realtime_quote=True,
+        realtime_source_priority="efinance,akshare_em",
+    )
+    yf_quote = _make_quote(code="PLTR", name="Palantir", source=RealtimeSource.FALLBACK)
+    manager = DataFetcherManager(
+        fetchers=[
+            _DummyFetcher("LongbridgeFetcher", 5, error=RuntimeError("longbridge timeout")),
+            _DummyFetcher("YfinanceFetcher", 4, result=yf_quote),
+        ]
+    )
+
+    quote = manager.get_realtime_quote("PLTR")
+
+    assert quote is yf_quote
+    assert quote.fallback_from == "longbridge"
+    assert quote.source_role == "fallback"
+    assert quote.source_provider == "yfinance"
+    assert quote.source == RealtimeSource.FALLBACK
+
+
+@patch("src.config.get_config")
+def test_supplement_does_not_overwrite_source_provider(mock_get_config):
+    mock_get_config.return_value = SimpleNamespace(
+        enable_realtime_quote=True,
+        realtime_source_priority="efinance,akshare_em",
+    )
+    yf_quote = _make_quote(code="PLTR", name="Palantir", source=RealtimeSource.FALLBACK)
+    lb_quote = _make_quote(
+        code="PLTR", name="Palantir", source=RealtimeSource.LONGBRIDGE, volume_ratio=1.3
+    )
+    manager = DataFetcherManager(
+        fetchers=[
+            _DummyFetcher("LongbridgeFetcher", 5, result=lb_quote),
+            _DummyFetcher("YfinanceFetcher", 4, result=yf_quote),
+        ]
+    )
+    # Longbridge configured but not preferred here: force YFinance primary.
+    with patch.object(DataFetcherManager, "_longbridge_preferred", return_value=False):
+        quote = manager.get_realtime_quote("PLTR")
+
+    assert quote is yf_quote
+    assert quote.volume_ratio == 1.3
+    assert quote.source_provider == "yfinance"
+    assert quote.source_role == "primary_for_market"

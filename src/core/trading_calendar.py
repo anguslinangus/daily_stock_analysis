@@ -122,6 +122,28 @@ class MarketPhaseContext:
         }
 
 
+def _is_us_alias_symbol(code: str) -> bool:
+    """Recognise US symbol spellings that ``is_us_stock_code`` does not accept.
+
+    Covers class-share dash tickers (``BRK-B``) and US exchange suffixes from
+    ``data_provider.base._US_EXCHANGE_SUFFIXES`` (``PLTR.US`` / ``BRK-B.US``).
+    Only letter-based US symbols match, so A-share / HK / JP / KR / TW codes are
+    unaffected. ``code`` must already be stripped and upper-cased.
+    """
+    from data_provider import is_us_stock_code
+    from data_provider.base import _US_EXCHANGE_SUFFIXES
+
+    base = code
+    for suffix in _US_EXCHANGE_SUFFIXES:
+        if base.endswith(suffix) and len(base) > len(suffix):
+            base = base[: -len(suffix)]
+            break
+    # Class-share dash form (BRK-B, BF-B) is the dot form (BRK.B) spelled for Yahoo.
+    if base.count("-") == 1:
+        base = base.replace("-", ".")
+    return base != code and is_us_stock_code(base)
+
+
 def get_market_for_stock(code: str) -> Optional[str]:
     """
     Infer market region for a stock code.
@@ -135,7 +157,7 @@ def get_market_for_stock(code: str) -> Optional[str]:
 
     from data_provider import is_us_stock_code, is_us_index_code, is_hk_stock_code
 
-    if is_us_stock_code(code) or is_us_index_code(code):
+    if is_us_stock_code(code) or is_us_index_code(code) or _is_us_alias_symbol(code):
         return "us"
     if is_hk_stock_code(code):
         return "hk"

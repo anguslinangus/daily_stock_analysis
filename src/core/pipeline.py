@@ -28,7 +28,11 @@ import pandas as pd
 from src.config import FUNDAMENTAL_STAGE_TIMEOUT_SECONDS_DEFAULT, get_config, Config
 from src.storage import get_db
 from data_provider import DataFetcherManager
-from data_provider.base import is_bse_code, normalize_stock_code
+from data_provider.base import (
+    is_bse_code,
+    is_chip_distribution_supported_market,
+    normalize_stock_code,
+)
 from data_provider.realtime_types import ChipDistribution
 from src.analyzer import (
     GeminiAnalyzer,
@@ -546,6 +550,8 @@ class StockAnalysisPipeline:
             chip_data = None
             if is_index and "chip_distribution" in INDEX_SKIP_MODULES:
                 logger.debug(f"{stock_name}({code}) 指数目标跳过筹码分布")
+            elif not is_chip_distribution_supported_market(market):
+                logger.debug(f"{stock_name}({code}) 市场 {market} 不支持筹码分布，跳过抓取")
             else:
                 try:
                     chip_data = self.fetcher_manager.get_chip_distribution(code)
@@ -3149,6 +3155,26 @@ class StockAnalysisPipeline:
             logger.debug("读取本地资讯证据失败（fail-open）: %s", exc)
             return None
 
+    def _build_artifacts_metadata(
+        self,
+        *,
+        query_id: str,
+        market: Optional[str],
+        chip_data: Any,
+    ) -> Dict[str, Any]:
+        """Build artifacts metadata; mark unsupported chip markets explicitly.
+
+        ``chip_not_supported`` is only added for known markets outside the chip
+        support set, so A-share / unknown-market metadata stays unchanged.
+        """
+        metadata: Dict[str, Any] = {
+            "query_id": query_id,
+            "trigger_source": self.query_source,
+        }
+        if not chip_data and not is_chip_distribution_supported_market(market):
+            metadata["chip_not_supported"] = True
+        return metadata
+
     def _build_legacy_analysis_artifacts(
         self,
         *,
@@ -3180,10 +3206,9 @@ class StockAnalysisPipeline:
             fundamental_context=fundamental_context,
             news_context=news_context,
             news_result_count=news_result_count,
-            metadata={
-                "query_id": query_id,
-                "trigger_source": self.query_source,
-            },
+            metadata=self._build_artifacts_metadata(
+                query_id=query_id, market=market, chip_data=chip_data
+            ),
             portfolio_context=dict(portfolio_context) if isinstance(portfolio_context, dict) else None,
         )
 
@@ -3230,10 +3255,11 @@ class StockAnalysisPipeline:
             fundamental_context=fundamental_context,
             news_context=initial_context.get("news_context"),
             news_result_count=None,
-            metadata={
-                "query_id": query_id,
-                "trigger_source": self.query_source,
-            },
+            metadata=self._build_artifacts_metadata(
+                query_id=query_id,
+                market=market,
+                chip_data=initial_context.get("chip_distribution"),
+            ),
             portfolio_context=dict(portfolio_context) if isinstance(portfolio_context, dict) else None,
         )
 

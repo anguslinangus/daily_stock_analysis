@@ -15,6 +15,11 @@ from src.utils.sanitize import redact_sensitive_mapping
 PACK_VERSION = "1.0"
 _PACK_VERSION_ADAPTER = TypeAdapter(Literal["1.0"])
 
+# Quote source roles shared by the context builder and the public overview:
+# ``primary_for_market`` = the market's routed primary provider succeeded;
+# ``fallback`` = the primary failed and another provider took over.
+SOURCE_ROLES = frozenset({"primary_for_market", "fallback"})
+
 
 class _AnalysisContextModel(BaseModel):
     """Base model for the internal P1 contract."""

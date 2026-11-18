@@ -15,6 +15,7 @@ from src.schemas.analysis_context_pack import (
     AnalysisSubject,
     ContextFieldStatus,
     DataQuality,
+    SOURCE_ROLES,
 )
 
 
@@ -129,7 +130,11 @@ def _build_quote_block(artifacts: PipelineAnalysisArtifacts) -> AnalysisContextB
             },
         )
 
-    source = _source_text(quote.get("source"))
+    raw_source = _source_text(quote.get("source"))
+    source_role = _quote_source_role(quote)
+    source_provider = _source_text(quote.get("source_provider"))
+    # Generic ``fallback`` enum value: show the concrete provider when known.
+    source = source_provider if raw_source == "fallback" and source_provider else raw_source
     status = ContextFieldStatus.AVAILABLE
     warnings: List[str] = []
     fallback_from = _metadata_value(
@@ -145,7 +150,11 @@ def _build_quote_block(artifacts: PipelineAnalysisArtifacts) -> AnalysisContextB
         "fallback_from",
     )
     timestamp = _quote_timestamp(artifacts, quote)
-    is_fallback = fallback_from is not None or source == "fallback"
+    # A provider that is the market's routed primary is an expected choice, not
+    # degradation; quotes without source_role (legacy artifacts) keep the old rule.
+    is_fallback = fallback_from is not None or (
+        raw_source == "fallback" and source_role != "primary_for_market"
+    )
 
     if _has_explicit_quote_stale_marker(artifacts, quote):
         status = ContextFieldStatus.STALE
@@ -662,6 +671,12 @@ def _has_explicit_quote_stale_marker(
     return False
 
 
+def _quote_source_role(quote: Dict[str, Any]) -> Optional[str]:
+    """Return the whitelisted quote source role; anything else is treated as absent."""
+    value = quote.get("source_role")
+    return value if isinstance(value, str) and value in SOURCE_ROLES else None
+
+
 def _quote_metadata(
     artifacts: PipelineAnalysisArtifacts,
     quote: Dict[str, Any],
@@ -676,8 +691,11 @@ def _quote_metadata(
         "fetched_at",
         "provider_timestamp",
         "fallback_from",
+        "source_role",
     ):
-        if key in {"fetched_at", "provider_timestamp"}:
+        if key == "source_role":
+            value = _quote_source_role(quote)
+        elif key in {"fetched_at", "provider_timestamp"}:
             value = _metadata_iso_datetime_value(artifacts.metadata or {}, key)
             if value is None:
                 value = _metadata_iso_datetime_value(quote, key)

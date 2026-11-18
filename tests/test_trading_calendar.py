@@ -10,6 +10,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+import pytest
 
 from src.core import trading_calendar
 
@@ -31,6 +32,40 @@ def test_trading_dates_do_not_fail_open_outside_calendar_range():
 
 def test_trading_dates_do_not_invent_sessions_for_unknown_market():
     assert trading_calendar.get_trading_dates("unknown", date(2024, 1, 2), date(2024, 1, 3)) is None
+
+
+
+@pytest.mark.parametrize(
+    "code, expected",
+    [
+        # US class-share dash tickers and US exchange suffixes
+        ("BRK-B", "us"),
+        ("brk-b", "us"),
+        ("BF-B", "us"),
+        ("PLTR.US", "us"),
+        ("BRK-B.US", "us"),
+        ("PLTR.N", "us"),
+        ("PLTR.O", "us"),
+        # Existing detection unchanged
+        ("PLTR", "us"),
+        ("BRK.B", "us"),
+        ("SPX", "us"),
+        ("600519", "cn"),
+        ("159915", "cn"),
+        ("hk00700", "hk"),
+        ("00700", "hk"),
+        ("7203.T", "jp"),
+        ("005930.KS", "kr"),
+        ("2330.TW", "tw"),
+        # Not US symbols
+        ("BTC-USD", None),
+        ("A-B-C", None),
+        (".US", None),
+        ("", None),
+    ],
+)
+def test_get_market_for_stock_recognises_us_aliases(code, expected):
+    assert trading_calendar.get_market_for_stock(code) == expected
 
 
 class _FakeCalendar:

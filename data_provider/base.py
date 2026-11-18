@@ -258,6 +258,22 @@ def _market_tag(code: str) -> str:
     return "cn"
 
 
+# 筹码分布支持的市场集合（单一真源）。AkShare / Tushare / 妙想 的筹码接口
+# 目前只覆盖 A 股；其他市场的空结果属于“不支持”，而非“抓取失败”。
+CHIP_DISTRIBUTION_SUPPORTED_MARKETS = frozenset({"cn"})
+
+
+def is_chip_distribution_supported_market(market: Optional[str]) -> bool:
+    """判断市场是否支持筹码分布。
+
+    ``market`` 为 ``None``（无法判定市场）时 fail-open 返回 ``True``，
+    保持既有抓取与 ``missing`` 语义。
+    """
+    if market is None:
+        return True
+    return market in CHIP_DISTRIBUTION_SUPPORTED_MARKETS
+
+
 _US_EXCHANGE_SUFFIXES = (".US", ".N", ".O")  # _market_tag 目前不识别的美股交易所后缀
 
 
@@ -2435,6 +2451,12 @@ class DataFetcherManager:
         setattr(quote, "fetched_at", fetched_at)
         if fallback_from:
             setattr(quote, "fallback_from", str(fallback_from))
+        # source_role 只由 fallback_from 推导：首选源失败、由次选接手才是真正降级。
+        setattr(
+            quote,
+            "source_role",
+            "fallback" if getattr(quote, "fallback_from", None) else "primary_for_market",
+        )
 
         provider_dt = self._parse_realtime_timestamp(
             getattr(quote, "provider_timestamp", None)
@@ -2916,6 +2938,8 @@ class DataFetcherManager:
                     latency_ms=int((time.time() - attempt_start) * 1000),
                     record_count=1,
                 )
+                if not getattr(q, "source_provider", None):
+                    setattr(q, "source_provider", self._realtime_fetcher_token(fetcher_name, **kw))
                 return q
             record_provider_run(
                 data_type="realtime_quote",

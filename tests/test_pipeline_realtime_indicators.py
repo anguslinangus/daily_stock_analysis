@@ -607,7 +607,10 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             )
         )
         quote_block = pack.blocks["quote"]
-        self.assertEqual(quote_block.status.value, "fallback")
+        # KR quotes are YFinance-only: the routed primary is an expected choice.
+        self.assertEqual(quote_block.status.value, "available")
+        self.assertEqual(quote_block.source, "yfinance")
+        self.assertEqual(quote_block.metadata["source_role"], "primary_for_market")
         self.assertEqual(quote_block.items["quote_date"].value, "2026-11-13")
         self.assertNotIn("quote_stale", quote_block.warnings)
         self.assertNotIn("provider_timestamp", quote_block.metadata)

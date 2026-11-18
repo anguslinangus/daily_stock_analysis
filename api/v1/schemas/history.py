@@ -212,6 +212,10 @@ class AnalysisContextPackOverviewBlock(BaseModel):
     fetched_at: Optional[str] = Field(None, description="数据抓取时间，不代表观测时间")
     warnings: List[str] = Field(default_factory=list, description="数据块告警码")
     missing_reasons: List[str] = Field(default_factory=list, description="缺失原因")
+    source_role: Optional[Literal["primary_for_market", "fallback"]] = Field(
+        None,
+        description="来源角色：primary_for_market 为该市场路由首选源，fallback 为首选失败后的降级源；旧报告为 null",
+    )
 
 
 class AnalysisContextPackOverviewCounts(BaseModel):

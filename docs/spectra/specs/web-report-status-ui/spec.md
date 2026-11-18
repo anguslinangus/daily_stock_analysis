@@ -243,3 +243,176 @@ tests:
   - apps/dsa-web/src/components/report/__tests__/AnalysisContextSummary.test.tsx
   - apps/dsa-web/src/components/home/__tests__/SetupReminderBar.test.tsx
 -->
+
+---
+### Requirement: Expected data source choices are not reported as degradation
+
+The analysis context quote block SHALL be `fallback` when the quote has `fallback_from`, or when its `source` is `fallback` and its `source_role` is not `primary_for_market`; otherwise it SHALL be `available` (an explicit stale marker still takes precedence as `stale`). When the quote `source` is `fallback` and `source_provider` is present, the block source SHALL be the `source_provider` value. Each block of the persisted analysis context pack overview and of the history API response SHALL expose an optional `source_role` limited to `primary_for_market` or `fallback`, and any other or absent value SHALL be `null`. Overviews persisted before this field existed SHALL be returned and rendered with their stored statuses and counts unchanged, without reinterpretation by market or source. The web report data status summary SHALL render the resulting statuses through its existing tier mapping without frontend changes.
+
+#### Scenario: New US report with expected sources
+
+- **WHEN** a new report is produced for `PLTR` with Longbridge not configured, the YFinance quote succeeds, and no chip data exists
+- **THEN** the overview quote block has status `available`, source `yfinance`, `source_role` `primary_for_market` and no `realtime_provider_fallback` warning, the chip block has status `not_supported`, and the summary line counts quote as OK and chip as not applicable
+
+#### Scenario: Legacy quote artifact without source role
+
+- **WHEN** the context builder receives a quote `{"source": "fallback", "price": 1870.0}` with no `source_role` and no `fallback_from`
+- **THEN** the quote block status is `fallback` and its warnings contain `realtime_provider_fallback`
+
+##### Example: quote block status decision
+
+| `source` | `fallback_from` | `source_role` | Block status | Block source |
+| -------- | --------------- | ------------- | ------------ | ------------ |
+| `fallback` | absent | `primary_for_market` | `available` | value of `source_provider` |
+| `fallback` | `longbridge` | `fallback` | `fallback` | value of `source_provider` |
+| `fallback` | absent | absent | `fallback` | `fallback` |
+| `akshare_em` | absent | `primary_for_market` | `available` | `akshare_em` |
+
+#### Scenario: Stored overview without source role
+
+- **WHEN** a report persisted before this change is opened whose overview has quote=`fallback` and chip=`missing` and no `source_role` on any block
+- **THEN** the history API returns the overview with the same statuses and counts, every block `source_role` is `null`, and the summary line renders as it did before
+
+<!-- @trace
+source: mark-expected-data-gaps
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/layout/DesktopUpdateIndicator.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/pages/NotFoundPage.tsx
+  - apps/dsa-web/src/components/report/ReportDiagnostics.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/layout/Shell.tsx
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - docs/web-design-system.md
+  - apps/dsa-web/src/components/common/Card.tsx
+  - apps/dsa-web/src/components/alerts/AlertTriggerHistory.tsx
+  - docs/INDEX_EN.md
+  - apps/dsa-web/src/components/common/Toolbar.tsx
+  - apps/dsa-web/src/pages/BacktestPage.tsx
+  - apps/dsa-web/src/components/run-flow/RunFlowPanel.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
+  - apps/dsa-web/src/components/common/Collapsible.tsx
+  - apps/dsa-web/src/components/report/ReportStrategy.tsx
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/components/report/ReportNews.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/components/decision-signals/DecisionSignalTimeline.tsx
+  - apps/dsa-web/src/components/layout/MobileTabBar.tsx
+  - apps/dsa-web/src/components/run-flow/RunFlowSummaryBar.tsx
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/components/history/StockHistoryTrendDrawer.tsx
+  - apps/dsa-web/src/components/run-flow/RunFlowEventList.tsx
+  - apps/dsa-web/src/utils/signedNumber.ts
+  - apps/dsa-web/tailwind.config.js
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/common/Button.tsx
+  - apps/dsa-web/src/components/alerts/AlertRuleList.tsx
+  - apps/dsa-web/src/pages/DataCenterPage.tsx
+  - apps/dsa-web/src/components/settings/SettingsField.tsx
+  - apps/dsa-web/src/components/settings/SettingsSectionCard.tsx
+  - apps/dsa-web/src/components/common/StatCard.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - docs/architecture/api_spec.json
+  - apps/dsa-web/src/components/settings/AgentBackendStatusPanel.tsx
+  - apps/dsa-web/src/components/settings/SettingsAlert.tsx
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/history/HomeListRow.tsx
+  - apps/dsa-web/src/components/common/PageHeader.tsx
+  - apps/dsa-web/src/pages/PortfolioPage.tsx
+  - apps/dsa-web/src/components/common/ParticleBackground.tsx
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/components/layout/ShellHeader.tsx
+  - data_provider/realtime_types.py
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+  - apps/dsa-web/src/index.css
+  - src/core/trading_calendar.py
+  - docs/portfolio-risk-exposure-dashboard.md
+  - apps/dsa-web/src/components/run-flow/RunFlowGraph.tsx
+  - apps/dsa-web/src/pages/SettingsPage.tsx
+  - apps/dsa-web/src/components/common/Loading.tsx
+  - api/v1/schemas/history.py
+  - apps/dsa-web/src/utils/portfolioFormat.ts
+  - apps/dsa-web/src/components/common/Badge.tsx
+  - apps/dsa-web/src/components/settings/IntelligentImport.tsx
+  - apps/dsa-web/index.html
+  - apps/dsa-web/public/favicon.svg
+  - apps/dsa-web/src/components/home/SetupReminderBar.tsx
+  - src/services/analysis_context_builder.py
+  - apps/dsa-web/src/components/settings/GenerationBackendStatusPanel.tsx
+  - apps/dsa-web/src/components/settings/AuthSettingsCard.tsx
+  - data_provider/base.py
+  - apps/dsa-web/src/components/layout/navItems.ts
+  - src/core/pipeline.py
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/locales/featureText.ts
+  - src/schemas/analysis_context_pack.py
+  - apps/dsa-web/src/components/common/SectionCard.tsx
+  - apps/dsa-web/src/components/settings/SettingsHelpButton.tsx
+  - apps/dsa-web/src/pages/StockScreeningPage.tsx
+  - apps/dsa-web/src/components/settings/LLMChannelEditor.tsx
+  - apps/dsa-web/src/pages/TokenUsagePage.tsx
+  - docs/analysis-context-pack.md
+  - apps/dsa-web/src/components/common/ApiErrorAlert.tsx
+  - apps/dsa-web/src/components/settings/SettingsLoading.tsx
+  - apps/dsa-web/src/components/report/index.ts
+  - apps/dsa-web/src/components/alerts/AlertNotificationHistory.tsx
+  - apps/dsa-web/public/vite.svg
+  - apps/dsa-web/src/pages/DecisionSignalsPage.tsx
+  - src/analysis_context_pack_overview.py
+  - apps/dsa-web/src/components/settings/NotificationTestPanel.tsx
+  - apps/dsa-web/src/components/settings/SettingsPanelErrorBoundary.tsx
+  - apps/dsa-web/src/pages/AlertsPage.tsx
+  - apps/dsa-web/src/components/report/ReportDetails.tsx
+  - docs/INDEX.md
+  - apps/dsa-web/src/components/settings/SettingsCategoryNav.tsx
+  - apps/dsa-web/src/components/report/AnalysisContextSummary.tsx
+  - apps/dsa-web/src/pages/ChatPage.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+tests:
+  - tests/test_analysis_context_pack_overview.py
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/components/i18n/__tests__/UiLanguageToggle.test.tsx
+  - apps/dsa-web/tests/app-icon.test.ts
+  - apps/dsa-web/src/components/history/__tests__/StockHistoryTrendDrawer.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/SidebarNav.test.tsx
+  - tests/test_trading_calendar.py
+  - tests/test_pipeline_market_phase_context.py
+  - apps/dsa-web/src/App.test.tsx
+  - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
+  - apps/dsa-web/src/utils/__tests__/portfolioFormat.test.ts
+  - apps/dsa-web/tests/card-hover-styles.test.ts
+  - apps/dsa-web/src/components/run-flow/__tests__/RunFlowGraph.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/components/theme/__tests__/ThemeToggle.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Button.test.tsx
+  - apps/dsa-web/src/components/settings/__tests__/IntelligentImport.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Badge.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/ShellHeader.test.tsx
+  - apps/dsa-web/src/utils/__tests__/signedNumber.test.ts
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - tests/test_analysis_context_builder.py
+  - apps/dsa-web/src/components/common/__tests__/EmptyState.test.tsx
+  - apps/dsa-web/tests/tools-pages-styles.test.ts
+  - apps/dsa-web/src/components/home/__tests__/SetupReminderBar.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/pages/__tests__/SettingsPage.test.tsx
+  - apps/dsa-web/tests/home-mobile-scroll-styles.test.ts
+  - apps/dsa-web/tests/theme-palette-tokens.test.ts
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/reportZhTw.test.tsx
+  - apps/dsa-web/tests/research-pages-styles.test.ts
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - tests/test_pipeline_realtime_indicators.py
+  - apps/dsa-web/src/components/layout/__tests__/RouteBoundary.test.tsx
+  - tests/test_realtime_quote_fallback_logging.py
+-->

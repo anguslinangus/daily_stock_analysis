@@ -153,6 +153,7 @@ def test_renderer_outputs_only_public_schema_fields() -> None:
         "source",
         "warnings",
         "missing_reasons",
+        "source_role",
     }
     assert set(overview["data_quality"]) == {
         "overall_score",
@@ -460,3 +461,117 @@ def test_public_timestamps_reject_invalid_values_and_do_not_infer_item_times() -
     restored = extract_analysis_context_pack_overview({"analysis_context_pack_overview": overview})
     quote = next(item for item in restored["blocks"] if item["key"] == "quote")
     assert not {"timestamp", "provider_timestamp", "fetched_at"}.intersection(quote)
+
+
+def test_overview_exposes_whitelisted_source_role() -> None:
+    pack = AnalysisContextPack(
+        subject=AnalysisSubject(code="PLTR", stock_name="Palantir", market="us"),
+        created_at=datetime(2026, 11, 18, 8, 30, tzinfo=timezone.utc),
+        blocks={
+            "quote": AnalysisContextBlock(
+                status=ContextFieldStatus.AVAILABLE,
+                source="yfinance",
+                metadata={"source_role": "primary_for_market"},
+                items={
+                    "price": AnalysisContextItem(
+                        status=ContextFieldStatus.AVAILABLE, value=30.0, source="yfinance"
+                    )
+                },
+            ),
+            "daily_bars": AnalysisContextBlock(
+                status=ContextFieldStatus.AVAILABLE,
+                metadata={"source_role": "bogus"},
+                items={"today": AnalysisContextItem(status=ContextFieldStatus.AVAILABLE, value={})},
+            ),
+            "chip": AnalysisContextBlock(
+                status=ContextFieldStatus.NOT_SUPPORTED,
+                items={
+                    "chip_distribution": AnalysisContextItem(
+                        status=ContextFieldStatus.NOT_SUPPORTED,
+                        missing_reason="chip_not_supported",
+                    )
+                },
+            ),
+        },
+    )
+
+    overview = render_analysis_context_pack_overview(pack, report_language="zh")
+
+    assert overview is not None
+    blocks = {block["key"]: block for block in overview["blocks"]}
+    assert blocks["quote"]["status"] == "available"
+    assert blocks["quote"]["source"] == "yfinance"
+    assert blocks["quote"]["source_role"] == "primary_for_market"
+    assert blocks["daily_bars"]["source_role"] is None
+    assert blocks["chip"]["status"] == "not_supported"
+    assert blocks["chip"]["missing_reasons"] == ["chip_not_supported"]
+    assert blocks["chip"]["source_role"] is None
+
+    # Persisted round trip keeps the whitelisted value and drops unknown ones.
+    persisted = json.loads(json.dumps(overview))
+    persisted["blocks"][1]["source_role"] = "made_up"
+    extracted = extract_analysis_context_pack_overview(
+        {"analysis_context_pack_overview": persisted}
+    )
+    assert extracted is not None
+    extracted_blocks = {block["key"]: block for block in extracted["blocks"]}
+    assert extracted_blocks["quote"]["source_role"] == "primary_for_market"
+    assert extracted_blocks["daily_bars"]["source_role"] is None
+
+
+def test_persisted_overview_without_source_role_is_unchanged() -> None:
+    legacy_blocks = [
+        {
+            "key": "quote",
+            "label": "行情",
+            "status": "fallback",
+            "source": "fallback",
+            "warnings": ["realtime_provider_fallback"],
+            "missing_reasons": [],
+        },
+        {
+            "key": "chip",
+            "label": "筹码",
+            "status": "missing",
+            "source": None,
+            "warnings": [],
+            "missing_reasons": ["chip_distribution_missing"],
+        },
+    ]
+    extracted = extract_analysis_context_pack_overview(
+        {
+            "analysis_context_pack_overview": {
+                "pack_version": "1.0",
+                "subject": {"code": "PLTR", "market": "us"},
+                "blocks": legacy_blocks,
+                "metadata": {},
+            }
+        }
+    )
+
+    assert extracted is not None
+    assert [block["status"] for block in extracted["blocks"]] == ["fallback", "missing"]
+    assert extracted["counts"]["fallback"] == 1
+    assert extracted["counts"]["missing"] == 1
+    assert extracted["counts"]["available"] == 0
+    assert extracted["counts"]["not_supported"] == 0
+    assert all(block["source_role"] is None for block in extracted["blocks"])
+    assert extracted["blocks"][0]["warnings"] == ["realtime_provider_fallback"]
+
+    from api.v1.schemas.history import AnalysisContextPackOverviewBlock
+
+    for block in extracted["blocks"]:
+        assert AnalysisContextPackOverviewBlock(**block).source_role is None
+
+
+def test_source_role_whitelist_is_shared_with_api_schema() -> None:
+    from typing import get_args
+
+    from api.v1.schemas.history import AnalysisContextPackOverviewBlock
+    from src.schemas.analysis_context_pack import SOURCE_ROLES
+
+    annotation = AnalysisContextPackOverviewBlock.model_fields["source_role"].annotation
+    literal_values = {
+        value for arg in get_args(annotation) for value in get_args(arg)
+    }
+    assert literal_values == set(SOURCE_ROLES)

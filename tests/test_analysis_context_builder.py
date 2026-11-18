@@ -147,6 +147,90 @@ def test_quote_block_maps_available_missing_fallback_and_explicit_stale() -> Non
     assert "quote_stale" in stale.warnings
 
 
+@pytest.mark.parametrize(
+    "quote, expected_status, expected_source, expect_warning",
+    [
+        (
+            {"source": "fallback", "price": 30.0, "source_role": "primary_for_market", "source_provider": "yfinance"},
+            ContextFieldStatus.AVAILABLE,
+            "yfinance",
+            False,
+        ),
+        (
+            {
+                "source": "fallback",
+                "price": 30.0,
+                "fallback_from": "longbridge",
+                "source_role": "fallback",
+                "source_provider": "yfinance",
+            },
+            ContextFieldStatus.FALLBACK,
+            "yfinance",
+            False,
+        ),
+        (
+            {"source": "fallback", "price": 30.0},
+            ContextFieldStatus.FALLBACK,
+            "fallback",
+            True,
+        ),
+        (
+            {"source": "akshare_em", "price": 30.0, "source_role": "primary_for_market"},
+            ContextFieldStatus.AVAILABLE,
+            "akshare_em",
+            False,
+        ),
+    ],
+)
+def test_quote_block_primary_for_market_is_available(
+    quote, expected_status, expected_source, expect_warning
+) -> None:
+    block = AnalysisContextBuilder.build(_artifacts(realtime_quote=quote)).blocks["quote"]
+
+    assert block.status == expected_status
+    assert block.source == expected_source
+    assert block.items["price"].source == expected_source
+    assert ("realtime_provider_fallback" in block.warnings) is expect_warning
+    if quote.get("source_role"):
+        assert block.metadata["source_role"] == quote["source_role"]
+    else:
+        assert "source_role" not in block.metadata
+
+
+def test_quote_block_fallback_from_wins_over_primary_role_and_stale_wins() -> None:
+    conflicting = AnalysisContextBuilder.build(
+        _artifacts(
+            realtime_quote={
+                "source": "fallback",
+                "price": 30.0,
+                "fallback_from": "longbridge",
+                "source_role": "primary_for_market",
+            }
+        )
+    ).blocks["quote"]
+    assert conflicting.status == ContextFieldStatus.FALLBACK
+    assert conflicting.items["price"].fallback_from == "longbridge"
+
+    stale = AnalysisContextBuilder.build(
+        _artifacts(
+            realtime_quote={
+                "source": "fallback",
+                "price": 30.0,
+                "source_role": "primary_for_market",
+                "source_provider": "yfinance",
+            },
+            metadata={"query_id": "q-1", "price_stale": True},
+        )
+    ).blocks["quote"]
+    assert stale.status == ContextFieldStatus.STALE
+
+    unknown_role = AnalysisContextBuilder.build(
+        _artifacts(realtime_quote={"source": "fallback", "price": 30.0, "source_role": "bogus"})
+    ).blocks["quote"]
+    assert unknown_role.status == ContextFieldStatus.FALLBACK
+    assert "source_role" not in unknown_role.metadata
+
+
 def test_quote_block_maps_realtime_metadata_and_status_priority() -> None:
     fallback = AnalysisContextBuilder.build(
         _artifacts(

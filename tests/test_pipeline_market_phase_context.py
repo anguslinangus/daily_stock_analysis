@@ -1002,5 +1002,218 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
         self.assertIs(kwargs["context_snapshot"], pipeline.db.save_analysis_history.call_args.kwargs["context_snapshot"])
 
 
+class ChipDistributionMarketSupportTestCase(unittest.TestCase):
+    """mark-expected-data-gaps: unsupported chip markets are marked, not fetched."""
+
+    def test_chip_distribution_supported_market_matrix(self):
+        from data_provider.base import (
+            CHIP_DISTRIBUTION_SUPPORTED_MARKETS,
+            is_chip_distribution_supported_market,
+        )
+
+        self.assertEqual(CHIP_DISTRIBUTION_SUPPORTED_MARKETS, frozenset({"cn"}))
+        for market, expected in (
+            ("cn", True),
+            (None, True),
+            ("us", False),
+            ("hk", False),
+            ("tw", False),
+            ("jp", False),
+            ("kr", False),
+        ):
+            with self.subTest(market=market):
+                self.assertIs(is_chip_distribution_supported_market(market), expected)
+
+    def _legacy_artifacts(self, pipeline, *, market, chip_data=None, code="PLTR"):
+        return pipeline._build_legacy_analysis_artifacts(
+            code=code,
+            stock_name=code,
+            market=market,
+            phase=_phase_payload(),
+            context={"code": code, "today": {}, "yesterday": {}},
+            enhanced_context={},
+            realtime_quote=None,
+            trend_result=None,
+            chip_data=chip_data,
+            fundamental_context=None,
+            news_context=None,
+            news_result_count=None,
+            query_id="q-chip",
+        )
+
+    def _agent_artifacts(self, pipeline, *, market, chip_distribution=None, code="PLTR"):
+        initial_context = {}
+        if chip_distribution is not None:
+            initial_context["chip_distribution"] = chip_distribution
+        return pipeline._build_agent_analysis_artifacts(
+            code=code,
+            stock_name=code,
+            market=market,
+            phase=_phase_payload(),
+            initial_context=initial_context,
+            fundamental_context=None,
+            query_id="q-chip",
+        )
+
+    def test_legacy_artifacts_mark_chip_not_supported_for_us(self):
+        pipeline = _make_pipeline()
+        artifacts = self._legacy_artifacts(pipeline, market="us")
+        self.assertEqual(
+            artifacts.metadata,
+            {"query_id": "q-chip", "trigger_source": "system", "chip_not_supported": True},
+        )
+        for market in ("hk", "tw"):
+            with self.subTest(market=market):
+                self.assertTrue(
+                    self._legacy_artifacts(pipeline, market=market).metadata["chip_not_supported"]
+                )
+        for market in ("cn", None):
+            with self.subTest(market=market):
+                self.assertEqual(
+                    self._legacy_artifacts(pipeline, market=market, code="600519").metadata,
+                    {"query_id": "q-chip", "trigger_source": "system"},
+                )
+        # Chip data present on an unsupported market: no marker.
+        self.assertNotIn(
+            "chip_not_supported",
+            self._legacy_artifacts(pipeline, market="us", chip_data={"avg_cost": 1.0}).metadata,
+        )
+
+    def test_agent_artifacts_mark_chip_not_supported_for_us(self):
+        pipeline = _make_pipeline(agent_mode=True)
+        artifacts = self._agent_artifacts(pipeline, market="us")
+        self.assertEqual(
+            artifacts.metadata,
+            {"query_id": "q-chip", "trigger_source": "system", "chip_not_supported": True},
+        )
+        for market in ("cn", None):
+            with self.subTest(market=market):
+                self.assertEqual(
+                    self._agent_artifacts(pipeline, market=market, code="600519").metadata,
+                    {"query_id": "q-chip", "trigger_source": "system"},
+                )
+
+    _MARKET_CASES = (
+        # (code, patched market or "real", expect_fetch, expected chip status)
+        ("PLTR", "us", False, "not_supported"),
+        ("hk00700", "hk", False, "not_supported"),
+        ("2330.TW", "tw", False, "not_supported"),
+        ("7203.T", "jp", False, "not_supported"),
+        ("005930.KS", "kr", False, "not_supported"),
+        ("600519", "cn", True, "missing"),
+        ("600519", None, True, "missing"),
+    )
+
+    def test_unsupported_markets_skip_chip_fetch_and_supported_fetch(self):
+        from tests.test_pipeline_index_targets import _analysis_pipeline
+
+        for code, market, expect_fetch, _status in self._MARKET_CASES:
+            with self.subTest(code=code, market=market):
+                pipeline = _analysis_pipeline(code, code)
+                pipeline.fetcher_manager.get_chip_distribution.return_value = None
+                with patch("src.core.pipeline.get_market_for_stock", return_value=market):
+                    pipeline.analyze_stock(code, MagicMock(), f"q-{code}")
+                if expect_fetch:
+                    pipeline.fetcher_manager.get_chip_distribution.assert_called_once()
+                else:
+                    pipeline.fetcher_manager.get_chip_distribution.assert_not_called()
+
+    def test_real_market_detection_drives_chip_skip(self):
+        """Without patching market detection, real codes resolve to the expected decision."""
+        from tests.test_pipeline_index_targets import _analysis_pipeline
+
+        for code, expect_fetch in (("PLTR", False), ("BRK-B", False), ("2330.TW", False), ("600519", True)):
+            with self.subTest(code=code):
+                pipeline = _analysis_pipeline(code, code)
+                pipeline.fetcher_manager.get_chip_distribution.return_value = None
+                pipeline.analyze_stock(code, MagicMock(), f"q-{code}")
+                self.assertEqual(
+                    pipeline.fetcher_manager.get_chip_distribution.called, expect_fetch
+                )
+
+    def test_builder_chip_status_by_market(self):
+        from src.services.analysis_context_builder import AnalysisContextBuilder
+
+        pipeline = _make_pipeline()
+        for code, market, _expect_fetch, expected_status in self._MARKET_CASES:
+            with self.subTest(code=code, market=market):
+                chip = AnalysisContextBuilder.build(
+                    self._legacy_artifacts(pipeline, market=market, code=code)
+                ).blocks["chip"]
+                self.assertEqual(chip.status.value, expected_status)
+                self.assertEqual(
+                    chip.items["chip_distribution"].missing_reason,
+                    "chip_not_supported" if expected_status == "not_supported" else "chip_distribution_missing",
+                )
+
+    def test_pltr_like_report_overview_counts_quote_ok_and_chip_not_applicable(self):
+        """S1: manager quote -> pipeline artifacts -> builder -> public overview."""
+        from data_provider.base import DataFetcherManager
+        from data_provider.realtime_types import RealtimeSource, UnifiedRealtimeQuote
+        from src.analysis_context_pack_overview import (
+            extract_analysis_context_pack_overview,
+            render_analysis_context_pack_overview,
+        )
+        from src.services.analysis_context_builder import AnalysisContextBuilder
+
+        class _YFinance:
+            name = "YfinanceFetcher"
+            priority = 4
+
+            def get_realtime_quote(self, *args, **kwargs):
+                return UnifiedRealtimeQuote(
+                    code="PLTR", name="Palantir", source=RealtimeSource.FALLBACK, price=30.0
+                )
+
+        with patch(
+            "src.config.get_config",
+            return_value=SimpleNamespace(
+                enable_realtime_quote=True, realtime_source_priority="efinance,akshare_em"
+            ),
+        ):
+            quote = DataFetcherManager(fetchers=[_YFinance()]).get_realtime_quote("PLTR")
+
+        pipeline = _make_pipeline()
+        artifacts = pipeline._build_legacy_analysis_artifacts(
+            code="PLTR",
+            stock_name="Palantir",
+            market="us",
+            phase=_phase_payload(),
+            context={"code": "PLTR", "date": "2026-11-17", "today": {"close": 30.0}, "yesterday": {}},
+            enhanced_context={},
+            realtime_quote=quote,
+            trend_result=None,
+            chip_data=None,
+            fundamental_context=None,
+            news_context=None,
+            news_result_count=None,
+            query_id="q-pltr",
+        )
+        pack = AnalysisContextBuilder.build(artifacts)
+        overview = render_analysis_context_pack_overview(pack, report_language="zh")
+
+        self.assertIsNotNone(overview)
+        blocks = {block["key"]: block for block in overview["blocks"]}
+        self.assertEqual(blocks["quote"]["status"], "available")
+        self.assertEqual(blocks["quote"]["source"], "yfinance")
+        self.assertEqual(blocks["quote"]["source_role"], "primary_for_market")
+        self.assertNotIn("realtime_provider_fallback", blocks["quote"]["warnings"])
+        self.assertEqual(blocks["chip"]["status"], "not_supported")
+        self.assertEqual(blocks["chip"]["missing_reasons"], ["chip_not_supported"])
+        self.assertEqual(overview["counts"]["fallback"], 0)
+        self.assertEqual(overview["counts"]["not_supported"], 1)
+        self.assertEqual(
+            overview["counts"]["available"],
+            sum(1 for block in overview["blocks"] if block["status"] == "available"),
+        )
+        self.assertEqual(overview["data_quality"]["block_scores"]["quote"], 100)
+        self.assertEqual(overview["data_quality"]["block_scores"]["chip"], 70)
+
+        persisted = extract_analysis_context_pack_overview(
+            {"analysis_context_pack_overview": overview}
+        )
+        self.assertEqual(persisted["counts"], overview["counts"])
+
+
 if __name__ == "__main__":
     unittest.main()

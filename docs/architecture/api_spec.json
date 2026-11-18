@@ -7767,6 +7767,22 @@
             "type": "array",
             "title": "Missing Reasons",
             "description": "缺失原因"
+          },
+          "source_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "primary_for_market",
+                  "fallback"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Role",
+            "description": "来源角色：primary_for_market 为该市场路由首选源，fallback 为首选失败后的降级源；旧报告为 null"
           }
         },
         "type": "object",
