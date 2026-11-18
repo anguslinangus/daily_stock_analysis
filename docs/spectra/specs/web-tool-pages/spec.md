@@ -1256,10 +1256,7 @@ code:
   - apps/dsa-web/src/index.css
   - apps/dsa-web/src/pages/BacktestPage.tsx
 tests:
-  - tests/test_pipeline_realtime_indicators.py
   - apps/dsa-web/src/utils/__tests__/signedNumber.test.ts
-  - tests/test_analysis_context_builder.py
-  - tests/test_realtime_quote_fallback_logging.py
   - apps/dsa-web/tests/home-mobile-scroll-styles.test.ts
   - apps/dsa-web/src/components/common/__tests__/Badge.test.tsx
   - apps/dsa-web/src/components/decision-signals/__tests__/signalFormat.test.ts
@@ -1273,7 +1270,6 @@ tests:
   - apps/dsa-web/src/components/home/__tests__/SetupReminderBar.test.tsx
   - apps/dsa-web/src/components/i18n/__tests__/UiLanguageToggle.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Button.test.tsx
-  - tests/test_trading_calendar.py
   - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
   - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
   - apps/dsa-web/src/components/history/__tests__/StockHistoryTrendDrawer.test.tsx
@@ -1294,9 +1290,7 @@ tests:
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
   - apps/dsa-web/src/components/settings/__tests__/IntelligentImport.test.tsx
   - apps/dsa-web/tests/theme-palette-tokens.test.ts
-  - tests/test_pipeline_market_phase_context.py
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - tests/test_analysis_context_pack_overview.py
   - apps/dsa-web/src/components/theme/__tests__/ThemeToggle.test.tsx
   - apps/dsa-web/tests/app-icon.test.ts
   - apps/dsa-web/tests/tools-pages-styles.test.ts
@@ -1418,10 +1412,7 @@ code:
   - apps/dsa-web/src/index.css
   - apps/dsa-web/src/pages/BacktestPage.tsx
 tests:
-  - tests/test_pipeline_realtime_indicators.py
   - apps/dsa-web/src/utils/__tests__/signedNumber.test.ts
-  - tests/test_analysis_context_builder.py
-  - tests/test_realtime_quote_fallback_logging.py
   - apps/dsa-web/tests/home-mobile-scroll-styles.test.ts
   - apps/dsa-web/src/components/common/__tests__/Badge.test.tsx
   - apps/dsa-web/src/components/decision-signals/__tests__/signalFormat.test.ts
@@ -1435,7 +1426,6 @@ tests:
   - apps/dsa-web/src/components/home/__tests__/SetupReminderBar.test.tsx
   - apps/dsa-web/src/components/i18n/__tests__/UiLanguageToggle.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Button.test.tsx
-  - tests/test_trading_calendar.py
   - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
   - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
   - apps/dsa-web/src/components/history/__tests__/StockHistoryTrendDrawer.test.tsx
@@ -1456,9 +1446,7 @@ tests:
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
   - apps/dsa-web/src/components/settings/__tests__/IntelligentImport.test.tsx
   - apps/dsa-web/tests/theme-palette-tokens.test.ts
-  - tests/test_pipeline_market_phase_context.py
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - tests/test_analysis_context_pack_overview.py
   - apps/dsa-web/src/components/theme/__tests__/ThemeToggle.test.tsx
   - apps/dsa-web/tests/app-icon.test.ts
   - apps/dsa-web/tests/tools-pages-styles.test.ts
