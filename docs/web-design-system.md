@@ -70,6 +70,14 @@
 - 桌面（≥ 768px）只有 84px 圖示軌，`<nav>` 名稱為「主導覽」（`layout.railNav`）；手機為底部導覽列，名稱為「底部導覽」（`layout.tabBarNav`），其餘頁面在「更多」抽屜。
 - 頁名由 `components/layout/navItems.ts` 的 `NAV_ITEMS[].titleKey` 推導，頂欄 `ShellHeader` 不另外維護路由清單。
 
+## 7.1 文案規則
+
+- 介面上的每一段文字（JSX 文字、`placeholder`／`title`／`aria-label`、toast、對話框、錯誤訊息、文件標題、匯出檔內容）都必須來自語系來源：`src/i18n/uiText.ts` 的 `UI_TEXT`、`src/locales/featureText.ts`（以 `withZhTw` 包裝的表）、`src/locales/screening.ts`、`src/locales/reportComponents.ts`、`src/locales/settingsHelp.ts`、`src/utils/systemConfigI18n.ts`、`src/utils/reportLanguage.ts`、`src/utils/marketPhase.ts`，或 `pickText(language, { zh, en })` 的 `zh` 值。每段文字寫 `zh` 與 `en`，`zh-TW` 由 `npm run i18n:zh-tw` 產生。
+- 只用來比對後端資料、不會原樣顯示的中文字串表（例如後端 `operation_advice` 關鍵字、選股進度訊息），留在原處，並在所屬陳述式前加單行註解 `// zh-match: <比對的資料>`。`console.*` 引數、正規表示式、註解、測試檔與 `*.generated.ts` 不受限制。
+- `tests/zh_literal_governance.test.ts`（`findHardcodedZhLiterals`）解析 `src` 下所有 `.ts`／`.tsx`，發現寫死的中文字面值即失敗，並列出檔案、行號與文字。
+- 後端回傳附穩定 id 的顯示文字（策略、選股策略、大盤復盤列、回測狀態、資料中心狀態與警告碼、設定選項、文件連結標籤、設定檢查代碼），前端依 id 查表，查不到才顯示後端原文。
+- 台灣用語：`src/i18n/zhTwOverrides.ts` 的片語覆寫在 OpenCC 轉換前生效；`src/i18n/__tests__/zhTw.test.ts` 的禁用詞測試（型別、訪問、隻、計劃、工作臺、身份憑證、告警、渠道、默認、加載、數據、程序）掃描所有 zh-TW 生成資料，例外以 key 列在測試旁並附理由。
+
 ## 8. 新增頁面的步驟
 
 1. 在 `components/layout/navItems.ts` 的 `NAV_ITEMS` 加一筆（`labelKey`、`titleKey`、`to`、`icon`），並在 `App.tsx` 加路由；若要出現在手機底部列，調整 `MOBILE_PRIMARY_NAV_KEYS`，否則加到「更多」順序。
@@ -81,7 +89,7 @@
 ```bash
 npx tsc -b --noEmit
 npm run lint
-npx vitest run tests/ui_governance.test.ts tests/theme-palette-tokens.test.ts
+npx vitest run tests/ui_governance.test.ts tests/theme-palette-tokens.test.ts tests/zh_literal_governance.test.ts src/i18n/__tests__/zhTw.test.ts
 npm run i18n:zh-tw -- --check
 npm run build
 npm test

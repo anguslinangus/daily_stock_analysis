@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { authApi } from '../../api/auth';
-import { getParsedApiError, isParsedApiError, type ParsedApiError } from '../../api/error';
+import { getParsedApiError, isParsedApiError, localizeParsedApiError, type ParsedApiError } from '../../api/error';
 import { useAuth } from '../../hooks';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { UiTextKey } from '../../i18n/uiText';
@@ -21,7 +21,7 @@ function createNextModeLabel(authEnabled: boolean, desiredEnabled: boolean, t: (
 
 export const AuthSettingsCard: React.FC = () => {
   const { authEnabled, setupState, refreshStatus } = useAuth();
-  const { t } = useUiLanguage();
+  const { language, t } = useUiLanguage();
   const [desiredEnabled, setDesiredEnabled] = useState(authEnabled);
   const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
@@ -193,7 +193,7 @@ export const AuthSettingsCard: React.FC = () => {
           isParsedApiError(error) ? (
             <SettingsAlert
               title={t('settings.authFailure')}
-              message={error.message}
+              message={localizeParsedApiError(error, language).message}
               variant="error"
             />
           ) : (

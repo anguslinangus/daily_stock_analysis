@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { RunFlowEvent } from '../../../types/runFlow';
 import { RunFlowEventList } from '../RunFlowEventList';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 
 const events: RunFlowEvent[] = [
   {
@@ -59,5 +61,15 @@ describe('RunFlowEventList', () => {
     fireEvent.click(screen.getByRole('button', { name: '查看事件 日线降级 关联节点' }));
 
     expect(onSelectNode).toHaveBeenCalledWith('daily_data');
+  });
+
+  it('uses the singular event count in English', () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+    try {
+      render(<UiLanguageProvider><RunFlowEventList events={[events[0]]} /></UiLanguageProvider>);
+      expect(screen.getByText('1 event')).toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
   });
 });

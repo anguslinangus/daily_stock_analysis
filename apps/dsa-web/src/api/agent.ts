@@ -3,6 +3,7 @@ import { API_BASE_URL } from '../utils/constants';
 import { createApiError, createParsedApiError, isApiRequestError, parseApiError } from './error';
 import { toCamelCase } from './utils';
 import type { AgentBackendStatusResponse } from '../types/systemConfig';
+import { UI_TEXT, type UiLanguage } from '../i18n/uiText';
 
 export interface ChatStreamOptions {
   signal?: AbortSignal;
@@ -54,9 +55,14 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function decodeChatState(payload: unknown, source: 'detail' | 'accepted' | 'response'): DecodedChatState {
+export function decodeChatState(
+  payload: unknown,
+  source: 'detail' | 'accepted' | 'response',
+  language: UiLanguage = 'zh',
+): DecodedChatState {
   const invalid = () => createParsedApiError({
-    title: '会话状态响应不完整', message: '请刷新会话后重试；本次响应不能确认讨论对象。',
+    title: UI_TEXT[language]['chat.error.stateIncompleteTitle'],
+    message: UI_TEXT[language]['chat.error.stateIncompleteMessage'],
     code: 'chat_state_protocol_error', category: 'http_error',
   });
   if (!record(payload)) throw invalid();
@@ -160,15 +166,15 @@ export const agentApi = {
     const response = await apiClient.get<{ sessions: ChatSessionItem[] }>('/api/v1/agent/chat/sessions', { params: { limit } });
     return response.data.sessions;
   },
-  async getChatSessionMessages(sessionId: string): Promise<ChatSessionDetail> {
+  async getChatSessionMessages(sessionId: string, language: UiLanguage = 'zh'): Promise<ChatSessionDetail> {
     const response = await apiClient.get<ChatSessionDetail>(`/api/v1/agent/chat/sessions/${sessionId}`);
-    decodeChatState(response.data, 'detail');
+    decodeChatState(response.data, 'detail', language);
     return response.data;
   },
   async deleteChatSession(sessionId: string): Promise<void> {
     await apiClient.delete(`/api/v1/agent/chat/sessions/${sessionId}`);
   },
-  async sendChat(content: string): Promise<{ success: boolean }> {
+  async sendChat(content: string, language: UiLanguage = 'zh'): Promise<{ success: boolean }> {
     const response = await apiClient.post<{
       success: boolean;
       error?: string;
@@ -176,7 +182,7 @@ export const agentApi = {
     }>('/api/v1/agent/chat/send', { content });
     const data = response.data;
     if (data.success === false) {
-      throw new Error(data.message || '发送失败');
+      throw new Error(data.message || UI_TEXT[language]['chat.notify.failed']);
     }
     return { success: true };
   },

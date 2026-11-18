@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { createParsedApiError, getParsedApiError, type ParsedApiError } from '../api/error';
 import { authApi } from '../api/auth';
 import { useStockPoolStore } from '../stores';
+import { UI_TEXT, type UiLanguage } from '../i18n/uiText';
+import { useUiLanguage } from './UiLanguageContext';
 
 type AuthContextValue = {
   authEnabled: boolean;
@@ -24,12 +26,12 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function extractLoginError(err: unknown): ParsedApiError {
+function extractLoginError(err: unknown, language: UiLanguage): ParsedApiError {
   const parsed = getParsedApiError(err);
   if (parsed.status === 429) {
     return createParsedApiError({
-      title: '登录尝试过于频繁',
-      message: '尝试次数过多，请稍后再试。',
+      title: UI_TEXT[language]['login.rateLimitedTitle'],
+      message: UI_TEXT[language]['login.rateLimitedMessage'],
       rawMessage: parsed.rawMessage,
       status: parsed.status,
       category: parsed.category,
@@ -39,6 +41,7 @@ function extractLoginError(err: unknown): ParsedApiError {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const { language } = useUiLanguage();
   const [authEnabled, setAuthEnabled] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
   const [passwordSet, setPasswordSet] = useState(false);
@@ -87,10 +90,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await fetchStatus();
         return { success: true };
       } catch (err: unknown) {
-        return { success: false, error: extractLoginError(err) };
+        return { success: false, error: extractLoginError(err, language) };
       }
     },
-    [fetchStatus]
+    [fetchStatus, language]
   );
 
   const changePassword = useCallback(

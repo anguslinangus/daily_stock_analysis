@@ -2,12 +2,22 @@ import type React from 'react';
 import { useMemo, useState } from 'react';
 import { FileText, LineChart, MessageSquareQuote, RefreshCw } from 'lucide-react';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import type { UiTextKey } from '../../i18n/uiText';
 import { useStockKline, type KLineRange } from '../../hooks/useStockKline';
 import type { AnalysisReport, AnalysisResult } from '../../types/analysis';
 import { cn } from '../../utils/cn';
 import { getPartialBarLabel } from '../../utils/marketPhase';
 import { parseLevel, selectDashboard, selectMarketSnapshot } from '../../utils/reportDesk';
 import { getReportText, normalizeReportLanguage, resolveReportTextLanguage } from '../../utils/reportLanguage';
+
+// zh-match: backend confidence_level values (src/report_language.py _CONFIDENCE_LEVEL_CANONICAL_MAP)
+const CONFIDENCE_LEVEL_KEYS: Record<string, UiTextKey> = { 高: 'report.confidenceLevel.high', 中: 'report.confidenceLevel.medium', 低: 'report.confidenceLevel.low', high: 'report.confidenceLevel.high', medium: 'report.confidenceLevel.medium', med: 'report.confidenceLevel.medium', low: 'report.confidenceLevel.low' };
+
+/** Known confidence levels are shown in the interface language; any other value is shown as written. */
+const getConfidenceLevelLabel = (value: string, t: (key: UiTextKey) => string): string => {
+  const key = CONFIDENCE_LEVEL_KEYS[value.trim().toLowerCase()];
+  return key ? t(key) : value;
+};
 import { Button } from '../common';
 import { AnalysisContextSummary } from '../report/AnalysisContextSummary';
 import { KLineChart } from '../report/KLineChart';
@@ -128,7 +138,9 @@ export const HomeReportCenter: React.FC<HomeReportCenterProps> = ({
   const conclusionLabel = [
     t('report.conclusion.title'),
     dashboard.timeSensitivity,
-    dashboard.confidenceLevel ? t('report.conclusion.confidence', { level: dashboard.confidenceLevel }) : null,
+    dashboard.confidenceLevel
+      ? t('report.conclusion.confidence', { level: getConfidenceLevelLabel(dashboard.confidenceLevel, t) })
+      : null,
   ].filter(Boolean).join('・');
 
   const canToggleWatchlist = watchlist && meta.assetType !== 'index';

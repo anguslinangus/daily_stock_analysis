@@ -1944,14 +1944,14 @@ describe('PortfolioPage FX refresh', () => {
     const panel = screen.getByTestId('portfolio-risk-details');
     expect(panel).toHaveAttribute('aria-labelledby', panels[0].id);
     const groups = panel.querySelectorAll('[data-risk-detail-group]');
-    expect(Array.from(groups, (group) => group.querySelector('h3')?.textContent)).toEqual(['回撤監控', '停損接近預警', '口徑', 'AI 風險訊號']);
+    expect(Array.from(groups, (group) => group.querySelector('h3')?.textContent)).toEqual(['回撤監控', '停損接近警示', '口徑', 'AI 風險訊號']);
     for (const group of groups) {
       expect(group.querySelector('h3')).toHaveClass('text-xs', 'text-secondary-text');
       expect(group.querySelector('dl')).not.toBeNull();
     }
     // Four columns from 1180px; the old per-topic panels are gone.
     expect(groups[0].parentElement).toHaveClass('grid-cols-4');
-    for (const title of ['回撤監控', '停損接近預警', '口徑', 'AI 風險訊號']) {
+    for (const title of ['回撤監控', '停損接近警示', '口徑', 'AI 風險訊號']) {
       expect(screen.queryByRole('heading', { level: 2, name: title })).not.toBeInTheDocument();
     }
     window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
@@ -2771,5 +2771,46 @@ describe('PortfolioPage FX refresh', () => {
     await waitFor(() => expect(getAccounts).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText('Main (#1)')).not.toBeInTheDocument());
     expect(screen.getByRole('option', { name: 'Alt (#2)' })).toBeInTheDocument();
+  });
+
+  it('renders the create-account form and close price label in zh-TW', async () => {
+    getAccounts.mockResolvedValue(makeAccounts([]));
+    getSnapshot.mockImplementation(async () => makeSnapshot({ fxStale: true, positions: [
+      { symbol: 'HK00700', market: 'hk', currency: 'HKD', quantity: 10, avgCost: 400, totalCost: 4000, lastPrice: 420, marketValueBase: 4200, unrealizedPnlBase: 200, unrealizedPnlPct: 5, valuationCurrency: 'HKD', priceSource: 'history_close', priceDate: '2026-03-18', priceStale: false, priceAvailable: true },
+    ] }));
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    render(
+      <UiLanguageProvider>
+        <PortfolioPage />
+      </UiLanguageProvider>,
+    );
+
+    expect(await screen.findByRole('heading', { name: '新增帳戶' })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('帳戶名稱（必填）')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '建立帳戶' })).toBeInTheDocument();
+    expect(screen.getByText('手動輸入：交易')).toBeInTheDocument();
+    expect(await screen.findByText('收盤價')).toBeInTheDocument();
+    expect(screen.getByText('上一頁')).toBeInTheDocument();
+    window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+  });
+
+  it('renders the create-account and entry forms without Han characters in en', async () => {
+    getAccounts.mockResolvedValue(makeAccounts([]));
+    renderEnglishPage();
+
+    const heading = await screen.findByRole('heading', { name: 'New account' });
+    const createSection = heading.closest('section');
+    expect(createSection).not.toBeNull();
+    expect(createSection?.textContent).not.toMatch(/[\u3400-\u9fff]/);
+    const placeholders = Array.from(createSection?.querySelectorAll('input') ?? []).map((input) => input.placeholder);
+    expect(placeholders.join(' ')).not.toMatch(/[\u3400-\u9fff]/);
+    expect(screen.getByPlaceholderText('Account name (required)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
+
+    const tradeForm = screen.getByPlaceholderText('Stock code (e.g. 600519)').closest('form');
+    expect(tradeForm?.textContent).not.toMatch(/[\u3400-\u9fff]/);
+    expect(screen.getByText('Broker CSV import')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'huatai (Huatai)' })).toBeInTheDocument();
+    window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
   });
 });

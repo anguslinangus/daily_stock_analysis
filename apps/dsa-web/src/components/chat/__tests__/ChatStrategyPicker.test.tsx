@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SkillInfo } from '../../../api/agent';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 import { ChatStrategyPicker } from '../ChatStrategyPicker';
 
 const SKILLS: SkillInfo[] = [
@@ -120,6 +122,38 @@ describe('ChatStrategyPicker', () => {
     expect(screen.getByText('策略', { selector: 'legend' })).toHaveClass('sr-only', 'md:not-sr-only');
   });
 
+  describe('labels built-in skills by id', () => {
+    const BACKEND_SKILLS: SkillInfo[] = [
+      { id: 'bull_trend', name: '默认多头趋势', description: '默认个股分析优先策略' },
+      { id: 'my_strategy', name: '我的策略', description: '自订说明' },
+    ];
+    const renderIn = (language: 'zh' | 'zh-TW' | 'en') => {
+      window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
+      return render(
+        <UiLanguageProvider>
+          <ChatStrategyPicker skills={BACKEND_SKILLS} selectedIds={[]} max={3} onChange={() => undefined} />
+        </UiLanguageProvider>,
+      );
+    };
+    afterEach(() => window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY));
+
+    it('Built-in skill in Traditional Chinese', () => {
+      renderIn('zh-TW');
+      expect(screen.getByRole('checkbox', { name: '預設多頭趨勢' })).toBeInTheDocument();
+      expect(screen.queryByText('默认多头趋势')).not.toBeInTheDocument();
+    });
+
+    it('Built-in skill in English', () => {
+      renderIn('en');
+      expect(screen.getByRole('checkbox', { name: 'Bull Trend' })).toBeInTheDocument();
+    });
+
+    it.each(['zh', 'zh-TW', 'en'] as const)('Custom skill falls back (%s)', (language) => {
+      renderIn(language);
+      expect(screen.getByRole('checkbox', { name: '我的策略' })).toBeInTheDocument();
+    });
+  });
+
   it('collapses behind a disclosure button that names the selection', () => {
     render(<Harness initial={['wave_theory']} />);
     const toggle = screen.getByRole('button', { name: /策略.*波浪理论/ });
@@ -131,5 +165,18 @@ describe('ChatStrategyPicker', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(panel).toHaveClass('block');
     expect(panel).not.toHaveClass('hidden');
+  });
+
+  it('joins the selected strategy names with the interface-language separator', () => {
+    const { unmount } = render(<Harness initial={['chan_theory', 'bull_trend']} />);
+    expect(screen.getByText('缠论、趋势分析')).toBeInTheDocument();
+    unmount();
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+    try {
+      render(<UiLanguageProvider><Harness initial={['chan_theory', 'bull_trend']} /></UiLanguageProvider>);
+      expect(screen.getByText('Chan Theory, Bull Trend')).toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
   });
 });

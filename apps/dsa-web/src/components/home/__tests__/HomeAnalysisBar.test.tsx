@@ -83,7 +83,7 @@ describe('HomeAnalysisBar', () => {
     const dialog = await screen.findByRole('dialog', { name: '分析選項' });
     expect(container.contains(dialog)).toBe(false);
     expect(within(dialog).getByText('個股分析')).toBeInTheDocument();
-    expect(within(dialog).getByRole('checkbox', { name: '推送通知' })).toHaveClass('accent-foreground');
+    expect(within(dialog).getByRole('checkbox', { name: '推播通知' })).toHaveClass('accent-foreground');
     await waitFor(() => expect(within(dialog).getByRole('radio', { name: /預設策略/ })).toHaveFocus());
 
     fireEvent.keyDown(within(dialog).getByRole('radio', { name: /預設策略/ }), { key: 'ArrowDown' });

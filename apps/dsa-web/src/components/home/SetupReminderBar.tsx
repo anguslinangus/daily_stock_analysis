@@ -54,7 +54,7 @@ export const SetupReminderBar: React.FC<SetupReminderBarProps> = ({ status, onNa
   const labels = requiredNeedsAction
     .map((check) => check.title)
     .slice(0, 3)
-    .join(language === 'en' ? ', ' : '、');
+    .join(t('common.enumSeparator'));
   const message = labels
     ? t('home.setupReminderWithLabels', { labels })
     : t('home.setupReminderGeneric');

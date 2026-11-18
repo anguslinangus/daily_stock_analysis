@@ -16,6 +16,8 @@ import { cn } from '../../utils/cn';
 import { formatSignedFigure, MISSING_FIGURE, signedToneClass } from '../../utils/signedNumber';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { MARKET_REVIEW_TEXT_ZH } from '../../locales/reportComponents';
+import { MARKET_REVIEW_ROW_LABELS } from '../../locales/featureText';
+import { MARKET_REVIEW_HISTORY_CODE } from '../../utils/marketReviewRow';
 import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
 import { Card } from '../common';
 import { Tooltip } from '../common/Tooltip';
@@ -74,6 +76,7 @@ const stripTopHeading = (markdown: string, title?: string): string => {
 
   const heading = normalizeHeading(match[1]);
   const reportTitle = normalizeHeading(title || '');
+  // zh-match: generic market review headings written by the backend
   const genericTitles = new Set([
     'market review',
     '大盘复盘',
@@ -89,12 +92,15 @@ const stripTopHeading = (markdown: string, title?: string): string => {
   return markdown.trim();
 };
 
-const splitMarketReviewSections = (markdown: string): MarketReviewSection[] => {
+const splitMarketReviewSections = (
+  markdown: string,
+  labels: { fullReviewSection: string; overviewSection: string },
+): MarketReviewSection[] => {
   const matches = Array.from(markdown.matchAll(SECTION_HEADING_PATTERN));
   if (matches.length === 0) {
     return [{
       id: 'full-review',
-      title: '复盘正文',
+      title: labels.fullReviewSection,
       content: markdown,
     }];
   }
@@ -103,7 +109,7 @@ const splitMarketReviewSections = (markdown: string): MarketReviewSection[] => {
   const sections: MarketReviewSection[] = intro
     ? [{
         id: 'overview',
-        title: '复盘概览',
+        title: labels.overviewSection,
         content: intro,
       }]
     : [];
@@ -255,10 +261,6 @@ const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
   reviewConclusion: string;
   noReviewSummary: string;
   noSentimentScore: string;
-  rotationAndFunds: string;
-  noRotationView: string;
-  riskAndWatch: string;
-  noRiskWatch: string;
   structuredMarketData: string;
   noBreadthData: string;
   advancers: string;
@@ -277,6 +279,8 @@ const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
   overview: string;
   sectionFallback: string;
   titleFallback: string;
+  fullReviewSection: string;
+  overviewSection: string;
 }> = {
   zh: MARKET_REVIEW_TEXT_ZH,
   'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.marketReview.text,
@@ -285,10 +289,6 @@ const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
     reviewConclusion: 'Review conclusion',
     noReviewSummary: 'No review summary yet',
     noSentimentScore: 'No score yet',
-    rotationAndFunds: 'Rotation & Funds',
-    noRotationView: 'No rotation view yet',
-    riskAndWatch: 'Risks & Watchlist',
-    noRiskWatch: 'No key observations yet',
     structuredMarketData: 'Structured Market Data',
     noBreadthData: 'No data',
     advancers: 'Advancers',
@@ -307,16 +307,14 @@ const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
     overview: 'Overview',
     sectionFallback: 'Review',
     titleFallback: 'Market Review',
+    fullReviewSection: 'Full Review',
+    overviewSection: 'Review Overview',
   },
   ko: {
     reviewSummary: '리뷰 요약',
     reviewConclusion: '리뷰 결론',
     noReviewSummary: '요약 없음',
     noSentimentScore: '점수 없음',
-    rotationAndFunds: '순환과 자금',
-    noRotationView: '순환 관점 없음',
-    riskAndWatch: '리스크와 관찰',
-    noRiskWatch: '관찰 포인트 없음',
     structuredMarketData: '구조화 시장 데이터',
     noBreadthData: '데이터 없음',
     advancers: '상승 종목 수',
@@ -335,6 +333,8 @@ const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
     overview: '개요',
     sectionFallback: '리뷰',
     titleFallback: '시장 리뷰',
+    fullReviewSection: '리뷰 본문',
+    overviewSection: '리뷰 개요',
   },
 };
 
@@ -371,24 +371,27 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
   const error = loadError && loadError.recordId === recordId ? loadError.message : null;
   const hasStructuredContent = Boolean(marketReviewPayload?.sections?.length || marketReviewPayload?.markets);
   const isLoading = Boolean(recordId && !providedContent && !hasStructuredContent && loadedMarkdown?.recordId !== recordId && !error);
-  // Night desk: no status emoji in the title; English payload headings follow the report language.
-  const displayTitle = stripLeadingEmoji(marketReviewPayload?.rootTitle || marketReviewPayload?.title || meta?.stockName || '')
-    || marketReviewText.titleFallback;
+  // Night desk: no status emoji in the title. The backend title (report language) is only used to strip the
+  // duplicated top heading; the displayed title follows the chrome language (Korean reports keep their own).
+  const backendTitle = stripLeadingEmoji(marketReviewPayload?.rootTitle || marketReviewPayload?.title || meta?.stockName || '');
+  const displayTitle = reportTextLanguage === 'ko'
+    ? backendTitle || marketReviewText.titleFallback
+    : MARKET_REVIEW_ROW_LABELS[reportTextLanguage].stockName;
   const localizeSectionTitle = (title: string): string => {
     const trimmed = title.trim();
     if (!trimmed) return marketReviewText.sectionFallback;
     return /^overview$/i.test(trimmed) ? marketReviewText.overview : trimmed;
   };
   const structuredContent = useMemo(
-    () => stripTopHeading(content, displayTitle),
-    [content, displayTitle],
+    () => stripTopHeading(content, backendTitle),
+    [content, backendTitle],
   );
   const sections = useMemo(
     () => {
       const payloadSections = getPayloadSections(marketReviewPayload);
-      return payloadSections.length > 0 ? payloadSections : splitMarketReviewSections(structuredContent);
+      return payloadSections.length > 0 ? payloadSections : splitMarketReviewSections(structuredContent, marketReviewText);
     },
-    [marketReviewPayload, structuredContent],
+    [marketReviewPayload, structuredContent, marketReviewText],
   );
   const structuredMarketData = useMemo(
     () => getStructuredMarketData(marketReviewPayload),
@@ -439,12 +442,20 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
     }
   }, [content]);
 
-  const summaryRows = useMemo(() => [
-    { key: 'conclusion', label: marketReviewText.reviewConclusion, value: summary?.analysisSummary?.trim() || null },
-    { key: 'sentiment', label: text.marketSentiment, value: null },
-    { key: 'rotation', label: marketReviewText.rotationAndFunds, value: summary?.operationAdvice?.trim() || null },
-    { key: 'risk', label: marketReviewText.riskAndWatch, value: summary?.trendPrediction?.trim() || null },
-  ], [marketReviewText, summary, text.marketSentiment]);
+  const summaryRows = useMemo(() => {
+    // operation_advice / trend_prediction are the history row's advice and trend fields; market review rows
+    // (code MARKET) carry fixed backend-language labels there, shown in the chrome language instead.
+    const isMarketRow = !meta?.stockCode || meta.stockCode === MARKET_REVIEW_HISTORY_CODE;
+    const rowLabels = isMarketRow && reportTextLanguage !== 'ko' ? MARKET_REVIEW_ROW_LABELS[reportTextLanguage] : null;
+    const advice = summary?.operationAdvice?.trim() || '';
+    const trend = summary?.trendPrediction?.trim() || '';
+    return [
+      { key: 'conclusion', label: marketReviewText.reviewConclusion, value: summary?.analysisSummary?.trim() || null },
+      { key: 'sentiment', label: text.marketSentiment, value: null },
+      { key: 'advice', label: text.actionAdvice, value: advice ? rowLabels?.operationAdvice ?? advice : null },
+      { key: 'trend', label: text.trendPrediction, value: trend ? rowLabels?.trendPrediction ?? trend : null },
+    ];
+  }, [marketReviewText, meta?.stockCode, reportTextLanguage, summary, text.actionAdvice, text.marketSentiment, text.trendPrediction]);
   const sentimentScore = typeof summary?.sentimentScore === 'number' && Number.isFinite(summary.sentimentScore)
     ? summary.sentimentScore
     : null;

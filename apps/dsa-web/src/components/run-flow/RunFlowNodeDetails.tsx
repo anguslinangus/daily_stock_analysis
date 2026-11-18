@@ -8,6 +8,7 @@ import {
   formatDuration,
   formatMetadataValue,
   getRunFlowNodeKindLabel,
+  getRunFlowNodeLabel,
   getRunFlowStatusLabel,
   RUN_FLOW_STATUS_STYLE,
 } from './utils';
@@ -205,7 +206,7 @@ export const RunFlowNodeDetails: React.FC<RunFlowNodeDetailsProps> = ({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="label-uppercase">{t('runFlow.nodeDetails.title')}</p>
-          <h3 className="mt-1 truncate text-base font-semibold text-foreground">{node.label}</h3>
+          <h3 className="mt-1 truncate text-base font-semibold text-foreground">{getRunFlowNodeLabel(node, t)}</h3>
           {node.message ? (
             <p className="mt-2 text-sm leading-6 text-secondary-text">{node.message}</p>
           ) : null}

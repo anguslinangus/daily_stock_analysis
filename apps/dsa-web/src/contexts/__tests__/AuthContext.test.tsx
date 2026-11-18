@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApiError, createParsedApiError } from '../../api/error';
+import { createApiError, createParsedApiError, type ParsedApiError } from '../../api/error';
 import { AuthProvider, useAuth } from '../AuthContext';
+import { UiLanguageProvider } from '../UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../utils/uiLanguage';
 
 const { getStatus, login, changePassword, logout, resetDashboardState } = vi.hoisted(() => ({
   getStatus: vi.fn(),
@@ -30,14 +33,19 @@ vi.mock('../../stores', () => ({
 
 const Probe = () => {
   const auth = useAuth();
+  const [loginError, setLoginError] = useState<ParsedApiError | null>(null);
 
   return (
     <div>
       <span data-testid="status">{auth.loggedIn ? 'logged-in' : 'logged-out'}</span>
       <span data-testid="password-set">{auth.passwordSet ? 'set' : 'unset'}</span>
-      <button type="button" onClick={() => void auth.login('passwd6', 'passwd6')}>
+      <button
+        type="button"
+        onClick={() => void auth.login('passwd6', 'passwd6').then((result) => setLoginError(result.error ?? null))}
+      >
         trigger-login
       </button>
+      {loginError ? <span data-testid="login-error">{`${loginError.title}|${loginError.message}`}</span> : null}
       <button type="button" onClick={() => void auth.logout()}>
         trigger-logout
       </button>
@@ -168,5 +176,44 @@ describe('AuthContext', () => {
 
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('logged-out'));
     expect(resetDashboardState).toHaveBeenCalled();
+  });
+  it('localizes the rate-limited login error for zh-TW', async () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    try {
+      getStatus.mockResolvedValue({
+        authEnabled: true,
+        loggedIn: false,
+        passwordSet: true,
+        passwordChangeable: true,
+        setupState: 'enabled',
+      });
+      login.mockRejectedValue(
+        createApiError(
+          createParsedApiError({
+            title: 'Too Many Requests',
+            message: 'Too Many Requests',
+            rawMessage: 'Too Many Requests',
+            status: 429,
+            category: 'http_error',
+          }),
+          { response: { status: 429, data: { error: 'rate_limited' } } }
+        )
+      );
+
+      render(
+        <UiLanguageProvider>
+          <AuthProvider>
+            <Probe />
+          </AuthProvider>
+        </UiLanguageProvider>
+      );
+
+      await screen.findByTestId('status');
+      fireEvent.click(screen.getByRole('button', { name: 'trigger-login' }));
+
+      expect(await screen.findByTestId('login-error')).toHaveTextContent('登入嘗試過於頻繁|嘗試次數過多，請稍後再試。');
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
   });
 });

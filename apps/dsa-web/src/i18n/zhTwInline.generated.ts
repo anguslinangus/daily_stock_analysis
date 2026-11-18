@@ -2,12 +2,11 @@
 // 來源：zh 文案經 OpenCC s2twp 轉換並套用 src/i18n/zhTwOverrides.ts。
 
 export const ZH_TW_INLINE_TEXT: Readonly<Record<string, string>> = {
-  "{value} 万": "{value} 萬",
-  "{value} 亿": "{value} 億",
   "中": "中",
   "企业微信": "企業微信",
   "低": "低",
   "加载失败": "載入失敗",
+  "未知前端运行时异常": "未知前端執行時異常",
   "查看 {title} 配置说明": "檢視 {title} 設定說明",
   "自定义 Webhook": "自訂 Webhook",
   "该设置区域发生前端运行时异常，页面其他设置仍可继续使用。": "該設定區域發生前端執行時異常，頁面其他設定仍可繼續使用。",

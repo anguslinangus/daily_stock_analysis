@@ -1,7 +1,7 @@
 import type { BacktestPhaseFilter } from '../types/backtest';
 import type { AlertTargetScope, AlertType, MarketLightStatus, MarketRegion, PortfolioStopLossMode } from '../types/alerts';
 import type { PortfolioCashDirection, PortfolioCorporateActionType, PortfolioSide } from '../types/portfolio';
-import type { UiLanguage } from '../i18n/uiText';
+import { formatUiText, type UiLanguage } from '../i18n/uiText';
 
 import { FEATURE_TEXT_ZH_TW } from './featureText.zhTW.generated';
 
@@ -22,7 +22,7 @@ const marketAlertTypes = alertTypes.slice(12);
 
 export const BACKTEST_TEXT = withZhTw('BACKTEST_TEXT', {
   zh: { codePlaceholder: '按股票代码筛选（留空表示全部）', filter: '筛选', evalWindow: '评估窗口', phase: '阶段', startDate: '开始日期', startDateAria: '分析开始日期', endDate: '结束日期', endDateAria: '分析结束日期', oneDayValidation: '1 日验证', forceRerun: '强制重跑', running: '回测中...', runBacktest: '运行回测', oneDayModeDescription: '1 日验证模式会用下一个交易日收盘表现校验 AI 预测。', windowModeDescription: '将评估窗口设为 1，可查看 AI 预测与下一个交易日收盘表现的匹配情况。', overallPerformance: '整体表现', noMetricsTitle: '暂无指标', noMetricsDescription: '运行回测后会生成组合级表现指标。', loadingResults: '正在加载结果...', noResultsTitle: '暂无结果', noResultsDescription: '运行回测后可评估历史分析准确性。', noResultsNextStep: '选择股票与日期后按「运行回测」。', parameters: '回测参数', nextDayValidation: '次日验证', resultSet: '结果集', allStocks: '全部股票', filteredStock: '筛选 {code}', dayWindow: '{days} 日窗口', fromDate: '自 {date}', toDate: '至 {date}', stock: '股票', analysisDate: '分析日期', aiPrediction: 'AI 预测', actualPerformance: '实际表现', windowReturn: '窗口收益', accuracy: '准确性', directionMatch: '方向匹配', result: '结果', status: '状态', totalPage: '共 {total} 条结果 · 第 {page} / {pages} 页', directionAccuracy: '方向准确率', winRate: '胜率', avgSimulatedReturn: '平均模拟收益', avgStockReturn: '平均个股收益', stopLossTriggerRate: '止损触发率', takeProfitTriggerRate: '止盈触发率', avgDaysToFirstHit: '平均命中天数', evaluationCount: '评估数', outcomeSummary: '盈 / 亏 / 中', phaseDistribution: '阶段分布：{text}', processed: '已处理:', saved: '已保存:', completed: '已完成:', insufficient: '数据不足:', errors: '错误:', yes: '是', no: '否', unknown: '未知' },
-  en: { codePlaceholder: 'Filter by stock code (leave empty for all)', filter: 'Filter', evalWindow: 'Evaluation window', phase: 'Phase', startDate: 'Start date', startDateAria: 'Analysis start date', endDate: 'End date', endDateAria: 'Analysis end date', oneDayValidation: '1D validation', forceRerun: 'Force rerun', running: 'Backtesting...', runBacktest: 'Run backtest', oneDayModeDescription: '1D validation checks AI predictions against the next trading day close.', windowModeDescription: 'Set the evaluation window to 1 to compare AI predictions with the next trading day close.', overallPerformance: 'Overall performance', noMetricsTitle: 'No metrics', noMetricsDescription: 'Portfolio-level performance metrics appear after a backtest runs.', loadingResults: 'Loading results...', noResultsTitle: 'No results', noResultsDescription: 'Run a backtest to evaluate historical analysis accuracy.', noResultsNextStep: 'Pick a stock and dates, then run the backtest.', parameters: 'Backtest parameters', nextDayValidation: 'Next-day validation', resultSet: 'Result set', allStocks: 'All stocks', filteredStock: 'Filtered {code}', dayWindow: '{days}-day window', fromDate: 'from {date}', toDate: 'to {date}', stock: 'Stock', analysisDate: 'Analysis date', aiPrediction: 'AI prediction', actualPerformance: 'Actual performance', windowReturn: 'Window return', accuracy: 'Accuracy', directionMatch: 'Direction match', result: 'Result', status: 'Status', totalPage: '{total} results · Page {page} / {pages}', directionAccuracy: 'Direction accuracy', winRate: 'Win rate', avgSimulatedReturn: 'Avg simulated return', avgStockReturn: 'Avg stock return', stopLossTriggerRate: 'Stop-loss trigger rate', takeProfitTriggerRate: 'Take-profit trigger rate', avgDaysToFirstHit: 'Avg days to first hit', evaluationCount: 'Evaluations', outcomeSummary: 'Win / Loss / Neutral', phaseDistribution: 'Phase breakdown: {text}', processed: 'Processed:', saved: 'Saved:', completed: 'Completed:', insufficient: 'Insufficient:', errors: 'Errors:', yes: 'Yes', no: 'No', unknown: 'Unknown' },
+  en: { codePlaceholder: 'Stock code (optional)', filter: 'Filter', evalWindow: 'Evaluation window', phase: 'Phase', startDate: 'Start date', startDateAria: 'Analysis start date', endDate: 'End date', endDateAria: 'Analysis end date', oneDayValidation: '1D validation', forceRerun: 'Force rerun', running: 'Backtesting...', runBacktest: 'Run backtest', oneDayModeDescription: '1D validation checks AI predictions against the next trading day close.', windowModeDescription: 'Set the evaluation window to 1 to compare AI predictions with the next trading day close.', overallPerformance: 'Overall performance', noMetricsTitle: 'No metrics', noMetricsDescription: 'Portfolio-level performance metrics appear after a backtest runs.', loadingResults: 'Loading results...', noResultsTitle: 'No results', noResultsDescription: 'Run a backtest to evaluate historical analysis accuracy.', noResultsNextStep: 'Pick a stock and dates, then run the backtest.', parameters: 'Backtest parameters', nextDayValidation: 'Next-day validation', resultSet: 'Result set', allStocks: 'All stocks', filteredStock: 'Filtered {code}', dayWindow: '{days}-day window', fromDate: 'from {date}', toDate: 'to {date}', stock: 'Stock', analysisDate: 'Analysis date', aiPrediction: 'AI prediction', actualPerformance: 'Actual performance', windowReturn: 'Window return', accuracy: 'Accuracy', directionMatch: 'Direction match', result: 'Result', status: 'Status', totalPage: '{total} results · Page {page} / {pages}', directionAccuracy: 'Direction accuracy', winRate: 'Win rate', avgSimulatedReturn: 'Avg simulated return', avgStockReturn: 'Avg stock return', stopLossTriggerRate: 'Stop-loss trigger rate', takeProfitTriggerRate: 'Take-profit trigger rate', avgDaysToFirstHit: 'Avg days to first hit', evaluationCount: 'Evaluations', outcomeSummary: 'Win / Loss / Neutral', phaseDistribution: 'Phase breakdown: {text}', processed: 'Processed:', saved: 'Saved:', completed: 'Completed:', insufficient: 'Insufficient:', errors: 'Errors:', yes: 'Yes', no: 'No', unknown: 'Unknown' },
 } as const);
 
 export const BACKTEST_PHASE_FILTER_OPTIONS: Record<UiLanguage, Array<Option<BacktestPhaseFilter>>> = withZhTw('BACKTEST_PHASE_FILTER_OPTIONS', {
@@ -31,7 +31,7 @@ export const BACKTEST_PHASE_FILTER_OPTIONS: Record<UiLanguage, Array<Option<Back
 });
 export const BACKTEST_PHASE_LABELS: Record<UiLanguage, Record<string, string>> = withZhTw('BACKTEST_PHASE_LABELS', { zh: { premarket: '盘前', intraday: '盘中', postmarket: '盘后', unknown: '未知' }, en: { premarket: 'Pre-market', intraday: 'Intraday', postmarket: 'Post-market', unknown: 'Unknown' } });
 export const BACKTEST_OUTCOME_LABELS: Record<UiLanguage, Record<string, string>> = withZhTw('BACKTEST_OUTCOME_LABELS', { zh: { win: '盈利', loss: '亏损', neutral: '中性' }, en: { win: 'Win', loss: 'Loss', neutral: 'Neutral' } });
-export const BACKTEST_STATUS_LABELS: Record<UiLanguage, Record<string, string>> = withZhTw('BACKTEST_STATUS_LABELS', { zh: { completed: '已完成', insufficient: '数据不足', insufficient_data: '数据不足', error: '错误' }, en: { completed: 'Completed', insufficient: 'Insufficient data', insufficient_data: 'Insufficient data', error: 'Error' } });
+export const BACKTEST_STATUS_LABELS: Record<UiLanguage, Record<string, string>> = withZhTw('BACKTEST_STATUS_LABELS', { zh: { completed: '已完成', insufficient: '数据不足', insufficient_data: '数据不足', unable: '无法评估', error: '错误' }, en: { completed: 'Completed', insufficient: 'Insufficient data', insufficient_data: 'Insufficient data', unable: 'Unable to evaluate', error: 'Error' } });
 export const BACKTEST_MOVEMENT_LABELS: Record<UiLanguage, Record<string, string>> = withZhTw('BACKTEST_MOVEMENT_LABELS', { zh: { up: '上涨', down: '下跌', flat: '持平' }, en: { up: 'Up', down: 'Down', flat: 'Flat' } });
 export const BACKTEST_DIRECTION_EXPECTED_LABELS: Record<UiLanguage, Record<string, string>> = withZhTw('BACKTEST_DIRECTION_EXPECTED_LABELS', { zh: { long: '做多', cash: '空仓', up: '看涨', down: '看跌', not_down: '不看跌', flat: '持平' }, en: { long: 'Long', cash: 'Cash', up: 'Bullish', down: 'Bearish', not_down: 'Not bearish', flat: 'Flat' } });
 
@@ -148,4 +148,512 @@ export const PORTFOLIO_LIMITATION_LABELS = withZhTw('PORTFOLIO_LIMITATION_LABELS
 } as const);
 export const PORTFOLIO_SIDE_LABELS: Record<UiLanguage, Record<PortfolioSide, string>> = withZhTw('PORTFOLIO_SIDE_LABELS', { zh: { buy: '买入', sell: '卖出' }, en: { buy: 'Buy', sell: 'Sell' } });
 export const PORTFOLIO_CASH_DIRECTION_LABELS: Record<UiLanguage, Record<PortfolioCashDirection, string>> = withZhTw('PORTFOLIO_CASH_DIRECTION_LABELS', { zh: { in: '流入', out: '流出' }, en: { in: 'Inflow', out: 'Outflow' } });
-export const PORTFOLIO_CORPORATE_ACTION_LABELS: Record<UiLanguage, Record<PortfolioCorporateActionType, string>> = withZhTw('PORTFOLIO_CORPORATE_ACTION_LABELS', { zh: { cash_dividend: '现金分红', split_adjustment: '拆并股调整' }, en: { cash_dividend: 'Cash dividend', split_adjustment: 'Split adjustment' } });
+export const PORTFOLIO_CORPORATE_ACTION_LABELS: Record<UiLanguage, Record<PortfolioCorporateActionType, string>> = withZhTw('PORTFOLIO_CORPORATE_ACTION_LABELS', { zh: { cash_dividend: '现金分红', split_adjustment: '拆并股调整' }, en: { cash_dividend: 'Cash dividend', split_adjustment: 'Stock split' } });
+/** 內建券商代碼的顯示名稱（券商清單接口未提供 displayName 時使用）。 */
+export const PORTFOLIO_BROKER_NAMES: Record<UiLanguage, Record<string, string>> = withZhTw('PORTFOLIO_BROKER_NAMES', { zh: { huatai: '华泰', citic: '中信', cmb: '招商' }, en: { huatai: 'Huatai', citic: 'CITIC', cmb: 'CMB' } });
+/** 持倉頁：手工錄入、CSV 匯入、事件記錄、帳戶建立與 portfolioFormat 的文字。 */
+export const PORTFOLIO_ENTRY_TEXT = withZhTw('PORTFOLIO_ENTRY_TEXT', {
+  zh: {
+    brokerListEmpty: '券商列表接口返回为空，已回退为内置券商列表（华泰/中信/招商）。',
+    brokerListUnavailable: '券商列表接口不可用，已回退为内置券商列表（华泰/中信/招商）。',
+    brokerLabel: '{broker}（{name}）',
+    riskFallback: '风险数据获取失败，已降级为仅展示快照数据。',
+    analysisSubmitted: '已提交 {symbol} 分析任务：{taskId}',
+    selectAccountForWrite: '请先在右上角选择具体账户，再进行录入或导入提交。',
+    selectAccountForEventDelete: '请先在右上角选择具体账户，再进行删除修正。',
+    selectAccountForAccountDelete: '请先选择具体账户，再删除持仓账户。',
+    accountNameRequired: '账户名称不能为空。',
+    accountCreated: '账户创建成功，已自动切换到该账户。',
+    accountCreateFailedRetry: '创建账户失败，请稍后重试。',
+    collapse: '收起',
+    autoSwitchHint: '创建后自动切换到该账户',
+    accountCreateFailedTitle: '创建账户失败',
+    accountCreateSuccessTitle: '创建账户成功',
+    accountNamePlaceholder: '账户名称（必填）',
+    brokerPlaceholder: '券商（可选，如 Demo/华泰）',
+    baseCurrencyPlaceholder: '基准币（如 CNY/USD/HKD）',
+    marketCn: '市场：A 股（cn）',
+    marketHk: '市场：港股（hk）',
+    marketUs: '市场：美股（us）',
+    marketJp: '市场：日股（jp）',
+    marketKr: '市场：韩股（kr）',
+    marketTw: '市场：台股（tw）',
+    creatingAccount: '创建中...',
+    submitCreateAccount: '创建账户',
+    tradeEntryTitle: '手工录入：交易',
+    symbolExamplePlaceholder: '股票代码（例如 600519）',
+    quantityRequired: '数量（必填）',
+    priceRequired: '成交价（必填）',
+    feeOptional: '手续费（可选）',
+    taxOptional: '税费（可选）',
+    feeHint: '手续费和税费可留空，系统将按 0 处理。',
+    submitTrade: '提交交易',
+    cashEntryTitle: '手工录入：资金流水',
+    amount: '金额',
+    currencyPlaceholder: '币种（可选，默认 {currency}）',
+    accountBaseCurrency: '账户基准币',
+    submitCash: '提交资金流水',
+    corporateEntryTitle: '手工录入：公司行为',
+    symbol: '股票代码',
+    dividendPerShare: '每股分红',
+    splitRatio: '拆并股比例',
+    submitCorporate: '提交企业行为',
+    csvImportTitle: '券商 CSV 导入',
+    chooseCsv: '选择 CSV',
+    dryRunOnly: '仅预演（不写入）',
+    parsing: '解析中...',
+    parseFile: '解析文件',
+    committing: '提交中...',
+    commitImport: '提交导入',
+    csvParseTitle: 'CSV 解析结果',
+    csvParseSummary: '有效 {valid} 条，跳过 {skipped} 条，错误 {errors} 条。',
+    csvDryRunTitle: 'CSV 预演结果',
+    csvCommitTitle: 'CSV 提交结果',
+    csvCommitSummary: '{mode}：写入 {inserted} 条，重复 {duplicate} 条，失败 {failed} 条。',
+    dryRunCheck: '预演检查',
+    actualWrite: '实际写入',
+    eventsTitle: '事件记录',
+    tradeEvents: '交易流水',
+    cashEvents: '资金流水',
+    corporateEvents: '公司行为',
+    loading: '加载中...',
+    refreshEvents: '刷新流水',
+    filterBySymbol: '按股票代码筛选',
+    allSides: '全部买卖方向',
+    allCashDirections: '全部资金方向',
+    allCorporateActions: '全部公司行为',
+    deleteBlockedHint: '删除修正仅在单账户视图可用。请先选择具体账户后再删除错误流水。',
+    deleteHint: '如有错误流水，可直接删除后重新录入。',
+    tradeEventRow: '{date} {side} {symbol} 数量={quantity} 价格={price}',
+    confirmDeleteTrade: '确认删除 {date} 的{side}流水 {symbol}（数量 {quantity}，价格 {price}）吗？',
+    confirmDeleteCash: '确认删除 {date} 的资金流水（{direction} {amount} {currency}）吗？',
+    confirmDeleteCorporate: '确认删除 {date} 的公司行为 {action}（{symbol}）吗？',
+    noEventsTitle: '暂无流水',
+    noEventsDescription: '调整筛选条件或先录入一笔交易、资金流水或公司行为。',
+    pageIndicator: '第 {page} / {total} 页',
+    previousPage: '上一页',
+    nextPage: '下一页',
+    deleteEventTitle: '删除错误流水',
+    deleteEventDefault: '确认删除这条流水吗？',
+    deletingEvent: '删除中...',
+    confirmDelete: '确认删除',
+    priceMissing: '缺价',
+    realtimePrice: '实时价',
+    realtimePriceWithProvider: '实时价 · {provider}',
+    closePrice: '收盘价',
+    closePriceWithDate: '收盘价 · {date}',
+    unknownPriceSource: '未知来源',
+    fxRefreshDisabled: '汇率在线刷新已被禁用。',
+    fxNoPairs: '当前范围无可刷新的汇率对。',
+    fxRefreshed: '汇率已刷新，共更新 {count} 对。',
+    fxSummary: '更新 {updated} 对，仍过期 {stale} 对，失败 {failed} 对。',
+    fxPartiallyStale: '已尝试刷新，但仍有部分货币对使用 stale/fallback 汇率。{summary}',
+    fxIncomplete: '在线刷新未完全成功。{summary}',
+  },
+  en: {
+    brokerListEmpty: 'The broker list API returned no brokers; using the built-in list (Huatai/CITIC/CMB).',
+    brokerListUnavailable: 'The broker list API is unavailable; using the built-in list (Huatai/CITIC/CMB).',
+    brokerLabel: '{broker} ({name})',
+    riskFallback: 'Failed to load risk data; showing snapshot data only.',
+    analysisSubmitted: 'Analysis task submitted for {symbol}: {taskId}',
+    selectAccountForWrite: 'Select a specific account in the top-right corner before entering or importing data.',
+    selectAccountForEventDelete: 'Select a specific account in the top-right corner before deleting entries.',
+    selectAccountForAccountDelete: 'Select a specific account before deleting a portfolio account.',
+    accountNameRequired: 'Account name is required.',
+    accountCreated: 'Account created and selected.',
+    accountCreateFailedRetry: 'Failed to create the account. Please try again later.',
+    collapse: 'Collapse',
+    autoSwitchHint: 'The new account is selected automatically',
+    accountCreateFailedTitle: 'Account creation failed',
+    accountCreateSuccessTitle: 'Account created',
+    accountNamePlaceholder: 'Account name (required)',
+    brokerPlaceholder: 'Broker (optional)',
+    baseCurrencyPlaceholder: 'Currency (CNY/USD/HKD)',
+    marketCn: 'Market: A-shares (cn)',
+    marketHk: 'Market: Hong Kong (hk)',
+    marketUs: 'Market: US (us)',
+    marketJp: 'Market: Japan (jp)',
+    marketKr: 'Market: Korea (kr)',
+    marketTw: 'Market: Taiwan (tw)',
+    creatingAccount: 'Creating...',
+    submitCreateAccount: 'Create account',
+    tradeEntryTitle: 'Manual entry: Trade',
+    symbolExamplePlaceholder: 'Stock code (e.g. 600519)',
+    quantityRequired: 'Quantity *',
+    priceRequired: 'Price *',
+    feeOptional: 'Fee',
+    taxOptional: 'Tax',
+    feeHint: 'Fee and tax may be left blank; they are treated as 0.',
+    submitTrade: 'Submit trade',
+    cashEntryTitle: 'Manual entry: Cash ledger',
+    amount: 'Amount',
+    currencyPlaceholder: 'Currency ({currency})',
+    accountBaseCurrency: 'account currency',
+    submitCash: 'Submit cash entry',
+    corporateEntryTitle: 'Manual entry: Corporate action',
+    symbol: 'Stock code',
+    dividendPerShare: 'Dividend per share',
+    splitRatio: 'Split ratio',
+    submitCorporate: 'Submit corporate action',
+    csvImportTitle: 'Broker CSV import',
+    chooseCsv: 'Choose CSV',
+    dryRunOnly: 'Dry run only (no writes)',
+    parsing: 'Parsing...',
+    parseFile: 'Parse file',
+    committing: 'Submitting...',
+    commitImport: 'Submit import',
+    csvParseTitle: 'CSV parse result',
+    csvParseSummary: '{valid} valid, {skipped} skipped, {errors} errors.',
+    csvDryRunTitle: 'CSV dry-run result',
+    csvCommitTitle: 'CSV import result',
+    csvCommitSummary: '{mode}: {inserted} written, {duplicate} duplicates, {failed} failed.',
+    dryRunCheck: 'Dry-run check',
+    actualWrite: 'Written',
+    eventsTitle: 'Event log',
+    tradeEvents: 'Trades',
+    cashEvents: 'Cash ledger',
+    corporateEvents: 'Corporate actions',
+    loading: 'Loading...',
+    refreshEvents: 'Refresh entries',
+    filterBySymbol: 'Filter by stock code',
+    allSides: 'All sides',
+    allCashDirections: 'All directions',
+    allCorporateActions: 'All corporate actions',
+    deleteBlockedHint: 'Deleting entries is only available in single-account view. Select a specific account before deleting incorrect entries.',
+    deleteHint: 'Incorrect entries can be deleted and entered again.',
+    tradeEventRow: '{date} {side} {symbol} qty={quantity} price={price}',
+    confirmDeleteTrade: 'Delete the {side} entry for {symbol} on {date} (quantity {quantity}, price {price})?',
+    confirmDeleteCash: 'Delete the cash entry on {date} ({direction} {amount} {currency})?',
+    confirmDeleteCorporate: 'Delete the corporate action {action} ({symbol}) on {date}?',
+    noEventsTitle: 'No entries',
+    noEventsDescription: 'Adjust the filters or enter a trade, cash entry, or corporate action first.',
+    pageIndicator: 'Page {page} / {total}',
+    previousPage: 'Previous',
+    nextPage: 'Next',
+    deleteEventTitle: 'Delete incorrect entry',
+    deleteEventDefault: 'Delete this entry?',
+    deletingEvent: 'Deleting...',
+    confirmDelete: 'Delete',
+    priceMissing: 'No price',
+    realtimePrice: 'Real-time',
+    realtimePriceWithProvider: 'Real-time · {provider}',
+    closePrice: 'Close',
+    closePriceWithDate: 'Close · {date}',
+    unknownPriceSource: 'Unknown source',
+    fxRefreshDisabled: 'Online FX refresh is disabled.',
+    fxNoPairs: 'No FX pairs to refresh in the current scope.',
+    fxRefreshed: 'FX rates refreshed; {count} pairs updated.',
+    fxSummary: '{updated} updated, {stale} still stale, {failed} failed.',
+    fxPartiallyStale: 'Refresh attempted, but some currency pairs still use stale/fallback rates. {summary}',
+    fxIncomplete: 'Online refresh did not fully succeed. {summary}',
+  },
+} as const);
+
+/** 首頁與歷史清單中代碼為 MARKET 的大盤復盤列：名稱、操作建議與趨勢（zh 與後端 src/core/market_review.py 寫入的值相同）。 */
+export const MARKET_REVIEW_ROW_LABELS: Record<UiLanguage, { stockName: string; operationAdvice: string; trendPrediction: string }> = withZhTw('MARKET_REVIEW_ROW_LABELS', {
+  zh: { stockName: '大盘复盘', operationAdvice: '查看复盘', trendPrediction: '大盘复盘' },
+  en: { stockName: 'Market Review', operationAdvice: 'View review', trendPrediction: 'Market review' },
+});
+
+export const DATA_CENTER_STATUS_LABELS: Record<UiLanguage, Record<string, string>> = withZhTw('DATA_CENTER_STATUS_LABELS', {
+  zh: { ok: '正常', partial: '部分可用', degraded: '降级', stale: '已过期', unknown: '未知', unavailable: '不可用', unconfigured: '未配置' },
+  en: { ok: 'OK', partial: 'Partial', degraded: 'Degraded', stale: 'Stale', unknown: 'Unknown', unavailable: 'Unavailable', unconfigured: 'Not configured' },
+});
+export const DATA_CENTER_WARNING_LABELS: Record<UiLanguage, Record<string, string>> = withZhTw('DATA_CENTER_WARNING_LABELS', {
+  zh: {
+    runtime_probe_not_performed: '尚未探测运行状态',
+    provider_not_initialized: '数据源未初始化',
+    provider_marked_unavailable: '数据源已标记为不可用',
+    priority_empty: '数据源优先级为空',
+    realtime_quote_disabled: '实时行情已关闭',
+    fundamental_pipeline_disabled: '基本面管线已关闭',
+    agent_event_monitor_disabled: 'Agent 事件监控已关闭',
+    agent_event_monitor_not_running: 'Agent 事件监控未运行',
+    tickflow_configured_but_not_in_realtime_priority: 'TickFlow 已配置但未加入实时行情优先级',
+    source_status: '{source} 状态：{status}',
+  },
+  en: {
+    runtime_probe_not_performed: 'Runtime probe not performed',
+    provider_not_initialized: 'Provider not initialized',
+    provider_marked_unavailable: 'Provider marked unavailable',
+    priority_empty: 'Source priority is empty',
+    realtime_quote_disabled: 'Realtime quotes disabled',
+    fundamental_pipeline_disabled: 'Fundamental pipeline disabled',
+    agent_event_monitor_disabled: 'Agent event monitor disabled',
+    agent_event_monitor_not_running: 'Agent event monitor not running',
+    tickflow_configured_but_not_in_realtime_priority: 'TickFlow configured but not in realtime priority',
+    source_status: '{source} status: {status}',
+  },
+});
+
+/** Data center status label by backend status value; unknown values are shown as is. */
+export function dataCenterStatusLabel(language: UiLanguage, status: string): string {
+  return DATA_CENTER_STATUS_LABELS[language][status] ?? status;
+}
+
+/** Data center warning label by backend warning code (also `<market>:<code>`); unknown codes are shown as is. */
+export function dataCenterWarningLabel(language: UiLanguage, warning: string): string {
+  const labels = DATA_CENTER_WARNING_LABELS[language];
+  const labelCode = (code: string): string | null => {
+    if (labels[code] && code !== 'source_status') return labels[code];
+    const sourceStatus = /^source_status:([^:]+):([^:]+)$/.exec(code);
+    if (sourceStatus) {
+      return formatUiText(labels.source_status, { source: sourceStatus[1], status: dataCenterStatusLabel(language, sourceStatus[2]) });
+    }
+    return null;
+  };
+  const direct = labelCode(warning);
+  if (direct) return direct;
+  const separator = warning.indexOf(':');
+  if (separator > 0) {
+    const scoped = labelCode(warning.slice(separator + 1));
+    if (scoped) return `${warning.slice(0, separator)}: ${scoped}`;
+  }
+  return warning;
+}
+
+export type ChatQuickQuestionId = 'chanMoutai' | 'waveCatl' | 'trendByd' | 'boxSmic' | 'trendTencent' | 'emotionEastmoney';
+/** 問股空狀態的快捷問題：label 為按鈕文字（亦為送出的問題），stockName 為隨問題附帶的股票名稱提示。 */
+export const CHAT_QUICK_QUESTION_TEXT: Record<UiLanguage, Record<ChatQuickQuestionId, { label: string; stockName: string }>> = withZhTw('CHAT_QUICK_QUESTION_TEXT', {
+  zh: {
+    chanMoutai: { label: '用缠论分析茅台', stockName: '贵州茅台' },
+    waveCatl: { label: '波浪理论看宁德时代', stockName: '宁德时代' },
+    trendByd: { label: '分析比亚迪趋势', stockName: '比亚迪' },
+    boxSmic: { label: '用箱体震荡分析 A 股中芯国际 688981', stockName: '中芯国际' },
+    trendTencent: { label: '分析腾讯 hk00700', stockName: '腾讯控股' },
+    emotionEastmoney: { label: '用情绪周期分析东方财富', stockName: '东方财富' },
+  },
+  en: {
+    chanMoutai: { label: 'Analyze Kweichow Moutai with Chan theory', stockName: 'Kweichow Moutai' },
+    waveCatl: { label: 'Wave theory view on CATL', stockName: 'CATL' },
+    trendByd: { label: 'Analyze the BYD trend', stockName: 'BYD' },
+    boxSmic: { label: 'Analyze A-share SMIC 688981 with box oscillation', stockName: 'SMIC' },
+    trendTencent: { label: 'Analyze Tencent hk00700', stockName: 'Tencent Holdings' },
+    emotionEastmoney: { label: 'Analyze East Money with the emotion cycle', stockName: 'East Money Information' },
+  },
+});
+
+export type IdLabel = { name: string; description: string };
+type IdLabelTable = Record<UiLanguage, Record<string, IdLabel>>;
+
+/** 問股策略（repo 根目錄 strategies/*.yaml，依 id）：zh 名稱與說明同 yaml 的 display_name / description，en 名稱同 src/report_language.py。 */
+export const AGENT_SKILL_LABELS: IdLabelTable = withZhTw('AGENT_SKILL_LABELS', {
+  zh: {
+    bottom_volume: { name: '底部放量', description: '检测长期下跌后底部放量信号，潜在趋势反转信号。' },
+    box_oscillation: { name: '箱体震荡', description: '识别价格箱体区间，在箱底买入、箱顶减仓，适用于横盘震荡行情。' },
+    bull_trend: { name: '默认多头趋势', description: '默认个股分析优先策略，识别多头排列、趋势延续与回踩低吸机会。' },
+    chan_theory: { name: '缠论', description: '基于缠论笔、线段、中枢结构，判断趋势级别、买卖点与背驰信号。' },
+    dragon_head: { name: '龙头策略', description: '板块轮动中识别龙头股。适用于板块启动或行业催化剂出现时。' },
+    emotion_cycle: { name: '情绪周期', description: '基于市场情绪、换手率与量价结构，识别情绪低点（恐慌底）与情绪高点（狂热顶），逆情绪布局。' },
+    event_driven: { name: '事件驱动', description: '围绕业绩、政策、并购、订单、产品发布等事件，评估催化强度、兑现概率和风险边界。' },
+    expectation_repricing: { name: '预期重估', description: '分析业绩预期、政策预期和估值预期的变化，寻找预期差修复或预期过热后的回落风险。' },
+    growth_quality: { name: '成长质量', description: '结合收入利润增长、ROE、现金流和行业空间，识别高质量成长股与成长失速风险。' },
+    hot_theme: { name: '热点题材', description: '跟踪政策、产业和市场热点，判断题材强度、板块扩散和个股相对强弱。' },
+    ma_golden_cross: { name: '均线金叉', description: '检测均线金叉配合量能确认信号，经典的趋势反转/延续信号。' },
+    one_yang_three_yin: { name: '一阳夹三阴', description: '检测一阳夹三阴K线整理形态，趋势延续入场信号。' },
+    shrink_pullback: { name: '缩量回踩', description: '检测缩量回踩均线支撑信号，趋势延续的理想入场点。' },
+    volume_breakout: { name: '放量突破', description: '检测放量突破阻力位信号。适用于股价接近已知阻力位时。' },
+    wave_theory: { name: '波浪理论', description: '基于艾略特波浪理论的推动浪与调整浪结构，判断当前所处浪型与潜在目标价。' },
+  },
+  en: {
+    bottom_volume: { name: 'Bottom Volume', description: 'Detects a volume surge at the bottom after a long decline, a potential trend reversal signal.' },
+    box_oscillation: { name: 'Box Oscillation', description: 'Identifies the price box range: buy near the bottom of the box and trim near the top. Suited to sideways markets.' },
+    bull_trend: { name: 'Bull Trend', description: 'Default priority strategy for stock analysis; identifies bullish alignment, trend continuation and pullback buying opportunities.' },
+    chan_theory: { name: 'Chan Theory', description: 'Uses Chan theory strokes, segments and pivots to judge the trend level, buy/sell points and divergence signals.' },
+    dragon_head: { name: 'Dragon Head', description: 'Identifies sector leaders during rotation. Suited to a sector kick-off or when an industry catalyst appears.' },
+    emotion_cycle: { name: 'Emotion Cycle', description: 'Uses market sentiment, turnover and price-volume structure to spot sentiment lows (panic bottoms) and highs (euphoric tops), positioning against the crowd.' },
+    event_driven: { name: 'Event Driven', description: 'Assesses catalyst strength, odds of realization and risk boundaries around earnings, policy, M&A, orders, product launches and other events.' },
+    expectation_repricing: { name: 'Expectation Repricing', description: 'Analyzes shifts in earnings, policy and valuation expectations to find closing expectation gaps or pullback risk after overheated expectations.' },
+    growth_quality: { name: 'Growth Quality', description: 'Combines revenue and profit growth, ROE, cash flow and industry headroom to identify high-quality growth stocks and growth-stall risk.' },
+    hot_theme: { name: 'Hot Theme', description: 'Tracks policy, industry and market hot spots to judge theme strength, sector spread and relative stock strength.' },
+    ma_golden_cross: { name: 'MA Golden Cross', description: 'Detects moving-average golden crosses confirmed by volume, a classic trend reversal/continuation signal.' },
+    one_yang_three_yin: { name: 'One Yang Three Yin', description: 'Detects the one-bullish-candle-around-three-bearish-candles consolidation pattern, a trend continuation entry signal.' },
+    shrink_pullback: { name: 'Shrink Pullback', description: 'Detects low-volume pullbacks to moving-average support, an ideal trend continuation entry.' },
+    volume_breakout: { name: 'Volume Breakout', description: 'Detects high-volume breakouts above resistance. Suited to when the price nears a known resistance level.' },
+    wave_theory: { name: 'Wave Theory', description: 'Uses Elliott wave impulse and corrective structures to judge the current wave and potential price targets.' },
+  },
+});
+
+/** 內建選股策略（src/services/screening/strategies/*.yaml，依 id）：zh 同 yaml 的 display_name / description。 */
+export const SCREENING_STRATEGY_LABELS: IdLabelTable = withZhTw('SCREENING_STRATEGY_LABELS', {
+  zh: {
+    balanced_alpha: { name: '均衡多因子', description: '综合估值、资金、动量、稳定性的通用候选发现策略' },
+    blue_chip_income: { name: '蓝筹收益质量', description: '面向高流动性大盘蓝筹的收益质量候选，强调合理估值、稳定成交和防守型持有体验' },
+    capital_heat: { name: '资金热度', description: '资金活跃、量价同步但未极端过热的短线候选' },
+    dual_low: { name: '双低选股', description: '偏稳健的低估值筛选策略，叠加当日活跃度与形态确认，避免长期只命中静态低估值票' },
+    low_volatility_quality: { name: '低波质量', description: '偏防守的质量型候选，优先选择波动较低、回撤浅、估值不过热且数据质量可靠的股票' },
+    momentum_quality: { name: '趋势质量', description: '兼顾趋势确认和基本面质量的中线候选发现' },
+    oversold_reversal: { name: '超跌反转', description: '跌幅可控、流动性仍在、具备修复观察价值的反转候选' },
+    quality_value: { name: '稳健价值', description: '估值合理、流动性充足、波动不过热，并要求有温和活跃度确认的稳健候选' },
+    shrink_pullback: { name: '缩量回踩', description: '上升趋势中缩量回踩均线支撑，趋势延续的入场机会' },
+    volume_breakout: { name: '放量突破', description: '成交量放大突破关键阻力位，趋势启动信号' },
+  },
+  en: {
+    balanced_alpha: { name: 'Balanced Multi-Factor', description: 'General candidate discovery combining valuation, capital flow, momentum and stability' },
+    blue_chip_income: { name: 'Blue-Chip Income Quality', description: 'Income-quality candidates among liquid large-cap blue chips, emphasizing reasonable valuation, steady turnover and a defensive holding experience' },
+    capital_heat: { name: 'Capital Heat', description: 'Short-term candidates with active capital and price moving with volume, without extreme overheating' },
+    dual_low: { name: 'Dual-Low Screen', description: 'A steady low-valuation screen layered with same-day activity and pattern confirmation, so it does not keep hitting only statically cheap stocks' },
+    low_volatility_quality: { name: 'Low-Volatility Quality', description: 'Defensive quality candidates favoring low volatility, shallow drawdowns, valuations that are not overheated and reliable data quality' },
+    momentum_quality: { name: 'Momentum Quality', description: 'Medium-term candidates balancing trend confirmation and fundamental quality' },
+    oversold_reversal: { name: 'Oversold Reversal', description: 'Reversal candidates with contained declines, remaining liquidity and recovery worth watching' },
+    quality_value: { name: 'Quality Value', description: 'Steady candidates with reasonable valuation, ample liquidity, volatility that is not overheated, and confirmed moderate activity' },
+    shrink_pullback: { name: 'Shrink Pullback', description: 'A low-volume pullback to moving-average support in an uptrend, a trend continuation entry' },
+    volume_breakout: { name: 'Volume Breakout', description: 'Volume expanding through key resistance, a trend start signal' },
+  },
+});
+
+/**
+ * Label a backend item that carries a stable id. zh shows the backend text as is (it is the zh source,
+ * identical to the yaml); zh-TW and en look the id up and fall back to the backend text when the id is
+ * unknown (custom strategies). A field missing from the backend falls back to the zh table entry.
+ */
+function lookupIdLabel(
+  table: IdLabelTable,
+  language: UiLanguage,
+  id: string,
+  fallbackName?: string | null,
+  fallbackDescription?: string | null,
+): IdLabel {
+  const entry = language === 'zh' ? undefined : table[language][id];
+  const zhEntry = table.zh[id];
+  return {
+    name: entry?.name || fallbackName || zhEntry?.name || id,
+    description: entry?.description ?? (fallbackDescription || zhEntry?.description || ''),
+  };
+}
+
+export function agentSkillLabel(language: UiLanguage, id: string, fallbackName?: string | null, fallbackDescription?: string | null): IdLabel {
+  return lookupIdLabel(AGENT_SKILL_LABELS, language, id, fallbackName, fallbackDescription);
+}
+
+export function screeningStrategyLabel(language: UiLanguage, id: string, fallbackName?: string | null, fallbackDescription?: string | null): IdLabel {
+  return lookupIdLabel(SCREENING_STRATEGY_LABELS, language, id, fallbackName, fallbackDescription);
+}
+
+/** Screening explanation provenance (`source`, `post_analyzer:<name>`) and quality labels; unknown values are shown as is. */
+export const SCREENING_EXPLANATION_SOURCE_LABELS: Record<UiLanguage, Record<string, string>> = withZhTw('SCREENING_EXPLANATION_SOURCE_LABELS', {
+  zh: { screening: '选股规则', llm: '模型', realtime_quote: '实时行情', legacy_result: '历史结果', post_analyzer: '后分析：{name}', unknown: '未知' },
+  en: { screening: 'Screening rules', llm: 'Model', realtime_quote: 'Realtime quote', legacy_result: 'Historical result', post_analyzer: 'Post-analysis: {name}', unknown: 'Unknown' },
+});
+export const SCREENING_EXPLANATION_QUALITY_LABELS: Record<UiLanguage, Record<string, string>> = withZhTw('SCREENING_EXPLANATION_QUALITY_LABELS', {
+  zh: { observed: '已观测', inferred: '推断', unknown: '未知', ok: '完整', partial: '部分' },
+  en: { observed: 'Observed', inferred: 'Inferred', unknown: 'Unknown', ok: 'Complete', partial: 'Partial' },
+});
+
+export function screeningExplanationSourceLabel(language: UiLanguage, source: string | null | undefined): string {
+  const value = (source || '').trim() || 'unknown';
+  const labels = SCREENING_EXPLANATION_SOURCE_LABELS[language];
+  const analyzer = /^post_analyzer:(.+)$/.exec(value);
+  if (analyzer) return labels.post_analyzer.replace('{name}', analyzer[1]);
+  return labels[value] ?? value;
+}
+
+export function screeningExplanationQualityLabel(language: UiLanguage, quality: string | null | undefined): string {
+  const value = (quality || '').trim() || 'unknown';
+  return SCREENING_EXPLANATION_QUALITY_LABELS[language][value] ?? value;
+}
+
+export type StockSuggestionMarket = 'CN' | 'HK' | 'US' | 'JP' | 'KR' | 'INDEX' | 'ETF' | 'BSE';
+export type StockSuggestionMatchType = 'exact' | 'prefix' | 'contains' | 'fuzzy';
+
+export const STOCK_SUGGESTION_MARKET_LABELS: Record<UiLanguage, Record<StockSuggestionMarket, string>> = withZhTw('STOCK_SUGGESTION_MARKET_LABELS', {
+  zh: { CN: 'A股', HK: '港股', US: '美股', JP: '日股', KR: '韩股', INDEX: '指数', ETF: 'ETF', BSE: '北交所' },
+  en: { CN: 'A-share', HK: 'HK', US: 'US', JP: 'JP', KR: 'KR', INDEX: 'Index', ETF: 'ETF', BSE: 'BSE' },
+});
+
+export const STOCK_SUGGESTION_MATCH_LABELS: Record<UiLanguage, Record<StockSuggestionMatchType, string>> = withZhTw('STOCK_SUGGESTION_MATCH_LABELS', {
+  zh: { exact: '精确', prefix: '前缀', contains: '包含', fuzzy: '模糊' },
+  en: { exact: 'Exact', prefix: 'Prefix', contains: 'Contains', fuzzy: 'Fuzzy' },
+});
+
+export const REPORT_TYPE_LABELS: Record<UiLanguage, Record<'simple' | 'detailed' | 'full' | 'brief' | 'market_review', string>> = withZhTw('REPORT_TYPE_LABELS', {
+  zh: { simple: '普通', detailed: '标准', full: '完整', brief: '简版', market_review: '大盘' },
+  en: { simple: 'Simple', detailed: 'Standard', full: 'Full', brief: 'Brief', market_review: 'Market' },
+});
+
+/**
+ * 設定說明的文件連結標籤（依後端 src/core/config_registry.py 的 docs[].label 原文對照）。
+ * zh 的鍵與值皆為後端原文；查不到時（例如已在前端翻譯過的標籤）顯示傳入的 label。
+ */
+export const SETTINGS_DOC_LINK_LABELS: Record<UiLanguage, Record<string, string>> = withZhTw('SETTINGS_DOC_LINK_LABELS', {
+  zh: {
+    'AnalysisContextPack P6 文档、迁移与回滚': 'AnalysisContextPack P6 文档、迁移与回滚',
+    'LLM 服务商配置速查': 'LLM 服务商配置速查',
+    'LLM 配置指南': 'LLM 配置指南',
+    'LLM 配置指南：YAML 模式': 'LLM 配置指南：YAML 模式',
+    'LLM 配置指南：渠道模式': 'LLM 配置指南：渠道模式',
+    'LLM 配置指南：问股可见对话上下文压缩': 'LLM 配置指南：问股可见对话上下文压缩',
+    'LiteLLM OpenAI-compatible（官方）': 'LiteLLM OpenAI-compatible（官方）',
+    'LiteLLM Providers（官方）': 'LiteLLM Providers（官方）',
+    'LiteLLM config（官方）': 'LiteLLM config（官方）',
+    'LiteLLM model_list（官方）': 'LiteLLM model_list（官方）',
+    'LiteLLM proxy config（官方）': 'LiteLLM proxy config（官方）',
+    'OpenAI 请求与鉴权（官方）': 'OpenAI 请求与鉴权（官方）',
+    'Tushare 股票列表指南': 'Tushare 股票列表指南',
+    '云服务器访问 WebUI': '云服务器访问 WebUI',
+    '告警中心文档': '告警中心文档',
+    '完整指南：AI 模型配置': '完整指南：AI 模型配置',
+    '完整指南：Agent 配置': '完整指南：Agent 配置',
+    '完整指南：Discord': '完整指南：Discord',
+    '完整指南：Telegram': '完整指南：Telegram',
+    '完整指南：WebUI 与 API': '完整指南：WebUI 与 API',
+    '完整指南：其他配置': '完整指南：其他配置',
+    '完整指南：回测配置': '完整指南：回测配置',
+    '完整指南：搜索服务配置': '完整指南：搜索服务配置',
+    '完整指南：数据源配置': '完整指南：数据源配置',
+    '完整指南：环境变量完整列表': '完整指南：环境变量完整列表',
+    '完整指南：自定义 Webhook': '完整指南：自定义 Webhook',
+    '完整指南：通知渠道配置': '完整指南：通知渠道配置',
+    '完整指南：邮件': '完整指南：邮件',
+    '完整指南：飞书通知配置': '完整指南：飞书通知配置',
+    '数据源配置指南': '数据源配置指南',
+    '选股说明': '选股说明',
+    '通知渠道与路由': '通知渠道与路由',
+    '飞书机器人配置专题': '飞书机器人配置专题',
+    'Full guide: configuration': '完整指南：其他配置',
+    'TickPlus (Recommended) — Register': 'TickPlus（推荐）— 注册',
+  },
+  en: {
+    'AnalysisContextPack P6 文档、迁移与回滚': 'AnalysisContextPack P6: docs, migration and rollback',
+    'LLM 服务商配置速查': 'LLM provider quick reference',
+    'LLM 配置指南': 'LLM configuration guide',
+    'LLM 配置指南：YAML 模式': 'LLM configuration guide: YAML mode',
+    'LLM 配置指南：渠道模式': 'LLM configuration guide: channel mode',
+    'LLM 配置指南：问股可见对话上下文压缩': 'LLM configuration guide: Ask-Stock visible chat context compression',
+    'LiteLLM OpenAI-compatible（官方）': 'LiteLLM OpenAI-compatible (official)',
+    'LiteLLM Providers（官方）': 'LiteLLM Providers (official)',
+    'LiteLLM config（官方）': 'LiteLLM config (official)',
+    'LiteLLM model_list（官方）': 'LiteLLM model_list (official)',
+    'LiteLLM proxy config（官方）': 'LiteLLM proxy config (official)',
+    'OpenAI 请求与鉴权（官方）': 'OpenAI requests and authentication (official)',
+    'Tushare 股票列表指南': 'Tushare stock list guide',
+    '云服务器访问 WebUI': 'Accessing the WebUI on a cloud server',
+    '告警中心文档': 'Alert center docs',
+    '完整指南：AI 模型配置': 'Full guide: AI model configuration',
+    '完整指南：Agent 配置': 'Full guide: Agent configuration',
+    '完整指南：Discord': 'Full guide: Discord',
+    '完整指南：Telegram': 'Full guide: Telegram',
+    '完整指南：WebUI 与 API': 'Full guide: WebUI and API',
+    '完整指南：其他配置': 'Full guide: other settings',
+    '完整指南：回测配置': 'Full guide: backtest configuration',
+    '完整指南：搜索服务配置': 'Full guide: search service configuration',
+    '完整指南：数据源配置': 'Full guide: data source configuration',
+    '完整指南：环境变量完整列表': 'Full guide: complete environment variable list',
+    '完整指南：自定义 Webhook': 'Full guide: custom webhook',
+    '完整指南：通知渠道配置': 'Full guide: notification channel configuration',
+    '完整指南：邮件': 'Full guide: email',
+    '完整指南：飞书通知配置': 'Full guide: Feishu notification configuration',
+    '数据源配置指南': 'Data source configuration guide',
+    '选股说明': 'Stock screening guide',
+    '通知渠道与路由': 'Notification channels and routing',
+    '飞书机器人配置专题': 'Feishu bot setup guide',
+    'Full guide: configuration': 'Full guide: configuration',
+    'TickPlus (Recommended) — Register': 'TickPlus (Recommended) — Register',
+  },
+});
+
+/** 文件連結標籤：依後端原文查表，查不到時回傳原 label。 */
+export function getSettingsDocLinkLabel(label: string, language: UiLanguage): string {
+  const table = SETTINGS_DOC_LINK_LABELS[language];
+  return Object.prototype.hasOwnProperty.call(table, label) ? table[label] : label;
+}

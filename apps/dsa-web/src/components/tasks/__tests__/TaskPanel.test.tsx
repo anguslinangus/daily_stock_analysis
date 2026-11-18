@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { TaskPanel } from '../TaskPanel';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
 import type { TaskInfo } from '../../../types/analysis';
 
 const baseTask: TaskInfo = {
@@ -202,5 +203,17 @@ describe('TaskPanel', () => {
     );
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('names market review tasks in the UI language instead of the backend name', () => {
+    window.localStorage.setItem('dsa.uiLanguage', 'en');
+    render(
+      <UiLanguageProvider>
+        <TaskPanel tasks={[{ ...baseTask, taskId: 'market-1', stockCode: 'market_review', stockName: '大盘复盘' }]} />
+      </UiLanguageProvider>,
+    );
+    expect(screen.getByText('Market Review')).toBeInTheDocument();
+    expect(screen.queryByText('大盘复盘')).not.toBeInTheDocument();
+    window.localStorage.removeItem('dsa.uiLanguage');
   });
 });

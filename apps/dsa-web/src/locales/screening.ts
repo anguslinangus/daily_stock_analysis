@@ -261,6 +261,9 @@ const zh = {
   taskProgressCoreCompleted: "选股核心流程完成",
   taskProgressSnapshotFiltered: "快照筛选完成，保留 {count} 条候选",
   taskProgressPreparing: "选股已完成，正在整理 {count} 条候选",
+  amountHundredMillion: "{value} 亿",
+  amountTenThousand: "{value} 万",
+  enableUnavailable: "选股功能不可用。请检查策略配置、数据依赖和服务日志。",
 };
 
 const en: Record<keyof typeof zh, string> = {
@@ -523,6 +526,9 @@ const en: Record<keyof typeof zh, string> = {
   taskProgressCoreCompleted: "Core screening completed",
   taskProgressSnapshotFiltered: "Snapshot filtering completed; {count} candidates retained",
   taskProgressPreparing: "Screening complete. Preparing {count} candidates.",
+  amountHundredMillion: "{value} ×100M",
+  amountTenThousand: "{value} ×10K",
+  enableUnavailable: "Stock screening is unavailable. Check the strategy configuration, data dependencies, and service logs.",
 };
 
 export type ScreeningTextKey = keyof typeof zh;

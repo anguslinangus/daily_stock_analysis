@@ -5,7 +5,7 @@ import {
   decisionSignalsApi,
   getDecisionSignalReassessBlockedError,
 } from '../api/decisionSignals';
-import { getParsedApiError, type ParsedApiError } from '../api/error';
+import { getParsedApiError, localizeParsedApiError, type ParsedApiError } from '../api/error';
 import { historyApi } from '../api/history';
 import {
   ApiErrorAlert,
@@ -387,7 +387,7 @@ const PanelBody: React.FC<{ description?: string; children: React.ReactNode; cla
 );
 
 const DecisionSignalsPage: React.FC = () => {
-  const { t } = useUiLanguage();
+  const { language, t } = useUiLanguage();
   const actionLabels = useMemo(() => buildDecisionActionLabelMap(t), [t]);
   const { index: stockIndex } = useStockIndex();
   const [filters, setFilters] = useState<ListFilters>(() => getInitialFilters());
@@ -1543,7 +1543,7 @@ const DecisionSignalsPage: React.FC = () => {
                   items={timelineItems}
                   selectedId={selected?.item.id ?? null}
                   loading={timelineLoading}
-                  error={timelineError?.message ?? null}
+                  error={timelineError ? localizeParsedApiError(timelineError, language).message : null}
                   truncated={timelineTruncated}
                   onSelect={(selectedItem) => setSelected({ source: 'timeline', item: selectedItem })}
                 />
@@ -1565,7 +1565,7 @@ const DecisionSignalsPage: React.FC = () => {
         <DeskPanel title={t('decisionSignals.listTitle')} data-testid="decision-signal-list-panel" className={phoneOrder(2)}>
           <div className="flex items-center justify-between gap-3 px-4 pb-2">
             <p className="text-[13px] text-secondary-text">
-              <TemplateFigures template={t('decisionSignals.total')} params={{ total }} />
+              <TemplateFigures template={t(total === 1 ? 'decisionSignals.totalOne' : 'decisionSignals.total')} params={{ total }} />
             </p>
             {loading ? <span className="text-xs text-secondary-text">{t('common.loading')}...</span> : null}
           </div>
@@ -1606,11 +1606,11 @@ const DecisionSignalsPage: React.FC = () => {
               item={selected.item}
               outcomes={selectedOutcomes}
               outcomesLoading={selectedOutcomesLoading}
-              outcomesError={selectedOutcomesError?.message ?? null}
+              outcomesError={selectedOutcomesError ? localizeParsedApiError(selectedOutcomesError, language).message : null}
               feedback={selectedFeedback}
               feedbackLoading={selectedFeedbackLoading}
               feedbackSaving={feedbackSaving}
-              feedbackError={selectedFeedbackError?.message ?? null}
+              feedbackError={selectedFeedbackError ? localizeParsedApiError(selectedFeedbackError, language).message : null}
               onFeedbackSubmit={handleFeedbackSubmit}
               actions={STATUS_ACTIONS.map((status) => (
                 <button

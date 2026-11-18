@@ -41,9 +41,11 @@ const normalizeBoardType = (value?: string): 'sector' | 'concept' | null => {
   if (!normalized) {
     return null;
   }
+  // zh-match: backend sector type keywords
   if (['行业', '行业板块', 'industry', 'sector'].includes(normalized)) {
     return 'sector';
   }
+  // zh-match: backend sector type keywords
   if (['概念', '概念板块', '题材', 'concept', 'theme'].includes(normalized)) {
     return 'concept';
   }

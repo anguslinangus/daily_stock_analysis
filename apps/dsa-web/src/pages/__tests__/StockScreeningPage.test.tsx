@@ -6,6 +6,7 @@ import { UiLanguageProvider } from '../../contexts/UiLanguageContext';
 import { UiLanguageToggle } from '../../components/i18n/UiLanguageToggle';
 import { ShellSlotProvider, useShellSlotContent } from '../../components/layout/ShellSlotContext';
 import StockScreeningPage from '../StockScreeningPage';
+import { screeningExplanationQualityLabel, screeningExplanationSourceLabel } from '../../locales/featureText';
 
 // The screening status lives in the shell top bar slot; render the slot next to the page.
 const ShellSlotOutlet = () => {
@@ -1055,6 +1056,30 @@ describe('StockScreeningPage', () => {
     await waitFor(() => expect(screen.getByText(/自定义策略 \(custom_strategy_alpha\)/)).toBeInTheDocument());
   });
 
+  it('labels built-in strategies by id in Traditional Chinese and keeps backend text for unknown ids', async () => {
+    localStorage.setItem('dsa.uiLanguage', 'zh-TW');
+    getScreeningStatus.mockResolvedValueOnce({ enabled: true, available: true });
+    getStrategies.mockResolvedValueOnce({
+      enabled: true,
+      strategies: [
+        { id: 'dual_low', name: '双低选股', description: '偏稳健的低估值筛选策略', category: 'value' },
+        { id: 'my_custom_screen', name: '我的选股', description: '自订说明', category: 'value' },
+      ],
+      strategyCount: 2,
+    });
+
+    render(<UiLanguageProvider><StockScreeningPage /></UiLanguageProvider>);
+
+    expect(await screen.findByRole('option', { name: '雙低選股' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: '双低选股' })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '我的选股' })).toBeInTheDocument();
+    expect(screen.getByText(/^偏穩健的低估值篩選策略，疊加當日活躍度與形態確認/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('策略'), { target: { value: 'my_custom_screen' } });
+    expect(await screen.findByText('自订说明')).toBeInTheDocument();
+    localStorage.removeItem('dsa.uiLanguage');
+  });
+
   it('uses supported Screening strategy ids and cn market', async () => {
     getStrategies.mockResolvedValueOnce({
       enabled: true,
@@ -1797,6 +1822,42 @@ describe('StockScreeningPage', () => {
     expect(screen.queryByText(/LLM 已降级/)).not.toBeInTheDocument();
   });
 
+  it('formats traded value with the Traditional Chinese 億 unit in zh-TW', async () => {
+    localStorage.setItem('dsa.uiLanguage', 'zh-TW');
+    getScreeningStatus.mockResolvedValueOnce({ enabled: true, available: true });
+    screenStocks.mockResolvedValueOnce({
+      enabled: true,
+      candidates: [
+        {
+          rank: 1,
+          code: '000001',
+          name: '平安银行',
+          score: 88.5,
+          reason: '本地后置评分: value_quality',
+          amount: 1042000000,
+          factorScores: { value: 87.44 },
+          raw: {},
+        },
+      ],
+      candidateCount: 1,
+      snapshotCount: 5193,
+      afterFilterCount: 20,
+      llmRanked: false,
+    });
+
+    try {
+      render(<UiLanguageProvider><StockScreeningPage /></UiLanguageProvider>);
+
+      expect(await screen.findByText('選股已開啟')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /執行選股/ }));
+
+      expect(await screen.findByText('10.42 億')).toBeInTheDocument();
+      expect(screen.queryByText('10.42 亿')).not.toBeInTheDocument();
+    } finally {
+      localStorage.removeItem('dsa.uiLanguage');
+    }
+  });
+
   it('renders an LLM risk summary separately when no LLM reason or thesis is available', async () => {
     getScreeningStatus.mockResolvedValueOnce({ enabled: true, available: true });
     screenStocks.mockResolvedValueOnce({
@@ -1953,11 +2014,11 @@ describe('StockScreeningPage', () => {
 
     expect(screen.getByText('为什么入选')).toBeInTheDocument();
     expect(screen.getByText('核心因子：liquidity 92.1、value 87.4')).toBeInTheDocument();
-    expect(within(screen.getByText('核心因子：liquidity 92.1、value 87.4').closest('li')!).getByText('来源：screening · 质量：observed')).toBeInTheDocument();
+    expect(within(screen.getByText('核心因子：liquidity 92.1、value 87.4').closest('li')!).getByText('来源：选股规则 · 质量：已观测')).toBeInTheDocument();
     expect(screen.getByText('为什么现在')).toBeInTheDocument();
     expect(screen.getByText('消息：贵州茅台最新公告')).toBeInTheDocument();
-    expect(within(screen.getByText('消息：贵州茅台最新公告').closest('li')!).getByText('来源：测试源 · 质量：observed')).toBeInTheDocument();
-    expect(within(screen.getByText('涨跌幅：+1.20%').closest('li')!).getByText('来源：realtime_quote · 质量：observed')).toBeInTheDocument();
+    expect(within(screen.getByText('消息：贵州茅台最新公告').closest('li')!).getByText('来源：测试源 · 质量：已观测')).toBeInTheDocument();
+    expect(within(screen.getByText('涨跌幅：+1.20%').closest('li')!).getByText('来源：实时行情 · 质量：已观测')).toBeInTheDocument();
     expect(screen.getByText('增强摘要')).toBeInTheDocument();
     expect(screen.getByText(/行情：现价 1688/)).toBeInTheDocument();
     expect(screen.getByText('相关新闻')).toBeInTheDocument();
@@ -2308,13 +2369,13 @@ describe('StockScreeningPage', () => {
     fireEvent.click(await screen.findByText('quality_value'));
     const selected = (await screen.findByText('为什么入选')).parentElement!;
     expect(within(selected).getAllByRole('listitem')).toHaveLength(4);
-    const expected = [['模型理由', 'llm', 'inferred'], ['加权因子', 'screening', 'observed'],
-      ['同文案', 'post_analyzer:scorecard', 'observed'], ['同文案', 'post_analyzer:external_http', 'inferred']];
+    const expected = [['模型理由', '模型', '推断'], ['加权因子', '选股规则', '已观测'],
+      ['同文案', '后分析：scorecard', '已观测'], ['同文案', '后分析：external_http', '推断']];
     for (const [text, source, quality] of expected) {
       const row = within(selected).getByText(`来源：${source} · 质量：${quality}`).closest('li')!;
       expect(within(row).getByText(text, { exact: true })).toBeInTheDocument();
     }
-    expect(within(selected).getByText('综合质量：partial')).toBeInTheDocument();
+    expect(within(selected).getByText('综合质量：部分')).toBeInTheDocument();
   });
 
   it.each(['history', 'restore', 'post-analysis'])('preserves legacy run summaries with unknown provenance on %s', async (entry) => {
@@ -2337,7 +2398,7 @@ describe('StockScreeningPage', () => {
     render(<StockScreeningPage />);
     if (entry !== 'restore') fireEvent.click(await screen.findByText('quality_value'));
     expect(await screen.findByText('历史摘要（来源未记录）：旧版保存的估值理由')).toBeInTheDocument();
-    expect(screen.getByText('来源：legacy_result · 质量：unknown')).toBeInTheDocument();
+    expect(screen.getByText('来源：历史结果 · 质量：未知')).toBeInTheDocument();
     expect(screen.queryByText('暂无可验证的入选解释')).not.toBeInTheDocument();
     expect(screen.getByText('暂无带来源的价格、消息或事件证据')).toBeInTheDocument();
     expect(screen.queryByText('涨跌幅：+0.00%')).not.toBeInTheDocument();
@@ -2387,7 +2448,7 @@ describe('StockScreeningPage', () => {
     if (expandButton) fireEvent.click(expandButton);
 
     expect(await screen.findByText('暂无带来源的价格、消息或事件证据')).toBeInTheDocument();
-    expect(screen.getByText(/来源：screening · 质量：unknown/)).toBeInTheDocument();
+    expect(screen.getByText(/来源：选股规则 · 质量：未知/)).toBeInTheDocument();
     expect(screen.queryByText('涨跌幅：+0.00%')).not.toBeInTheDocument();
   });
 
@@ -2691,5 +2752,20 @@ describe('StockScreeningPage', () => {
       expect(await screen.findByText('熱點源連線中斷，暫無可用快取。')).toBeInTheDocument();
       expect(screen.queryByText('热点源连接中断，暂无可用缓存。')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('screening explanation provenance labels', () => {
+  it('maps source and quality codes in zh-TW and en, keeping unknown sources as is', () => {
+    expect(screeningExplanationSourceLabel('zh-TW', 'legacy_result')).toBe('歷史結果');
+    expect(screeningExplanationQualityLabel('zh-TW', 'unknown')).toBe('未知');
+    expect(screeningExplanationSourceLabel('zh-TW', 'post_analyzer:scorecard')).toBe('後分析：scorecard');
+    expect(screeningExplanationSourceLabel('en', 'legacy_result')).toBe('Historical result');
+    expect(screeningExplanationSourceLabel('en', 'realtime_quote')).toBe('Realtime quote');
+    expect(screeningExplanationQualityLabel('en', 'observed')).toBe('Observed');
+    expect(screeningExplanationQualityLabel('en', 'partial')).toBe('Partial');
+    expect(screeningExplanationSourceLabel('en', '测试源')).toBe('测试源');
+    expect(screeningExplanationSourceLabel('en', undefined)).toBe('Unknown');
+    expect(screeningExplanationQualityLabel('en', 'mystery')).toBe('mystery');
   });
 });

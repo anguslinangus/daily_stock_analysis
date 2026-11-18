@@ -1,7 +1,10 @@
+import type React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { AnalysisReport, MarketReviewPayload } from '../../../types/analysis';
 import { MarketReviewReportView } from '../MarketReviewReportView';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 
 vi.mock('../../../api/history', () => ({
   historyApi: {
@@ -105,7 +108,48 @@ const noBreadthMarketReviewPayload: MarketReviewPayload = {
   sections: [],
 };
 
+const chineseBackendMarketReviewReport: AnalysisReport = {
+  meta: { ...englishMarketReviewReport.meta, stockName: '大盘复盘', reportLanguage: 'zh' },
+  summary: {
+    analysisSummary: '指数分化',
+    operationAdvice: '查看复盘',
+    trendPrediction: '大盘复盘',
+    sentimentScore: 50,
+  },
+};
+
+const renderInLanguage = (language: 'en' | 'zh-TW', ui: React.ReactElement) => {
+  window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
+  return render(<UiLanguageProvider>{ui}</UiLanguageProvider>);
+};
+
 describe('MarketReviewReportView', () => {
+  it('shows the title and advice / trend rows from the frontend market review labels, not backend text', () => {
+    try {
+      const { unmount } = renderInLanguage('en', (
+        <MarketReviewReportView report={chineseBackendMarketReviewReport} content="# 大盘复盘" reportLanguage="zh" />
+      ));
+      expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('Market Review');
+      const rows = screen.getByTestId('market-review-summary').querySelectorAll('[data-summary-row]');
+      expect(rows[2]).toHaveTextContent('Action Advice');
+      expect(rows[2]).toHaveTextContent('View review');
+      expect(rows[3]).toHaveTextContent('Trend Outlook');
+      expect(rows[3]).toHaveTextContent('Market review');
+      expect(rows[2].textContent).not.toMatch(/[㐀-鿿]/);
+      expect(rows[3].textContent).not.toMatch(/[㐀-鿿]/);
+      unmount();
+
+      renderInLanguage('zh-TW', (
+        <MarketReviewReportView report={chineseBackendMarketReviewReport} content="# 大盘复盘" reportLanguage="zh" />
+      ));
+      expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('大盤復盤');
+      expect(screen.queryByText(/覆盤|复盘/)).not.toBeInTheDocument();
+      expect(screen.getByText('查看復盤')).toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
+  });
+
   it('uses localized summary card labels and fallbacks for English reports', () => {
     render(
       <MarketReviewReportView
@@ -118,8 +162,8 @@ describe('MarketReviewReportView', () => {
     expect(screen.getByText('Review Summary')).toBeInTheDocument();
     expect(screen.getByText('Review conclusion')).toBeInTheDocument();
     expect(screen.getByText('Market Sentiment')).toBeInTheDocument();
-    expect(screen.getByText('Rotation & Funds')).toBeInTheDocument();
-    expect(screen.getByText('Risks & Watchlist')).toBeInTheDocument();
+    expect(screen.getByText('Action Advice')).toBeInTheDocument();
+    expect(screen.getByText('Trend Outlook')).toBeInTheDocument();
     expect(screen.getAllByText('—')).toHaveLength(4);
     expect(screen.queryByText('No review summary yet')).not.toBeInTheDocument();
     expect(screen.queryByText('复盘摘要')).not.toBeInTheDocument();

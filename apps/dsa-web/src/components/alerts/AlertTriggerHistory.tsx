@@ -18,14 +18,23 @@ import {
 } from './alertTable';
 import { AlertFigure, AlertSubline, AlertTime, MissingValue } from './AlertTableParts';
 import type { AlertTriggerItem } from '../../types/alerts';
-import { getMarketPhaseSummaryLabel } from '../../utils/marketPhase';
+import { getMarketPhaseSummaryValue } from '../../utils/marketPhase';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import type { UiLanguage, UiTextKey, UiTextParams } from '../../i18n/uiText';
 
-const statusLabel: Record<string, string> = {
-  triggered: '已触发',
-  skipped: '已跳过',
-  degraded: '降级',
-  failed: '失败',
+type Translate = (key: UiTextKey, params?: UiTextParams) => string;
+
+const STATUS_LABEL_KEYS: Record<string, UiTextKey> = {
+  triggered: 'alerts.trigger.status.triggered',
+  skipped: 'alerts.trigger.status.skipped',
+  degraded: 'alerts.trigger.status.degraded',
+  failed: 'alerts.trigger.status.failed',
 };
+
+function statusLabel(status: string, t: Translate): string {
+  const key = STATUS_LABEL_KEYS[status];
+  return key ? t(key) : status;
+}
 
 function statusVariant(status: string): 'success' | 'warning' | 'danger' | 'default' {
   if (status === 'triggered') return 'success';
@@ -34,24 +43,24 @@ function statusVariant(status: string): 'success' | 'warning' | 'danger' | 'defa
   return 'default';
 }
 
-function phaseQuality(trigger: AlertTriggerItem): { phase: string; quality: string; limitations: string } {
-  const phase = getMarketPhaseSummaryLabel(trigger.marketPhaseSummary, 'zh');
+function phaseQuality(trigger: AlertTriggerItem, language: UiLanguage, t: Translate): { phase: string; quality: string; limitations: string } {
+  const phase = getMarketPhaseSummaryValue(trigger.marketPhaseSummary, language);
   const quality = trigger.analysisContextPackOverview?.dataQuality?.level;
   const limitations = trigger.analysisContextPackOverview?.dataQuality?.limitations?.slice(0, 2) ?? [];
   return {
-    phase: phase ? phase.replace('市场阶段: ', '').replace('市场阶段：', '') : '',
-    quality: quality ? `质量：${quality}` : '',
-    limitations: limitations.join('；'),
+    phase: phase ?? '',
+    quality: quality ? t('alerts.trigger.quality', { level: quality }) : '',
+    limitations: limitations.join(t('common.clauseSeparator')),
   };
 }
 
-function phaseQualityParts(trigger: AlertTriggerItem): string[] {
-  const { phase, quality, limitations } = phaseQuality(trigger);
+function phaseQualityParts(trigger: AlertTriggerItem, language: UiLanguage, t: Translate): string[] {
+  const { phase, quality, limitations } = phaseQuality(trigger, language, t);
   return [phase, quality, limitations].filter(Boolean);
 }
 
-function renderPhaseQuality(trigger: AlertTriggerItem): React.ReactNode {
-  const { phase, quality, limitations } = phaseQuality(trigger);
+function renderPhaseQuality(trigger: AlertTriggerItem, language: UiLanguage, t: Translate): React.ReactNode {
+  const { phase, quality, limitations } = phaseQuality(trigger, language, t);
   if (!phase && !quality && !limitations) {
     return <MissingValue />;
   }
@@ -80,10 +89,11 @@ interface AlertTriggerHistoryProps {
 export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ triggers, isLoading = false }) => {
   const isPhone = useMediaQuery('(max-width: 767px)');
   const isWide = useMediaQuery('(min-width: 1180px)');
+  const { language, t } = useUiLanguage();
 
   const statusBadge = (trigger: AlertTriggerItem) => (
     <Badge variant={statusVariant(trigger.status)} className="whitespace-nowrap">
-      {statusLabel[trigger.status] ?? trigger.status}
+      {statusLabel(trigger.status, t)}
     </Badge>
   );
 
@@ -100,10 +110,10 @@ export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ trigge
               <AlertSubline
                 className={ALERT_PHONE_SUBLINE}
                 parts={[
-                  statusLabel[trigger.status] ?? trigger.status,
-                  <span key="observed" className="inline-flex items-center gap-x-1">观察值 <AlertFigure value={trigger.observedValue} /></span>,
-                  <span key="threshold" className="inline-flex items-center gap-x-1">阈值 <AlertFigure value={trigger.threshold} /></span>,
-                  ...phaseQualityParts(trigger),
+                  statusLabel(trigger.status, t),
+                  <span key="observed" className="inline-flex items-center gap-x-1">{t('alerts.trigger.observed')} <AlertFigure value={trigger.observedValue} /></span>,
+                  <span key="threshold" className="inline-flex items-center gap-x-1">{t('alerts.trigger.threshold')} <AlertFigure value={trigger.threshold} /></span>,
+                  ...phaseQualityParts(trigger, language, t),
                   trigger.dataSource ?? '',
                   triggerReason(trigger),
                 ]}
@@ -119,11 +129,11 @@ export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ trigge
         <table className={ALERT_TABLE} data-testid="alert-trigger-table" data-layout="tablet">
           <thead className={ALERT_HEAD_ROW}>
             <tr>
-              <th className={ALERT_HEAD}>目标</th>
-              <th className={ALERT_HEAD}>状态</th>
-              <th className={ALERT_NUM_HEAD}>观察值</th>
-              <th className={ALERT_NUM_HEAD}>阈值</th>
-              <th className={ALERT_NUM_HEAD}>数据时间</th>
+              <th className={ALERT_HEAD}>{t('alerts.trigger.target')}</th>
+              <th className={ALERT_HEAD}>{t('alerts.trigger.status')}</th>
+              <th className={ALERT_NUM_HEAD}>{t('alerts.trigger.observed')}</th>
+              <th className={ALERT_NUM_HEAD}>{t('alerts.trigger.threshold')}</th>
+              <th className={ALERT_NUM_HEAD}>{t('alerts.trigger.dataTime')}</th>
             </tr>
           </thead>
           <tbody>
@@ -133,7 +143,7 @@ export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ trigge
                   <div className="font-mono text-foreground [overflow-wrap:anywhere]">{trigger.target?.trim() ? trigger.target : <MissingValue />}</div>
                   <AlertSubline
                     className={ALERT_TABLET_SUBLINE}
-                    parts={[...phaseQualityParts(trigger), trigger.dataSource ?? '', triggerReason(trigger)]}
+                    parts={[...phaseQualityParts(trigger, language, t), trigger.dataSource ?? '', triggerReason(trigger)]}
                   />
                 </td>
                 <td className={ALERT_CELL}>{statusBadge(trigger)}</td>
@@ -151,21 +161,21 @@ export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ trigge
       <table className={ALERT_TABLE} data-testid="alert-trigger-table" data-layout="wide">
         <thead className={ALERT_HEAD_ROW}>
           <tr>
-            <th className={ALERT_HEAD}>状态</th>
-            <th className={ALERT_HEAD}>阶段 / 质量</th>
-            <th className={ALERT_HEAD}>目标</th>
-            <th className={ALERT_NUM_HEAD}>观察值</th>
-            <th className={ALERT_NUM_HEAD}>阈值</th>
-            <th className={ALERT_HEAD}>数据源</th>
-            <th className={ALERT_NUM_HEAD}>数据时间</th>
-            <th className={ALERT_HEAD}>原因</th>
+            <th className={ALERT_HEAD}>{t('alerts.trigger.status')}</th>
+            <th className={ALERT_HEAD}>{t('alerts.trigger.phaseQuality')}</th>
+            <th className={ALERT_HEAD}>{t('alerts.trigger.target')}</th>
+            <th className={ALERT_NUM_HEAD}>{t('alerts.trigger.observed')}</th>
+            <th className={ALERT_NUM_HEAD}>{t('alerts.trigger.threshold')}</th>
+            <th className={ALERT_HEAD}>{t('alerts.trigger.dataSource')}</th>
+            <th className={ALERT_NUM_HEAD}>{t('alerts.trigger.dataTime')}</th>
+            <th className={ALERT_HEAD}>{t('alerts.trigger.reason')}</th>
           </tr>
         </thead>
         <tbody>
           {triggers.map((trigger) => (
             <tr key={trigger.id} className={ALERT_ROW}>
               <td className={ALERT_CELL}>{statusBadge(trigger)}</td>
-              <td className={ALERT_CELL}>{renderPhaseQuality(trigger)}</td>
+              <td className={ALERT_CELL}>{renderPhaseQuality(trigger, language, t)}</td>
               <td className={cn(ALERT_CELL, 'font-mono text-secondary-text')}>{trigger.target?.trim() ? trigger.target : <MissingValue />}</td>
               <td className={cn(ALERT_NUM_CELL, 'text-secondary-text')}><AlertFigure value={trigger.observedValue} /></td>
               <td className={cn(ALERT_NUM_CELL, 'text-secondary-text')}><AlertFigure value={trigger.threshold} /></td>
@@ -180,13 +190,13 @@ export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ trigge
   };
 
   return (
-    <DeskPanel title="触发历史">
-      {isLoading ? <p role="status" className="px-4 pb-4 text-sm text-muted-text">正在加载触发历史</p> : null}
+    <DeskPanel title={t('alerts.trigger.title')}>
+      {isLoading ? <p role="status" className="px-4 pb-4 text-sm text-muted-text">{t('alerts.trigger.loading')}</p> : null}
       {!isLoading && triggers.length === 0 ? (
         <div className="px-4 pb-4">
           <EmptyState
-            title="暂无触发历史"
-            description="后台评估记录的 triggered、skipped、degraded 和 failed 结果会列在这里；正常未触发不会写入历史。"
+            title={t('alerts.trigger.emptyTitle')}
+            description={t('alerts.trigger.emptyDescription')}
           />
         </div>
       ) : null}

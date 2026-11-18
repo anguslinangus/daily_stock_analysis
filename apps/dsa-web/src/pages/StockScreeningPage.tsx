@@ -26,9 +26,9 @@ import {
 } from '../api/screening';
 import { getParsedApiError, toApiErrorMessage, type ParsedApiError } from '../api/error';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
-import type { UiLanguage } from '../i18n/uiText';
-import { pickText } from '../i18n/pickText';
+import { UI_TEXT, formatUiText, type UiLanguage, type UiTextKey, type UiTextParams } from '../i18n/uiText';
 import { SCREENING_TEXT, screeningText, type ScreeningTextKey } from '../locales/screening';
+import { screeningExplanationQualityLabel, screeningExplanationSourceLabel, screeningStrategyLabel } from '../locales/featureText';
 import { AppPage, Badge, Button, EmptyState, InlineAlert, Select, Tooltip } from '../components/common';
 import { DeskPanel, TemplateFigures } from '../components/report/DeskPanel';
 import { useShellSlot } from '../components/layout/ShellSlotContext';
@@ -37,6 +37,8 @@ import { cn } from '../utils/cn';
 import { MISSING_FIGURE, formatSignedNumber, signedToneClass } from '../utils/signedNumber';
 import { getUiIntlLocale } from '../utils/uiLanguage';
 import { MissingValue, Subline } from '../components/common/TableText';
+
+const uiText = (language: UiLanguage, key: UiTextKey, params?: UiTextParams) => formatUiText(UI_TEXT[language][key], params);
 
 const MARKET_IDS = ['cn'];
 const SCREEN_TASK_STORAGE_KEY = 'dsa.screening.activeScreenTask.v1';
@@ -85,10 +87,14 @@ const formatRunCreatedAt = (language: UiLanguage, value: string | null | undefin
   });
 };
 
+// Built-in strategies are labelled by id in the interface language; unknown ids keep the backend name/description.
+const strategyLabel = (language: UiLanguage, item: ScreeningStrategy) =>
+  screeningStrategyLabel(language, item.id, item.name || item.title, item.description);
+
 // Retain the stored strategy ID when a strategy is no longer in the catalog.
 const formatHistoryStrategyName = (language: UiLanguage, strategyId: string, strategies: ScreeningStrategy[]): string => {
   const matched = strategies.find((item) => item.id === strategyId);
-  return matched?.name || matched?.title || strategyId || SCREENING_TEXT[language].unknownStrategy;
+  return (matched ? strategyLabel(language, matched).name : '') || strategyId || SCREENING_TEXT[language].unknownStrategy;
 };
 
 const formatHistoryMarketLabel = (language: UiLanguage, marketId: string | null | undefined): string =>
@@ -169,10 +175,10 @@ const formatAmount = (language: UiLanguage, value: unknown) => {
   }
   if (Math.abs(amount) >= 100_000_000) {
     // en 已於上方分支返回；此處僅中文介面（zh / zh-TW）。
-    return pickText(language, { zh: '{value} 亿', en: '{value} 亿' }, { value: (amount / 100_000_000).toFixed(2) });
+    return screeningText(language, 'amountHundredMillion', { value: (amount / 100_000_000).toFixed(2) });
   }
   if (Math.abs(amount) >= 10_000) {
-    return pickText(language, { zh: '{value} 万', en: '{value} 万' }, { value: (amount / 10_000).toFixed(2) });
+    return screeningText(language, 'amountTenThousand', { value: (amount / 10_000).toFixed(2) });
   }
   return amount.toFixed(2);
 };
@@ -345,7 +351,7 @@ const ExplanationItems = ({ items, emptyText }: { items?: ScreeningExplanationIt
         <li key={`${item.code}-${item.source}-${index}`} className="border-t border-border py-2 first:border-t-0">
           <p className="text-sm leading-6 text-foreground">{item.text}</p>
           <p className="mt-1 text-xs text-secondary-text">
-            {SCREENING_TEXT[language].sourceLabel}{item.source || 'unknown'} {SCREENING_TEXT[language].qualityLabel}{item.quality || 'unknown'}
+            {SCREENING_TEXT[language].sourceLabel}{screeningExplanationSourceLabel(language, item.source)} {SCREENING_TEXT[language].qualityLabel}{screeningExplanationQualityLabel(language, item.quality)}
           </p>
         </li>
       ))}
@@ -630,11 +636,11 @@ const formatHotspotRouteDescription = (language: UiLanguage, value: string) => {
       }
       const leaders = part.match(/^leaders?\s+(.+)$/i);
       if (leaders) {
-        return screeningText(language, 'leadersValue', { leaders: leaders[1].split(/\s*,\s*/).filter(Boolean).join(language === 'en' ? ', ' : '、') });
+        return screeningText(language, 'leadersValue', { leaders: leaders[1].split(/\s*,\s*/).filter(Boolean).join(uiText(language, 'common.enumSeparator')) });
       }
       return part;
     });
-    return language === 'en' ? `${localized.join(', ')}.` : `${localized.join('，')}。`;
+    return uiText(language, 'common.sentence', { text: localized.join(uiText(language, 'common.listSeparator')) });
   }
   if (/Dsa[A-Z]|Provider\b|stock_board_|concept_constituents|leader_stocks|last_good_cache/i.test(text)) {
     return SCREENING_TEXT[language].hotspotUpdated;
@@ -713,11 +719,11 @@ const getHotspotSummaryText = (language: UiLanguage, detail: ScreeningHotspotDet
     parts.push(screeningText(language, 'stageValue', { stage: getHotspotStageLabel(language, stage) }));
   }
   if (leaders.length > 0) {
-    parts.push(screeningText(language, 'leadersValue', { leaders: leaders.join(language === 'en' ? ', ' : '、') }));
+    parts.push(screeningText(language, 'leadersValue', { leaders: leaders.join(uiText(language, 'common.enumSeparator')) }));
   }
   if (parts.length > 0) {
     const topic = detail.name || detail.canonicalTopic || detail.topic;
-    return language === 'en' ? `${topic}: ${parts.join(', ')}.` : `${topic}：${parts.join('，')}。`;
+    return uiText(language, 'common.labeledSentence', { label: topic, text: parts.join(uiText(language, 'common.listSeparator')) });
   }
   const summary = String(detail.summary || '').trim();
   if (summary && !/\b(?:heat|stage|leaders?|quality status|available|partial|stale|failed)\b|Dsa[A-Z]|Provider\b|stock_board_/i.test(summary)) {
@@ -798,7 +804,7 @@ const formatHotspotMetric = (language: UiLanguage, value: unknown, digits = 1) =
 const getHotspotLeadersText = (language: UiLanguage, item: ScreeningHotspot) => {
   const leaders = (item.leaders || []).map((value) => String(value).trim()).filter(Boolean);
   if (leaders.length > 0) {
-    return leaders.slice(0, 2).join(language === 'en' ? ', ' : '、');
+    return leaders.slice(0, 2).join(uiText(language, 'common.enumSeparator'));
   }
   return SCREENING_TEXT[language].watching;
 };
@@ -860,7 +866,7 @@ const useScreeningMessage = (language: UiLanguage, initial?: ScreeningMessage) =
 
 const formatScreeningApiError = (language: UiLanguage, error: unknown, fallback: string): string => {
   // 中文介面（zh / zh-TW）沿用 toApiErrorMessage；fallback 由呼叫端依語言提供（zh-TW 為繁體）。
-  if (language !== 'en') return toApiErrorMessage(error, fallback);
+  if (language !== 'en') return toApiErrorMessage(error, fallback, language);
   const parsed = getParsedApiError(error);
   if (parsed.code === 'screening_screen_task_not_found') return SCREENING_TEXT[language].taskMissing;
   if (parsed.code === 'screening_unavailable') return SCREENING_TEXT[language].screeningNotReady;
@@ -875,6 +881,7 @@ const formatScreeningApiError = (language: UiLanguage, error: unknown, fallback:
 
 // Built-in task progress strings have no language field in the API. Match only
 // known (Simplified Chinese) messages; provider-written messages remain untouched.
+// zh-match: built-in screening task progress messages
 const SCREEN_TASK_PROGRESS_KEYS: Record<string, ScreeningTextKey> = {
   '选股任务已提交': 'taskProgressSubmitted',
   '任务执行中': 'taskProgressRunning',
@@ -957,7 +964,8 @@ const StockScreeningPage: React.FC = () => {
 
   const copy = SCREENING_TEXT[language];
   const selectedStrategy = useMemo(() => strategies.find((item) => item.id === strategy), [strategies, strategy]);
-  const selectedStrategyTitle = selectedStrategy?.name || selectedStrategy?.title || copy.customStrategy;
+  const selectedStrategyLabel = selectedStrategy ? strategyLabel(language, selectedStrategy) : null;
+  const selectedStrategyTitle = selectedStrategyLabel?.name || copy.customStrategy;
   const selectedStrategyTag = formatStrategyCategory(language,
     selectedStrategy?.category || selectedStrategy?.tag || selectedStrategy?.tags?.[0],
   );
@@ -1458,7 +1466,7 @@ const StockScreeningPage: React.FC = () => {
     setEnabling(true);
     setError(null);
     try {
-      await screeningApi.enable();
+      await screeningApi.enable(language);
       setEnabled(true);
       setAvailable(true);
       await loadStrategies();
@@ -1579,7 +1587,7 @@ const StockScreeningPage: React.FC = () => {
               <div className="px-4 pb-3">
                 <ExplanationItems items={selectionExplanations} emptyText={copy.noSelectionEvidence} />
                 {selectionExplanations.length > 0 ? (
-                  <p className="border-t border-border pt-2 text-xs text-secondary-text">{copy.overallQuality}{selectionQuality}</p>
+                  <p className="border-t border-border pt-2 text-xs text-secondary-text">{copy.overallQuality}{screeningExplanationQualityLabel(language, selectionQuality)}</p>
                 ) : null}
               </div>
             </DeskPanel>
@@ -1587,7 +1595,7 @@ const StockScreeningPage: React.FC = () => {
               <div className="px-4 pb-3">
                 <ExplanationItems items={item.whyNow} emptyText={copy.noTimingEvidence} />
                 {item.whyNow?.length ? (
-                  <p className="border-t border-border pt-2 text-xs text-secondary-text">{copy.overallQuality}{item.explanationQuality?.whyNow || 'unknown'}</p>
+                  <p className="border-t border-border pt-2 text-xs text-secondary-text">{copy.overallQuality}{screeningExplanationQualityLabel(language, item.explanationQuality?.whyNow)}</p>
                 ) : null}
               </div>
             </DeskPanel>
@@ -1628,7 +1636,7 @@ const StockScreeningPage: React.FC = () => {
             <p className="text-xs font-semibold text-secondary-text">{copy.riskFlags}</p>
             <p className="mt-1 text-sm text-foreground">
               {[...(item.riskFlags || []), ...(item.llmRisks || [])].length
-                ? [...(item.riskFlags || []), ...(item.llmRisks || [])].join(language === 'en' ? ', ' : '，')
+                ? [...(item.riskFlags || []), ...(item.llmRisks || [])].join(uiText(language, 'common.listSeparator'))
                 : copy.none}
             </p>
           </div>
@@ -1661,13 +1669,13 @@ const StockScreeningPage: React.FC = () => {
           {item.llmWatchItems?.length ? (
             <div>
               <p className="text-xs font-semibold text-secondary-text">{copy.watchItems}</p>
-              <p className="mt-1 text-sm text-foreground">{item.llmWatchItems.join(language === 'en' ? ', ' : '，')}</p>
+              <p className="mt-1 text-sm text-foreground">{item.llmWatchItems.join(uiText(language, 'common.listSeparator'))}</p>
             </div>
           ) : null}
           {item.llmCatalysts?.length ? (
             <div>
               <p className="text-xs font-semibold text-secondary-text">{copy.catalysts}</p>
-              <p className="mt-1 text-sm text-foreground">{item.llmCatalysts.join(language === 'en' ? ', ' : '，')}</p>
+              <p className="mt-1 text-sm text-foreground">{item.llmCatalysts.join(uiText(language, 'common.listSeparator'))}</p>
             </div>
           ) : null}
           <div>
@@ -1701,7 +1709,7 @@ const StockScreeningPage: React.FC = () => {
           {dsaWarnings.length > 0 ? (
             <div>
               <p className="text-xs font-semibold text-secondary-text">{copy.enrichmentNotices}</p>
-              <p className="mt-1 text-sm text-secondary-text">{dsaWarnings.join(language === 'en' ? ', ' : '，')}</p>
+              <p className="mt-1 text-sm text-secondary-text">{dsaWarnings.join(uiText(language, 'common.listSeparator'))}</p>
             </div>
           ) : null}
         </div>
@@ -1786,7 +1794,7 @@ const StockScreeningPage: React.FC = () => {
               onClick={toggleHotspotsExpanded}
             >
               <Bookmark className="h-4 w-4" />
-              {hotspotsExpanded ? copy.collapseHotspots : screeningText(language, 'expandHotspots', { count: hotspots.length ? (language === 'en' ? ` (${hotspots.length})` : `（${hotspots.length}）`) : '' })}
+              {hotspotsExpanded ? copy.collapseHotspots : screeningText(language, 'expandHotspots', { count: hotspots.length ? uiText(language, 'common.parentheticalSuffix', { value: hotspots.length }) : '' })}
               <ChevronDown className={`h-4 w-4 transition-transform ${hotspotsExpanded ? 'rotate-180' : ''}`} />
             </Button>
             {hotspotsExpanded ? (
@@ -1925,7 +1933,7 @@ const StockScreeningPage: React.FC = () => {
                 <summary className="cursor-pointer font-semibold">{copy.degradedDetails}</summary>
                 <div className="mt-2 space-y-1 leading-5">
                   {(hotspotDetail.missingFields || []).length > 0 ? (
-                    <p>{copy.missingLabel}{getHotspotMissingFieldLabels(language, hotspotDetail.missingFields).join(language === 'en' ? ', ' : '、')}</p>
+                    <p>{copy.missingLabel}{getHotspotMissingFieldLabels(language, hotspotDetail.missingFields).join(uiText(language, 'common.enumSeparator'))}</p>
                   ) : null}
                   {getHotspotDiagnosticMessages(language, hotspotDetail.sourceErrors).map((message, index) => (
                     <p key={`${message}-${index}`}>{message}</p>
@@ -2041,7 +2049,7 @@ const StockScreeningPage: React.FC = () => {
               options={[
                 ...strategies.map((item) => ({
                   value: item.id,
-                  label: item.name || item.title || item.id,
+                  label: strategyLabel(language, item).name,
                 })),
                 { value: CUSTOM_STRATEGY_OPTION_VALUE, label: copy.customStrategyOption },
               ]}
@@ -2093,7 +2101,7 @@ const StockScreeningPage: React.FC = () => {
         <div className="mt-3 rounded-[var(--radius)] border border-border px-3 py-2 text-xs leading-5 text-secondary-text">
           {strategyLoadError
             ? strategyLoadError
-            : selectedStrategy?.description || copy.strategyHint}
+            : selectedStrategyLabel?.description || copy.strategyHint}
         </div>
       </section>
 
@@ -2119,7 +2127,7 @@ const StockScreeningPage: React.FC = () => {
             <summary className="w-fit cursor-pointer font-medium text-secondary-text">{copy.runDetails}</summary>
             <div className="mt-2 grid gap-1">
               <span>{copy.taskLabel}{activeTaskId ? activeTaskId.slice(0, 12) : <MissingValue />}</span>
-              <span>{language === 'en' ? 'Run ID: ' : 'Run ID：'}{screenMeta?.runId || <MissingValue />}</span>
+              <span>{uiText(language, 'common.labelPrefix', { label: 'Run ID' })}{screenMeta?.runId || <MissingValue />}</span>
               <span>
                 {copy.snapshot} {screenMeta?.snapshotCount ?? <MissingValue />} {copy.filteredLabel} {screenMeta?.afterFilterCount ?? <MissingValue />} {copy.candidatesLabel} {screenMeta?.candidateCount ?? candidates.length}
               </span>

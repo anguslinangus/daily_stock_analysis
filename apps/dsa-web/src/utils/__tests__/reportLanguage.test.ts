@@ -57,7 +57,7 @@ describe('resolveReportTextLanguage', () => {
   it.each([
     { ui: 'zh-TW', report: 'zh', expected: 'zh-TW', stopLoss: '停損價位' },
     { ui: 'zh', report: 'zh', expected: 'zh', stopLoss: '止损价位' },
-    { ui: 'en', report: 'zh', expected: 'zh', stopLoss: '止损价位' },
+    { ui: 'en', report: 'zh', expected: 'en', stopLoss: 'Stop Loss' },
     { ui: 'zh-TW', report: 'en', expected: 'en', stopLoss: 'Stop Loss' },
     { ui: 'zh-TW', report: 'ko', expected: 'ko', stopLoss: '손절가' },
   ] as const)('ui=$ui report=$report → $expected', ({ ui, report, expected, stopLoss }) => {
@@ -69,6 +69,7 @@ describe('resolveReportTextLanguage', () => {
   it('normalizes missing or unknown report languages to zh before resolving', () => {
     expect(resolveReportTextLanguage('zh-TW', undefined)).toBe('zh-TW');
     expect(resolveReportTextLanguage('zh-TW', 'fr')).toBe('zh-TW');
-    expect(resolveReportTextLanguage('en', null)).toBe('zh');
+    expect(resolveReportTextLanguage('en', null)).toBe('en');
+    expect(resolveReportTextLanguage('zh', undefined)).toBe('zh');
   });
 });

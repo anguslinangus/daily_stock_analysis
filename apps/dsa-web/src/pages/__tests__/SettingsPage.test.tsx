@@ -6,9 +6,12 @@ import { resolveWebBuildInfo } from '../../utils/constants';
 import { resetSharedDesktopUpdateState } from '../../desktop/updateStore';
 import type { SetupStatusResponse } from '../../types/systemConfig';
 import SettingsPage from '../SettingsPage';
+import { UiLanguageProvider } from '../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../utils/uiLanguage';
+import type { UiLanguage } from '../../i18n/uiText';
 import { DesktopUpdateIndicator } from '../../components/layout/DesktopUpdateIndicator';
 
-function renderSettingsPage(initialEntries: string[] = ['/settings']) {
+function renderSettingsPage(initialEntries: string[] = ['/settings'], language?: UiLanguage) {
   const router = createMemoryRouter(
     [
       { path: '/settings', element: <SettingsPage /> },
@@ -23,7 +26,18 @@ function renderSettingsPage(initialEntries: string[] = ['/settings']) {
     ],
     { initialEntries },
   );
-  const utils = render(<RouterProvider router={router} />);
+  if (language) {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
+  }
+  const utils = render(
+    language ? (
+      <UiLanguageProvider>
+        <RouterProvider router={router} />
+      </UiLanguageProvider>
+    ) : (
+      <RouterProvider router={router} />
+    ),
+  );
   // Trigger an in-router state refresh so memoised route element re-renders
   // after the mocked hook return value changes between iterations (the data
   // router keeps the <SettingsPage /> element reference stable across
@@ -775,6 +789,163 @@ describe('SettingsPage', () => {
     expect(within(rows[0]).getByText('自选股')).toHaveClass('text-sm', 'text-foreground');
   });
 
+  it('Stock list check in Traditional Chinese: renders title and message from codes', async () => {
+    getSetupStatus.mockResolvedValue({
+      isComplete: true,
+      readyForSmoke: true,
+      requiredMissingKeys: [],
+      nextStepKey: null,
+      checks: [
+        {
+          key: 'stock_list',
+          title: '自选股',
+          category: 'base',
+          required: true,
+          status: 'configured',
+          message: '已配置 3 只股票。',
+          nextStep: null,
+          messageCode: 'stock_list.configured',
+          messageParams: { count: 3 },
+          nextStepCode: null,
+        },
+      ],
+    });
+    useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base' }));
+
+    try {
+      renderSettingsPage(['/settings'], 'zh-TW');
+
+      const rows = await within(await screen.findByTestId('first-run-setup-checks')).findAllByRole('listitem');
+      expect(within(rows[0]).getByText('自選股')).toBeInTheDocument();
+      const message = within(rows[0]).getByText('已設定 3 檔股票。');
+      expect(message.textContent).toContain('3');
+      expect(within(rows[0]).queryByText('已配置 3 只股票。')).toBeNull();
+    } finally {
+      window.localStorage.clear();
+    }
+  });
+
+  it('Setup check in English: renders English title, message and next step from codes', async () => {
+    getSetupStatus.mockResolvedValue({
+      isComplete: false,
+      readyForSmoke: false,
+      requiredMissingKeys: ['stock_list'],
+      nextStepKey: 'stock_list',
+      checks: [
+        {
+          key: 'stock_list',
+          title: '自选股',
+          category: 'base',
+          required: true,
+          status: 'needs_action',
+          message: '当前 STOCK_LIST 为空。',
+          nextStep: '请至少添加 1 只股票用于首次试跑。',
+          messageCode: 'stock_list.empty',
+          messageParams: {},
+          nextStepCode: 'stock_list.add_stock',
+        },
+      ],
+    });
+    useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base' }));
+
+    try {
+      renderSettingsPage(['/settings'], 'en');
+
+      const list = await screen.findByTestId('first-run-setup-checks');
+      expect(within(list).getByText('Watchlist')).toBeInTheDocument();
+      expect(within(list).getByText('STOCK_LIST is currently empty.')).toBeInTheDocument();
+      expect(within(list).getByText('Add at least 1 stock for the first trial run.')).toBeInTheDocument();
+      expect(list.textContent ?? '').not.toMatch(/[㐀-鿿]/);
+    } finally {
+      window.localStorage.clear();
+    }
+  });
+
+  it('Unknown code falls back: shows the backend message and next step unchanged', async () => {
+    getSetupStatus.mockResolvedValue({
+      isComplete: false,
+      readyForSmoke: false,
+      requiredMissingKeys: [],
+      nextStepKey: null,
+      checks: [
+        {
+          key: 'future_check',
+          title: '未来检查项',
+          category: 'system',
+          required: false,
+          status: 'optional',
+          message: '后端新增的说明文字。',
+          nextStep: '后端新增的下一步。',
+          messageCode: 'future_check.something_new',
+          messageParams: { value: 1 },
+          nextStepCode: 'future_check.do_something',
+        },
+        {
+          key: 'stock_list',
+          title: '自选股',
+          category: 'base',
+          required: true,
+          status: 'configured',
+          message: '已配置 2 只股票。',
+          nextStep: null,
+          // 已知代碼但缺少模板參數：不得顯示 {count}，回退後端原文
+          messageCode: 'stock_list.configured',
+          messageParams: {},
+          nextStepCode: null,
+        },
+      ],
+    });
+    useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base' }));
+
+    try {
+      renderSettingsPage(['/settings'], 'zh-TW');
+
+      const list = await screen.findByTestId('first-run-setup-checks');
+      expect(within(list).getByText('未来检查项')).toBeInTheDocument();
+      expect(within(list).getByText('后端新增的说明文字。')).toBeInTheDocument();
+      expect(within(list).getByText('后端新增的下一步。')).toBeInTheDocument();
+      expect(within(list).getByText('已配置 2 只股票。')).toBeInTheDocument();
+      expect(list.textContent ?? '').not.toContain('settings.setupCheck');
+      expect(list.textContent ?? '').not.toContain('{count}');
+    } finally {
+      window.localStorage.clear();
+    }
+  });
+
+  it('translates the detected primary model source label by its raw source id', async () => {
+    getSetupStatus.mockResolvedValue({
+      isComplete: true,
+      readyForSmoke: true,
+      requiredMissingKeys: [],
+      nextStepKey: null,
+      checks: [
+        {
+          key: 'llm_primary',
+          title: 'LLM 主渠道',
+          category: 'ai_model',
+          required: true,
+          status: 'configured',
+          message: '已检测到 LLM 渠道: openai/gpt-4o-mini',
+          nextStep: null,
+          messageCode: 'llm_primary.detected',
+          messageParams: { source: 'channel', sourceLabel: 'LLM 渠道', model: 'openai/gpt-4o-mini' },
+          nextStepCode: null,
+        },
+      ],
+    });
+    useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base' }));
+
+    try {
+      renderSettingsPage(['/settings'], 'en');
+
+      const list = await screen.findByTestId('first-run-setup-checks');
+      expect(within(list).getByText('Primary LLM channel')).toBeInTheDocument();
+      expect(within(list).getByText('Detected LLM channel: openai/gpt-4o-mini')).toBeInTheDocument();
+    } finally {
+      window.localStorage.clear();
+    }
+  });
+
   it('scrolls to and focuses the stock list field when the setup guide watchlist action is used', async () => {
     const scrollIntoView = HTMLElement.prototype.scrollIntoView;
     useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base' }));
@@ -1025,6 +1196,36 @@ describe('SettingsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '展开检查' }));
     expect(screen.getByText('首次启动配置检查')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['zh', /^还缺少 4 项：LLM 主渠道.+Agent 渠道.+自选股等$/],
+    ['zh-TW', /^還缺少 4 項：LLM 主通道.+Agent 通道.+自選股等$/],
+    ['en', /^4 item\(s\) still need action: .+, and more$/],
+  ] as const)('marks a truncated missing-items summary (%s)', async (language, expected) => {
+    const missing = (key: string, title: string, category: string) => ({
+      key, title, category, required: true, status: 'needs_action', message: title, nextStep: null,
+    });
+    getSetupStatus.mockResolvedValue({
+      isComplete: false,
+      readyForSmoke: false,
+      requiredMissingKeys: ['llm_primary', 'llm_agent', 'stock_list', 'storage'],
+      nextStepKey: 'llm_primary',
+      checks: [
+        missing('llm_primary', 'LLM 主渠道', 'ai_model'),
+        missing('llm_agent', 'Agent 渠道', 'agent'),
+        missing('stock_list', '自选股', 'base'),
+        missing('storage', '数据库 / 本地存储', 'system'),
+      ],
+    });
+    useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base' }));
+
+    try {
+      renderSettingsPage(['/settings'], language);
+      expect(await screen.findByText(expected)).toBeInTheDocument();
+    } finally {
+      window.localStorage.clear();
+    }
   });
 
   it('renders web build info in system settings', async () => {

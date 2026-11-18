@@ -26,10 +26,11 @@ import {
   SettingsPanelErrorBoundary,
   SettingsSectionCard,
 } from '../components/settings';
-import { WEB_BUILD_INFO } from '../utils/constants';
+import { formatBuildTime, WEB_BUILD_INFO } from '../utils/constants';
 import { MissingValue } from '../components/common/TableText';
 import { parseStockListValue } from '../utils/stockList';
 import { getCategoryDescription, getCategoryTitle } from '../utils/systemConfigI18n';
+import { getSetupCheckMessage, getSetupCheckNextStep, getSetupCheckTitle } from '../utils/setupCheckText';
 import type {
   ConfigValidationIssue,
   SchedulerStatusResponse,
@@ -191,6 +192,9 @@ function getSetupCheckStatusLabel(
   return t('settings.setupStatusOptional');
 }
 
+/** 設定檢查摘要最多列出的缺少項目名稱數；超過時改用「…等」模板。 */
+const SETUP_SUMMARY_LABEL_LIMIT = 3;
+
 type FirstRunSetupCardProps = {
   status: SetupStatusResponse | null;
   isLoading: boolean;
@@ -240,9 +244,9 @@ const FirstRunSetupCard: React.FC<FirstRunSetupCardProps> = ({
       ? t('settings.setupGuideUnknownSummary')
       : t('settings.setupGuideCheckingSummary')
     : requiredMissing.length
-      ? t('settings.setupGuideMissingSummary', {
+      ? t(requiredMissing.length > SETUP_SUMMARY_LABEL_LIMIT ? 'settings.setupGuideMissingSummaryTruncated' : 'settings.setupGuideMissingSummary', {
         count: requiredMissing.length,
-        labels: requiredMissing.slice(0, 3).map((check) => check.title).join(listSeparator),
+        labels: requiredMissing.slice(0, SETUP_SUMMARY_LABEL_LIMIT).map((check) => getSetupCheckTitle(check, t)).join(listSeparator),
       })
       : t('settings.setupGuideReadySummary');
 
@@ -306,20 +310,21 @@ const FirstRunSetupCard: React.FC<FirstRunSetupCardProps> = ({
           <ul data-testid="first-run-setup-checks">
             {status.checks.map((check) => {
               const tone = getSetupCheckTone(check);
+              const nextStep = getSetupCheckNextStep(check, t);
               return (
                 <li key={check.key} data-status={check.status} className="border-t border-border py-3">
                   <div className="flex items-start gap-3">
                     <span className={`mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} aria-hidden="true" />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-baseline gap-2">
-                        <p className="text-sm font-medium text-foreground">{check.title}</p>
+                        <p className="text-sm font-medium text-foreground">{getSetupCheckTitle(check, t)}</p>
                         <span className={`text-xs font-medium ${tone.text}`}>
                           {getSetupCheckStatusLabel(check, t)}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs leading-5 text-secondary-text">{check.message}</p>
-                      {check.nextStep ? (
-                        <p className="mt-1 text-xs leading-5 text-secondary-text">{check.nextStep}</p>
+                      <p className="mt-1 text-xs leading-5 text-secondary-text">{getSetupCheckMessage(check, t)}</p>
+                      {nextStep ? (
+                        <p className="mt-1 text-xs leading-5 text-secondary-text">{nextStep}</p>
                       ) : null}
                     </div>
                   </div>
@@ -1129,7 +1134,7 @@ const SettingsPage: React.FC = () => {
     setIsUpdatingScreening(true);
     try {
       if (nextEnabled) {
-        await screeningApi.enable();
+        await screeningApi.enable(uiLanguage);
         await refreshAfterExternalSave(['SCREENING_ENABLED']);
         setScreeningActionSuccess(t('settings.enabledScreeningSuccess'));
         return;
@@ -1186,7 +1191,7 @@ const SettingsPage: React.FC = () => {
     try {
       const isScreeningEnabled = changedScreeningItem.value.trim().toLowerCase() === 'true';
       if (isScreeningEnabled) {
-        await screeningApi.enable();
+        await screeningApi.enable(uiLanguage);
         await refreshAfterExternalSave(['SCREENING_ENABLED']);
         setScreeningActionSuccess(t('settings.enabledScreeningSuccess'));
         return;
@@ -1373,7 +1378,7 @@ const SettingsPage: React.FC = () => {
                 onSelectCategory={setActiveCategory}
                 onEditStockList={handleEditSetupStockList}
                 onRunSmoke={handleRunSetupSmoke}
-                listSeparator={uiLanguage === 'en' ? ', ' : '、'}
+                listSeparator={t('common.enumSeparator')}
                 t={t}
               />
             ) : null}
@@ -1465,7 +1470,7 @@ const SettingsPage: React.FC = () => {
                       {t('settings.versionBuildTime')}
                     </p>
                     <p className="mt-2 break-all font-mono text-sm text-foreground">
-                      {WEB_BUILD_INFO.buildTime}
+                      {formatBuildTime(WEB_BUILD_INFO.buildTime, uiLanguage)}
                     </p>
                   </div>
                   {shouldShowDesktopVersionCard ? (

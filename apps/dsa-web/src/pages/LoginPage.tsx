@@ -5,7 +5,7 @@ import { Button, Input } from '../components/common';
 import { UiLanguageToggle } from '../components/i18n/UiLanguageToggle';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { ParsedApiError } from '../api/error';
-import { isParsedApiError } from '../api/error';
+import { isParsedApiError, localizeParsedApiError } from '../api/error';
 import { useAuth } from '../hooks';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
 import { SettingsAlert } from '../components/settings';
@@ -13,7 +13,7 @@ import { resolveLoginRedirect } from '../utils/loginRedirect';
 
 const LoginPage: React.FC = () => {
   const { login, passwordSet, setupState } = useAuth();
-  const { t } = useUiLanguage();
+  const { language, t } = useUiLanguage();
   const navigate = useNavigate();
 
   // Set page title
@@ -120,7 +120,7 @@ const LoginPage: React.FC = () => {
             {error && (
               <SettingsAlert
                 title={isFirstTime ? t('login.setupFailed') : t('login.validationFailed')}
-                message={isParsedApiError(error) ? error.message : error}
+                message={isParsedApiError(error) ? localizeParsedApiError(error, language).message : error}
                 variant="error"
                 className="!border-[var(--login-error-border)] !bg-[var(--login-error-bg)] !text-[var(--login-error-text)]"
               />

@@ -13,6 +13,7 @@ import type {
 } from '../types/analysis';
 import type { RunFlowSnapshot } from '../types/runFlow';
 import { serializeMarketReviewRegions } from '../utils/marketReviewRegion';
+import { formatUiText, UI_TEXT, type UiLanguage } from '../i18n/uiText';
 
 // ============ API Interfaces ============
 
@@ -58,7 +59,7 @@ export const analysisApi = {
    * @param data Analysis request payload
    * @returns Accepted task payloads; throws DuplicateTaskError on 409
    */
-  analyzeAsync: async (data: AnalysisRequest): Promise<AnalyzeAsyncResponse> => {
+  analyzeAsync: async (data: AnalysisRequest, language: UiLanguage = 'zh'): Promise<AnalyzeAsyncResponse> => {
     const requestData = {
       stock_code: data.stockCode,
       stock_codes: data.stockCodes,
@@ -91,7 +92,7 @@ export const analysisApi = {
         stockCode: string;
         existingTaskId: string;
       }>(response.data);
-      throw new DuplicateTaskError(errorData.stockCode, errorData.existingTaskId, errorData.message);
+      throw new DuplicateTaskError(errorData.stockCode, errorData.existingTaskId, errorData.message, language);
     }
 
     return toCamelCase<AnalyzeAsyncResponse>(response.data);
@@ -100,7 +101,7 @@ export const analysisApi = {
   /**
    * Trigger market review in background mode.
    */
-  triggerMarketReview: async (data: MarketReviewRequest = {}): Promise<MarketReviewAccepted> => {
+  triggerMarketReview: async (data: MarketReviewRequest = {}, language: UiLanguage = 'zh'): Promise<MarketReviewAccepted> => {
     const response = await apiClient.post<Record<string, unknown>>(
       '/api/v1/analysis/market-review',
       {
@@ -114,11 +115,9 @@ export const analysisApi = {
     );
 
     if (response.status === 409) {
-      const detail = response.data?.detail;
-      const message = detail && typeof detail === 'object' && 'message' in detail
-        ? String((detail as { message?: unknown }).message || '')
-        : String(response.data?.message || '');
-      throw new Error(message || '大盘复盘正在执行中，请稍后再试');
+      // 409 is only returned as `duplicate_market_review`; show the frontend text in the UI language
+      // (its zh value equals the backend message).
+      throw new Error(UI_TEXT[language]['analysisTask.marketReviewRunning']);
     }
 
     return toCamelCase<MarketReviewAccepted>(response.data);
@@ -195,8 +194,8 @@ export class DuplicateTaskError extends Error {
   stockCode: string;
   existingTaskId: string;
 
-  constructor(stockCode: string, existingTaskId: string, message?: string) {
-    super(message || `股票 ${stockCode} 正在分析中`);
+  constructor(stockCode: string, existingTaskId: string, message?: string, language: UiLanguage = 'zh') {
+    super(message || formatUiText(UI_TEXT[language]['analysisTask.duplicate'], { code: stockCode }));
     this.name = 'DuplicateTaskError';
     this.stockCode = stockCode;
     this.existingTaskId = existingTaskId;

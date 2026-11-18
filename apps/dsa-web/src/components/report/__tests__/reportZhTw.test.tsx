@@ -159,12 +159,24 @@ describe('report area labels follow Traditional Chinese interface', () => {
     expect(screen.queryByText('止损价位')).not.toBeInTheDocument();
   });
 
-  it('keeps Simplified labels for zh and en interfaces with zh report', () => {
-    const { unmount } = renderWithUi('zh', <KeyLevelsPanel strategy={strategy} reportLanguage="zh" />);
+  it('keeps Simplified labels for zh interface with zh report', () => {
+    renderWithUi('zh', <KeyLevelsPanel strategy={strategy} reportLanguage="zh" />);
     expect(screen.getByText('止损价位')).toBeInTheDocument();
+  });
+
+  it('shows English labels for en interface with zh report', () => {
+    const { container, unmount } = renderWithUi('en', <KeyLevelsPanel strategy={strategy} reportLanguage="zh" />);
+    expect(screen.getByText('Stop Loss')).toBeInTheDocument();
+    expect(screen.getByText('Take Profit')).toBeInTheDocument();
+    expect(container.textContent).not.toContain('止盈目标');
     unmount();
-    renderWithUi('en', <KeyLevelsPanel strategy={strategy} reportLanguage="zh" />);
-    expect(screen.getByText('止损价位')).toBeInTheDocument();
+
+    renderWithUi('en', <AnalysisContextSummary overview={usOverview} language="zh" />);
+    const region = screen.getByRole('region', { name: 'Data status for this analysis' });
+    expect(region).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('本次分析资料状态');
+    expect(document.body.innerHTML).not.toContain('本次分析资料状态');
+    expect(document.body.textContent).not.toMatch(/[㐀-鿿]/);
   });
 
   it('follows the report language for en and ko reports under zh-TW interface', () => {

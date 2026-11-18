@@ -234,6 +234,31 @@ describe('AlertRuleForm', () => {
     expect(screen.queryByText('组合回撤')).not.toBeInTheDocument();
   });
 
+  it('renders rule type options from the shared labels in zh-TW', () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    render(
+      <UiLanguageProvider>
+        <AlertRuleForm onSubmit={onSubmit} />
+      </UiLanguageProvider>,
+    );
+
+    expect(screen.getByRole('option', { name: '價格突破' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: '价格突破' })).not.toBeInTheDocument();
+  });
+
+  it('renders the form without Han characters in English UI mode', async () => {
+    renderEnglishForm();
+
+    expect(screen.getByRole('option', { name: 'Price crossing' })).toBeInTheDocument();
+    const form = screen.getByRole('button', { name: /create/i }).closest('form');
+    expect(form).not.toBeNull();
+    expect(form?.textContent).not.toMatch(/[\u3400-\u9fff]/);
+
+    fireEvent.change(screen.getByLabelText('Target scope'), { target: { value: 'portfolio_account' } });
+    await waitFor(() => expect(getAccounts).toHaveBeenCalledWith(false));
+    expect(form?.textContent).not.toMatch(/[\u3400-\u9fff]/);
+  });
+
   it('keeps JP/KR out of market light options in Chinese UI mode', () => {
     render(<AlertRuleForm onSubmit={onSubmit} />);
 

@@ -265,7 +265,7 @@ describe('TokenUsagePage', () => {
     expect(headings[0]).toHaveTextContent('用量');
     expect(document.querySelectorAll('[data-figure-strip]')).toHaveLength(1);
     const lead = figureStrip().querySelector('[data-lead="true"]');
-    expect(lead).toHaveTextContent('总 tokens');
+    expect(lead).toHaveTextContent('总 Token');
     expect(lead).toHaveTextContent('400');
   });
 
@@ -335,5 +335,19 @@ describe('TokenUsagePage', () => {
 
     expect((await screen.findByText('暂无 Token 用量记录')).closest('[data-variant]')).toHaveAttribute('data-variant', 'desk');
     expect(document.querySelector('[data-variant="default"]')).toBeNull();
+  });
+
+  it('uses Chinese token labels instead of Prompt/Completion tokens in zh-TW', async () => {
+    window.localStorage.setItem('dsa.uiLanguage', 'zh-TW');
+    renderPage();
+
+    await waitFor(() => expect(screen.getAllByText(/輸入 Token/).length).toBeGreaterThan(0));
+    expect(screen.getAllByText(/輸出 Token/).length).toBeGreaterThan(0);
+    expect(document.body).not.toHaveTextContent('Prompt tokens');
+    expect(document.body).not.toHaveTextContent('Completion tokens');
+    const callTypes = screen.getByTestId('usage-call-types');
+    expect(callTypes).toHaveTextContent(/次 · 輸入 [\d,]+ · 輸出 [\d,]+/);
+    expect(callTypes).not.toHaveTextContent(/Prompt|Completion/);
+    expect(figureStrip().querySelector('[data-lead="true"]')).toHaveTextContent('總 Token');
   });
 });

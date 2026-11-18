@@ -176,10 +176,6 @@ export const MARKET_REVIEW_TEXT_ZH = {
   reviewConclusion: '复盘结论',
   noReviewSummary: '暂无摘要',
   noSentimentScore: '暂无评分',
-  rotationAndFunds: '轮动与资金',
-  noRotationView: '暂无轮动观点',
-  riskAndWatch: '风险与观察',
-  noRiskWatch: '暂无观察重点',
   structuredMarketData: '结构化大盘数据',
   noBreadthData: '暂无数据',
   advancers: '上涨家数',
@@ -198,6 +194,8 @@ export const MARKET_REVIEW_TEXT_ZH = {
   overview: '概览',
   sectionFallback: '复盘',
   titleFallback: '大盘复盘',
+  fullReviewSection: '复盘正文',
+  overviewSection: '复盘概览',
 } as const;
 
 export const REPORT_NEWS_SOURCE_TEXT_ZH = {

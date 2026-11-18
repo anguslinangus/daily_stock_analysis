@@ -93,6 +93,12 @@ export interface SetupStatusCheck {
   status: 'configured' | 'inherited' | 'optional' | 'needs_action';
   message: string;
   nextStep?: string | null;
+  /** 穩定訊息代碼（後端 message_code）；前端依此在地化，查不到時顯示 message。 */
+  messageCode?: string;
+  /** 訊息參數（後端 message_params，經 toCamelCase 後鍵名為 camelCase，例如 sourceLabel）。 */
+  messageParams?: Record<string, string | number>;
+  /** 下一步代碼（後端 next_step_code）；nextStep 為 null 時亦為 null。 */
+  nextStepCode?: string | null;
 }
 
 export interface SetupStatusResponse {

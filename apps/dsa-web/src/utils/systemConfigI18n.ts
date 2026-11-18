@@ -402,6 +402,24 @@ const fieldDescriptionMap: Record<string, string> = {
   BACKTEST_MIN_AGE_DAYS: '仅回测早于该天数的分析记录。',
   BACKTEST_ENGINE_VERSION: '回测引擎版本标识，用于区分结果版本。',
   BACKTEST_NEUTRAL_BAND_PCT: '中性区间阈值百分比，例如 2 表示 -2%~+2%。',
+  AGENT_SKILL_CONCURRENCY: 'specialist 模式下同时运行的策略专家 Agent 数量上限。',
+  ANTHROPIC_API_KEY: 'Anthropic Claude API 密钥（在 https://console.anthropic.com 获取）。',
+  ANTHROPIC_API_KEYS: '多个 Anthropic API Key，逗号分隔，用于负载均衡；优先于 ANTHROPIC_API_KEY。',
+  ANTHROPIC_MODEL: 'Claude 模型名称（如 claude-sonnet-4-6）。',
+  ANTHROPIC_TEMPERATURE: '温度参数，范围 [0.0, 1.0]。',
+  ANTHROPIC_MAX_TOKENS: 'Anthropic API 响应最大 token 数（默认 8192）。',
+  DEEPSEEK_API_KEYS: '多个 DeepSeek API Key，逗号分隔，用于负载均衡；优先于 DEEPSEEK_API_KEY。',
+  DSA_TIMEOUT_PARTIAL_NOTIFY: 'Web/API 运行时调度器硬超时后，为已保存到历史记录的分析发送部分结果通知。',
+  FEISHU_CHAT_ID: '飞书应用机器人推送目标：群模式填 chat_id（oc_xxx），单聊模式填 open_id（ou_xxx）；需同时配置 FEISHU_APP_ID 与 FEISHU_APP_SECRET。',
+  FEISHU_DOMAIN: "飞书 API 域名：'feishu'（中国大陆 feishu.cn）或 'lark'（国际版 larksuite.com）。",
+  FEISHU_RECEIVE_ID_TYPE: "FEISHU_CHAT_ID 的类型：'chat_id' 表示群聊，'open_id' 表示单聊私信。",
+  GEMINI_API_KEYS: '多个 Gemini API Key，逗号分隔，用于负载均衡；优先于 GEMINI_API_KEY。',
+  GEMINI_MODEL_FALLBACK: '备用 Gemini 模型名称（未设置 LITELLM_FALLBACK_MODELS 且主模型为 Gemini 时使用）。',
+  MODELFLARE_KEY: 'Modelflare API 密钥。填写后自动以默认端点和模型启用该渠道；显式渠道配置优先。',
+  OPENAI_API_KEYS: '多个 OpenAI 兼容 API Key，逗号分隔，用于负载均衡；优先于 AIHUBMIX_KEY 与 OPENAI_API_KEY。',
+  OPENAI_TEMPERATURE: 'OpenAI 兼容模型的温度参数，范围 [0.0, 2.0]。',
+  OPENAI_VISION_MODEL: '图片识别使用的模型（部分 API 如 DeepSeek 不支持视觉）；留空则使用 OPENAI_MODEL。',
+  SCREENING_ENABLED: '启用 DSA 内置选股页。实现基于 AlphaSift，作为 DSA 的一部分维护；默认关闭。',
 };
 
 const fieldOptionLabelMap: Record<string, Record<string, string>> = {
@@ -486,6 +504,19 @@ const fieldOptionLabelMap: Record<string, Record<string, string>> = {
     'auto (regime-based)': '自动（按市场状态）',
     'manual (use agent_skills)': '手动（使用 AGENT_SKILLS）',
   },
+  FEISHU_DOMAIN: {
+    feishu: 'feishu (飞书国内)',
+    lark: 'lark (国际版)',
+  },
+  FEISHU_RECEIVE_ID_TYPE: {
+    chat_id: 'chat_id (群聊)',
+    open_id: 'open_id (私聊)',
+  },
+  AGENT_CONTEXT_COMPRESSION_PROFILE: {
+    cost: '成本优先',
+    balanced: '均衡推荐',
+    long_context_raw_first: '长上下文原文优先',
+  },
 };
 
 const fieldOptionLabelMapEn: Record<string, Record<string, string>> = {
@@ -569,6 +600,19 @@ const fieldOptionLabelMapEn: Record<string, Record<string, string>> = {
     manual: 'Manual (use AGENT_SKILLS)',
     'auto (regime-based)': 'Auto (regime-based)',
     'manual (use agent_skills)': 'Manual (use AGENT_SKILLS)',
+  },
+  FEISHU_DOMAIN: {
+    feishu: 'feishu (Feishu, mainland China)',
+    lark: 'lark (international)',
+  },
+  FEISHU_RECEIVE_ID_TYPE: {
+    chat_id: 'chat_id (group chat)',
+    open_id: 'open_id (direct message)',
+  },
+  AGENT_CONTEXT_COMPRESSION_PROFILE: {
+    cost: 'Cost first',
+    balanced: 'Balanced (recommended)',
+    long_context_raw_first: 'Long context, raw text first',
   },
 };
 

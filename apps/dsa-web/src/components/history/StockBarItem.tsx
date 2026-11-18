@@ -4,6 +4,7 @@ import type { StockBarItem as StockBarItemType } from '../../types/analysis';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../../utils/decisionAction';
 import { formatDateTime } from '../../utils/format';
 import { getMarketPhaseSummaryValue } from '../../utils/marketPhase';
+import { localizeMarketReviewRow } from '../../utils/marketReviewRow';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { useTextOverflow } from '../../hooks/useTextOverflow';
 import { RowFacts, RowScoreFigure, type RowFact } from './HomeListRow';
@@ -26,7 +27,7 @@ interface StockBarItemProps {
 }
 
 export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
-  item,
+  item: rawItem,
   isViewing,
   onClick,
   onDelete,
@@ -35,6 +36,7 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
   leading,
 }) => {
   const { language, t } = useUiLanguage();
+  const item = localizeMarketReviewRow(rawItem, language);
   const sentimentScore = typeof item.sentimentScore === 'number' ? item.sentimentScore : null;
   const stockName = item.stockName || item.stockCode;
   const actionLabels = buildDecisionActionLabelMap(t);

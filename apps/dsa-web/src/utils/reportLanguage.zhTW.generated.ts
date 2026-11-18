@@ -39,7 +39,7 @@ export const REPORT_TEXT_ZH_TW: Record<ReportTextKey, string> = {
   "loadingReport": "載入報告中...",
   "loadReportFailed": "載入報告失敗",
   "copyMarkdownSource": "複製 Markdown 原始碼",
-  "copyPlainText": "複製純文本",
+  "copyPlainText": "複製純文字",
   "generateShareImage": "分享",
   "generatingShareImage": "生成中...",
   "shareImageReadyToShare": "再次點選分享",

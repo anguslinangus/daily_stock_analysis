@@ -1,4 +1,5 @@
 import apiClient from './index';
+import { UI_TEXT, type UiLanguage } from '../i18n/uiText';
 
 export type ExtractItem = {
   code?: string | null;
@@ -92,7 +93,7 @@ export const stocksApi = {
     };
   },
 
-  async parseImport(file?: File, text?: string): Promise<ExtractFromImageResponse> {
+  async parseImport(file?: File, text?: string, language: UiLanguage = 'zh'): Promise<ExtractFromImageResponse> {
     if (file) {
       const formData = new FormData();
       formData.append('file', file);
@@ -106,6 +107,6 @@ export const stocksApi = {
       const data = response.data as { codes?: string[]; items?: ExtractItem[] };
       return { codes: data.codes ?? [], items: data.items };
     }
-    throw new Error('请提供文件或粘贴文本');
+    throw new Error(UI_TEXT[language]['stockInput.importInputRequired']);
   },
 };

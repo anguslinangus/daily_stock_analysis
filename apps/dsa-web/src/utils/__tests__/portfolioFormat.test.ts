@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildFxRefreshFeedback,
   formatBrokerLabel,
+  formatCashDirectionLabel,
+  formatCorporateActionLabel,
+  formatSideLabel,
   formatMoney,
   formatPositionMoney,
   formatPositionPrice,
@@ -103,5 +106,35 @@ describe('portfolioFormat', () => {
       staleCount: 0,
       errorCount: 0,
     })).toMatchObject({ tone: 'success' });
+  });
+
+  it('labels prices, brokers, and FX feedback in the UI language', () => {
+    const closePosition = { ...pricedPosition, priceSource: 'history_close', priceStale: false, priceDate: '2026-03-18' };
+    expect(getPositionPriceLabel(closePosition)).toBe('收盘价');
+    expect(getPositionPriceLabel(closePosition, 'zh-TW')).toBe('收盤價');
+    expect(getPositionPriceLabel({ ...closePosition, priceStale: true }, 'zh-TW')).toBe('收盤價 · 2026-03-18');
+    expect(getPositionPriceLabel(pricedPosition, 'zh-TW')).toBe('即時價 · longbridge');
+    expect(getPositionPriceLabel(closePosition, 'en')).toBe('Close');
+    expect(getPositionPriceLabel({ ...pricedPosition, priceAvailable: false, priceSource: 'missing' }, 'en')).toBe('No price');
+    expect(formatSideLabel('sell', 'zh-TW')).toBe('賣出');
+    expect(formatCashDirectionLabel('in', 'en')).toBe('Inflow');
+    expect(formatCorporateActionLabel('split_adjustment', 'en')).toBe('Stock split');
+    expect(formatBrokerLabel('huatai', undefined, 'zh-TW')).toBe('huatai（華泰）');
+    expect(formatBrokerLabel('cmb', undefined, 'en')).toBe('cmb (CMB)');
+    expect(formatBrokerLabel('unknown', undefined, 'en')).toBe('unknown');
+
+    const staleResult = buildFxRefreshFeedback({
+      asOf: '2026-03-19',
+      accountCount: 1,
+      refreshEnabled: true,
+      disabledReason: null,
+      pairCount: 2,
+      updatedCount: 1,
+      staleCount: 1,
+      errorCount: 0,
+    }, 'en');
+    expect(staleResult.tone).toBe('warning');
+    expect(staleResult.text).toBe('Refresh attempted, but some currency pairs still use stale/fallback rates. 1 updated, 1 still stale, 0 failed.');
+    expect(staleResult.text).not.toMatch(/[\u3400-\u9fff]/);
   });
 });

@@ -4,6 +4,7 @@ import type { HistoryItem } from '../../types/analysis';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../../utils/decisionAction';
 import { formatDateTime } from '../../utils/format';
 import { getMarketPhaseSummaryValue } from '../../utils/marketPhase';
+import { localizeMarketReviewRow } from '../../utils/marketReviewRow';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { useTextOverflow } from '../../hooks/useTextOverflow';
 import { RowChangeFigure, RowFacts, RowScoreFigure } from './HomeListRow';
@@ -18,7 +19,7 @@ interface HistoryListItemProps {
 }
 
 export const HistoryListItem: React.FC<HistoryListItemProps> = ({
-  item,
+  item: rawItem,
   isViewing,
   isChecked,
   isDeleting,
@@ -26,6 +27,7 @@ export const HistoryListItem: React.FC<HistoryListItemProps> = ({
   onClick,
 }) => {
   const { language, t } = useUiLanguage();
+  const item = localizeMarketReviewRow(rawItem, language);
   const hasScore = typeof item.sentimentScore === 'number';
   const stockName = item.stockName || item.stockCode;
   const actionLabels = buildDecisionActionLabelMap(t);

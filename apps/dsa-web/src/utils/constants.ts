@@ -1,3 +1,5 @@
+import { UI_TEXT, type UiLanguage } from '../i18n/uiText';
+
 const configuredApiBaseUrl = import.meta.env.VITE_API_URL?.trim();
 
 declare const __APP_PACKAGE_VERSION__: string | undefined;
@@ -7,7 +9,8 @@ declare const __APP_BUILD_TIME__: string | undefined;
 const PLACEHOLDER_WEB_VERSION = '0.0.0';
 const DEVELOPMENT_WEB_VERSION = 'development';
 const UNKNOWN_REVISION = 'unknown';
-const UNKNOWN_BUILD_TIME = '未提供';
+// Sentinel kept in the zh form for backward compatibility; display it via formatBuildTime().
+const UNKNOWN_BUILD_TIME = UI_TEXT.zh['settings.buildTimeUnavailable'];
 
 // 默认保持同源 API，避免生产/静态部署时把请求错误打到用户本机 localhost。
 // 仅在显式提供 VITE_API_URL 时才覆盖默认行为。
@@ -38,6 +41,11 @@ export function normalizeBuildTimestamp(buildTimestamp?: string) {
   }
 
   return parsed.toISOString();
+}
+
+/** Localized display value for WebBuildInfo.buildTime (the unknown sentinel is translated). */
+export function formatBuildTime(buildTime: string, language: UiLanguage): string {
+  return buildTime === UNKNOWN_BUILD_TIME ? UI_TEXT[language]['settings.buildTimeUnavailable'] : buildTime;
 }
 
 export function createBuildIdentifier(buildTimestamp?: string) {

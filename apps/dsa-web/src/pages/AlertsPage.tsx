@@ -14,6 +14,7 @@ import { AlertNotificationHistory } from '../components/alerts/AlertNotification
 import { AlertTriggerHistory } from '../components/alerts/AlertTriggerHistory';
 import { ApiErrorAlert, AppPage, InlineAlert } from '../components/common';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
+import type { UiTextKey, UiTextParams } from '../i18n/uiText';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { cn } from '../utils/cn';
 import type {
@@ -43,22 +44,30 @@ function testVariant(result: AlertRuleTestResponse): 'success' | 'warning' | 'da
   return result.triggered ? 'success' : 'warning';
 }
 
-function renderTestResultMessage(result: AlertRuleTestResponse): React.ReactNode {
+function renderTestResultMessage(
+  result: AlertRuleTestResponse,
+  t: (key: UiTextKey, params?: UiTextParams) => string,
+): React.ReactNode {
   const targetResults = result.targetResults ?? [];
   return (
     <div className="space-y-2">
       <div>
         {result.message}
-        {' · 状态：'}
+        {` · ${t('alerts.testResult.status')}`}
         {result.status}
-        {' · 触发：'}
-        {result.triggered ? '是' : '否'}
-        {' · 观察值：'}
+        {` · ${t('alerts.testResult.triggered')}`}
+        {result.triggered ? t('alerts.testResult.yes') : t('alerts.testResult.no')}
+        {` · ${t('alerts.testResult.observed')}`}
         {result.observedValue == null ? '—' : String(result.observedValue)}
       </div>
       {result.evaluatedCount != null && result.evaluatedCount > 1 ? (
         <div className="text-xs">
-          评估 {result.evaluatedCount} · 触发 {result.triggeredCount ?? 0} · 降级 {result.degradedCount ?? 0} · 跳过 {result.skippedCount ?? 0}
+          {t('alerts.testResult.counts', {
+            evaluated: result.evaluatedCount,
+            triggered: result.triggeredCount ?? 0,
+            degraded: result.degradedCount ?? 0,
+            skipped: result.skippedCount ?? 0,
+          })}
         </div>
       ) : null}
       {targetResults.length > 1 ? (
@@ -192,7 +201,7 @@ const AlertsPage: React.FC = () => {
     setCreateSuccess(null);
     try {
       const created = await alertsApi.createRule(payload);
-      setCreateSuccess(`已创建告警规则「${created.name}」`);
+      setCreateSuccess(t('alerts.createdRule', { name: created.name }));
       setRulesPage(1);
       setRulesRefreshKey((value) => value + 1);
       return true;
@@ -252,12 +261,12 @@ const AlertsPage: React.FC = () => {
       {createError ? <ApiErrorAlert error={createError} onDismiss={() => setCreateError(null)} /> : null}
       {createSuccess ? (
         <InlineAlert
-          title="创建成功"
+          title={t('alerts.createSuccessTitle')}
           message={createSuccess}
           variant="success"
           action={(
             <button type="button" className="text-sm underline" onClick={() => setCreateSuccess(null)}>
-              关闭
+              {t('common.close')}
             </button>
           )}
         />
@@ -265,9 +274,9 @@ const AlertsPage: React.FC = () => {
       {rulesError ? <ApiErrorAlert error={rulesError} onDismiss={() => setRulesError(null)} /> : null}
       {!rulesError && ruleSources && ruleSources.legacyConfigured > 0 ? (
         <InlineAlert
-          title="存在环境变量告警规则"
+          title={t('alerts.legacyRulesTitle')}
           variant="warning"
-          message={`环境变量配置了 ${ruleSources.legacyConfigured} 条有效规则，按当前启用的页面规则去重后有 ${ruleSources.legacyEffective} 条可供后台轮询。此数量不受页面筛选影响，也不表示后台轮询已启动。页面仅管理数据库规则；删除或禁用页面规则不会停用环境规则。若需停用，请在部署配置中修改 AGENT_EVENT_ALERT_RULES_JSON 并重新加载配置。`}
+          message={t('alerts.legacyRulesMessage', { configured: ruleSources.legacyConfigured, effective: ruleSources.legacyEffective })}
         />
       ) : null}
 
@@ -303,9 +312,9 @@ const AlertsPage: React.FC = () => {
           />
           {testResult ? (
             <InlineAlert
-              title="测试结果"
+              title={t('alerts.testResultTitle')}
               variant={testVariant(testResult)}
-              message={renderTestResultMessage(testResult)}
+              message={renderTestResultMessage(testResult, t)}
             />
           ) : null}
         </div>

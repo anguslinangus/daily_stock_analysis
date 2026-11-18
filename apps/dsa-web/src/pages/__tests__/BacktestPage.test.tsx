@@ -321,7 +321,7 @@ describe('BacktestPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Backtest' })).toHaveClass('sr-only');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
 
-    expect(await screen.findByPlaceholderText('Filter by stock code (leave empty for all)')).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText('Stock code (optional)')).toBeInTheDocument();
     expect(screen.getByText('Evaluation window')).toBeInTheDocument();
     expect(screen.getAllByText('Phase').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Run backtest' })).toBeInTheDocument();
@@ -611,5 +611,18 @@ describe('BacktestPage', () => {
       expect(second.getByText('是')).toBeInTheDocument();
       expect(second.getByText('已完成')).toBeInTheDocument();
     });
+  });
+
+  it('labels the unable evaluation status in zh-TW', async () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    mockGetResults.mockResolvedValue({ total: 1, page: 1, limit: 20, items: [{ ...baseResultItem, evalStatus: 'unable' }] });
+    render(
+      <UiLanguageProvider>
+        <BacktestPage />
+      </UiLanguageProvider>,
+    );
+
+    expect((await screen.findAllByText('無法評估')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('unable')).not.toBeInTheDocument();
   });
 });

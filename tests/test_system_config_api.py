@@ -213,6 +213,56 @@ class SystemConfigApiTestCase(unittest.TestCase):
         self.assertEqual(check_map["llm_primary"]["status"], "configured")
         self.assertEqual(check_map["llm_agent"]["status"], "inherited")
 
+    def test_get_setup_status_http_response_carries_legacy_and_localization_fields(self) -> None:
+        from api.deps import get_system_config_service
+
+        self._rewrite_env(
+            "LITELLM_MODEL=gemini/gemini-3-flash-preview",
+            "GEMINI_API_KEY=secret-key-value",
+            "STOCK_LIST=600519,000001,AAPL",
+            "ADMIN_AUTH_ENABLED=false",
+        )
+        app = FastAPI()
+        app.include_router(system_config.router, prefix="/api/v1/system")
+        app.dependency_overrides[get_system_config_service] = lambda: self.service
+
+        async def request_status() -> httpx.Response:
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+                return await client.get("/api/v1/system/config/setup/status")
+
+        with patch.dict(os.environ, {}, clear=True):
+            response = asyncio.run(request_status())
+
+        self.assertEqual(response.status_code, 200)
+        check_map = {check["key"]: check for check in response.json()["checks"]}
+        legacy_fields = {"key", "title", "category", "required", "status", "message", "next_step"}
+        new_fields = {"message_code", "message_params", "next_step_code"}
+        for check in check_map.values():
+            self.assertTrue(legacy_fields | new_fields <= set(check), check)
+            self.assertTrue(check["message_code"])
+            self.assertIsInstance(check["message_params"], dict)
+            if check["next_step"] is None:
+                self.assertIsNone(check["next_step_code"])
+            else:
+                self.assertTrue(check["next_step_code"])
+
+        stock = check_map["stock_list"]
+        self.assertEqual(stock["title"], "自选股")
+        self.assertEqual(stock["status"], "configured")
+        self.assertEqual(stock["message"], "已配置 3 只股票。")
+        self.assertIsNone(stock["next_step"])
+        self.assertEqual(stock["message_code"], "stock_list.configured")
+        self.assertEqual(stock["message_params"], {"count": 3})
+        self.assertIsNone(stock["next_step_code"])
+
+        notification = check_map["notification"]
+        self.assertEqual(notification["message"], "通知为可选项，未配置也不影响首次跑通。")
+        self.assertEqual(notification["next_step"], "需要推送时可稍后配置飞书、钉钉、Telegram、邮件或其他通知渠道。")
+        self.assertEqual(notification["message_code"], "notification.optional")
+        self.assertEqual(notification["message_params"], {})
+        self.assertEqual(notification["next_step_code"], "notification.configure_later")
+
     def test_get_generation_backend_status_uses_saved_config_only(self) -> None:
         self._rewrite_env(
             "GENERATION_BACKEND=litellm",

@@ -77,7 +77,7 @@ export const RunFlowEventList: React.FC<RunFlowEventListProps> = ({
         <div>
           <p className="label-uppercase">{t('runFlow.events.title')}</p>
           <p className="mt-1 text-xs text-muted-text">
-            {t('runFlow.events.count', { count: visibleEvents.length })}
+            {t(visibleEvents.length === 1 ? 'runFlow.events.countOne' : 'runFlow.events.count', { count: visibleEvents.length })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5" aria-label={t('runFlow.events.filters')}>

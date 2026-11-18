@@ -5,6 +5,7 @@ import {
   getLegacyDecisionAction,
   getDecisionActionTone,
   getLegacyDecisionActionLabel,
+  getSummaryActionLabel,
 } from '../decisionAction';
 
 const englishLabels: DecisionActionLabelMap = {
@@ -132,5 +133,13 @@ describe('decisionAction helpers', () => {
     expect(getDecisionActionTone(null, '观望', '买入')).toBe('warning');
     expect(getDecisionActionTone(null, 'Sell', '买入')).toBe('danger');
     expect(getDecisionActionTone(null, null, 'avoid buying')).toBe('warning');
+  });
+
+  it('labels a report summary action from the structured action or backend action text', () => {
+    expect(getSummaryActionLabel({ actionLabel: '观望', operationAdvice: '观望' }, englishLabels)).toBe('Watch');
+    expect(getSummaryActionLabel({ action: 'buy', actionLabel: '观望' }, englishLabels)).toBe('Buy');
+    expect(getSummaryActionLabel({ operationAdvice: '减仓' }, englishLabels)).toBe('Reduce');
+    expect(getSummaryActionLabel({ actionLabel: '自定义' }, englishLabels)).toBe('自定义');
+    expect(getSummaryActionLabel({}, englishLabels)).toBeUndefined();
   });
 });

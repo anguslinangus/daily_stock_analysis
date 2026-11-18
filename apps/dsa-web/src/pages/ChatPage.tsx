@@ -11,7 +11,7 @@ import { ApiErrorAlert, Badge, Button, ConfirmDialog, Drawer, EmptyState, Inline
 import { useShellSlot } from '../components/layout/ShellSlotContext';
 import { DeskPanel, TemplateFigures } from '../components/report/DeskPanel';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { createParsedApiError, getParsedApiError } from '../api/error';
+import { createParsedApiError, getParsedApiError, localizeParsedApiError, type ParsedApiError } from '../api/error';
 import type { AgentStatusResponse, SkillInfo } from '../api/agent';
 import {
   useAgentChatStore,
@@ -36,22 +36,32 @@ import {
 } from '../utils/stockCode';
 import { useStockIndex } from '../hooks/useStockIndex';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
+import type { UiLanguage, UiTextKey } from '../i18n/uiText';
+import { agentSkillLabel, CHAT_QUICK_QUESTION_TEXT, type ChatQuickQuestionId } from '../locales/featureText';
 
 // Quick question examples shown on empty state
 type ActiveStockContext = Pick<ChatFollowUpContext, 'stock_code' | 'stock_name'>;
 
-const QUICK_QUESTIONS: Array<{
+type QuickQuestion = {
   label: string;
   skill: string;
   stockContext?: ActiveStockContext;
-}> = [
-  { label: '用缠论分析茅台', skill: 'chan_theory', stockContext: { stock_code: '600519', stock_name: '贵州茅台' } },
-  { label: '波浪理论看宁德时代', skill: 'wave_theory', stockContext: { stock_code: '300750', stock_name: '宁德时代' } },
-  { label: '分析比亚迪趋势', skill: 'bull_trend', stockContext: { stock_code: '002594', stock_name: '比亚迪' } },
-  { label: '用箱体震荡分析 A 股中芯国际 688981', skill: 'box_oscillation', stockContext: { stock_code: '688981', stock_name: '中芯国际' } },
-  { label: '分析腾讯 hk00700', skill: 'bull_trend', stockContext: { stock_code: 'HK00700', stock_name: '腾讯控股' } },
-  { label: '用情绪周期分析东方财富', skill: 'emotion_cycle', stockContext: { stock_code: '300059', stock_name: '东方财富' } },
+};
+
+// Label and stock name come from CHAT_QUICK_QUESTION_TEXT in the current interface language.
+const QUICK_QUESTION_DEFS: Array<{ id: ChatQuickQuestionId; skill: string; stockCode: string }> = [
+  { id: 'chanMoutai', skill: 'chan_theory', stockCode: '600519' },
+  { id: 'waveCatl', skill: 'wave_theory', stockCode: '300750' },
+  { id: 'trendByd', skill: 'bull_trend', stockCode: '002594' },
+  { id: 'boxSmic', skill: 'box_oscillation', stockCode: '688981' },
+  { id: 'trendTencent', skill: 'bull_trend', stockCode: 'HK00700' },
+  { id: 'emotionEastmoney', skill: 'emotion_cycle', stockCode: '300059' },
 ];
+
+const getQuickQuestions = (language: UiLanguage): QuickQuestion[] => QUICK_QUESTION_DEFS.map(({ id, skill, stockCode }) => {
+  const text = CHAT_QUICK_QUESTION_TEXT[language][id];
+  return { label: text.label, skill, stockContext: { stock_code: stockCode, stock_name: text.stockName } };
+});
 
 const MAX_SELECTED_SKILLS = 3;
 // Top bar slot controls: 34px on desktop, 44px touch targets below 768px.
@@ -69,7 +79,7 @@ const getMessageSkillNames = (msg: Message): string[] => {
   return [];
 };
 
-const getMessageSkillLabel = (msg: Message): string => getMessageSkillNames(msg).join('、');
+const getMessageSkillLabel = (msg: Message, separator: string): string => getMessageSkillNames(msg).join(separator);
 
 const isStageDoneSuccessful = (status?: string): boolean => {
   if (!status) return true;
@@ -111,14 +121,15 @@ const ChatPage: React.FC = () => {
   const [contextCompressionSaving, setContextCompressionSaving] = useState(false);
   const [contextCompressionConfigVersion, setContextCompressionConfigVersion] = useState('');
   const [contextCompressionMaskToken, setContextCompressionMaskToken] = useState('******');
-  const [contextCompressionError, setContextCompressionError] = useState<string | null>(null);
+  // Backend message when present, otherwise a UI_TEXT fallback key rendered in the current language.
+  const [contextCompressionError, setContextCompressionError] = useState<{ error: ParsedApiError; fallbackKey: UiTextKey } | null>(null);
   const [copiedMessages, setCopiedMessages] = useState<Set<string>>(new Set());
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
   const [watchlistCodes, setWatchlistCodes] = useState<string[]>([]);
   const [isWatchlistActioning, setIsWatchlistActioning] = useState(false);
   const [watchlistMessage, setWatchlistMessage] = useState<string | null>(null);
   const [agentStatus, setAgentStatus] = useState<AgentStatusResponse | null>(null);
-  const [agentStatusError, setAgentStatusError] = useState<string | null>(null);
+  const [agentStatusError, setAgentStatusError] = useState<ParsedApiError | null>(null);
   const [agentStatusChecking, setAgentStatusChecking] = useState(true);
   // The registry is used only to validate report hints, never to confirm Chat state.
   const { index: stockIndex, loading: stockIndexLoading } = useStockIndex();
@@ -196,18 +207,18 @@ const ChatPage: React.FC = () => {
           const codes = await systemConfigApi.removeFromWatchlist(existingStockCode);
           if (isMountedRef.current) {
             setWatchlistCodes(codes);
-            setWatchlistMessage(`已从自选中移除 ${stockCode}`);
+            setWatchlistMessage(t('chat.watchlist.removed', { code: stockCode }));
           }
         } else {
           const codes = await systemConfigApi.addToWatchlist(stockCode);
           if (isMountedRef.current) {
             setWatchlistCodes(codes);
-            setWatchlistMessage(`已加入自选 ${stockCode}`);
+            setWatchlistMessage(t('chat.watchlist.added', { code: stockCode }));
           }
         }
       } catch {
         if (isMountedRef.current) {
-          setWatchlistMessage('操作失败，请重试');
+          setWatchlistMessage(t('chat.watchlist.failed'));
         }
       } finally {
         if (isMountedRef.current) {
@@ -223,7 +234,7 @@ const ChatPage: React.FC = () => {
         }
       }
     },
-    [isWatchlistActioning, watchlistCodes],
+    [isWatchlistActioning, t, watchlistCodes],
   );
 
   const {
@@ -310,8 +321,8 @@ const ChatPage: React.FC = () => {
   }, [clearCompletionBadge]);
 
   useEffect(() => {
-    loadInitialSession();
-  }, [loadInitialSession]);
+    loadInitialSession(uiLanguage);
+  }, [loadInitialSession, uiLanguage]);
 
   useEffect(() => {
     agentApi.getSkills()
@@ -340,7 +351,7 @@ const ChatPage: React.FC = () => {
     } catch (error: unknown) {
       if (!isMountedRef.current || agentStatusRequestIdRef.current !== requestId) return;
       setAgentStatus(null);
-      setAgentStatusError(getParsedApiError(error).message);
+      setAgentStatusError(getParsedApiError(error));
     } finally {
       if (isMountedRef.current && agentStatusRequestIdRef.current === requestId) {
         setAgentStatusChecking(false);
@@ -371,9 +382,8 @@ const ChatPage: React.FC = () => {
         if (!active) {
           return;
         }
-        const parsed = getParsedApiError(error);
         setContextCompressionLoaded(false);
-        setContextCompressionError(parsed.message || '无法读取上下文压缩配置');
+        setContextCompressionError({ error: getParsedApiError(error), fallbackKey: 'chat.compression.loadFailed' });
         console.error('Failed to load context compression setting:', error);
       });
 
@@ -407,9 +417,8 @@ const ChatPage: React.FC = () => {
         });
         setContextCompressionConfigVersion(result.configVersion || contextCompressionConfigVersion);
       } catch (error) {
-        const parsed = getParsedApiError(error);
         setContextCompressionEnabled(previousEnabled);
-        setContextCompressionError(parsed.message || '上下文压缩设置保存失败');
+        setContextCompressionError({ error: getParsedApiError(error), fallbackKey: 'chat.compression.saveFailed' });
       } finally {
         setContextCompressionSaving(false);
       }
@@ -424,7 +433,7 @@ const ChatPage: React.FC = () => {
   );
 
   const availableSkillIds = new Set(skills.map((skill) => skill.id));
-  const quickQuestions = QUICK_QUESTIONS.filter((question) => availableSkillIds.size === 0 || availableSkillIds.has(question.skill));
+  const quickQuestions = getQuickQuestions(uiLanguage).filter((question) => availableSkillIds.size === 0 || availableSkillIds.has(question.skill));
   const agentConfirmedUnavailable = Boolean(agentStatus && !agentStatus.available);
   const agentAvailable = Boolean(agentStatus?.available) && !agentStatusChecking;
   const agentUnavailableMessage = agentStatus?.errorCode === 'backend_removed'
@@ -442,8 +451,11 @@ const ChatPage: React.FC = () => {
     : null;
 
   const getSkillNames = useCallback(
-    (skillIds: string[]) => skillIds.map((id) => skills.find((s) => s.id === id)?.name || id),
-    [skills],
+    (skillIds: string[]) => skillIds.map((id) => {
+      const skill = skills.find((s) => s.id === id);
+      return skill ? agentSkillLabel(uiLanguage, id, skill.name).name : id;
+    }),
+    [skills, uiLanguage],
   );
 
   const normalizeSelectedSkillIds = useCallback((skillIds: string[]) => {
@@ -471,9 +483,9 @@ const ChatPage: React.FC = () => {
     }
     followUpContextRef.current = null;
     requestScrollToBottom('auto');
-    switchSession(targetSessionId);
+    switchSession(targetSessionId, uiLanguage);
     setSidebarOpen(false);
-  }, [requestScrollToBottom, sessionId, switchSession]);
+  }, [requestScrollToBottom, sessionId, switchSession, uiLanguage]);
 
   const confirmDelete = useCallback(() => {
     if (!deleteConfirmId) return;
@@ -528,7 +540,7 @@ const ChatPage: React.FC = () => {
     }
 
     const hydrationToken = ++followUpHydrationTokenRef.current;
-    setInput(buildFollowUpPrompt(stock, name));
+    setInput(buildFollowUpPrompt(stock, name, uiLanguage));
     followUpContextRef.current = {
       stock_code: stock,
       stock_name: name,
@@ -552,7 +564,7 @@ const ChatPage: React.FC = () => {
       }
     });
     setSearchParams({}, { replace: true });
-  }, [searchParams, setSearchParams, stockIndex, stockIndexLoading, agentStatusChecking]);
+  }, [searchParams, setSearchParams, stockIndex, stockIndexLoading, agentStatusChecking, uiLanguage]);
 
   const handleSend = useCallback(
     async (
@@ -569,7 +581,7 @@ const ChatPage: React.FC = () => {
       const usedSkillIds = normalizeSelectedSkillIds(
         requestedSkillIds ?? selectedSkillIds,
       );
-      const usedSkillNames = usedSkillIds.length > 0 ? getSkillNames(usedSkillIds) : ['通用'];
+      const usedSkillNames = usedSkillIds.length > 0 ? getSkillNames(usedSkillIds) : [t('chat.generalSkill')];
       // Only report/shortcut hints accompany this request. Ordinary follow-ups
       // rely on the server's accepted state, not a replay or a client-selected fact.
       const contextForSend = overrideStockContext ?? followUpContextRef.current ?? undefined;
@@ -584,7 +596,8 @@ const ChatPage: React.FC = () => {
       };
       await startStream(payload, {
         skillNames: usedSkillNames,
-        skillName: usedSkillNames.join('、'),
+        skillName: usedSkillNames.join(t('chat.skillSeparator')),
+        language: uiLanguage,
         onAccepted: () => {
           followUpHydrationTokenRef.current += 1;
           followUpContextRef.current = null;
@@ -595,7 +608,7 @@ const ChatPage: React.FC = () => {
         },
       });
     },
-    [agentAvailable, agentStatus, getSkillNames, input, loading, normalizeSelectedSkillIds, requestScrollToBottom, selectedSkillIds, sessionId, sessionSelectedSkillIds, startStream],
+    [agentAvailable, agentStatus, getSkillNames, input, loading, normalizeSelectedSkillIds, requestScrollToBottom, selectedSkillIds, sessionId, sessionSelectedSkillIds, startStream, t, uiLanguage],
   );
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -605,7 +618,7 @@ const ChatPage: React.FC = () => {
     }
   };
 
-  const handleQuickQuestion = (q: (typeof QUICK_QUESTIONS)[0]) => {
+  const handleQuickQuestion = (q: QuickQuestion) => {
     setSelectedSkillIds([q.skill]);
     handleSend(q.label, [q.skill], q.stockContext);
   };
@@ -623,25 +636,25 @@ const ChatPage: React.FC = () => {
 
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
-  const handleExportSession = useCallback(() => downloadSession(messagesRef.current), []);
+  const handleExportSession = useCallback(() => downloadSession(messagesRef.current, uiLanguage), [uiLanguage]);
   const handleSendToNotification = useCallback(async () => {
     if (sending) return;
     setSending(true);
     setSendToast(null);
     try {
-      const content = formatSessionAsMarkdown(messagesRef.current);
-      await agentApi.sendChat(content);
-      showSendFeedback({ type: 'success', message: '已发送到通知渠道' }, 3000);
+      const content = formatSessionAsMarkdown(messagesRef.current, uiLanguage);
+      await agentApi.sendChat(content, uiLanguage);
+      showSendFeedback({ type: 'success', message: t('chat.notify.sent') }, 3000);
     } catch (err) {
-      const parsed = getParsedApiError(err);
+      const { message } = localizeParsedApiError(getParsedApiError(err), uiLanguage);
       showSendFeedback({
         type: 'error',
-        message: parsed.message || '发送失败',
+        message: message || t('chat.notify.failed'),
       }, 5000);
     } finally {
       setSending(false);
     }
-  }, [sending, showSendFeedback]);
+  }, [sending, showSendFeedback, t, uiLanguage]);
 
   // The page actions (history on phones, export, notify, new chat) live in the shell top bar slot.
   const { setSlot } = useShellSlot();
@@ -668,13 +681,13 @@ const ChatPage: React.FC = () => {
               <Download className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               {t('chat.exportSession')}
             </button>
-            <Tooltip content="发送到已配置的通知机器人/邮箱">
+            <Tooltip content={t('chat.notify.button')}>
               <span className="inline-flex">
                 <button
                   type="button"
                   disabled={sending}
                   onClick={() => void handleSendToNotification()}
-                  aria-label="发送到已配置的通知机器人/邮箱"
+                  aria-label={t('chat.notify.button')}
                   className={cn(SLOT_BUTTON, 'px-0')}
                 >
                   <Send className={cn('h-4 w-4', sending && 'animate-pulse')} strokeWidth={1.5} aria-hidden="true" />
@@ -723,8 +736,10 @@ const ChatPage: React.FC = () => {
   };
 
   const downloadMessageAsMarkdown = useCallback((msg: Message) => {
-    const skillLabel = getMessageSkillLabel(msg);
-    const heading = msg.role === 'user' ? '# 用户消息' : `# AI 回复${skillLabel ? ` · ${skillLabel}` : ''}`;
+    const skillLabel = getMessageSkillLabel(msg, t('chat.skillSeparator'));
+    const heading = msg.role === 'user'
+      ? t('chat.messageExport.userHeading')
+      : `${t('chat.messageExport.assistantHeading')}${skillLabel ? ` · ${skillLabel}` : ''}`;
     const content = [heading, '', msg.content].join('\n');
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -735,16 +750,16 @@ const ChatPage: React.FC = () => {
     anchor.click();
     document.body.removeChild(anchor);
     URL.revokeObjectURL(url);
-  }, []);
+  }, [t]);
 
   const getCurrentStage = (steps: ProgressStep[]): string => {
-    if (steps.length === 0) return '正在连接...';
+    if (steps.length === 0) return t('chat.stage.connecting');
     const last = steps[steps.length - 1];
-    if (last.type === 'thinking') return last.message || 'AI 正在思考...';
+    if (last.type === 'thinking') return last.message || t('chat.stage.thinking');
     if (last.type === 'tool_start')
       return `${last.display_name || last.tool}...`;
     if (last.type === 'tool_done')
-      return `${last.display_name || last.tool} 完成`;
+      return t('chat.stage.toolDone', { tool: last.display_name || last.tool || '' });
     if (last.type === 'stage_start')
       return last.message || `Starting ${last.stage || 'stage'}...`;
     if (last.type === 'stage_done')
@@ -754,8 +769,8 @@ const ChatPage: React.FC = () => {
     if (last.type === 'pipeline_budget_skipped')
       return getPipelineBudgetSkippedLabel(last);
     if (last.type === 'generating')
-      return last.message || '正在生成最终分析...';
-    return '处理中...';
+      return last.message || t('chat.stage.generating');
+    return t('common.processing');
   };
 
   const renderThinkingBlock = (msg: Message) => {
@@ -786,11 +801,13 @@ const ChatPage: React.FC = () => {
           />
         </svg>
         <span className="flex items-center gap-1.5">
-          <span>思考过程</span>
+          <span>{t('chat.thinking.title')}</span>
           <span aria-hidden="true">·</span>
           <span>
-            <span className="font-mono" data-figure="">{toolSteps.length}</span> 个工具调用 ·{' '}
-            <span className="font-mono" data-figure="">{totalDuration.toFixed(1)}s</span>
+            <TemplateFigures
+              template={t('chat.thinking.summary')}
+              params={{ count: toolSteps.length, duration: `${totalDuration.toFixed(1)}s` }}
+            />
           </span>
         </span>
       </button>
@@ -805,7 +822,7 @@ const ChatPage: React.FC = () => {
         let text = '';
         let duration: string | null = null;
         if (step.type === 'thinking') {
-          text = step.message || `第 ${step.step} 步：思考`;
+          text = step.message || t('chat.thinking.step', { step: step.step ?? '' });
           state = 'running';
         } else if (step.type === 'tool_start') {
           text = `${step.display_name || step.tool}...`;
@@ -827,7 +844,7 @@ const ChatPage: React.FC = () => {
           text = getPipelineBudgetSkippedLabel(step);
           state = 'muted';
         } else if (step.type === 'generating') {
-          text = step.message || '生成分析';
+          text = step.message || t('chat.thinking.generating');
           state = 'running';
         } else {
           text = step.message || step.type;
@@ -857,8 +874,8 @@ const ChatPage: React.FC = () => {
       ) : sessions.length === 0 ? (
         <div className="px-4 pb-4">
           <EmptyState
-            title="暂无历史对话"
-            description="开始提问后，这里会保留会话记录。"
+            title={t('chat.history.emptyTitle')}
+            description={t('chat.history.emptyDescription')}
             className="border-0 bg-transparent px-0 py-0"
           />
         </div>
@@ -870,7 +887,7 @@ const ChatPage: React.FC = () => {
                 type="button"
                 onClick={() => handleSwitchSession(s.session_id)}
                 className={`session-item ${s.session_id === sessionId ? 'active' : ''}`}
-                aria-label={`切换到对话 ${s.title}`}
+                aria-label={t('chat.history.switchTo', { title: s.title })}
                 aria-current={s.session_id === sessionId ? 'page' : undefined}
               >
                 <span className="title">{s.title}</span>
@@ -890,7 +907,7 @@ const ChatPage: React.FC = () => {
                 onClick={() => {
                   setDeleteConfirmId(s.session_id);
                 }}
-                aria-label={`删除对话 ${s.title}`}
+                aria-label={t('chat.history.delete', { title: s.title })}
               >
                 <svg
                   className="w-3.5 h-3.5"
@@ -948,10 +965,10 @@ const ChatPage: React.FC = () => {
       {/* Delete confirmation dialog */}
       <ConfirmDialog
         isOpen={Boolean(deleteConfirmId)}
-        title="删除对话"
-        message="删除后，该对话将不可恢复，确认删除吗？"
-        confirmText="删除"
-        cancelText="取消"
+        title={t('chat.history.deleteTitle')}
+        message={t('chat.history.deleteMessage')}
+        confirmText={t('common.delete')}
+        cancelText={t('common.cancel')}
         isDanger
         onConfirm={confirmDelete}
         onCancel={() => setDeleteConfirmId(null)}
@@ -962,7 +979,7 @@ const ChatPage: React.FC = () => {
         {sendToast ? (
           <InlineAlert
             variant={sendToast.type === 'success' ? 'success' : 'danger'}
-            title={sendToast.type === 'success' ? '发送成功' : '发送失败'}
+            title={sendToast.type === 'success' ? t('chat.notify.successTitle') : t('chat.notify.failed')}
             message={sendToast.message}
             className="mb-3 max-w-md rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
           />
@@ -1008,7 +1025,7 @@ const ChatPage: React.FC = () => {
               </EmptyState>
             ) : (
               messages.map((msg) => {
-                const skillLabel = getMessageSkillLabel(msg);
+                const skillLabel = getMessageSkillLabel(msg, t('chat.skillSeparator'));
                 return (
                 <div
                   key={msg.id}
@@ -1051,9 +1068,9 @@ const ChatPage: React.FC = () => {
                             type="button"
                             onClick={() => downloadMessageAsMarkdown(msg)}
                             className="chat-copy-btn"
-                            aria-label="导出此条消息为 Markdown"
+                            aria-label={t('chat.messageExport.aria')}
                           >
-                            导出
+                            {t('chat.messageExport.button')}
                           </button>
                         </div>
                         <div className="chat-prose pr-20 sm:pr-24">
@@ -1110,7 +1127,7 @@ const ChatPage: React.FC = () => {
                   requestScrollToBottom('smooth');
                   scrollToBottom('smooth');
                 }}
-                aria-label="查看最新消息"
+                aria-label={t('chat.jumpToLatestAria')}
               >
                 <svg
                   className="h-3.5 w-3.5"
@@ -1126,7 +1143,7 @@ const ChatPage: React.FC = () => {
                     d="M19 14l-7 7m0 0l-7-7m7 7V3"
                   />
                 </svg>
-                有新消息
+                {t('chat.jumpToLatest')}
               </button>
             </div>
           )}
@@ -1143,7 +1160,7 @@ const ChatPage: React.FC = () => {
                 </Button>
               )}
               {chatError?.code === 'session_state_conflict' && (
-                <Button variant="secondary" size="xsm" onClick={() => void refreshSession()}>
+                <Button variant="secondary" size="xsm" onClick={() => void refreshSession(uiLanguage)}>
                   {t('chat.refreshSession')}
                 </Button>
               )}
@@ -1188,8 +1205,8 @@ const ChatPage: React.FC = () => {
               {isFollowUpContextLoading ? (
                 <InlineAlert
                   variant="info"
-                  title="追问上下文加载中"
-                  message="正在加载历史分析上下文；现在可直接发送追问。"
+                  title={t('chat.followUp.loadingTitle')}
+                  message={t('chat.followUp.loadingMessage')}
                   className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
                 />
               ) : null}
@@ -1218,22 +1235,22 @@ const ChatPage: React.FC = () => {
                       />
                     ) : null}
                   </span>
-                  <span className="font-medium">上下文压缩</span>
-                  <span className="text-xs text-muted-text">节省长会话 token</span>
+                  <span className="font-medium">{t('chat.compression.label')}</span>
+                  <span className="text-xs text-muted-text">{t('chat.compression.hint')}</span>
                 </label>
                 <span className="text-xs text-muted-text">
                   {contextCompressionSaving
-                    ? '保存中...'
+                    ? t('chat.compression.saving')
                     : contextCompressionEnabled
-                      ? '已启用'
-                      : '未启用'}
+                      ? t('common.enabled')
+                      : t('common.disabled')}
                 </span>
               </div>
               {contextCompressionError ? (
                 <InlineAlert
                   variant="danger"
-                  title="上下文压缩设置未保存"
-                  message={contextCompressionError}
+                  title={t('chat.compression.notSavedTitle')}
+                  message={localizeParsedApiError(contextCompressionError.error, uiLanguage).message || t(contextCompressionError.fallbackKey)}
                   className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
                 />
               ) : null}
@@ -1273,7 +1290,7 @@ const ChatPage: React.FC = () => {
                   onClick={() => void handleToggleWatchlist(activeStockCode)}
                   className="text-[11px]"
                 >
-                  {stockInWatchlist(activeStockCode) ? '从自选删除' : '加入自选'}
+                  {stockInWatchlist(activeStockCode) ? t('chat.watchlist.remove') : t('chat.watchlist.add')}
                 </Button>
                 {watchlistMessage && (
                   <span className="text-[11px] text-secondary-text animate-in fade-in">{watchlistMessage}</span>

@@ -12,7 +12,7 @@ import shutil
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
 from urllib.parse import urlparse, urlunparse
 
 import requests
@@ -3344,7 +3344,17 @@ class SystemConfigService:
         status: str,
         message: str,
         next_step: Optional[str] = None,
+        *,
+        message_code: str,
+        message_params: Optional[Dict[str, Union[str, int, float]]] = None,
+        next_step_code: Optional[str] = None,
     ) -> Dict[str, Any]:
+        """Build one setup check.
+
+        ``message_code`` / ``message_params`` / ``next_step_code`` let clients
+        render localized copy; ``title`` / ``message`` / ``next_step`` remain the
+        canonical zh text for older clients.
+        """
         return {
             "key": key,
             "title": title,
@@ -3353,6 +3363,9 @@ class SystemConfigService:
             "status": status,
             "message": message,
             "next_step": next_step,
+            "message_code": message_code,
+            "message_params": dict(message_params or {}),
+            "next_step_code": next_step_code if next_step is not None else None,
         }
 
     @staticmethod
@@ -3701,6 +3714,7 @@ class SystemConfigService:
         )
         if generation_backend in LOCAL_CLI_GENERATION_BACKEND_IDS:
             preset = resolve_local_cli_preset(generation_backend)
+            is_codex = generation_backend == CODEX_CLI_BACKEND_ID
             if shutil.which(preset.executable):
                 return self._setup_check(
                     "llm_primary",
@@ -3709,6 +3723,8 @@ class SystemConfigService:
                     True,
                     "configured",
                     f"已启用 {preset.display_name} 本地生成 Backend（experimental/limited）。",
+                    message_code="llm_primary.local_cli_ready",
+                    message_params={"backend": preset.display_name},
                 )
             return self._setup_check(
                 "llm_primary",
@@ -3728,6 +3744,17 @@ class SystemConfigService:
                     if generation_backend == CODEX_CLI_BACKEND_ID
                     else "请先安装并登录对应 CLI，或将 GENERATION_BACKEND 设回 litellm。"
                 ),
+                message_code=(
+                    "llm_primary.codex_cli_missing" if is_codex else "llm_primary.local_cli_missing"
+                ),
+                message_params=(
+                    {}
+                    if is_codex
+                    else {"backend": generation_backend, "executable": preset.executable}
+                ),
+                next_step_code=(
+                    "llm_primary.install_codex_cli" if is_codex else "llm_primary.install_local_cli"
+                ),
             )
 
         model, source = self._resolve_setup_primary_model(effective_map)
@@ -3745,7 +3772,15 @@ class SystemConfigService:
                 True,
                 "configured",
                 f"已检测到 {source_label}: {model}",
+                message_code="llm_primary.detected",
+                message_params={"source": source, "source_label": source_label, "model": model},
             )
+        missing_code = {
+            "主模型未出现在当前 LiteLLM YAML model_list 中": "llm_primary.model_not_in_yaml",
+            "主模型未出现在当前启用渠道模型列表中": "llm_primary.model_not_in_channels",
+            "主模型缺少可用渠道或匹配的 API Key": "llm_primary.model_missing_source",
+            "尚未检测到主模型配置": "llm_primary.not_detected",
+        }.get(source, "llm_primary.not_detected")
         return self._setup_check(
             "llm_primary",
             "LLM 主渠道",
@@ -3754,6 +3789,8 @@ class SystemConfigService:
             "needs_action",
             source,
             "请配置 LITELLM_MODEL、LLM_CHANNELS、LITELLM_CONFIG 或 legacy provider API Key。",
+            message_code=missing_code,
+            next_step_code="llm_primary.configure_model",
         )
 
     def _build_setup_agent_llm_check(
@@ -3778,6 +3815,9 @@ class SystemConfigService:
                 "needs_action",
                 f"Agent 工具调用暂不支持 {agent_backend} text-only backend。",
                 "请将 AGENT_GENERATION_BACKEND 设为 auto 或 litellm，并配置 LiteLLM 工具调用渠道。",
+                message_code="llm_agent.backend_unsupported",
+                message_params={"backend": agent_backend},
+                next_step_code="llm_agent.use_litellm_backend",
             )
 
         agent_model_raw = (effective_map.get("AGENT_LITELLM_MODEL") or "").strip()
@@ -3798,6 +3838,8 @@ class SystemConfigService:
                             "Hermes Phase 3 不支持 Agent 工具调用。",
                             "如需使用 Ask-Stock Agent，请配置非 Hermes 的 AGENT_LITELLM_MODEL，"
                             "或配置包含非 Hermes deployment 的 mixed Agent route。",
+                            message_code="llm_agent.local_cli_inherited_hermes_only",
+                            next_step_code="llm_agent.configure_non_hermes_agent_model",
                         )
                     return self._setup_check(
                         "llm_agent",
@@ -3806,6 +3848,8 @@ class SystemConfigService:
                         True,
                         "configured",
                         f"普通分析使用 Codex CLI；Agent 工具调用仍使用 LiteLLM 主模型: {litellm_model}",
+                        message_code="llm_agent.local_cli_inherited_primary",
+                        message_params={"model": litellm_model},
                     )
                 if agent_backend == LITELLM_BACKEND_ID:
                     return self._setup_check(
@@ -3816,6 +3860,8 @@ class SystemConfigService:
                         "needs_action",
                         "AGENT_GENERATION_BACKEND 已选择 litellm，但未检测到可用 LiteLLM 模型配置。",
                         "如需使用 Ask-Stock Agent，请配置 AGENT_LITELLM_MODEL、LITELLM_MODEL、LLM_CHANNELS 或 LITELLM_CONFIG。",
+                        message_code="llm_agent.litellm_model_missing",
+                        next_step_code="llm_agent.configure_litellm_model",
                     )
                 return self._setup_check(
                     "llm_agent",
@@ -3825,6 +3871,8 @@ class SystemConfigService:
                     "needs_action",
                     "Agent 工具调用需要 LiteLLM 模型配置；local CLI 主生成方式不会被自动继承。",
                     "如需使用 Ask-Stock Agent，请配置 LiteLLM 模型，或将 AGENT_GENERATION_BACKEND 固定为 litellm 后补齐模型配置。",
+                    message_code="llm_agent.local_cli_requires_litellm",
+                    next_step_code="llm_agent.configure_litellm_or_pin_backend",
                 )
             if primary_check["status"] == "configured":
                 primary_model, _source = self._resolve_setup_primary_model(effective_map)
@@ -3837,6 +3885,8 @@ class SystemConfigService:
                         "needs_action",
                         "Hermes Phase 3 不支持 Agent 工具调用，且当前继承的主模型没有非 Hermes deployment。",
                         "请选择非 Hermes Agent 模型，或配置包含非 Hermes deployment 的 mixed Agent route。",
+                        message_code="llm_agent.inherited_hermes_only",
+                        next_step_code="llm_agent.choose_non_hermes_model",
                     )
                 return self._setup_check(
                     "llm_agent",
@@ -3845,6 +3895,7 @@ class SystemConfigService:
                     True,
                     "inherited",
                     "未单独配置 Agent 主模型，将继承 LLM 主渠道。",
+                    message_code="llm_agent.inherited",
                 )
             return self._setup_check(
                 "llm_agent",
@@ -3854,6 +3905,8 @@ class SystemConfigService:
                 "needs_action",
                 "Agent 未配置独立模型，且 LLM 主渠道尚不可用。",
                 "请先补齐 LLM 主渠道配置。",
+                message_code="llm_agent.primary_unavailable",
+                next_step_code="llm_agent.configure_primary_first",
             )
 
         configured_models = set(
@@ -3870,12 +3923,17 @@ class SystemConfigService:
                 "needs_action",
                 f"Agent 主模型 {agent_model} 只有 Hermes deployment，Phase 3 不支持 Agent 工具调用。",
                 "请选择非 Hermes Agent 模型，或配置 mixed route 中的非 Hermes deployment。",
+                message_code="llm_agent.model_hermes_only",
+                message_params={"model": agent_model},
+                next_step_code="llm_agent.choose_non_hermes_deployment",
             )
         configured_agent_message = f"已配置 Agent 主模型: {agent_model}"
+        configured_agent_code = "llm_agent.configured"
         if generation_backend == CODEX_CLI_BACKEND_ID:
             configured_agent_message = (
                 f"普通分析使用 Codex CLI；Agent 工具调用仍使用 LiteLLM 主模型: {agent_model}"
             )
+            configured_agent_code = "llm_agent.codex_split_configured"
         if _uses_direct_env_provider(agent_model):
             return self._setup_check(
                 "llm_agent",
@@ -3884,6 +3942,8 @@ class SystemConfigService:
                 True,
                 "configured",
                 configured_agent_message,
+                message_code=configured_agent_code,
+                message_params={"model": agent_model},
             )
         if (
             not configured_models
@@ -3896,6 +3956,8 @@ class SystemConfigService:
                 True,
                 "configured",
                 configured_agent_message,
+                message_code=configured_agent_code,
+                message_params={"model": agent_model},
             )
 
         return self._setup_check(
@@ -3906,6 +3968,9 @@ class SystemConfigService:
             "needs_action",
             f"Agent 主模型 {agent_model} 缺少可用渠道或匹配的 API Key。",
             "请调整 AGENT_LITELLM_MODEL 或补齐对应渠道配置。",
+            message_code="llm_agent.model_unavailable",
+            message_params={"model": agent_model},
+            next_step_code="llm_agent.fix_agent_model",
         )
 
     def _build_setup_stock_list_check(self, effective_map: Dict[str, str]) -> Dict[str, Any]:
@@ -3918,6 +3983,8 @@ class SystemConfigService:
                 True,
                 "configured",
                 f"已配置 {len(stocks)} 只股票。",
+                message_code="stock_list.configured",
+                message_params={"count": len(stocks)},
             )
         return self._setup_check(
             "stock_list",
@@ -3927,6 +3994,8 @@ class SystemConfigService:
             "needs_action",
             "当前 STOCK_LIST 为空。",
             "请至少添加 1 只股票用于首次试跑。",
+            message_code="stock_list.empty",
+            next_step_code="stock_list.add_stock",
         )
 
     def _build_setup_notification_check(self, effective_map: Dict[str, str]) -> Dict[str, Any]:
@@ -3979,6 +4048,7 @@ class SystemConfigService:
                 False,
                 "configured",
                 "已检测到至少一个通知渠道配置。",
+                message_code="notification.configured",
             )
         return self._setup_check(
             "notification",
@@ -3988,6 +4058,8 @@ class SystemConfigService:
             "optional",
             "通知为可选项，未配置也不影响首次跑通。",
             "需要推送时可稍后配置飞书、钉钉、Telegram、邮件或其他通知渠道。",
+            message_code="notification.optional",
+            next_step_code="notification.configure_later",
         )
 
     def _build_setup_storage_check(self, effective_map: Dict[str, str]) -> Dict[str, Any]:
@@ -4006,12 +4078,19 @@ class SystemConfigService:
                 "needs_action",
                 f"数据库路径父目录不可用: {parent}",
                 "请检查 DATABASE_PATH 或上级目录权限。",
+                message_code="storage.parent_unavailable",
+                message_params={"path": str(parent)},
+                next_step_code="storage.check_path",
             )
 
         if os.access(probe, os.W_OK):
             detail = f"数据库路径可用: {db_path}"
+            detail_code = "storage.path_ready"
+            detail_params: Dict[str, Union[str, int, float]] = {"path": str(db_path)}
             if not parent.exists():
                 detail = f"数据库上级目录可创建: {parent}"
+                detail_code = "storage.parent_creatable"
+                detail_params = {"path": str(parent)}
             return self._setup_check(
                 "storage",
                 "数据库 / 本地存储",
@@ -4019,6 +4098,8 @@ class SystemConfigService:
                 True,
                 "configured",
                 detail,
+                message_code=detail_code,
+                message_params=detail_params,
             )
 
         return self._setup_check(
@@ -4029,6 +4110,9 @@ class SystemConfigService:
             "needs_action",
             f"数据库路径上级目录不可写: {probe}",
             "请调整 DATABASE_PATH 或目录权限。",
+            message_code="storage.not_writable",
+            message_params={"path": str(probe)},
+            next_step_code="storage.fix_permission",
         )
 
     @staticmethod

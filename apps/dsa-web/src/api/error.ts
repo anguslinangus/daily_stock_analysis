@@ -1,4 +1,14 @@
 import axios from 'axios';
+import { formatUiText, UI_TEXT, type UiLanguage, type UiTextKey } from '../i18n/uiText';
+
+// ParsedApiError 一律以 zh（簡體）文案儲存；顯示時由 localizeParsedApiError 依介面語言換字。
+const ZH = UI_TEXT.zh;
+
+// zh-match: backend detail when the analysis request lacks stock_code / stock_codes
+const MISSING_STOCK_CODE_MARKERS = ['必须提供 stock_code 或 stock_codes', 'missing', 'required'];
+
+// zh-match: backend detail when the built-in screening engine fails to initialize
+const SCREENING_INIT_FAILURE_MARKERS = ['内建选股引擎初始化失败', '选股功能初始化失败'];
 
 export type ApiErrorCategory =
   | 'agent_disabled'
@@ -176,10 +186,10 @@ function extractConfigValidationIssues(data: unknown): string | null {
   const messages = payload.issues.filter(isRecord).map((issue) => {
     const key = pickString(issue.key);
     let message = pickString(issue.message);
-    if (issue.code === 'missing_api_key') message = '请填写此渠道的 API Key。';
-    if (issue.code === 'missing_models') message = '请填写账号可用的模型。';
-    if (issue.code === 'unknown_model') message = '请选择当前启用渠道中的模型，或清空无效的模型选项。';
-    return message ? [key, message].filter(Boolean).join('：') : null;
+    if (issue.code === 'missing_api_key') message = ZH['errors.configValidation.missingApiKey'];
+    if (issue.code === 'missing_models') message = ZH['errors.configValidation.missingModels'];
+    if (issue.code === 'unknown_model') message = ZH['errors.configValidation.unknownModel'];
+    return message ? [key, message].filter(Boolean).join(ZH['errors.separator']) : null;
   }).filter((message): message is string => Boolean(message));
   return messages.length ? messages.join('\n') : null;
 }
@@ -248,14 +258,103 @@ export function isApiRequestError(
     && isParsedApiError((value as ErrorCarrier).parsedError);
 }
 
-export function formatParsedApiError(parsed: ParsedApiError): string {
-  if (!parsed.title.trim()) {
-    return parsed.message;
+type ErrorTextKeys = { title: UiTextKey; message?: UiTextKey };
+
+const CATEGORY_TEXT_KEYS: Record<ApiErrorCategory, ErrorTextKeys> = {
+  agent_disabled: { title: 'errors.agent_disabled.title', message: 'errors.agent_disabled.message' },
+  missing_params: { title: 'errors.missing_params.title', message: 'errors.missing_params.message' },
+  llm_not_configured: { title: 'errors.llm_not_configured.title', message: 'errors.llm_not_configured.message' },
+  model_tool_incompatible: {
+    title: 'errors.model_tool_incompatible.title',
+    message: 'errors.model_tool_incompatible.message',
+  },
+  invalid_tool_call: { title: 'errors.invalid_tool_call.title', message: 'errors.invalid_tool_call.message' },
+  portfolio_oversell: { title: 'errors.portfolio_oversell.title', message: 'errors.portfolio_oversell.message' },
+  portfolio_busy: { title: 'errors.portfolio_busy.title', message: 'errors.portfolio_busy.message' },
+  upstream_llm_400: { title: 'errors.upstream_llm_400.title', message: 'errors.upstream_llm_400.message' },
+  upstream_timeout: { title: 'errors.upstream_timeout.title', message: 'errors.upstream_timeout.message' },
+  upstream_network: { title: 'errors.upstream_network.title', message: 'errors.upstream_network.message' },
+  local_connection_failed: {
+    title: 'errors.local_connection_failed.title',
+    message: 'errors.local_connection_failed.message',
+  },
+  http_error: { title: 'errors.http_error.title' },
+  unknown: { title: 'errors.unknown.title' },
+};
+
+// 同一 category 下以 code 區分的錯誤（例如選股任務無法恢復）。
+const CODE_TEXT_KEYS: Readonly<Record<string, ErrorTextKeys>> = {
+  validation_failed: { title: 'errors.configValidation.title', message: 'errors.configValidation.message' },
+  backend_removed: { title: 'errors.agentBackendRemoved.title' },
+  session_state_conflict: {
+    title: 'errors.sessionStateConflict.title',
+    message: 'errors.sessionStateConflict.message',
+  },
+  screening_unavailable: { title: 'errors.screening.unavailable.title', message: 'errors.screening.unavailable.message' },
+  screening_screen_task_not_found: {
+    title: 'errors.screening.taskNotRecoverable.title',
+    message: 'errors.screening.taskNotRecoverable.message',
+  },
+  screening_screen_failed: { title: 'errors.screening.failed.title', message: 'errors.screening.failed.message' },
+};
+
+const CONFIG_ISSUE_KEYS: readonly UiTextKey[] = [
+  'errors.configValidation.missingApiKey',
+  'errors.configValidation.missingModels',
+  'errors.configValidation.unknownModel',
+];
+
+/** 只在欄位仍是 zh 預設文案時換成目標語言；呼叫端自訂或後端原文一律保留。 */
+function swapText(value: string, key: UiTextKey | undefined, language: UiLanguage, params?: Record<string, string>): string {
+  if (!key || formatUiText(ZH[key], params) !== value) return value;
+  return formatUiText(UI_TEXT[language][key], params);
+}
+
+function localizeConfigValidationMessage(message: string, language: UiLanguage): string {
+  return message.split('\n').map((line) => {
+    if (line === ZH['errors.configValidation.issuesHeader']) return UI_TEXT[language]['errors.configValidation.issuesHeader'];
+    const separatorIndex = line.indexOf(ZH['errors.separator']);
+    const label = separatorIndex >= 0 ? line.slice(0, separatorIndex) : '';
+    const text = separatorIndex >= 0 ? line.slice(separatorIndex + ZH['errors.separator'].length) : line;
+    const key = CONFIG_ISSUE_KEYS.find((candidate) => ZH[candidate] === text);
+    if (!key) return line;
+    const localized = UI_TEXT[language][key];
+    return label ? `${label}${UI_TEXT[language]['errors.separator']}${localized}` : localized;
+  }).join('\n');
+}
+
+/**
+ * 依介面語言取得錯誤標題與說明：依 code（其次 category）查 UI_TEXT 的 errors.* 文案；
+ * 查不到或欄位不是預設文案時沿用既有 title / message。ParsedApiError 本身不變。
+ */
+export function localizeParsedApiError(
+  parsed: ParsedApiError,
+  language: UiLanguage = 'zh',
+): { title: string; message: string } {
+  if (language === 'zh') return { title: parsed.title, message: parsed.message };
+  const keys = (parsed.code ? CODE_TEXT_KEYS[parsed.code] : undefined)
+    ?? (CATEGORY_TEXT_KEYS as Partial<Record<string, ErrorTextKeys>>)[parsed.category];
+  const title = swapText(parsed.title, keys?.title, language);
+  let message = swapText(parsed.message, keys?.message, language);
+  message = swapText(message, 'errors.requestIncomplete', language);
+  if (parsed.category === 'http_error' && parsed.status !== undefined) {
+    message = swapText(message, 'errors.http_error.statusMessage', language, { status: String(parsed.status) });
   }
-  if (parsed.title === parsed.message) {
-    return parsed.title;
+  if (parsed.code === 'validation_failed') {
+    message = localizeConfigValidationMessage(message, language);
   }
-  return `${parsed.title}：${parsed.message}`;
+  return { title, message };
+}
+
+export function formatParsedApiError(parsed: ParsedApiError, language: UiLanguage = 'zh'): string {
+  const { title, message } = localizeParsedApiError(parsed, language);
+  if (!title.trim()) {
+    return message;
+  }
+  if (title === message) {
+    return title;
+  }
+  return `${title}${UI_TEXT[language]['errors.separator']}${message}`;
 }
 
 export function getParsedApiError(error: unknown): ParsedApiError {
@@ -316,16 +415,16 @@ export function parseApiError(error: unknown): ParsedApiError {
   const causeMessage = getCauseMessage(error);
   const code = getErrorCode(error);
   const rawMessage = pickString(payloadText, response?.statusText, errorMessage, causeMessage, code)
-    ?? '请求未成功完成，请稍后重试。';
+    ?? ZH['errors.requestIncomplete'];
   const matchText = buildMatchText([rawMessage, errorMessage, causeMessage, code, errorCode, response?.statusText]);
 
   if (errorCode === 'validation_failed') {
     const issues = extractConfigValidationIssues(response?.data);
     const message = issues
-      ? `请修正以下配置后重试：\n${issues}`
-      : '请检查渠道的 API Key、模型和运行参数后重试。';
+      ? `${ZH['errors.configValidation.issuesHeader']}\n${issues}`
+      : ZH['errors.configValidation.message'];
     return createParsedApiError({
-      title: '配置需要调整',
+      title: ZH['errors.configValidation.title'],
       message,
       rawMessage: message,
       status,
@@ -336,22 +435,22 @@ export function parseApiError(error: unknown): ParsedApiError {
 
   if (errorCode === 'backend_removed') {
     return createParsedApiError({
-      title: '问股后端已移除', message: rawMessage,
+      title: ZH['errors.agentBackendRemoved.title'], message: rawMessage,
       rawMessage, status, code: 'backend_removed', category: 'http_error',
     });
   }
 
   if (errorCode === 'session_state_conflict' || code === 'session_state_conflict') {
     return createParsedApiError({
-      title: '会话已更新', message: '请刷新会话后重试。当前输入尚未被接受，请保留问题与选择。',
+      title: ZH['errors.sessionStateConflict.title'], message: ZH['errors.sessionStateConflict.message'],
       rawMessage, status, code: 'session_state_conflict', category: 'http_error',
     });
   }
 
   if (includesAny(matchText, ['agent mode is not enabled', 'agent_mode'])) {
     return createParsedApiError({
-      title: 'Agent 模式未开启',
-      message: '当前功能依赖 Agent 模式，请先开启后再重试。',
+      title: ZH['errors.agent_disabled.title'],
+      message: ZH['errors.agent_disabled.message'],
       rawMessage,
       status,
       category: 'agent_disabled',
@@ -359,11 +458,11 @@ export function parseApiError(error: unknown): ParsedApiError {
   }
 
   const hasStockCodeField = includesAny(matchText, ['stock_code', 'stock_codes']);
-  const hasMissingParamText = includesAny(matchText, ['必须提供 stock_code 或 stock_codes', 'missing', 'required']);
+  const hasMissingParamText = includesAny(matchText, MISSING_STOCK_CODE_MARKERS);
   if (hasStockCodeField && hasMissingParamText) {
     return createParsedApiError({
-      title: '请求缺少必要参数',
-      message: '请先补充股票代码或必要输入后再试。',
+      title: ZH['errors.missing_params.title'],
+      message: ZH['errors.missing_params.message'],
       rawMessage,
       status,
       category: 'missing_params',
@@ -372,8 +471,8 @@ export function parseApiError(error: unknown): ParsedApiError {
 
   if (errorCode === 'portfolio_oversell' || includesAny(matchText, ['oversell detected'])) {
     return createParsedApiError({
-      title: '卖出数量超过可用持仓',
-      message: '卖出数量超过当前可用持仓，请删除或修正对应卖出流水后重试。',
+      title: ZH['errors.portfolio_oversell.title'],
+      message: ZH['errors.portfolio_oversell.message'],
       rawMessage,
       status,
       category: 'portfolio_oversell',
@@ -382,18 +481,18 @@ export function parseApiError(error: unknown): ParsedApiError {
 
   if (errorCode === 'portfolio_busy' || includesAny(matchText, ['portfolio ledger is busy'])) {
     return createParsedApiError({
-      title: '持仓账本正忙',
-      message: '持仓账本正在处理另一笔变更，请稍后重试。',
+      title: ZH['errors.portfolio_busy.title'],
+      message: ZH['errors.portfolio_busy.message'],
       rawMessage,
       status,
       category: 'portfolio_busy',
     });
   }
 
-  if (errorCode === 'screening_unavailable' || includesAny(matchText, ['内建选股引擎初始化失败', '选股功能初始化失败'])) {
+  if (errorCode === 'screening_unavailable' || includesAny(matchText, SCREENING_INIT_FAILURE_MARKERS)) {
     return createParsedApiError({
-      title: '选股功能未就绪',
-      message: '选股功能暂不可用，请检查策略配置、数据依赖和服务日志。',
+      title: ZH['errors.screening.unavailable.title'],
+      message: ZH['errors.screening.unavailable.message'],
       rawMessage,
       status,
       category: 'http_error',
@@ -403,8 +502,8 @@ export function parseApiError(error: unknown): ParsedApiError {
 
   if (errorCode === 'screening_screen_task_not_found') {
     return createParsedApiError({
-      title: '选股任务不可恢复',
-      message: '服务端没有找到这次选股任务，可能后端已重启或任务记录已清理，请重新运行选股。',
+      title: ZH['errors.screening.taskNotRecoverable.title'],
+      message: ZH['errors.screening.taskNotRecoverable.message'],
       rawMessage,
       status,
       category: 'http_error',
@@ -414,8 +513,8 @@ export function parseApiError(error: unknown): ParsedApiError {
 
   if (errorCode === 'screening_screen_failed') {
     return createParsedApiError({
-      title: '选股失败',
-      message: '选股访问行情、快照或模型服务失败，请稍后重试，或检查网络与代理设置。',
+      title: ZH['errors.screening.failed.title'],
+      message: ZH['errors.screening.failed.message'],
       rawMessage,
       status,
       category: 'upstream_network',
@@ -433,8 +532,8 @@ export function parseApiError(error: unknown): ParsedApiError {
   ]);
   if (noConfiguredLlm) {
     return createParsedApiError({
-      title: '系统没有配置可用的 LLM 模型',
-      message: '请先在系统设置中配置主模型、可用渠道或相关 API Key 后再重试。',
+      title: ZH['errors.llm_not_configured.title'],
+      message: ZH['errors.llm_not_configured.message'],
       rawMessage,
       status,
       category: 'llm_not_configured',
@@ -449,8 +548,8 @@ export function parseApiError(error: unknown): ParsedApiError {
     'reasoning',
   ])) {
     return createParsedApiError({
-      title: '当前模型不兼容工具调用',
-      message: '当前模型不适合 Agent / 工具调用场景，请更换支持工具调用的模型后重试。',
+      title: ZH['errors.model_tool_incompatible.title'],
+      message: ZH['errors.model_tool_incompatible.message'],
       rawMessage,
       status,
       category: 'model_tool_incompatible',
@@ -465,8 +564,8 @@ export function parseApiError(error: unknown): ParsedApiError {
     'invalid function call',
   ])) {
     return createParsedApiError({
-      title: '上游模型返回的数据结构不完整',
-      message: '上游模型返回的工具调用结构不符合要求，请更换模型或关闭相关推理模式后重试。',
+      title: ZH['errors.invalid_tool_call.title'],
+      message: ZH['errors.invalid_tool_call.message'],
       rawMessage,
       status,
       category: 'invalid_tool_call',
@@ -475,8 +574,8 @@ export function parseApiError(error: unknown): ParsedApiError {
 
   if (includesAny(matchText, ['timeout', 'timed out', 'read timeout', 'connect timeout']) || code === 'ECONNABORTED') {
     return createParsedApiError({
-      title: '连接上游服务超时',
-      message: '服务端访问外部依赖时超时，请稍后重试，或检查当前网络与代理设置。',
+      title: ZH['errors.upstream_timeout.title'],
+      message: ZH['errors.upstream_timeout.message'],
       rawMessage,
       status,
       category: 'upstream_timeout',
@@ -498,8 +597,8 @@ export function parseApiError(error: unknown): ParsedApiError {
     ])
   ) {
     return createParsedApiError({
-      title: '服务端无法访问外部依赖',
-      message: '页面已连接到本地服务，但本地服务访问外部模型或数据接口失败，请检查代理、DNS 或出网配置。',
+      title: ZH['errors.upstream_network.title'],
+      message: ZH['errors.upstream_network.message'],
       rawMessage,
       status,
       category: 'upstream_network',
@@ -514,8 +613,8 @@ export function parseApiError(error: unknown): ParsedApiError {
   ]);
   if (status === 400 && hasLlmProviderHint) {
     return createParsedApiError({
-      title: '上游模型接口拒绝了当前请求',
-      message: '本地服务正常，但上游模型接口拒绝了请求，请检查模型名称、参数格式或工具调用兼容性。',
+      title: ZH['errors.upstream_llm_400.title'],
+      message: ZH['errors.upstream_llm_400.message'],
       rawMessage,
       status,
       category: 'upstream_llm_400',
@@ -529,8 +628,8 @@ export function parseApiError(error: unknown): ParsedApiError {
   );
   if (localConnectionFailed) {
     return createParsedApiError({
-      title: '无法连接到本地服务',
-      message: '浏览器当前无法连接到本地 Web 服务，请检查服务是否启动、监听地址是否正确、端口是否开放。',
+      title: ZH['errors.local_connection_failed.title'],
+      message: ZH['errors.local_connection_failed.message'],
       rawMessage,
       status,
       category: 'local_connection_failed',
@@ -539,8 +638,8 @@ export function parseApiError(error: unknown): ParsedApiError {
 
   if (payloadText || status) {
     return createParsedApiError({
-      title: '请求失败',
-      message: payloadText ?? `请求未成功完成（HTTP ${status}）。`,
+      title: ZH['errors.http_error.title'],
+      message: payloadText ?? formatUiText(ZH['errors.http_error.statusMessage'], { status: String(status) }),
       rawMessage,
       status,
       category: 'http_error',
@@ -548,7 +647,7 @@ export function parseApiError(error: unknown): ParsedApiError {
   }
 
   return createParsedApiError({
-    title: '请求失败',
+    title: ZH['errors.unknown.title'],
     message: rawMessage,
     rawMessage,
     status,
@@ -556,10 +655,10 @@ export function parseApiError(error: unknown): ParsedApiError {
   });
 }
 
-export function toApiErrorMessage(error: unknown, fallback = '请求未成功完成，请稍后重试。'): string {
+export function toApiErrorMessage(error: unknown, fallback?: string, language: UiLanguage = 'zh'): string {
   const parsed = getParsedApiError(error);
-  const message = formatParsedApiError(parsed);
-  return message.trim() || fallback;
+  const message = formatParsedApiError(parsed, language);
+  return message.trim() || (fallback ?? UI_TEXT[language]['errors.requestIncomplete']);
 }
 
 export function isAxiosApiError(error: unknown): boolean {

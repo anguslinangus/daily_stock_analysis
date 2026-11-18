@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { UI_TEXT, type UiTextKey } from '../uiText';
 import { ZH_TW_PHRASE_OVERRIDES } from '../zhTwOverrides';
-import { BACKTEST_DIRECTION_EXPECTED_LABELS, PORTFOLIO_TEXT } from '../../locales/featureText';
+import { ALERT_FORM_TEXT, ALERT_LIST_TEXT, BACKTEST_DIRECTION_EXPECTED_LABELS, PORTFOLIO_TEXT } from '../../locales/featureText';
 import { SCREENING_TEXT, screeningText } from '../../locales/screening';
 
 describe('zh-TW UI text', () => {
@@ -85,5 +85,107 @@ const SHARED_FINANCE_TERMS: ReadonlyArray<readonly [string, string]> = [
 describe('zh-TW finance terms shared with backend', () => {
   it.each(SHARED_FINANCE_TERMS)('override %s → %s', (source, target) => {
     expect(ZH_TW_PHRASE_OVERRIDES[source]).toBe(target);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 台灣用語禁用詞：掃描所有 zh-TW 生成資料（UI_TEXT['zh-TW']、各 *_ZH_TW 匯出、ZH_TW_INLINE_TEXT）
+// ---------------------------------------------------------------------------
+const ZH_TW_BANNED_TERMS = [
+  '型別', '訪問', '隻', '計劃', '工作臺', '身份憑證', '告警', '渠道', '默認', '加載', '數據', '程序',
+  // 修正輪 7.4：OpenCC 與片語覆寫的副作用
+  '唯讀取', '茅臺', '超時', '併發', '提交併', '併合併', '合並行', '服務端', '鏈路', '群聊', '私聊', '推送', '字首', '文本', '“', '”', '預警', '配置', '復雜',
+] as const;
+
+/** 允許清單：`<匯出名>.<key 路徑>` → 允許的禁用詞與理由。 */
+const ZH_TW_BANNED_TERM_ALLOWLIST: Record<string, { term: string; reason: string }> = {
+  'UI_TEXT_ZH_TW.runFlow.severity.warning': { term: '告警', reason: '執行流程嚴重度標籤，保留「告警」' },
+  'UI_TEXT_ZH_TW.runFlow.events.filter.problems': { term: '告警', reason: '執行流程問題篩選，保留「失敗/告警」' },
+  'SETTINGS_HELP_ZH_TW.help.settings.llm_channel.api_surface.valueNotes[0]': { term: '型別', reason: '「模型別名」的字面重疊，不是「型別」' },
+};
+
+const generatedModules = import.meta.glob<Record<string, unknown>>(
+  ['../*.generated.ts', '../../locales/*.generated.ts', '../../utils/*.generated.ts'],
+  { eager: true },
+);
+
+function collectStrings(value: unknown, path: string, out: Array<[string, string]>): void {
+  if (typeof value === 'string') {
+    out.push([path, value]);
+  } else if (Array.isArray(value)) {
+    value.forEach((item, index) => collectStrings(item, `${path}[${index}]`, out));
+  } else if (value && typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) collectStrings(child, `${path}.${key}`, out);
+  }
+}
+
+export function findBannedZhTwTerms(entries: Array<[string, string]>): string[] {
+  const hits: string[] = [];
+  for (const [path, text] of entries) {
+    for (const term of ZH_TW_BANNED_TERMS) {
+      if (!text.includes(term)) continue;
+      if (ZH_TW_BANNED_TERM_ALLOWLIST[path]?.term === term) continue;
+      hits.push(`${path}: ${term}`);
+    }
+  }
+  return hits;
+}
+
+describe('zh-TW Taiwan terminology', () => {
+  it('scans every generated zh-TW export', () => {
+    const names = Object.values(generatedModules).flatMap((module) => Object.keys(module));
+    expect(names).toEqual(expect.arrayContaining(['UI_TEXT_ZH_TW', 'FEATURE_TEXT_ZH_TW', 'SCREENING_TEXT_ZH_TW', 'SETTINGS_HELP_ZH_TW', 'ZH_TW_INLINE_TEXT']));
+    expect(names.length).toBe(9);
+  });
+
+  it('contains no banned term outside the per-key allowlist', () => {
+    const entries: Array<[string, string]> = [];
+    for (const module of Object.values(generatedModules)) {
+      for (const [name, value] of Object.entries(module)) collectStrings(value, name, entries);
+    }
+    expect(findBannedZhTwTerms(entries)).toEqual([]);
+  });
+
+  it('reports the key whose value contains a banned term', () => {
+    expect(findBannedZhTwTerms([['UI_TEXT_ZH_TW.demo.type', '規則型別']])).toEqual(['UI_TEXT_ZH_TW.demo.type: 型別']);
+  });
+
+  it('keeps 告警 only for the run flow severity and problems filter', () => {
+    expect(UI_TEXT['zh-TW']['runFlow.severity.warning']).toBe('告警');
+    expect(UI_TEXT['zh-TW']['runFlow.events.filter.problems']).toBe('失敗/告警');
+    expect(UI_TEXT['zh-TW']['layout.nav.alerts']).toBe('警示');
+  });
+
+  it('reads alert rule titles as 警示規則', () => {
+    expect(ALERT_LIST_TEXT['zh-TW'].title).toBe('警示規則');
+    expect(ALERT_FORM_TEXT['zh-TW'].cardTitle).toBe('建立警示規則');
+  });
+
+  it('keeps the adverb 只 instead of the measure word 隻', () => {
+    const entries: Array<[string, string]> = [];
+    collectStrings(generatedModules['../../locales/settingsHelp.zhTW.generated.ts'], 'help', entries);
+    expect(entries.some(([, text]) => text.includes('只影響本次手動執行'))).toBe(true);
+  });
+
+  it('fixes Taiwan-term side effects (7.4)', () => {
+    expect(UI_TEXT['zh-TW']['settings.generationBackendStatusDescription']).toContain('只讀取設定');
+    expect(screeningText('zh-TW', 'returnedCount', { count: 3 })).toBe('回傳 3 檔');
+    expect(UI_TEXT['zh-TW']['watchlist.batchPartiallySubmitted']).toContain('{unconfirmed} 檔未確認，已停止後續提交並重新整理');
+    expect(UI_TEXT['zh-TW']['watchlist.batchIncompleteResponse']).toBe('批次介面本組請求 {requested} 檔，僅確認 {confirmed} 檔，回傳結果不完整');
+    expect(UI_TEXT['zh-TW']['settings.agentBackendStatusDescription'].startsWith('只檢查')).toBe(true);
+    expect(UI_TEXT['zh-TW']['settings.intelligentImportDescription']).toContain('並合併到自選股');
+    expect(UI_TEXT['zh-TW']['errors.upstream_timeout.message']).toBe('伺服器連線外部服務時逾時，請稍後重試，或檢查目前網路與代理設定。');
+    expect(UI_TEXT['zh-TW']['errors.screening.failed.message']).toContain('選股取得行情');
+    expect(UI_TEXT['zh-TW']['stockTrend.backToCurrentReport']).toBe('返回目前報告');
+    expect(UI_TEXT['zh-TW']['settings.setupGuideConfigureLlm']).toBe('設定模型');
+    expect(UI_TEXT['zh-TW']['settings.llm.quickAddHint']).toBe('先選擇預設服務商，再一鍵建立設定草稿。');
+    expect(UI_TEXT['zh-TW']['chat.emptyDescriptionDefault']).toContain('「茅台現在能買嗎」');
+    expect(PORTFOLIO_TEXT['zh-TW'].stopLossWarning).toBe('停損接近警示');
+  });
+
+  it('uses Taiwan terms on the login page', () => {
+    expect(UI_TEXT['zh-TW']['login.loginDescription']).toBe('存取 DSA 量化決策引擎需要有效的登入憑證。');
+    expect(UI_TEXT['zh-TW']['login.loginSubmit']).toContain('工作台');
+    expect(UI_TEXT['zh-TW']['login.setupDescription']).toContain('工作台');
   });
 });

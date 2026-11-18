@@ -6,6 +6,8 @@ import type { CSSProperties } from 'react';
 import type { StockSuggestion } from '../../types/stockIndex';
 import { Badge } from '../common';
 import { cn } from '../../utils/cn';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { STOCK_SUGGESTION_MARKET_LABELS, STOCK_SUGGESTION_MATCH_LABELS } from '../../locales/featureText';
 
 export interface SuggestionsListProps {
   /** Suggestion list */
@@ -77,18 +79,20 @@ export function SuggestionsList({
 }
 
 const MARKET_BADGE_CONFIG = {
-  CN: { label: 'A股', className: 'border-border bg-hover text-secondary-text' },
-  HK: { label: '港股', className: 'border-border bg-hover text-secondary-text' },
-  US: { label: '美股', className: 'border-border bg-hover text-secondary-text' },
-  JP: { label: '日股', className: 'border-border bg-hover text-secondary-text' },
-  KR: { label: '韩股', className: 'border-border bg-hover text-secondary-text' },
-  INDEX: { label: '指数', className: 'border-border bg-hover text-secondary-text' },
-  ETF: { label: 'ETF', className: 'border-border bg-hover text-secondary-text' },
-  BSE: { label: '北交所', className: 'border-border bg-hover text-secondary-text' },
+  CN: { className: 'border-border bg-hover text-secondary-text' },
+  HK: { className: 'border-border bg-hover text-secondary-text' },
+  US: { className: 'border-border bg-hover text-secondary-text' },
+  JP: { className: 'border-border bg-hover text-secondary-text' },
+  KR: { className: 'border-border bg-hover text-secondary-text' },
+  INDEX: { className: 'border-border bg-hover text-secondary-text' },
+  ETF: { className: 'border-border bg-hover text-secondary-text' },
+  BSE: { className: 'border-border bg-hover text-secondary-text' },
 } as const;
 
 function MarketBadge({ market }: { market: string }) {
-  const config = MARKET_BADGE_CONFIG[market as keyof typeof MARKET_BADGE_CONFIG];
+  const { language } = useUiLanguage();
+  const marketKey = market as keyof typeof MARKET_BADGE_CONFIG;
+  const config = MARKET_BADGE_CONFIG[marketKey];
 
   if (!config) {
     throw new Error(`Unsupported market in stock suggestion: ${market}`);
@@ -96,24 +100,26 @@ function MarketBadge({ market }: { market: string }) {
 
   return (
     <Badge variant="default" size="sm" className={cn('min-w-[3rem] justify-center shadow-none', config.className)}>
-      {config.label}
+      {STOCK_SUGGESTION_MARKET_LABELS[language][marketKey]}
     </Badge>
   );
 }
 
 function MatchTypeBadge({ matchType }: { matchType: string }) {
+  const { language } = useUiLanguage();
   const configMap = {
-    exact: { label: '精确', className: 'border-border bg-hover text-secondary-text' },
-    prefix: { label: '前缀', className: 'border-border bg-hover text-secondary-text' },
-    contains: { label: '包含', className: 'border-warning/25 bg-warning/10 text-warning' },
-    fuzzy: { label: '模糊', className: 'border-border/55 bg-elevated/75 text-muted-text' },
+    exact: { className: 'border-border bg-hover text-secondary-text' },
+    prefix: { className: 'border-border bg-hover text-secondary-text' },
+    contains: { className: 'border-warning/25 bg-warning/10 text-warning' },
+    fuzzy: { className: 'border-border/55 bg-elevated/75 text-muted-text' },
   };
 
-  const config = configMap[matchType as keyof typeof configMap] || configMap.fuzzy;
+  const matchKey = Object.hasOwn(configMap, matchType) ? (matchType as keyof typeof configMap) : 'fuzzy';
+  const config = configMap[matchKey];
 
   return (
     <Badge variant="default" size="sm" className={cn('shrink-0 shadow-none', config.className)}>
-      {config.label}
+      {STOCK_SUGGESTION_MATCH_LABELS[language][matchKey]}
     </Badge>
   );
 }

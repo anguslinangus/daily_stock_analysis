@@ -60,7 +60,7 @@ export const REPORT_COMPONENT_TEXT_ZH_TW: ReportComponentTextZhTw = {
       "counts": "狀態計數",
       "source": "來源",
       "sourceUnavailable": "未記錄輸入來源",
-      "warnings": "告警",
+      "warnings": "警示",
       "missingReasons": "說明",
       "diagnosticCode": "診斷碼",
       "inputScope": "本次分析輸入",
@@ -96,7 +96,7 @@ export const REPORT_COMPONENT_TEXT_ZH_TW: ReportComponentTextZhTw = {
       "qualityShort": "品質 {score}/100",
       "scopeNote": "僅列出進入本次 AI 分析的資料，不代表資料源執行狀態",
       "advancedTitle": "進階：來源與診斷碼",
-      "warningCodes": "告警代碼",
+      "warningCodes": "警示代碼",
       "reasonCodes": "原因代碼",
       "blockScore": "分數",
       "statusLabel": {
@@ -113,28 +113,28 @@ export const REPORT_COMPONENT_TEXT_ZH_TW: ReportComponentTextZhTw = {
     },
     "missingReasons": {
       "daily_bars_missing": "日線資料未進入本次分析，技術指標可能不完整；請檢查日線資料來源、網路或限流後重新分析",
-      "news_context_missing": "新聞未進入本次 LLM 分析，結論未使用新聞上下文；報告頁相關資訊由獨立介面補充，顯示與否不代表已進入本次分析。請檢查搜尋配置、網路或限流後重新分析",
+      "news_context_missing": "新聞未進入本次 LLM 分析，結論未使用新聞上下文；報告頁相關資訊由獨立介面補充，顯示與否不代表已進入本次分析。請檢查搜尋設定、網路或限流後重新分析",
       "realtime_quote_missing": "即時行情未進入本次分析，目前價格相關結論可能受限；請檢查行情資料來源、網路或限流後重新分析",
       "trend_result_missing": "技術分析結果未進入本次分析，技術面判斷可能不完整；請檢查日線完整性後重新分析",
       "fundamental_context_missing": "基本面未進入本次分析，結論未使用基本面資料；請檢查基本面資料來源、網路或限流後重新分析",
-      "fundamental_pipeline_failed": "基本面抓取失敗，本次分析未使用基本面資料；請檢查資料來源配置、網路或限流後重新分析",
+      "fundamental_pipeline_failed": "基本面抓取失敗，本次分析未使用基本面資料；請檢查資料來源設定、網路或限流後重新分析",
       "fundamentals_not_supported": "目前市場或標的不支援基本面資料，本次分析未使用該資料；請結合其他指標判斷",
       "fundamental_coverage_missing": "基本面覆蓋資料未進入本次分析，結論可能缺少部分財務資訊；請檢查資料來源覆蓋範圍後重新分析",
-      "fundamental_source_chain_missing": "未記錄基本面來源鏈後設資料；基本面是否進入本次分析以目前狀態為準，請結合來源和告警複核資料出處",
+      "fundamental_source_chain_missing": "未記錄基本面來源鏈後設資料；基本面是否進入本次分析以目前狀態為準，請結合來源和警示複核資料出處",
       "chip_distribution_missing": "籌碼資料未進入本次分析，結論未使用籌碼分佈；請確認目前市場或標的資料支援情況",
       "chip_not_supported": "目前市場或標的不支援籌碼資料，本次分析未使用該指標；請結合其他指標判斷",
       "today_missing": "今日資料未進入本次分析，盤中判斷可能受限；請結合即時行情複核後重新分析",
       "yesterday_missing": "昨日資料未進入本次分析，日線對比可能不完整；請等待資料來源更新後重新分析"
     },
-    "unknownReasonDetails": "未記錄明確原因；請結合狀態、來源和告警排查",
+    "unknownReasonDetails": "未記錄明確原因；請結合狀態、來源和警示排查",
     "statusFallbackGuidance": {
-      "missing": "資料未進入本次分析，相關結論可能不完整；請檢查資料來源、配置或網路後重新分析",
+      "missing": "資料未進入本次分析，相關結論可能不完整；請檢查資料來源、設定或網路後重新分析",
       "fetch_failed": "資料抓取失敗，本次分析未使用該資料；請檢查資料來源、網路或限流後重新分析",
       "not_supported": "目前市場或標的不支援該資料，本次分析未使用該資料；請結合其他指標判斷",
-      "fallback": "本次分析使用了備用資料路徑；請結合來源和告警複核結果",
+      "fallback": "本次分析使用了備用資料路徑；請結合來源和警示複核結果",
       "stale": "本次分析使用的不是最新資料；請檢查更新時間並按需重新分析",
       "estimated": "本次分析使用了估算資料；請結合原始資料複核結果",
-      "partial": "僅部分資料進入本次分析，相關結論可能不完整；請檢查告警和資料來源後重新分析"
+      "partial": "僅部分資料進入本次分析，相關結論可能不完整；請檢查警示和資料來源後重新分析"
     }
   },
   "reportDiagnostics": {
@@ -144,11 +144,11 @@ export const REPORT_COMPONENT_TEXT_ZH_TW: ReportComponentTextZhTw = {
       "loading": "診斷載入中...",
       "unavailable": "執行診斷暫不可用",
       "noComponents": "暫無元件診斷",
-      "components": "關鍵鏈路",
+      "components": "關鍵流程",
       "advanced": "進階欄位",
       "copy": "複製排障資訊",
       "copied": "已複製",
-      "scope": "抓取 / LLM / 儲存 / 通知鏈路",
+      "scope": "抓取 / LLM / 儲存 / 通知流程",
       "trace": "Trace",
       "task": "Task",
       "query": "Query",
@@ -164,7 +164,7 @@ export const REPORT_COMPONENT_TEXT_ZH_TW: ReportComponentTextZhTw = {
         "degraded": "最近失敗後已降級",
         "failed": "失敗",
         "unknown": "未知",
-        "not_configured": "未配置",
+        "not_configured": "未設定",
         "skipped": "已跳過"
       }
     }
@@ -175,10 +175,6 @@ export const REPORT_COMPONENT_TEXT_ZH_TW: ReportComponentTextZhTw = {
       "reviewConclusion": "復盤結論",
       "noReviewSummary": "暫無摘要",
       "noSentimentScore": "暫無評分",
-      "rotationAndFunds": "輪動與資金",
-      "noRotationView": "暫無輪動觀點",
-      "riskAndWatch": "風險與觀察",
-      "noRiskWatch": "暫無觀察重點",
       "structuredMarketData": "結構化大盤資料",
       "noBreadthData": "暫無資料",
       "advancers": "上漲家數",
@@ -196,7 +192,9 @@ export const REPORT_COMPONENT_TEXT_ZH_TW: ReportComponentTextZhTw = {
       "reportKicker": "大盤復盤報告",
       "overview": "概覽",
       "sectionFallback": "復盤",
-      "titleFallback": "大盤復盤"
+      "titleFallback": "大盤復盤",
+      "fullReviewSection": "復盤正文",
+      "overviewSection": "復盤概覽"
     }
   },
   "reportNews": {

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { createParsedApiError, getParsedApiError, type ParsedApiError } from '../api/error';
+import { createParsedApiError, getParsedApiError, localizeParsedApiError, type ParsedApiError } from '../api/error';
 import { systemConfigApi, SystemConfigConflictError, SystemConfigValidationError } from '../api/systemConfig';
 import type {
   ConfigValidationIssue,
@@ -8,6 +8,7 @@ import type {
   SystemConfigUpdateItem,
 } from '../types/systemConfig';
 import { serializeStockListValue } from '../utils/stockList';
+import { useUiLanguage } from '../contexts/UiLanguageContext';
 
 type ToastState = {
   type: 'success';
@@ -69,6 +70,7 @@ function normalizeFieldValue(value: string, schema: SystemConfigItem['schema'] |
 }
 
 export function useSystemConfig() {
+  const { language, t } = useUiLanguage();
   // Server state
   const [configVersion, setConfigVersion] = useState<string>('');
   const [maskToken, setMaskToken] = useState<string>('******');
@@ -301,13 +303,13 @@ export function useSystemConfig() {
     const resolvedChangedItems = explicitItems.length > 0 ? explicitItems : getChangedItems();
 
     if (!explicitItems.length && !hasDirty) {
-      setToast({ type: 'success', message: '当前没有可保存的修改。' });
-      return { success: true, message: '当前没有可保存的修改' };
+      setToast({ type: 'success', message: t('settings.noChangesToSaveToast') });
+      return { success: true, message: t('settings.noChangesToSave') };
     }
 
     if (!resolvedChangedItems.length) {
-      setToast({ type: 'success', message: '当前没有可保存的修改。' });
-      return { success: true, message: '当前没有可保存的修改' };
+      setToast({ type: 'success', message: t('settings.noChangesToSaveToast') });
+      return { success: true, message: t('settings.noChangesToSave') };
     }
 
     setIsSaving(true);
@@ -320,15 +322,15 @@ export function useSystemConfig() {
 
       if (!validateResult.valid) {
         setSaveError(createParsedApiError({
-          title: '配置校验未通过',
-          message: '请先修正表单错误后再保存。',
-          rawMessage: '配置校验未通过，请先修正表单错误。',
+          title: t('settings.validationNotPassed'),
+          message: t('settings.validationNotPassedMessage'),
+          rawMessage: t('settings.validationNotPassedRaw'),
           category: 'http_error',
         }));
         setRetryAction('save');
         return {
           success: false,
-          message: '配置校验未通过',
+          message: t('settings.validationNotPassed'),
           issues: validateResult.issues,
         };
       }
@@ -345,9 +347,9 @@ export function useSystemConfig() {
       applyServerPayload(refreshed.items, refreshed.configVersion, refreshed.maskToken);
 
       const warningText = updateResult.warnings?.length
-        ? `；警告：${updateResult.warnings.join('；')}`
+        ? t('settings.configUpdatedWarnings', { warnings: updateResult.warnings.join(t('settings.warningSeparator')) })
         : '';
-      setToast({ type: 'success', message: `配置已更新${warningText}` });
+      setToast({ type: 'success', message: `${t('settings.configUpdated')}${warningText}` });
       return { success: true };
     } catch (error: unknown) {
       if (error instanceof SystemConfigValidationError) {
@@ -355,8 +357,8 @@ export function useSystemConfig() {
         setSaveError(error.parsedError);
       } else if (error instanceof SystemConfigConflictError) {
         setSaveError(createParsedApiError({
-          title: '配置版本冲突',
-          message: `${error.message}，请先重新加载配置。`,
+          title: t('settings.configVersionConflict'),
+          message: t('settings.configConflictReload', { message: localizeParsedApiError(error.parsedError, language).message }),
           rawMessage: error.parsedError.rawMessage,
           status: error.parsedError.status,
           category: error.parsedError.category,
@@ -367,7 +369,7 @@ export function useSystemConfig() {
 
       setToast({ type: 'error', error: getParsedApiError(error) });
       setRetryAction('save');
-      return { success: false, message: '保存失败' };
+      return { success: false, message: t('settings.saveFailed') };
     } finally {
       setIsSaving(false);
     }
@@ -376,7 +378,9 @@ export function useSystemConfig() {
     configVersion,
     getChangedItems,
     hasDirty,
+    language,
     maskToken,
+    t,
   ]);
 
   const retry = useCallback(async () => {

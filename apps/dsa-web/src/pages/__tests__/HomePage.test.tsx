@@ -2804,7 +2804,7 @@ describe('HomePage', () => {
       expect(analysisApi.triggerMarketReview).toHaveBeenCalledWith({
         sendNotification: true,
         regions: undefined,
-      });
+      }, 'zh');
     });
     expect(await screen.findByText('大盘复盘已完成')).toBeInTheDocument();
     expect(await screen.findByText('市场复盘报告示例文本')).toBeInTheDocument();
@@ -2848,7 +2848,7 @@ describe('HomePage', () => {
       expect(analysisApi.triggerMarketReview).toHaveBeenCalledWith({
         sendNotification: true,
         regions: ['cn', 'us'],
-      });
+      }, 'zh');
     });
     expect(systemConfigApi.getConfig).not.toHaveBeenCalled();
   });
@@ -2903,7 +2903,7 @@ describe('HomePage', () => {
       expect(analysisApi.triggerMarketReview).toHaveBeenCalledWith({
         sendNotification: true,
         regions: undefined,
-      });
+      }, 'en');
     });
     expect(vi.mocked(analysisApi.analyzeAsync).mock.calls[0]?.[0]).not.toHaveProperty('reportLanguage');
   });
@@ -3480,7 +3480,7 @@ describe('HomePage', () => {
     await waitFor(() => {
       expect(analysisApi.analyzeAsync).toHaveBeenCalledWith(expect.objectContaining({
         stockCodes: ['AAPL'],
-      }));
+      }), 'zh');
     });
     expect(analysisApi.analyzeAsync).toHaveBeenCalledTimes(1);
     expect(vi.mocked(analysisApi.analyzeAsync).mock.calls[0]?.[0].stockCodes).not.toContain('600519');

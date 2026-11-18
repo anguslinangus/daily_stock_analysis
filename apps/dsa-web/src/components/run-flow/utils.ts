@@ -77,6 +77,68 @@ const NODE_KIND_LABEL_KEYS: Record<RunFlowNodeKind, UiTextKey> = {
   notification: 'runFlow.nodeKind.notification',
 };
 
+/** Stable edge label ids (frontend topologyViewModel) mapped to their copy keys. */
+const EDGE_LABEL_KEYS: Record<string, UiTextKey> = {
+  invoke: 'runFlow.edgeLabel.invoke',
+  details: 'runFlow.edgeLabel.details',
+  fallback: 'runFlow.edgeLabel.fallback',
+  retry: 'runFlow.edgeLabel.retry',
+  generate: 'runFlow.edgeLabel.generate',
+  save: 'runFlow.edgeLabel.save',
+  notify: 'runFlow.edgeLabel.notify',
+  submit: 'runFlow.edgeLabel.submit',
+  schedule: 'runFlow.edgeLabel.schedule',
+  input: 'runFlow.edgeLabel.input',
+  assemble: 'runFlow.edgeLabel.assemble',
+};
+
+// zh-match: backend run_flow edge labels (src/services/run_flow.py writes these Simplified labels into the snapshot)
+const BACKEND_EDGE_LABEL_IDS: Record<string, string> = { 调用: 'invoke', 降级: 'fallback', 重试: 'retry', 生成: 'generate', 保存: 'save', 通知: 'notify', 提交: 'submit', 调度: 'schedule', 输入: 'input', 组装: 'assemble' };
+
+const hasOwn = (record: object, key: string): boolean => Object.prototype.hasOwnProperty.call(record, key);
+
+/** Known ids and known backend labels are shown in the interface language; any other label is shown as is. */
+export const getRunFlowEdgeLabel = (label: string | null | undefined, t: RunFlowT): string | null => {
+  if (!label) return null;
+  const id = hasOwn(BACKEND_EDGE_LABEL_IDS, label) ? BACKEND_EDGE_LABEL_IDS[label] : label;
+  return hasOwn(EDGE_LABEL_KEYS, id) ? t(EDGE_LABEL_KEYS[id]) : label;
+};
+
+/** Lane ids written by the backend (`_LANES` in run_flow.py). */
+const LANE_LABEL_KEYS: Record<string, UiTextKey> = {
+  entry: 'runFlow.lane.entry',
+  data_source: 'runFlow.lane.dataSource',
+  analysis: 'runFlow.lane.analysis',
+  artifact: 'runFlow.lane.artifact',
+};
+
+export const getRunFlowLaneLabel = (lane: { id: string; label: string }, t: RunFlowT): string => (
+  hasOwn(LANE_LABEL_KEYS, lane.id) ? t(LANE_LABEL_KEYS[lane.id]) : lane.label
+);
+
+/** Node ids with a fixed backend label (run_flow.py `_put_node`). */
+const NODE_LABEL_KEYS_BY_ID: Record<string, UiTextKey> = {
+  request: 'runFlow.node.request',
+  task_queue: 'runFlow.node.taskQueue',
+  analysis_pipeline: 'runFlow.node.analysisPipeline',
+  llm: 'runFlow.node.llm',
+  notification: 'runFlow.node.notification',
+};
+
+/**
+ * Localizes node labels that the backend derives from a stable id or kind; data-source and
+ * context-block labels (backend data type / block labels) are shown as the backend wrote them.
+ */
+export const getRunFlowNodeLabel = (node: Pick<RunFlowNode, 'id' | 'kind' | 'label' | 'provider'>, t: RunFlowT): string => {
+  if (hasOwn(NODE_LABEL_KEYS_BY_ID, node.id)) return t(NODE_LABEL_KEYS_BY_ID[node.id]);
+  if (/^history_save(_\d+)?$/.test(node.id)) return t('runFlow.node.historySave');
+  if (node.kind === 'model' && /^llm_/.test(node.id)) return t('runFlow.node.llm');
+  if (node.kind === 'notification' && /^notification_/.test(node.id) && node.provider) {
+    return `${t('runFlow.node.notification')} · ${node.provider}`;
+  }
+  return node.label;
+};
+
 export const getRunFlowStatusLabel = (status: RunFlowStatus, t: RunFlowT): string =>
   t(STATUS_LABEL_KEYS[status] || 'runFlow.status.unknown');
 

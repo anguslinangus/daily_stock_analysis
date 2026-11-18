@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import type { SystemConfigFieldSchema } from '../../types/systemConfig';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { getSettingsHelpContent } from '../../locales/settingsHelp';
+import { getSettingsDocLinkLabel } from '../../locales/featureText';
 import { pickText } from '../../i18n/pickText';
 import { cn } from '../../utils/cn';
 import { Tooltip } from '../common';
@@ -280,7 +281,7 @@ export const SettingsHelpButton: React.FC<SettingsHelpButtonProps> = ({
                             rel="noreferrer"
                             target="_blank"
                           >
-                            <span>{doc.label}</span>
+                            <span>{getSettingsDocLinkLabel(doc.label, language)}</span>
                             <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
                           </a>
                         ))}

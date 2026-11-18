@@ -6,6 +6,10 @@ import { DashboardPanelHeader } from '../dashboard';
 import type { TaskInfo } from '../../types/analysis';
 import { getRequestedPhaseLabel } from '../../utils/marketPhase';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { MARKET_REVIEW_ROW_LABELS } from '../../locales/featureText';
+
+/** Market review tasks use the backend code `market_review`; their name follows the UI language. */
+const MARKET_REVIEW_TASK_CODE = 'market_review';
 
 /**
  * 任务项组件属性
@@ -20,6 +24,9 @@ interface TaskItemProps {
  */
 const TaskItem: React.FC<TaskItemProps> = ({ task, onOpenRunFlow }) => {
   const { language, t } = useUiLanguage();
+  const taskName = task.stockCode === MARKET_REVIEW_TASK_CODE
+    ? MARKET_REVIEW_ROW_LABELS[language].stockName
+    : task.stockName || task.stockCode;
   const isPending = task.status === 'pending';
   const isProcessing = task.status === 'processing';
   const isCancelRequested = task.status === 'cancel_requested';
@@ -53,7 +60,7 @@ const TaskItem: React.FC<TaskItemProps> = ({ task, onOpenRunFlow }) => {
           <div className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span className="max-w-full truncate text-sm font-medium text-foreground">
-                {task.stockName || task.stockCode}
+                {taskName}
               </span>
               <span className="shrink-0 text-xs text-muted-text">
                 {task.stockCode}
@@ -76,7 +83,7 @@ const TaskItem: React.FC<TaskItemProps> = ({ task, onOpenRunFlow }) => {
                     onOpenRunFlow(task);
                   }}
                   aria-label={t('taskPanel.openRunFlowAria', {
-                    stock: task.stockName || task.stockCode,
+                    stock: taskName,
                   })}
                 >
                   <Workflow className="h-4 w-4" aria-hidden="true" />

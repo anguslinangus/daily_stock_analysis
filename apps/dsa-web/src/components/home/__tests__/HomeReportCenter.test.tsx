@@ -120,4 +120,19 @@ describe('HomeReportCenter', () => {
     expect(within(header).getByText('4.39%')).toBeInTheDocument();
     expect(within(header).getByText('1516.96 萬股')).toBeInTheDocument();
   });
+
+  it('shows a backend confidence level in the interface language', () => {
+    const withConfidence = { ...report, details: { rawResult: { confidence_level: '中' } } } as AnalysisReport;
+    const { unmount } = renderCenter({ data: withConfidence });
+    expect(screen.getByText(/信心中/)).toBeInTheDocument();
+    unmount();
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+    render(<UiLanguageProvider><HomeReportCenter {...{
+      data: withConfidence, tab: 'kline', onTabChange: vi.fn(), isAnalyzing: false, isHistoryTrendOpen: false,
+      isHistoryTrendUnavailable: false, historyTrend: null, onReanalyze: vi.fn(), onAskFollowUp: vi.fn(),
+      onToggleHistoryTrend: vi.fn(), onOpenFullReport: vi.fn(), watchlist,
+    }} /></UiLanguageProvider>);
+    expect(screen.getByText(/Medium confidence/)).toBeInTheDocument();
+    expect(screen.queryByText(/Confidence 中/)).not.toBeInTheDocument();
+  });
 });

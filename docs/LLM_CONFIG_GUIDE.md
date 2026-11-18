@@ -176,6 +176,8 @@ ANSPIRE_API_KEYS=sk-xxxxxxxxxxxxxxxx
 
 后端提供只读状态接口 `GET /api/v1/system/config/setup/status`，用于判断首次启动闭环中最基础的几类配置是否已经就绪：LLM 主渠道、Agent 渠道、自选股、通知渠道和本地存储。这个接口只读取已保存的 `.env` 与当前进程环境变量，不会重载运行时配置、写入 `.env`、测试真实模型或创建数据库文件；前端向导和后续 smoke run 可以基于该接口逐步接入。
 
+`checks[]` 中每一项保留原有 `key`、`title`、`category`、`required`、`status`、`message`、`next_step` 字段（取值不变，旧客户端无需改动），并追加三个可选字段供前端本地化：`message_code`（文案分支的稳定代码，形如 `<check key>.<分支>`，例如 `stock_list.configured`；每个文案分支唯一）、`message_params`（文案中的可变部分，值为字符串或数字，例如 `{"count": 3}`；无变量时为空对象）、`next_step_code`（`next_step` 的稳定代码；`next_step` 为 `null` 时也为 `null`）。
+
 ### Web 渠道编辑器的兼容性 / 迁移 / 回退规则
 
 - 预设里的 provider / API Surface / Base URL / 示例模型只用于**初始化表单**；真正落盘时仍是你当前输入的 `LLM_{CHANNEL}_PROTOCOL`、`LLM_{CHANNEL}_API_SURFACE`、`LLM_{CHANNEL}_BASE_URL`、`LLM_{CHANNEL}_MODELS`、`LLM_{CHANNEL}_API_KEY(S)`，不会在后台偷偷改成别的 provider 名、Surface 或 URL。

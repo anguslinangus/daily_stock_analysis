@@ -1,0 +1,2611 @@
+{
+  "fields": [
+    {
+      "description": "Enable password protection for Web UI. The first visit initializes the admin password.",
+      "doc_labels": [
+        "完整指南：其他配置",
+        "云服务器访问 WebUI"
+      ],
+      "help_key": "settings.system.ADMIN_AUTH_ENABLED",
+      "hidden_from_ui": false,
+      "key": "ADMIN_AUTH_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Agent execution architecture. 'single' uses the classic ReAct executor; 'multi' uses the orchestrator pipeline with specialised sub-agents.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_ARCH",
+      "hidden_from_ui": false,
+      "key": "AGENT_ARCH",
+      "options": [
+        {
+          "label": "Single Agent",
+          "value": "single"
+        },
+        {
+          "label": "Multi Agent (Orchestrator)",
+          "value": "multi"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Choose how the ask-stock Chat runs. Auto keeps the current default-model route.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.agent.AGENT_BACKEND",
+      "hidden_from_ui": false,
+      "key": "AGENT_BACKEND",
+      "options": [
+        {
+          "label": "Auto (recommended)",
+          "value": "auto"
+        },
+        {
+          "label": "Default model settings",
+          "value": "litellm"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Enable rolling compression of visible Agent chat history. Default is off to preserve existing behavior.",
+      "doc_labels": [
+        "LLM 配置指南：问股可见对话上下文压缩",
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.agent.context_compression",
+      "hidden_from_ui": false,
+      "key": "AGENT_CONTEXT_COMPRESSION_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Preset for visible chat history compression. Trigger/protected-turn fields can be left empty to follow the selected profile.",
+      "doc_labels": [
+        "LLM 配置指南：问股可见对话上下文压缩",
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.agent.context_compression",
+      "hidden_from_ui": false,
+      "key": "AGENT_CONTEXT_COMPRESSION_PROFILE",
+      "options": [
+        {
+          "label": "成本优先",
+          "value": "cost"
+        },
+        {
+          "label": "均衡推荐",
+          "value": "balanced"
+        },
+        {
+          "label": "长上下文原文优先",
+          "value": "long_context_raw_first"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Token threshold for visible chat history compression. Leave empty to follow the selected compression profile preset.",
+      "doc_labels": [
+        "LLM 配置指南：问股可见对话上下文压缩",
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.agent.context_compression",
+      "hidden_from_ui": false,
+      "key": "AGENT_CONTEXT_COMPRESSION_TRIGGER_TOKENS",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Recent user turns preserved verbatim during visible chat history compression. Leave empty to follow the selected compression profile preset.",
+      "doc_labels": [
+        "LLM 配置指南：问股可见对话上下文压缩",
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.agent.context_compression",
+      "hidden_from_ui": false,
+      "key": "AGENT_CONTEXT_PROTECTED_TURNS",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Maximum token budget for Deep Research planning, follow-up research, and final synthesis.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.DEEP_RESEARCH",
+      "hidden_from_ui": false,
+      "key": "AGENT_DEEP_RESEARCH_BUDGET",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Maximum seconds allowed for a Deep Research request before returning a timeout response.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.DEEP_RESEARCH",
+      "hidden_from_ui": false,
+      "key": "AGENT_DEEP_RESEARCH_TIMEOUT",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "JSON array of Event Monitor rules loaded by schedule mode. Legacy JSON supports only price_cross, price_change_percent, and volume_spike. Technical indicator, watchlist, portfolio, and market light alert rules are available through the Alert API/Web center.",
+      "doc_labels": [
+        "告警中心文档"
+      ],
+      "help_key": "settings.agent.EVENT_ALERT_RULES_JSON",
+      "hidden_from_ui": false,
+      "key": "AGENT_EVENT_ALERT_RULES_JSON",
+      "options": [],
+      "ui_control": "textarea"
+    },
+    {
+      "description": "Enable background Event Monitor polling in schedule mode.",
+      "doc_labels": [
+        "告警中心文档"
+      ],
+      "help_key": "settings.agent.event_monitor",
+      "hidden_from_ui": false,
+      "key": "AGENT_EVENT_MONITOR_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Polling interval, in minutes, for background Event Monitor checks.",
+      "doc_labels": [
+        "告警中心文档"
+      ],
+      "help_key": "settings.agent.event_monitor",
+      "hidden_from_ui": false,
+      "key": "AGENT_EVENT_MONITOR_INTERVAL_MINUTES",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Generation method used by the ask-stock assistant to generate replies and use tools.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.agent.AGENT_GENERATION_BACKEND",
+      "hidden_from_ui": false,
+      "key": "AGENT_GENERATION_BACKEND",
+      "options": [
+        {
+          "label": "Auto",
+          "value": "auto"
+        },
+        {
+          "label": "Default model settings",
+          "value": "litellm"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Optional Agent-only primary model in provider/model format. When empty, Agent inherits the primary model. Bare model names are normalized to openai/<model>.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "完整指南：AI 模型配置"
+      ],
+      "help_key": "settings.ai_model.AGENT_LITELLM_MODEL",
+      "hidden_from_ui": false,
+      "key": "AGENT_LITELLM_MODEL",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Maximum reasoning-step limit for the default-model Agent. At the default (10), each default-model sub-agent keeps its own preset. When raised above 10, all sub-agents adopt this value. When lowered below a sub-agent's preset, that sub-agent is capped at this value.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_MAX_STEPS",
+      "hidden_from_ui": false,
+      "key": "AGENT_MAX_STEPS",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Enable the memory & calibration system. Tracks prediction accuracy and adjusts agent confidence over time.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_MEMORY_ENABLED",
+      "hidden_from_ui": false,
+      "key": "AGENT_MEMORY_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Enable ReAct Agent for stock analysis.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_MODE",
+      "hidden_from_ui": false,
+      "key": "AGENT_MODE",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Enable natural-language routing in bot dispatcher. When on, high-confidence stock queries in private chat (or @mentions) are routed to the agent even without an explicit command.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_NL_ROUTING",
+      "hidden_from_ui": false,
+      "key": "AGENT_NL_ROUTING",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Pipeline mode when AGENT_ARCH=multi. 'quick' (tech→decision), 'standard' (tech→intel→decision), 'full' (tech→intel→risk→decision), 'specialist' (full + per-strategy specialist agents).",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_ORCHESTRATOR_MODE",
+      "hidden_from_ui": false,
+      "key": "AGENT_ORCHESTRATOR_MODE",
+      "options": [
+        {
+          "label": "Quick",
+          "value": "quick"
+        },
+        {
+          "label": "Standard",
+          "value": "standard"
+        },
+        {
+          "label": "Full",
+          "value": "full"
+        },
+        {
+          "label": "Specialist",
+          "value": "specialist"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Shared timeout budget in seconds for Agent execution. Single-agent runs use it as the overall ReAct loop budget; multi-agent mode uses it as the cooperative pipeline budget. Set to 0 to disable the timeout.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_ORCHESTRATOR_TIMEOUT_S",
+      "hidden_from_ui": false,
+      "key": "AGENT_ORCHESTRATOR_TIMEOUT_S",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Allow the risk agent to veto buy signals when critical risk flags are detected.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_RISK_OVERRIDE",
+      "hidden_from_ui": false,
+      "key": "AGENT_RISK_OVERRIDE",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Comma-separated list of active agent strategy skills. Leave empty to use the primary default strategy skill declared in metadata (built-in default: bull_trend). When set to specific skills (not 'all'), scheduled tasks will automatically use the Agent pipeline.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_SKILLS",
+      "hidden_from_ui": false,
+      "key": "AGENT_SKILLS",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Conservatively weight strategy-skill opinions from sufficient attributable Outcome samples.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_SKILL_AUTOWEIGHT",
+      "hidden_from_ui": false,
+      "key": "AGENT_SKILL_AUTOWEIGHT",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Maximum number of specialist strategy-skill agents to run concurrently in specialist mode.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_SKILL_CONCURRENCY",
+      "hidden_from_ui": false,
+      "key": "AGENT_SKILL_CONCURRENCY",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Directory containing agent strategy-skill definition files (YAML or SKILL.md bundles).",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_SKILL_DIR",
+      "hidden_from_ui": false,
+      "key": "AGENT_SKILL_DIR",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Strategy-skill selection mode. 'auto' detects market regime and picks relevant skills; 'manual' uses AGENT_SKILLS list only.",
+      "doc_labels": [
+        "完整指南：Agent 配置"
+      ],
+      "help_key": "settings.agent.AGENT_SKILL_ROUTING",
+      "hidden_from_ui": false,
+      "key": "AGENT_SKILL_ROUTING",
+      "options": [
+        {
+          "label": "Auto (Regime-based)",
+          "value": "auto"
+        },
+        {
+          "label": "Manual (Use AGENT_SKILLS)",
+          "value": "manual"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "AIHubmix one-stop API key – access all mainstream models with a single key, no VPN required. Auto-sets base URL to aihubmix.com/v1. Get key: https://inferera.com/?aff=CfMq",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.provider_keys",
+      "hidden_from_ui": false,
+      "key": "AIHUBMIX_KEY",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Delay in seconds between individual stock analyses (for API rate limiting).",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.system.ANALYSIS_DELAY",
+      "hidden_from_ui": false,
+      "key": "ANALYSIS_DELAY",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Comma-separated Anspire Open API keys. Used by Anspire Search and, by default, the Anspire OpenAI-compatible LLM gateway.",
+      "doc_labels": [
+        "完整指南：搜索服务配置"
+      ],
+      "help_key": "settings.data_source.search_api_keys",
+      "hidden_from_ui": false,
+      "key": "ANSPIRE_API_KEYS",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Anspire OpenAI-compatible gateway. Default: https://open-gateway.anspire.cn/v6; global endpoint: https://open-gateway.anspire.ai/v6.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.anspire_llm",
+      "hidden_from_ui": false,
+      "key": "ANSPIRE_LLM_BASE_URL",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Use ANSPIRE_API_KEYS as an OpenAI-compatible Anspire LLM key when no higher-priority LLM channel or OpenAI-compatible key is configured.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.anspire_llm",
+      "hidden_from_ui": false,
+      "key": "ANSPIRE_LLM_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Default model used when ANSPIRE_API_KEYS enables the Anspire LLM gateway without an explicit LITELLM_MODEL.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.anspire_llm",
+      "hidden_from_ui": false,
+      "key": "ANSPIRE_LLM_MODEL",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Anthropic Claude API key (from https://console.anthropic.com).",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.provider_keys",
+      "hidden_from_ui": false,
+      "key": "ANTHROPIC_API_KEY",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Comma-separated Anthropic API keys for load balancing. Takes priority over ANTHROPIC_API_KEY.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.provider_keys",
+      "hidden_from_ui": false,
+      "key": "ANTHROPIC_API_KEYS",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Anthropic API 响应最大 token 数（默认 8192）。",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.legacy_provider_params",
+      "hidden_from_ui": false,
+      "key": "ANTHROPIC_MAX_TOKENS",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Claude 模型名称（如 claude-sonnet-4-6）。",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.legacy_provider_params",
+      "hidden_from_ui": false,
+      "key": "ANTHROPIC_MODEL",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "温度参数，范围 [0.0, 1.0]。",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.legacy_provider_params",
+      "hidden_from_ui": false,
+      "key": "ANTHROPIC_TEMPERATURE",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Optional AstrBot bearer token.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "ASTRBOT_TOKEN",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "AstrBot webhook endpoint URL.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "ASTRBOT_URL",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Whether backtest is enabled.",
+      "doc_labels": [
+        "完整指南：回测配置"
+      ],
+      "help_key": "settings.backtest.BACKTEST_ENABLED",
+      "hidden_from_ui": false,
+      "key": "BACKTEST_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Backtest engine version label.",
+      "doc_labels": [
+        "完整指南：回测配置"
+      ],
+      "help_key": "settings.backtest.BACKTEST_ENGINE_VERSION",
+      "hidden_from_ui": false,
+      "key": "BACKTEST_ENGINE_VERSION",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Backtest evaluation window in trading days.",
+      "doc_labels": [
+        "完整指南：回测配置"
+      ],
+      "help_key": "settings.backtest.eval_params",
+      "hidden_from_ui": false,
+      "key": "BACKTEST_EVAL_WINDOW_DAYS",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Only evaluate analysis records older than this threshold.",
+      "doc_labels": [
+        "完整指南：回测配置"
+      ],
+      "help_key": "settings.backtest.eval_params",
+      "hidden_from_ui": false,
+      "key": "BACKTEST_MIN_AGE_DAYS",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Neutral return band percentage for outcome labeling.",
+      "doc_labels": [
+        "完整指南：回测配置"
+      ],
+      "help_key": "settings.backtest.eval_params",
+      "hidden_from_ui": false,
+      "key": "BACKTEST_NEUTRAL_BAND_PCT",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Deviation threshold from MA5 (%). Exceeding this triggers 'do not chase' warning. Strong trend stocks auto-widen to 1.5x.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.BIAS_THRESHOLD",
+      "hidden_from_ui": false,
+      "key": "BIAS_THRESHOLD",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Comma-separated Bocha Search API keys.",
+      "doc_labels": [
+        "完整指南：搜索服务配置"
+      ],
+      "help_key": "settings.data_source.search_api_keys",
+      "hidden_from_ui": false,
+      "key": "BOCHA_API_KEYS",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Comma-separated Brave Search API keys.",
+      "doc_labels": [
+        "完整指南：搜索服务配置"
+      ],
+      "help_key": "settings.data_source.search_api_keys",
+      "hidden_from_ui": false,
+      "key": "BRAVE_API_KEYS",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Bearer token for authenticated custom webhooks.",
+      "doc_labels": [
+        "完整指南：自定义 Webhook"
+      ],
+      "help_key": "settings.notification.CUSTOM_WEBHOOK_URLS",
+      "hidden_from_ui": false,
+      "key": "CUSTOM_WEBHOOK_BEARER_TOKEN",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Optional global JSON body template for custom webhooks. It is rendered before URL auto-detected payloads such as Bark, Slack, or Discord, and must render to a JSON object. Prefer $content_json and $title_json; raw $content and $title are not JSON-escaped and can make the template invalid.",
+      "doc_labels": [
+        "完整指南：自定义 Webhook"
+      ],
+      "help_key": "settings.notification.CUSTOM_WEBHOOK_URLS",
+      "hidden_from_ui": false,
+      "key": "CUSTOM_WEBHOOK_BODY_TEMPLATE",
+      "options": [],
+      "ui_control": "textarea"
+    },
+    {
+      "description": "Comma-separated webhook URLs for custom notifications (DingTalk, Bark, Discord, Slack, etc.).",
+      "doc_labels": [
+        "完整指南：自定义 Webhook"
+      ],
+      "help_key": "settings.notification.CUSTOM_WEBHOOK_URLS",
+      "hidden_from_ui": false,
+      "key": "CUSTOM_WEBHOOK_URLS",
+      "options": [],
+      "ui_control": "textarea"
+    },
+    {
+      "description": "Inject daily market context into stock-analysis prompts and apply conservative decision guardrails.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.system.market_review",
+      "hidden_from_ui": false,
+      "key": "DAILY_MARKET_CONTEXT_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Enable debug mode with verbose logging.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.system.DEBUG",
+      "hidden_from_ui": false,
+      "key": "DEBUG",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Official DeepSeek API key (from https://platform.deepseek.com). A key set alone auto-infers deepseek/deepseek-v4-flash unless a higher-priority model configuration is present. Also works in multi-channel mode.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.provider_keys",
+      "hidden_from_ui": false,
+      "key": "DEEPSEEK_API_KEY",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Comma-separated DeepSeek API keys for load balancing. Takes priority over DEEPSEEK_API_KEY.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.provider_keys",
+      "hidden_from_ui": false,
+      "key": "DEEPSEEK_API_KEYS",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "DingTalk app key.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "DINGTALK_APP_KEY",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "DingTalk app secret.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "DINGTALK_APP_SECRET",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Signing secret for a DingTalk group robot. Leave empty when signing is disabled.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.DINGTALK_SECRET",
+      "hidden_from_ui": false,
+      "key": "DINGTALK_SECRET",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Enable DingTalk application bot stream/long-connection mode. This is separate from DingTalk group webhook delivery.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.DINGTALK_STREAM_ENABLED",
+      "hidden_from_ui": false,
+      "key": "DINGTALK_STREAM_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "DingTalk group robot webhook URL. This is separate from App/Stream mode.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.DINGTALK_WEBHOOK_URL",
+      "hidden_from_ui": false,
+      "key": "DINGTALK_WEBHOOK_URL",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Discord bot token for interactive bot mode.",
+      "doc_labels": [
+        "完整指南：Discord"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "DISCORD_BOT_TOKEN",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Discord public key used to verify inbound interaction/webhook signatures.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "DISCORD_INTERACTIONS_PUBLIC_KEY",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Discord main channel ID for sending messages.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "DISCORD_MAIN_CHANNEL_ID",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Discord webhook URL for channel notifications.",
+      "doc_labels": [
+        "完整指南：Discord"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "DISCORD_WEBHOOK_URL",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Hard timeout in seconds for each Web/API scheduled analysis.",
+      "doc_labels": [
+        "Full guide: configuration"
+      ],
+      "help_key": "settings.system.schedule",
+      "hidden_from_ui": false,
+      "key": "DSA_RUNTIME_SCHEDULER_TIMEOUT_SECONDS",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "After a Web/API runtime scheduler hard timeout, send a partial notification for analyses already saved to history.",
+      "doc_labels": [
+        "Full guide: configuration"
+      ],
+      "help_key": "settings.system.schedule",
+      "hidden_from_ui": false,
+      "key": "DSA_TIMEOUT_PARTIAL_NOTIFY",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Email password or app-specific authorization code.",
+      "doc_labels": [
+        "完整指南：邮件"
+      ],
+      "help_key": "settings.notification.email",
+      "hidden_from_ui": false,
+      "key": "EMAIL_PASSWORD",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Comma-separated recipient email addresses. Leave empty to send to yourself.",
+      "doc_labels": [
+        "完整指南：邮件"
+      ],
+      "help_key": "settings.notification.email",
+      "hidden_from_ui": false,
+      "key": "EMAIL_RECEIVERS",
+      "options": [],
+      "ui_control": "textarea"
+    },
+    {
+      "description": "Sender email address (SMTP host auto-detected).",
+      "doc_labels": [
+        "完整指南：邮件"
+      ],
+      "help_key": "settings.notification.email",
+      "hidden_from_ui": false,
+      "key": "EMAIL_SENDER",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Enable chip distribution analysis. May be unstable; recommended to disable on cloud deployments.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.ENABLE_CHIP_DISTRIBUTION",
+      "hidden_from_ui": false,
+      "key": "ENABLE_CHIP_DISTRIBUTION",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Enable realtime market quotes. Disable to only use historical close prices.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.realtime_quotes",
+      "hidden_from_ui": false,
+      "key": "ENABLE_REALTIME_QUOTE",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Use intraday realtime price for MA5/MA10/MA20 and trend analysis (Issue #234). Disable to use yesterday close.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.realtime_quotes",
+      "hidden_from_ui": false,
+      "key": "ENABLE_REALTIME_TECHNICAL_INDICATORS",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Feishu app bot App ID for app/stream bot mode or cloud documents. It does not enable group webhook push by itself.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.FEISHU_WEBHOOK_URL",
+      "hidden_from_ui": false,
+      "key": "FEISHU_APP_ID",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Feishu app bot App Secret for app/stream bot mode or cloud documents. It does not enable group webhook push by itself.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.FEISHU_WEBHOOK_URL",
+      "hidden_from_ui": false,
+      "key": "FEISHU_APP_SECRET",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Target chat_id (group mode, oc_xxx) or open_id (P2P mode, ou_xxx) for Feishu App Bot notification delivery. Requires FEISHU_APP_ID + FEISHU_APP_SECRET.",
+      "doc_labels": [
+        "完整指南：飞书通知配置"
+      ],
+      "help_key": "settings.notification.FEISHU_CHAT_ID",
+      "hidden_from_ui": false,
+      "key": "FEISHU_CHAT_ID",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Feishu API domain: 'feishu' (feishu.cn for mainland China) or 'lark' (larksuite.com for international).",
+      "doc_labels": [
+        "完整指南：飞书通知配置"
+      ],
+      "help_key": "settings.notification.FEISHU_DOMAIN",
+      "hidden_from_ui": false,
+      "key": "FEISHU_DOMAIN",
+      "options": [
+        {
+          "label": "feishu (飞书国内)",
+          "value": "feishu"
+        },
+        {
+          "label": "lark (国际版)",
+          "value": "lark"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Type of FEISHU_CHAT_ID: 'chat_id' for group chat, 'open_id' for P2P private message.",
+      "doc_labels": [
+        "完整指南：飞书通知配置"
+      ],
+      "help_key": "settings.notification.FEISHU_RECEIVE_ID_TYPE",
+      "hidden_from_ui": false,
+      "key": "FEISHU_RECEIVE_ID_TYPE",
+      "options": [
+        {
+          "label": "chat_id (群聊)",
+          "value": "chat_id"
+        },
+        {
+          "label": "open_id (私聊)",
+          "value": "open_id"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Enable Feishu application bot stream mode. This is separate from Feishu group webhook delivery.",
+      "doc_labels": [
+        "完整指南：飞书通知配置",
+        "飞书机器人配置专题"
+      ],
+      "help_key": "settings.notification.FEISHU_STREAM_ENABLED",
+      "hidden_from_ui": false,
+      "key": "FEISHU_STREAM_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Optional keyword required by Feishu custom bot security settings. The sender prepends it to every webhook message.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.FEISHU_WEBHOOK_URL",
+      "hidden_from_ui": false,
+      "key": "FEISHU_WEBHOOK_KEYWORD",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Optional signing secret from Feishu custom bot security settings. Only used for webhook push mode.",
+      "doc_labels": [
+        "完整指南：通知渠道配置",
+        "飞书机器人配置专题"
+      ],
+      "help_key": "settings.notification.FEISHU_WEBHOOK_URL",
+      "hidden_from_ui": false,
+      "key": "FEISHU_WEBHOOK_SECRET",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Feishu custom bot webhook URL for group notifications. This is the webhook push channel; FEISHU_APP_ID / FEISHU_APP_SECRET do not enable webhook delivery by themselves.",
+      "doc_labels": [
+        "完整指南：飞书通知配置",
+        "飞书机器人配置专题"
+      ],
+      "help_key": "settings.notification.FEISHU_WEBHOOK_URL",
+      "hidden_from_ui": false,
+      "key": "FEISHU_WEBHOOK_URL",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "HK realtime quote provider order: futu, longbridge, akshare, or yfinance, comma-separated. futu is skipped when OpenD is not configured.",
+      "doc_labels": [
+        "数据源配置指南"
+      ],
+      "help_key": "settings.data_source.FUTU_HK_REALTIME_SOURCE_PRIORITY",
+      "hidden_from_ui": false,
+      "key": "FUTU_HK_REALTIME_SOURCE_PRIORITY",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "IPv4 address or IPv4-resolvable hostname of the Futu OpenD service. Leave empty to disable Futu.",
+      "doc_labels": [
+        "数据源配置指南"
+      ],
+      "help_key": "settings.data_source.FUTU_OPEND_HOST",
+      "hidden_from_ui": false,
+      "key": "FUTU_OPEND_HOST",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "TCP port of the Futu OpenD service.",
+      "doc_labels": [
+        "数据源配置指南"
+      ],
+      "help_key": "settings.data_source.FUTU_OPEND_PORT",
+      "hidden_from_ui": false,
+      "key": "FUTU_OPEND_PORT",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Single API key for Gemini service (from https://aistudio.google.com).",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.provider_keys",
+      "hidden_from_ui": false,
+      "key": "GEMINI_API_KEY",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Comma-separated Gemini API keys for load balancing. Takes priority over GEMINI_API_KEY.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.provider_keys",
+      "hidden_from_ui": false,
+      "key": "GEMINI_API_KEYS",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Gemini model name.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.legacy_provider_params",
+      "hidden_from_ui": false,
+      "key": "GEMINI_MODEL",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Fallback Gemini model name (used when LITELLM_FALLBACK_MODELS is not set and primary is Gemini).",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.legacy_provider_params",
+      "hidden_from_ui": false,
+      "key": "GEMINI_MODEL_FALLBACK",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Temperature in range [0.0, 2.0].",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.legacy_provider_params",
+      "hidden_from_ui": false,
+      "key": "GEMINI_TEMPERATURE",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Generation method used by stock analysis, market reviews, and regular text generation.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.GENERATION_BACKEND",
+      "hidden_from_ui": false,
+      "key": "GENERATION_BACKEND",
+      "options": [
+        {
+          "label": "Default model settings",
+          "value": "litellm"
+        },
+        {
+          "label": "Codex CLI (experimental)",
+          "value": "codex_cli"
+        },
+        {
+          "label": "Claude Code CLI (experimental)",
+          "value": "claude_code_cli"
+        },
+        {
+          "label": "OpenCode CLI (experimental)",
+          "value": "opencode_cli"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Global generation backend concurrency cap. Local CLI effective concurrency also respects LOCAL_CLI_BACKEND_MAX_CONCURRENCY.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.GENERATION_BACKEND_MAX_CONCURRENCY",
+      "hidden_from_ui": false,
+      "key": "GENERATION_BACKEND_MAX_CONCURRENCY",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Maximum captured diagnostic stdout/stderr and final-response bytes for one local CLI backend call.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.GENERATION_BACKEND_MAX_OUTPUT_BYTES",
+      "hidden_from_ui": false,
+      "key": "GENERATION_BACKEND_MAX_OUTPUT_BYTES",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Maximum seconds allowed for one generation backend call. Applies to local CLI backends; LiteLLM behavior is unchanged.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.GENERATION_BACKEND_TIMEOUT_SECONDS",
+      "hidden_from_ui": false,
+      "key": "GENERATION_BACKEND_TIMEOUT_SECONDS",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Backend-level fallback method. Empty disables backend fallback; litellm can be used as fallback for local CLI generation backends.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.GENERATION_FALLBACK_BACKEND",
+      "hidden_from_ui": false,
+      "key": "GENERATION_FALLBACK_BACKEND",
+      "options": [
+        {
+          "label": "Disabled",
+          "value": ""
+        },
+        {
+          "label": "Default model settings",
+          "value": "litellm"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Gotify application token sent via the X-Gotify-Key header.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "GOTIFY_TOKEN",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Gotify server base URL. Do not include /message; the sender appends it.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "GOTIFY_URL",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Optional HTTP proxy endpoint.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.system.HTTP_PROXY",
+      "hidden_from_ui": false,
+      "key": "HTTP_PROXY",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Path to an advanced model routing YAML file (expert use). When valid/parseable and yields a model_list, it takes priority over channels and legacy keys; otherwise channels/legacy are used as fallback.",
+      "doc_labels": [
+        "LLM 配置指南：YAML 模式",
+        "LiteLLM proxy config（官方）"
+      ],
+      "help_key": "settings.ai_model.LITELLM_CONFIG",
+      "hidden_from_ui": false,
+      "key": "LITELLM_CONFIG",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Comma-separated fallback models tried when the primary model fails (e.g. anthropic/claude-sonnet-4-6,openai/gpt-6.1-terra). Useful for cross-provider redundancy.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "完整指南：AI 模型配置",
+        "LiteLLM Providers（官方）",
+        "LiteLLM config（官方）"
+      ],
+      "help_key": "settings.ai_model.LITELLM_FALLBACK_MODELS",
+      "hidden_from_ui": false,
+      "key": "LITELLM_FALLBACK_MODELS",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Primary model in provider/model format (e.g. gemini/gemini-3.6-flash, deepseek/deepseek-v4-flash, anthropic/claude-sonnet-4-6). If empty, it is auto-inferred from available API keys or channel declarations.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "完整指南：AI 模型配置",
+        "LiteLLM Providers（官方）",
+        "LiteLLM OpenAI-compatible（官方）",
+        "LiteLLM model_list（官方）"
+      ],
+      "help_key": "settings.ai_model.LITELLM_MODEL",
+      "hidden_from_ui": false,
+      "key": "LITELLM_MODEL",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Channel names (comma-separated). Managed by the channel editor above.",
+      "doc_labels": [
+        "LLM 配置指南：渠道模式",
+        "LLM 服务商配置速查",
+        "LiteLLM OpenAI-compatible（官方）"
+      ],
+      "help_key": "settings.ai_model.LLM_CHANNELS",
+      "hidden_from_ui": false,
+      "key": "LLM_CHANNELS",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Controls non-sensitive prompt-cache capability and hint decision diagnostics. Values: off, basic, debug.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.LLM_PROMPT_CACHE_DIAGNOSTICS_LEVEL",
+      "hidden_from_ui": false,
+      "key": "LLM_PROMPT_CACHE_DIAGNOSTICS_LEVEL",
+      "options": [
+        {
+          "label": "Off",
+          "value": "off"
+        },
+        {
+          "label": "Basic",
+          "value": "basic"
+        },
+        {
+          "label": "Debug",
+          "value": "debug"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Allows the project to send verified provider-specific prompt-cache hints such as prompt_cache_key or cache_control. Unknown providers and unverified routes remain telemetry-only.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.LLM_PROMPT_CACHE_HINTS_ENABLED",
+      "hidden_from_ui": false,
+      "key": "LLM_PROMPT_CACHE_HINTS_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Records provider prompt-cache usage telemetry and normalized cache diagnostics when providers return cache usage fields. This does not enable or disable provider implicit cache.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.LLM_PROMPT_CACHE_TELEMETRY_ENABLED",
+      "hidden_from_ui": false,
+      "key": "LLM_PROMPT_CACHE_TELEMETRY_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Unified sampling temperature for all LLM calls. Range [0.0, 2.0], default 0.7.",
+      "doc_labels": [
+        "完整指南：AI 模型配置"
+      ],
+      "help_key": "settings.ai_model.LLM_TEMPERATURE",
+      "hidden_from_ui": false,
+      "key": "LLM_TEMPERATURE",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Version label for the LLM usage telemetry HMAC key. Change it when rotating LLM_USAGE_HMAC_SECRET.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.LLM_USAGE_HMAC_KEY_VERSION",
+      "hidden_from_ui": false,
+      "key": "LLM_USAGE_HMAC_KEY_VERSION",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Optional deployment-scoped secret for LLM usage telemetry prompt/message HMAC. Leave empty to use a local generated secret file. If set, use a high-entropy random value and do not commit it to version control.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.LLM_USAGE_HMAC_SECRET",
+      "hidden_from_ui": false,
+      "key": "LLM_USAGE_HMAC_SECRET",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Local CLI backend concurrency cap. Effective local CLI concurrency is the minimum of this value and GENERATION_BACKEND_MAX_CONCURRENCY.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.LOCAL_CLI_BACKEND_MAX_CONCURRENCY",
+      "hidden_from_ui": false,
+      "key": "LOCAL_CLI_BACKEND_MAX_CONCURRENCY",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Directory for application logs. The runtime user or container must be able to write to this path.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.system.LOG_DIR",
+      "hidden_from_ui": false,
+      "key": "LOG_DIR",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Application log level.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.system.LOG_LEVEL",
+      "hidden_from_ui": false,
+      "key": "LOG_LEVEL",
+      "options": [
+        {
+          "label": null,
+          "value": "DEBUG"
+        },
+        {
+          "label": null,
+          "value": "INFO"
+        },
+        {
+          "label": null,
+          "value": "WARNING"
+        },
+        {
+          "label": null,
+          "value": "ERROR"
+        },
+        {
+          "label": null,
+          "value": "CRITICAL"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Index change color style in market-review tables: green_up (green for gains, red for losses) or red_up (red for gains, green for losses).",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.system.market_review",
+      "hidden_from_ui": false,
+      "key": "MARKET_REVIEW_COLOR_SCHEME",
+      "options": [
+        {
+          "label": "Green Up / Red Down",
+          "value": "green_up"
+        },
+        {
+          "label": "Red Up / Green Down",
+          "value": "red_up"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Enable market overview/review in analysis reports.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.system.market_review",
+      "hidden_from_ui": false,
+      "key": "MARKET_REVIEW_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Market region for review: cn (A-shares), hk (Hong Kong), us (US stocks), jp (Japan), kr (Korea), tw (Taiwan), or both (all markets).",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.system.market_review",
+      "hidden_from_ui": false,
+      "key": "MARKET_REVIEW_REGION",
+      "options": [
+        {
+          "label": null,
+          "value": "cn"
+        },
+        {
+          "label": null,
+          "value": "hk"
+        },
+        {
+          "label": null,
+          "value": "us"
+        },
+        {
+          "label": null,
+          "value": "jp"
+        },
+        {
+          "label": null,
+          "value": "kr"
+        },
+        {
+          "label": null,
+          "value": "tw"
+        },
+        {
+          "label": null,
+          "value": "both"
+        }
+      ],
+      "ui_control": "text"
+    },
+    {
+      "description": "Maximum concurrent analysis threads. Keep low to avoid API rate limits.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.system.MAX_WORKERS",
+      "hidden_from_ui": false,
+      "key": "MAX_WORKERS",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Merge stock analysis and market review into a single email notification.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.report.MERGE_EMAIL_NOTIFICATION",
+      "hidden_from_ui": false,
+      "key": "MERGE_EMAIL_NOTIFICATION",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "MiniMax API key (search priority: Bocha > Tavily > Brave > SerpAPI > MiniMax > SearXNG).",
+      "doc_labels": [
+        "完整指南：搜索服务配置"
+      ],
+      "help_key": "settings.data_source.search_api_keys",
+      "hidden_from_ui": false,
+      "key": "MINIMAX_API_KEYS",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Modelflare API key. Automatically enables its channel with the default endpoint and model; explicit channel configuration takes precedence.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.provider_keys",
+      "hidden_from_ui": false,
+      "key": "MODELFLARE_KEY",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "API key for the optional MiaoXiang supplementary data provider (chip distribution / per-stock capital flow). Only used when the primary eastmoney endpoints fail or are rate-limited; not configured means no behavior change.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.MX_APIKEY",
+      "hidden_from_ui": false,
+      "key": "MX_APIKEY",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Priority for the MiaoxiangFetcher supplementary data source. Lower numbers are tried earlier. The fetcher never participates in daily K-line fetching.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.MX_PRIORITY",
+      "hidden_from_ui": false,
+      "key": "MX_PRIORITY",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Maximum age of news in days. Older articles are excluded from analysis context.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.data_source.news_window",
+      "hidden_from_ui": false,
+      "key": "NEWS_MAX_AGE_DAYS",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "News window profile: ultra_short(1d), short(3d), medium(7d), long(30d). Effective window = min(profile, NEWS_MAX_AGE_DAYS).",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.data_source.news_window",
+      "hidden_from_ui": false,
+      "key": "NEWS_STRATEGY_PROFILE",
+      "options": [
+        {
+          "label": null,
+          "value": "ultra_short"
+        },
+        {
+          "label": null,
+          "value": "short"
+        },
+        {
+          "label": null,
+          "value": "medium"
+        },
+        {
+          "label": null,
+          "value": "long"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Comma-separated route for event alert notifications. Empty keeps all configured channels.",
+      "doc_labels": [
+        "通知渠道与路由"
+      ],
+      "help_key": "settings.notification.channel_routing",
+      "hidden_from_ui": false,
+      "key": "NOTIFICATION_ALERT_CHANNELS",
+      "options": [
+        {
+          "label": "wechat",
+          "value": "wechat"
+        },
+        {
+          "label": "dingtalk",
+          "value": "dingtalk"
+        },
+        {
+          "label": "feishu",
+          "value": "feishu"
+        },
+        {
+          "label": "telegram",
+          "value": "telegram"
+        },
+        {
+          "label": "email",
+          "value": "email"
+        },
+        {
+          "label": "pushover",
+          "value": "pushover"
+        },
+        {
+          "label": "ntfy",
+          "value": "ntfy"
+        },
+        {
+          "label": "gotify",
+          "value": "gotify"
+        },
+        {
+          "label": "pushplus",
+          "value": "pushplus"
+        },
+        {
+          "label": "serverchan3",
+          "value": "serverchan3"
+        },
+        {
+          "label": "custom",
+          "value": "custom"
+        },
+        {
+          "label": "discord",
+          "value": "discord"
+        },
+        {
+          "label": "slack",
+          "value": "slack"
+        },
+        {
+          "label": "astrbot",
+          "value": "astrbot"
+        }
+      ],
+      "ui_control": "textarea"
+    },
+    {
+      "description": "Suppress repeated static notifications with the same cooldown key during this window. 0 disables cooldown.",
+      "doc_labels": [
+        "通知渠道与路由"
+      ],
+      "help_key": "settings.notification.dedup",
+      "hidden_from_ui": false,
+      "key": "NOTIFICATION_COOLDOWN_SECONDS",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Reserved P4 flag. It is visible for compatibility but does not send daily digests yet.",
+      "doc_labels": [
+        "通知渠道与路由"
+      ],
+      "help_key": "settings.notification.DAILY_DIGEST_ENABLED",
+      "hidden_from_ui": false,
+      "key": "NOTIFICATION_DAILY_DIGEST_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Suppress duplicate static notifications with the same dedup key within this TTL. 0 disables deduplication.",
+      "doc_labels": [
+        "通知渠道与路由"
+      ],
+      "help_key": "settings.notification.dedup",
+      "hidden_from_ui": false,
+      "key": "NOTIFICATION_DEDUP_TTL_SECONDS",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Suppress static notifications below this severity. Empty keeps current behavior.",
+      "doc_labels": [
+        "通知渠道与路由"
+      ],
+      "help_key": "settings.notification.MIN_SEVERITY",
+      "hidden_from_ui": false,
+      "key": "NOTIFICATION_MIN_SEVERITY",
+      "options": [
+        {
+          "label": "Not set",
+          "value": ""
+        },
+        {
+          "label": "info",
+          "value": "info"
+        },
+        {
+          "label": "warning",
+          "value": "warning"
+        },
+        {
+          "label": "error",
+          "value": "error"
+        },
+        {
+          "label": "critical",
+          "value": "critical"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Quiet window in HH:MM-HH:MM format. Supports overnight ranges. Empty disables quiet hours.",
+      "doc_labels": [
+        "通知渠道与路由"
+      ],
+      "help_key": "settings.notification.quiet_hours",
+      "hidden_from_ui": false,
+      "key": "NOTIFICATION_QUIET_HOURS",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Comma-separated route for report notifications. Empty keeps all configured channels.",
+      "doc_labels": [
+        "通知渠道与路由"
+      ],
+      "help_key": "settings.notification.channel_routing",
+      "hidden_from_ui": false,
+      "key": "NOTIFICATION_REPORT_CHANNELS",
+      "options": [
+        {
+          "label": "wechat",
+          "value": "wechat"
+        },
+        {
+          "label": "dingtalk",
+          "value": "dingtalk"
+        },
+        {
+          "label": "feishu",
+          "value": "feishu"
+        },
+        {
+          "label": "telegram",
+          "value": "telegram"
+        },
+        {
+          "label": "email",
+          "value": "email"
+        },
+        {
+          "label": "pushover",
+          "value": "pushover"
+        },
+        {
+          "label": "ntfy",
+          "value": "ntfy"
+        },
+        {
+          "label": "gotify",
+          "value": "gotify"
+        },
+        {
+          "label": "pushplus",
+          "value": "pushplus"
+        },
+        {
+          "label": "serverchan3",
+          "value": "serverchan3"
+        },
+        {
+          "label": "custom",
+          "value": "custom"
+        },
+        {
+          "label": "discord",
+          "value": "discord"
+        },
+        {
+          "label": "slack",
+          "value": "slack"
+        },
+        {
+          "label": "astrbot",
+          "value": "astrbot"
+        }
+      ],
+      "ui_control": "textarea"
+    },
+    {
+      "description": "Comma-separated route reserved for system error notifications. Empty keeps all configured channels.",
+      "doc_labels": [
+        "通知渠道与路由"
+      ],
+      "help_key": "settings.notification.channel_routing",
+      "hidden_from_ui": false,
+      "key": "NOTIFICATION_SYSTEM_ERROR_CHANNELS",
+      "options": [
+        {
+          "label": "wechat",
+          "value": "wechat"
+        },
+        {
+          "label": "dingtalk",
+          "value": "dingtalk"
+        },
+        {
+          "label": "feishu",
+          "value": "feishu"
+        },
+        {
+          "label": "telegram",
+          "value": "telegram"
+        },
+        {
+          "label": "email",
+          "value": "email"
+        },
+        {
+          "label": "pushover",
+          "value": "pushover"
+        },
+        {
+          "label": "ntfy",
+          "value": "ntfy"
+        },
+        {
+          "label": "gotify",
+          "value": "gotify"
+        },
+        {
+          "label": "pushplus",
+          "value": "pushplus"
+        },
+        {
+          "label": "serverchan3",
+          "value": "serverchan3"
+        },
+        {
+          "label": "custom",
+          "value": "custom"
+        },
+        {
+          "label": "discord",
+          "value": "discord"
+        },
+        {
+          "label": "slack",
+          "value": "slack"
+        },
+        {
+          "label": "astrbot",
+          "value": "astrbot"
+        }
+      ],
+      "ui_control": "textarea"
+    },
+    {
+      "description": "IANA timezone for quiet hours, e.g. Asia/Shanghai. Empty follows TZ or the local system timezone.",
+      "doc_labels": [
+        "通知渠道与路由"
+      ],
+      "help_key": "settings.notification.quiet_hours",
+      "hidden_from_ui": false,
+      "key": "NOTIFICATION_TIMEZONE",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Optional ntfy bearer token for protected topics or self-hosted servers.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "NTFY_TOKEN",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Full ntfy publish endpoint including topic path, e.g. https://ntfy.sh/my-topic.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "NTFY_URL",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "API key for OpenAI-compatible service.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.provider_keys",
+      "hidden_from_ui": false,
+      "key": "OPENAI_API_KEY",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Comma-separated OpenAI-compatible API keys for load balancing. Takes priority over AIHUBMIX_KEY and OPENAI_API_KEY.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.provider_keys",
+      "hidden_from_ui": false,
+      "key": "OPENAI_API_KEYS",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Base URL for OpenAI-compatible endpoint.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.OPENAI_BASE_URL",
+      "hidden_from_ui": false,
+      "key": "OPENAI_BASE_URL",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Model name for OpenAI-compatible endpoint.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.legacy_provider_params",
+      "hidden_from_ui": false,
+      "key": "OPENAI_MODEL",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Temperature for OpenAI-compatible models in range [0.0, 2.0].",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.legacy_provider_params",
+      "hidden_from_ui": false,
+      "key": "OPENAI_TEMPERATURE",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Model for image extraction (some APIs e.g. DeepSeek lack vision). Leave empty to use OPENAI_MODEL.",
+      "doc_labels": [
+        "LLM 配置指南",
+        "LLM 服务商配置速查"
+      ],
+      "help_key": "settings.ai_model.legacy_provider_params",
+      "hidden_from_ui": false,
+      "key": "OPENAI_VISION_MODEL",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Optional model override passed to OpenCode CLI when GENERATION_BACKEND=opencode_cli. Leave empty to use OpenCode's default model.",
+      "doc_labels": [
+        "LLM 配置指南"
+      ],
+      "help_key": "settings.ai_model.OPENCODE_CLI_MODEL",
+      "hidden_from_ui": false,
+      "key": "OPENCODE_CLI_MODEL",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Pushover application API token.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "PUSHOVER_API_TOKEN",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Pushover user key (from https://pushover.net).",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "PUSHOVER_USER_KEY",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Token for PushPlus notifications.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "PUSHPLUS_TOKEN",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "PushPlus group topic code for one-to-many push.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "PUSHPLUS_TOPIC",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Tongdaxin data server IP. Used with PYTDX_PORT. Overrides built-in defaults.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.pytdx",
+      "hidden_from_ui": false,
+      "key": "PYTDX_HOST",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Tongdaxin data server port (e.g. 7709). Used with PYTDX_HOST.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.pytdx",
+      "hidden_from_ui": false,
+      "key": "PYTDX_PORT",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Comma-separated ip:port (e.g. 192.168.1.1:7709,10.0.0.1:7709). Overrides PYTDX_HOST+PYTDX_PORT.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.pytdx",
+      "hidden_from_ui": false,
+      "key": "PYTDX_SERVERS",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Comma-separated priority for realtime quote providers.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.REALTIME_SOURCE_PRIORITY",
+      "hidden_from_ui": false,
+      "key": "REALTIME_SOURCE_PRIORITY",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Show last N analyses signal comparison per stock (0 = disabled).",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.report.REPORT_HISTORY_COMPARE_N",
+      "hidden_from_ui": false,
+      "key": "REPORT_HISTORY_COMPARE_N",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Validate mandatory report fields after LLM output; retry or placeholder on missing.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.report.REPORT_INTEGRITY_ENABLED",
+      "hidden_from_ui": false,
+      "key": "REPORT_INTEGRITY_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Retry count when mandatory fields missing (0 = placeholder only, no retry).",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.report.REPORT_INTEGRITY_ENABLED",
+      "hidden_from_ui": false,
+      "key": "REPORT_INTEGRITY_RETRY",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Default output language for reports, Agent Chat fallback replies, and notification templates. Supported values: zh, zh-TW, en, ko. zh-TW keeps zh analysis behavior and outputs Taiwan Traditional Chinese with Taiwan financial terms.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.notification.report_output",
+      "hidden_from_ui": false,
+      "key": "REPORT_LANGUAGE",
+      "options": [
+        {
+          "label": "Chinese",
+          "value": "zh"
+        },
+        {
+          "label": "Traditional Chinese (Taiwan)",
+          "value": "zh-TW"
+        },
+        {
+          "label": "English",
+          "value": "en"
+        },
+        {
+          "label": "Korean",
+          "value": "ko"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Enable Jinja2 template rendering for reports. Default false for zero regression.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.report.REPORT_RENDERER_ENABLED",
+      "hidden_from_ui": false,
+      "key": "REPORT_RENDERER_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Show the LLM model name in notification report footers. Disable to hide runtime model metadata. This option only affects report rendering and does not change runtime provider/model/Base URL/LiteLLM routing, migration, persistence, or cleanup behavior.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.report.REPORT_SHOW_LLM_MODEL",
+      "hidden_from_ui": false,
+      "key": "REPORT_SHOW_LLM_MODEL",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Push only analysis summary without per-stock details. Suitable for quick overview when tracking many stocks (Issue #262).",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.report.REPORT_SUMMARY_ONLY",
+      "hidden_from_ui": false,
+      "key": "REPORT_SUMMARY_ONLY",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Directory for Jinja2 report templates (relative to project root).",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.report.REPORT_TEMPLATES_DIR",
+      "hidden_from_ui": false,
+      "key": "REPORT_TEMPLATES_DIR",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Report format: 'simple' (concise), 'full' (detailed), or 'brief' (3-5 sentences).",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.notification.report_output",
+      "hidden_from_ui": false,
+      "key": "REPORT_TYPE",
+      "options": [
+        {
+          "label": null,
+          "value": "simple"
+        },
+        {
+          "label": null,
+          "value": "full"
+        },
+        {
+          "label": null,
+          "value": "brief"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Whether to run analysis immediately on startup (non-schedule mode).",
+      "doc_labels": [
+        "完整指南：其他配置"
+      ],
+      "help_key": "settings.system.RUN_IMMEDIATELY",
+      "hidden_from_ui": false,
+      "key": "RUN_IMMEDIATELY",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Persist the full analysis_history.context_snapshot for history/API/Web transparency. Disable only to stop storing snapshots; it does not disable AnalysisContextPack prompt summaries during the current run.",
+      "doc_labels": [
+        "AnalysisContextPack P6 文档、迁移与回滚",
+        "完整指南：其他配置"
+      ],
+      "help_key": "settings.system.SAVE_CONTEXT_SNAPSHOT",
+      "hidden_from_ui": false,
+      "key": "SAVE_CONTEXT_SNAPSHOT",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Enable daily scheduled analysis run.",
+      "doc_labels": [
+        "完整指南：其他配置"
+      ],
+      "help_key": "settings.system.schedule",
+      "hidden_from_ui": false,
+      "key": "SCHEDULE_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Whether to run one analysis immediately on startup in schedule mode.",
+      "doc_labels": [
+        "完整指南：其他配置"
+      ],
+      "help_key": "settings.system.schedule",
+      "hidden_from_ui": false,
+      "key": "SCHEDULE_RUN_IMMEDIATELY",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Daily schedule time in HH:MM format.",
+      "doc_labels": [
+        "完整指南：其他配置"
+      ],
+      "help_key": "settings.system.schedule",
+      "hidden_from_ui": false,
+      "key": "SCHEDULE_TIME",
+      "options": [],
+      "ui_control": "time"
+    },
+    {
+      "description": "Comma-separated daily schedule times in HH:MM format. Falls back to SCHEDULE_TIME when empty.",
+      "doc_labels": [
+        "Full guide: configuration"
+      ],
+      "help_key": "settings.system.schedule",
+      "hidden_from_ui": false,
+      "key": "SCHEDULE_TIMES",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Enable DSA's built-in stock screening tab. The implementation is based on AlphaSift and maintained as part of DSA. Disabled by default.",
+      "doc_labels": [
+        "LiteLLM Providers（官方）",
+        "LiteLLM OpenAI-compatible（官方）",
+        "OpenAI 请求与鉴权（官方）",
+        "选股说明"
+      ],
+      "help_key": "settings.base.SCREENING_ENABLED",
+      "hidden_from_ui": false,
+      "key": "SCREENING_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Comma-separated SearXNG instance URLs (self-hosted, no quota). Enable format: json in settings.yml.",
+      "doc_labels": [
+        "完整指南：搜索服务配置"
+      ],
+      "help_key": "settings.data_source.SEARXNG_BASE_URLS",
+      "hidden_from_ui": false,
+      "key": "SEARXNG_BASE_URLS",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Auto-discover public SearXNG instances from searx.space when SEARXNG_BASE_URLS is empty. Default: false; set true to enable.",
+      "doc_labels": [
+        "完整指南：搜索服务配置"
+      ],
+      "help_key": "settings.data_source.SEARXNG_BASE_URLS",
+      "hidden_from_ui": false,
+      "key": "SEARXNG_PUBLIC_INSTANCES_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Comma-separated SerpAPI keys.",
+      "doc_labels": [
+        "完整指南：搜索服务配置"
+      ],
+      "help_key": "settings.data_source.search_api_keys",
+      "hidden_from_ui": false,
+      "key": "SERPAPI_API_KEYS",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Server酱3 SendKey for push notifications.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "SERVERCHAN3_SENDKEY",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Push immediately after each single stock analysis instead of batching all results together.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.report.SINGLE_STOCK_NOTIFY",
+      "hidden_from_ui": false,
+      "key": "SINGLE_STOCK_NOTIFY",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Slack Bot Token (xoxb-...). Recommended; supports image upload. Takes priority over Webhook when both are configured.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "SLACK_BOT_TOKEN",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Slack channel ID (required when using Bot Token).",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "SLACK_CHANNEL_ID",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Slack Incoming Webhook URL (text only, no image support).",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.chat_bots",
+      "hidden_from_ui": false,
+      "key": "SLACK_WEBHOOK_URL",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Automatically refresh the local stock autocomplete index from the built-in GitHub main source.",
+      "doc_labels": [
+        "Tushare 股票列表指南"
+      ],
+      "help_key": "settings.data_source.stock_index_remote",
+      "hidden_from_ui": false,
+      "key": "STOCK_INDEX_REMOTE_UPDATE_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Watchlist stock codes. English commas are recommended; common pasted separators are normalized on save.",
+      "doc_labels": [
+        "完整指南：环境变量完整列表",
+        "Tushare 股票列表指南"
+      ],
+      "help_key": "settings.base.STOCK_LIST",
+      "hidden_from_ui": false,
+      "key": "STOCK_LIST",
+      "options": [],
+      "ui_control": "textarea"
+    },
+    {
+      "description": "Comma-separated Tavily API keys.",
+      "doc_labels": [
+        "完整指南：搜索服务配置"
+      ],
+      "help_key": "settings.data_source.search_api_keys",
+      "hidden_from_ui": false,
+      "key": "TAVILY_API_KEYS",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Telegram bot token (from @BotFather).",
+      "doc_labels": [
+        "完整指南：Telegram"
+      ],
+      "help_key": "settings.notification.telegram",
+      "hidden_from_ui": false,
+      "key": "TELEGRAM_BOT_TOKEN",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Telegram chat/group ID to send messages to.",
+      "doc_labels": [
+        "完整指南：Telegram"
+      ],
+      "help_key": "settings.notification.telegram",
+      "hidden_from_ui": false,
+      "key": "TELEGRAM_CHAT_ID",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Telegram topic/thread ID for group messages (optional).",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.telegram",
+      "hidden_from_ui": false,
+      "key": "TELEGRAM_MESSAGE_THREAD_ID",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "API key for optional TickFlow A-share daily K-lines, realtime quotes, stock list/name lookup, and market review enhancement. Permission failures fail open to existing providers.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.TICKFLOW_API_KEY",
+      "hidden_from_ui": false,
+      "key": "TICKFLOW_API_KEY",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Enable TickFlow batch daily K-line prefetch when the current plan allows it. Permission failures fail open and fall back to per-stock providers.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.TICKFLOW_BATCH_DAILY_ENABLED",
+      "hidden_from_ui": false,
+      "key": "TICKFLOW_BATCH_DAILY_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Maximum symbols per TickFlow batch request for daily K-lines and realtime quotes.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.TICKFLOW_BATCH_SIZE",
+      "hidden_from_ui": false,
+      "key": "TICKFLOW_BATCH_SIZE",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Adjustment mode for TickFlow daily K-lines. Default none preserves the existing unadjusted technical-indicator baseline.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.TICKFLOW_KLINE_ADJUST",
+      "hidden_from_ui": false,
+      "key": "TICKFLOW_KLINE_ADJUST",
+      "options": [
+        {
+          "label": null,
+          "value": "none"
+        },
+        {
+          "label": null,
+          "value": "forward"
+        },
+        {
+          "label": null,
+          "value": "backward"
+        },
+        {
+          "label": null,
+          "value": "forward_additive"
+        },
+        {
+          "label": null,
+          "value": "backward_additive"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
+      "description": "Priority for TickFlow in the generic A-share daily K-line route. Registered indices use the fixed Tencent -> AkShare -> TickFlow -> YFinance chain and ignore this setting; realtime quote order is controlled separately by REALTIME_SOURCE_PRIORITY.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.TICKFLOW_PRIORITY",
+      "hidden_from_ui": false,
+      "key": "TICKFLOW_PRIORITY",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Preferred TickPlus API key for A-share/ETF daily K-lines, realtime indicators and name lookup. Failures fall back to existing providers.",
+      "doc_labels": [
+        "TickPlus (Recommended) — Register",
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.TICKPLUS_API_KEY",
+      "hidden_from_ui": false,
+      "key": "TICKPLUS_API_KEY",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Priority for TickPlus A-share/ETF daily K-lines. Registered index routes are unchanged; realtime order uses REALTIME_SOURCE_PRIORITY.",
+      "doc_labels": [
+        "完整指南：数据源配置"
+      ],
+      "help_key": "settings.data_source.TICKPLUS_PRIORITY",
+      "hidden_from_ui": false,
+      "key": "TICKPLUS_PRIORITY",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Skip analysis on non-trading days. Set to false or use --force-run to override.",
+      "doc_labels": [
+        "完整指南：其他配置"
+      ],
+      "help_key": "settings.system.TRADING_DAY_CHECK_ENABLED",
+      "hidden_from_ui": false,
+      "key": "TRADING_DAY_CHECK_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Use X-Forwarded-For as the client IP behind one trusted reverse proxy.",
+      "doc_labels": [
+        "完整指南：其他配置",
+        "云服务器访问 WebUI"
+      ],
+      "help_key": "settings.system.TRUST_X_FORWARDED_FOR",
+      "hidden_from_ui": false,
+      "key": "TRUST_X_FORWARDED_FOR",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Token for Tushare Pro API.",
+      "doc_labels": [
+        "Tushare 股票列表指南",
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.data_source.TUSHARE_TOKEN",
+      "hidden_from_ui": false,
+      "key": "TUSHARE_TOKEN",
+      "options": [],
+      "ui_control": "password"
+    },
+    {
+      "description": "Verify HTTPS certificates for webhook requests. Set to false ONLY for self-signed certs in trusted internal networks. WARNING: Disabling allows MITM attacks—do NOT use on public networks.",
+      "doc_labels": [
+        "完整指南：自定义 Webhook"
+      ],
+      "help_key": "settings.notification.WEBHOOK_VERIFY_SSL",
+      "hidden_from_ui": false,
+      "key": "WEBHOOK_VERIFY_SSL",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Build or verify the Web frontend assets before backend WebUI startup. Disable only when assets are prebuilt.",
+      "doc_labels": [
+        "完整指南：WebUI 与 API",
+        "云服务器访问 WebUI"
+      ],
+      "help_key": "settings.system.WEBUI_AUTO_BUILD",
+      "hidden_from_ui": false,
+      "key": "WEBUI_AUTO_BUILD",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Startup-time compatibility flag for default WebUI/API service mode. Saving this setting does not start or stop the current process.",
+      "doc_labels": [
+        "完整指南：WebUI 与 API",
+        "云服务器访问 WebUI"
+      ],
+      "help_key": "settings.system.WEBUI_ENABLED",
+      "hidden_from_ui": false,
+      "key": "WEBUI_ENABLED",
+      "options": [],
+      "ui_control": "switch"
+    },
+    {
+      "description": "Host address for Web UI service binding.",
+      "doc_labels": [
+        "云服务器访问 WebUI",
+        "完整指南：WebUI 与 API"
+      ],
+      "help_key": "settings.system.WEBUI_HOST",
+      "hidden_from_ui": false,
+      "key": "WEBUI_HOST",
+      "options": [],
+      "ui_control": "text"
+    },
+    {
+      "description": "Port for Web UI service.",
+      "doc_labels": [
+        "云服务器访问 WebUI",
+        "完整指南：WebUI 与 API"
+      ],
+      "help_key": "settings.system.WEBUI_PORT",
+      "hidden_from_ui": false,
+      "key": "WEBUI_PORT",
+      "options": [],
+      "ui_control": "number"
+    },
+    {
+      "description": "Webhook URL for enterprise WeChat bot.",
+      "doc_labels": [
+        "完整指南：通知渠道配置"
+      ],
+      "help_key": "settings.notification.webhooks",
+      "hidden_from_ui": false,
+      "key": "WECHAT_WEBHOOK_URL",
+      "options": [],
+      "ui_control": "password"
+    }
+  ]
+}

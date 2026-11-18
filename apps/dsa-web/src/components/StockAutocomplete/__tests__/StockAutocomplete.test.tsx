@@ -2,10 +2,11 @@
  * StockAutocomplete component tests.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import type React from 'react';
 import { StockAutocomplete } from '../StockAutocomplete';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
 import type { StockIndexItem, StockSuggestion } from '../../../types/stockIndex';
 
 let stockIndexHookImpl: () => {
@@ -719,6 +720,41 @@ describe('StockAutocomplete', () => {
       expect(fallbackInput).toHaveAttribute('data-autocomplete-mode', 'fallback');
       expect(consoleErrorSpy).toHaveBeenCalled();
       consoleErrorSpy.mockRestore();
+    });
+  });
+
+  describe('interface language', () => {
+    const renderOpenHkSuggestion = (language: 'zh-TW' | 'en') => {
+      localStorage.setItem('dsa.uiLanguage', language);
+      const baseImpl = autocompleteHookImpl;
+      autocompleteHookImpl = () => ({ ...baseImpl(), suggestions: [hkSuggestion], isOpen: true });
+      render(
+        <UiLanguageProvider>
+          <StockAutocomplete value="00700" onChange={mockOnChange} onSubmit={mockOnSubmit} />
+        </UiLanguageProvider>,
+      );
+      fireEvent.focus(screen.getByDisplayValue('00700'));
+    };
+
+    afterEach(() => {
+      localStorage.removeItem('dsa.uiLanguage');
+    });
+
+    it('labels the market badge, match type and placeholder in Traditional Chinese', async () => {
+      renderOpenHkSuggestion('zh-TW');
+
+      expect(await screen.findByText('港股')).toBeInTheDocument();
+      expect(screen.getByText('精確')).toBeInTheDocument();
+      expect(screen.queryByText('精确')).not.toBeInTheDocument();
+      expect(screen.getByPlaceholderText('輸入股票代碼或名稱')).toBeInTheDocument();
+    });
+
+    it('labels the market badge, match type and placeholder in English', async () => {
+      renderOpenHkSuggestion('en');
+
+      expect(await screen.findByText('HK')).toBeInTheDocument();
+      expect(screen.getByText('Exact')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('Enter a stock code or name')).toBeInTheDocument();
     });
   });
 });

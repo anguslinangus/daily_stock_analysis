@@ -552,6 +552,30 @@ describe('ChatPage', () => {
     expect(screen.getByRole('button', { name: 'Refresh session (keep your draft and retry)' })).toBeInTheDocument();
   });
 
+  it('shows the empty chat history state in Traditional Chinese', async () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    mockStoreState.sessions = [];
+    render(<UiLanguageProvider><MemoryRouter initialEntries={['/chat']}><ChatPage /></MemoryRouter></UiLanguageProvider>);
+    expect(await screen.findByText('暫無歷史對話')).toBeInTheDocument();
+    expect(screen.queryByText('暂无历史对话')).not.toBeInTheDocument();
+  });
+
+  it('renders quick questions without Han characters in English', async () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+    mockGetSkills.mockResolvedValue({
+      skills: ['chan_theory', 'wave_theory', 'bull_trend', 'box_oscillation', 'emotion_cycle']
+        .map((id) => ({ id, name: id, description: id })),
+      default_skill_id: 'bull_trend',
+    });
+    const { container } = render(<UiLanguageProvider><MemoryRouter initialEntries={['/chat']}><ChatPage /></MemoryRouter></UiLanguageProvider>);
+    await screen.findByRole('button', { name: 'Analyze Kweichow Moutai with Chan theory' });
+    const quickQuestions = Array.from(container.querySelectorAll('.quick-question-btn'));
+    expect(quickQuestions).toHaveLength(6);
+    for (const button of quickQuestions) {
+      expect(button.textContent).not.toMatch(/[\u3400-\u9fff]/);
+    }
+  });
+
   it('renders the new Codex status copy in English when the UI language is English', async () => {
     window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
     mockGetStatus.mockResolvedValueOnce({
@@ -844,7 +868,7 @@ describe('ChatPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '导出会话' }));
 
-    expect(mockDownloadSession).toHaveBeenCalledWith(mockStoreState.messages);
+    expect(mockDownloadSession).toHaveBeenCalledWith(mockStoreState.messages, 'zh');
     expect(mockFormatSessionAsMarkdown).not.toHaveBeenCalled();
   });
 
@@ -1520,8 +1544,8 @@ describe('ChatPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '发送到已配置的通知机器人/邮箱' }));
 
     await waitFor(() => {
-      expect(mockFormatSessionAsMarkdown).toHaveBeenCalledWith(mockStoreState.messages);
-      expect(mockSendChat).toHaveBeenCalledWith('# exported markdown');
+      expect(mockFormatSessionAsMarkdown).toHaveBeenCalledWith(mockStoreState.messages, 'zh');
+      expect(mockSendChat).toHaveBeenCalledWith('# exported markdown', 'zh');
     });
 
     expect(await screen.findByText('已发送到通知渠道')).toBeInTheDocument();

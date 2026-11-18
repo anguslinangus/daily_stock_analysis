@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShellSlotProvider, useShellSlotContent } from '../../components/layout/ShellSlotContext';
 import { UiLanguageProvider, useUiLanguage } from '../../contexts/UiLanguageContext';
 import DataCenterPage from '../DataCenterPage';
+import { dataCenterWarningLabel } from '../../locales/featureText';
 
 const { getOverview } = vi.hoisted(() => ({ getOverview: vi.fn() }));
 
@@ -164,8 +165,8 @@ describe('DataCenterPage', () => {
     render(<MemoryRouter><DataCenterPage /></MemoryRouter>);
 
     const row = (await screen.findByText('screening.snapshot')).closest('tr');
-    expect(row).toHaveTextContent('unknown');
-    expect(row).not.toHaveTextContent('ok');
+    expect(row).toHaveTextContent('未知');
+    expect(row).not.toHaveTextContent('正常');
   });
 
   it('shows empty and error states and can retry the endpoint', async () => {
@@ -253,7 +254,7 @@ describe('DataCenterPage', () => {
     renderWithSlot();
 
     const provider = (await screen.findByText('AkShare')).closest('li');
-    expect(provider).toHaveTextContent('partial');
+    expect(provider).toHaveTextContent('部分可用');
     expect(document.querySelectorAll('[data-figure-strip]')).toHaveLength(1);
     expect(screen.getByText('tencent → akshare').closest('li')).toHaveTextContent('cn.quote');
     const table = document.querySelector('table');
@@ -268,7 +269,7 @@ describe('DataCenterPage', () => {
 
     const item = (await screen.findByText('quote.snapshot')).closest('li');
     expect(document.querySelector('table')).toBeNull();
-    expect(item).toHaveTextContent('ok');
+    expect(item).toHaveTextContent('正常');
     expect(item).toHaveTextContent('akshare');
     expect(item?.querySelector('[data-figure]')).not.toBeNull();
     expect(within(screen.getByText('screening.snapshot').closest('li') as HTMLElement).getByText('screening_health_unknown')).toBeInTheDocument();
@@ -288,5 +289,48 @@ describe('DataCenterPage', () => {
     renderWithSlot();
 
     expect((await screen.findByText('暂无能力数据')).closest('[data-variant]')).toHaveAttribute('data-variant', 'desk');
+  });
+
+  it('labels provider status and warning codes instead of showing raw values in zh-TW', async () => {
+    window.localStorage.setItem('dsa.uiLanguage', 'zh-TW');
+    getOverview.mockResolvedValue({
+      ...overview,
+      providers: [{ ...overview.providers[0], status: 'unconfigured', warnings: ['runtime_probe_not_performed'] }],
+    });
+    render(
+      <UiLanguageProvider>
+        <MemoryRouter><DataCenterPage /></MemoryRouter>
+      </UiLanguageProvider>,
+    );
+
+    const provider = (await screen.findByText('AkShare')).closest('li') as HTMLElement;
+    expect(provider).toHaveTextContent('未設定');
+    expect(provider).toHaveTextContent('尚未探測執行狀態');
+    expect(provider).not.toHaveTextContent('unconfigured');
+    expect(provider).not.toHaveTextContent('runtime_probe_not_performed');
+    window.localStorage.removeItem('dsa.uiLanguage');
+  });
+
+  it.each([
+    ['zh', '包含未知、部分可用、已过期或不可用'],
+    ['zh-TW', '包含未知、部分可用、已過期或不可用'],
+    ['en', 'Includes Unknown, Partial, Stale, or Unavailable'],
+  ])('labels the statuses in the attention hint instead of raw codes (%s)', async (language, hint) => {
+    window.localStorage.setItem('dsa.uiLanguage', language);
+    render(
+      <UiLanguageProvider>
+        <MemoryRouter><DataCenterPage /></MemoryRouter>
+      </UiLanguageProvider>,
+    );
+
+    expect(await screen.findByText(hint)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/unknown、partial|unknown, partial/);
+    window.localStorage.removeItem('dsa.uiLanguage');
+  });
+
+  it('labels scoped and source-status warning codes, keeping unknown codes as is', () => {
+    expect(dataCenterWarningLabel('en', 'hk:source_status:longbridge:unconfigured')).toBe('hk: longbridge status: Not configured');
+    expect(dataCenterWarningLabel('zh-TW', 'cn:runtime_probe_not_performed')).toBe('cn: 尚未探測執行狀態');
+    expect(dataCenterWarningLabel('en', 'screening_health_unknown')).toBe('screening_health_unknown');
   });
 });

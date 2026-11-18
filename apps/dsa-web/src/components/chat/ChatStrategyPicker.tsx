@@ -4,6 +4,7 @@ import { Check, ChevronDown, SlidersHorizontal } from 'lucide-react';
 import type { SkillInfo } from '../../api/agent';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { agentSkillLabel } from '../../locales/featureText';
 import { cn } from '../../utils/cn';
 import { TemplateFigures } from '../report/DeskPanel';
 
@@ -42,7 +43,7 @@ export const ChatStrategyPicker: React.FC<ChatStrategyPickerProps> = ({
   expanded: controlledExpanded,
   onExpandedChange,
 }) => {
-  const { t } = useUiLanguage();
+  const { language, t } = useUiLanguage();
   const baseId = useId();
   const panelId = `${baseId}-panel`;
   const limitId = `${baseId}-limit`;
@@ -58,8 +59,13 @@ export const ChatStrategyPicker: React.FC<ChatStrategyPickerProps> = ({
 
   const selectedSet = new Set(selectedIds);
   const limitReached = selectedIds.length >= max;
-  const selectedNames = selectedIds.map((id) => skills.find((skill) => skill.id === id)?.name || id);
-  const summary = selectedNames.length > 0 ? selectedNames.join('、') : t('chat.strategy.generalShort');
+  // Built-in strategies are labelled by id in the interface language; unknown ids keep the backend text.
+  const labelOf = (skill: SkillInfo) => agentSkillLabel(language, skill.id, skill.name, skill.description);
+  const selectedNames = selectedIds.map((id) => {
+    const skill = skills.find((item) => item.id === id);
+    return skill ? labelOf(skill).name : id;
+  });
+  const summary = selectedNames.length > 0 ? selectedNames.join(t('chat.skillSeparator')) : t('chat.strategy.generalShort');
 
   const toggle = (skillId: string) => {
     if (selectedSet.has(skillId)) {
@@ -130,10 +136,11 @@ export const ChatStrategyPicker: React.FC<ChatStrategyPickerProps> = ({
 
           <div className="clear-both mt-2 flex flex-col md:flex-row md:flex-wrap md:gap-x-5 md:gap-y-2">
             {skills.map((skill) => {
+              const label = labelOf(skill);
               const checked = selectedSet.has(skill.id);
               const optionDisabled = !checked && limitReached;
               const descriptionId = `${baseId}-desc-${skill.id}`;
-              const showDescription = describedSkillId === skill.id && Boolean(skill.description);
+              const showDescription = describedSkillId === skill.id && Boolean(label.description);
               const describedBy = [showDescription ? descriptionId : null, optionDisabled ? limitId : null]
                 .filter(Boolean)
                 .join(' ');
@@ -179,12 +186,12 @@ export const ChatStrategyPicker: React.FC<ChatStrategyPickerProps> = ({
                       checked ? 'font-medium text-foreground' : 'text-secondary-text group-hover:text-foreground',
                     )}
                   >
-                    {skill.name}
+                    {label.name}
                   </span>
                   {showDescription ? (
                     <span id={descriptionId} role="tooltip" className="skill-desc-tooltip">
-                      <span className="skill-title block">{skill.name}</span>
-                      <span className="block">{skill.description}</span>
+                      <span className="skill-title block">{label.name}</span>
+                      <span className="block">{label.description}</span>
                     </span>
                   ) : null}
                 </label>

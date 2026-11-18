@@ -1858,6 +1858,238 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         mock_reset.assert_not_called()
         mock_setup_env.assert_not_called()
 
+    # ---- setup status localization codes (message_code / message_params / next_step_code) ----
+
+    _LLM_PRIMARY_NEXT_STEP = "请配置 LITELLM_MODEL、LLM_CHANNELS、LITELLM_CONFIG 或 legacy provider API Key。"
+
+    def _setup_checks_for(self, *lines: str, which: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
+        self._rewrite_env(*lines)
+        with patch.dict(os.environ, {}, clear=True), \
+             patch("src.services.system_config_service.shutil.which", return_value=which):
+            status = self.service.get_setup_status()
+        return {check["key"]: check for check in status["checks"]}
+
+    def _setup_code_scenarios(self) -> List[Dict[str, Any]]:
+        """One fixture per reachable message branch with its expected legacy + new fields."""
+        tmp = Path(self.temp_dir.name)
+        yaml_path = tmp / "litellm.yaml"
+        yaml_path.write_text(
+            "model_list:\n"
+            "  - model_name: gpt-yaml\n"
+            "    litellm_params:\n"
+            "      model: openai/gpt-yaml\n"
+            "      api_key: sk-test\n",
+            encoding="utf-8",
+        )
+        blocking_file = tmp / "not-a-dir"
+        blocking_file.write_text("x", encoding="utf-8")
+        ready_db = tmp / "stock_analysis.db"
+        creatable_parent = tmp / "new-data"
+        unavailable_parent = blocking_file / "sub"
+        hermes_env = (
+            "LLM_CHANNELS=hermes",
+            "LLM_HERMES_PROTOCOL=openai",
+            "LLM_HERMES_BASE_URL=http://127.0.0.1:8765/v1",
+            "LLM_HERMES_API_KEY=test-key",
+            "LLM_HERMES_MODELS=hermes-agent",
+            "LITELLM_MODEL=openai/hermes-agent",
+        )
+        gemini_env = ("LITELLM_MODEL=gemini/gemini-3-flash-preview", "GEMINI_API_KEY=secret-key-value")
+        return [
+            # llm_primary
+            dict(env=("GENERATION_BACKEND=codex_cli",), which="/usr/bin/codex", key="llm_primary",
+                 code="llm_primary.local_cli_ready", params={"backend": "Codex CLI"},
+                 message="已启用 Codex CLI 本地生成 Backend（experimental/limited）。",
+                 next_step=None, next_code=None),
+            dict(env=("GENERATION_BACKEND=codex_cli",), key="llm_primary",
+                 code="llm_primary.codex_cli_missing", params={},
+                 message="已选择 codex_cli，但 DSA 后端进程当前 PATH 中找不到 codex 可执行文件。",
+                 next_step=(
+                     "请确认 Codex CLI 已安装到后端 PATH 可见目录；桌面端请完全退出并重开。"
+                     "打开 Codex CLI 交互窗口不会改变已运行后端的 PATH；若找到后仍失败，再检查 Codex CLI 登录态，"
+                     "或将 GENERATION_BACKEND 设回 litellm。"
+                 ),
+                 next_code="llm_primary.install_codex_cli"),
+            dict(env=("GENERATION_BACKEND=claude_code_cli",), key="llm_primary",
+                 code="llm_primary.local_cli_missing",
+                 params={"backend": "claude_code_cli", "executable": "claude"},
+                 message="已选择 claude_code_cli，但未找到 claude 可执行文件。",
+                 next_step="请先安装并登录对应 CLI，或将 GENERATION_BACKEND 设回 litellm。",
+                 next_code="llm_primary.install_local_cli"),
+            dict(env=gemini_env, key="llm_primary", code="llm_primary.detected",
+                 params={"source": "explicit", "source_label": "显式主模型",
+                         "model": "gemini/gemini-3-flash-preview"},
+                 message="已检测到 显式主模型: gemini/gemini-3-flash-preview",
+                 next_step=None, next_code=None),
+            dict(env=(f"LITELLM_CONFIG={yaml_path}", "LITELLM_MODEL=openai/other"), key="llm_primary",
+                 code="llm_primary.model_not_in_yaml", params={},
+                 message="主模型未出现在当前 LiteLLM YAML model_list 中",
+                 next_step=self._LLM_PRIMARY_NEXT_STEP, next_code="llm_primary.configure_model"),
+            dict(env=("LLM_CHANNELS=primary", "LLM_PRIMARY_PROTOCOL=openai", "LLM_PRIMARY_API_KEY=test-secret",
+                      "LLM_PRIMARY_MODELS=gpt-test", "LITELLM_MODEL=openai/other"),
+                 key="llm_primary", code="llm_primary.model_not_in_channels", params={},
+                 message="主模型未出现在当前启用渠道模型列表中",
+                 next_step=self._LLM_PRIMARY_NEXT_STEP, next_code="llm_primary.configure_model"),
+            dict(env=("LITELLM_MODEL=openai/gpt-x",), key="llm_primary",
+                 code="llm_primary.model_missing_source", params={},
+                 message="主模型缺少可用渠道或匹配的 API Key",
+                 next_step=self._LLM_PRIMARY_NEXT_STEP, next_code="llm_primary.configure_model"),
+            dict(env=("",), key="llm_primary", code="llm_primary.not_detected", params={},
+                 message="尚未检测到主模型配置",
+                 next_step=self._LLM_PRIMARY_NEXT_STEP, next_code="llm_primary.configure_model"),
+            # llm_agent
+            dict(env=("AGENT_GENERATION_BACKEND=codex_cli",), which="/usr/bin/codex", key="llm_agent",
+                 code="llm_agent.backend_unsupported", params={"backend": "codex_cli"},
+                 message="Agent 工具调用暂不支持 codex_cli text-only backend。",
+                 next_step="请将 AGENT_GENERATION_BACKEND 设为 auto 或 litellm，并配置 LiteLLM 工具调用渠道。",
+                 next_code="llm_agent.use_litellm_backend"),
+            dict(env=("GENERATION_BACKEND=codex_cli",) + hermes_env, which="/usr/bin/codex", key="llm_agent",
+                 code="llm_agent.local_cli_inherited_hermes_only", params={},
+                 message=(
+                     "普通分析使用 Codex CLI；但当前 LiteLLM Agent 路径继承的是 Hermes-only 模型，"
+                     "Hermes Phase 3 不支持 Agent 工具调用。"
+                 ),
+                 next_step=(
+                     "如需使用 Ask-Stock Agent，请配置非 Hermes 的 AGENT_LITELLM_MODEL，"
+                     "或配置包含非 Hermes deployment 的 mixed Agent route。"
+                 ),
+                 next_code="llm_agent.configure_non_hermes_agent_model"),
+            dict(env=("GENERATION_BACKEND=codex_cli", "LITELLM_MODEL=openai/gpt-6.1-sol",
+                      "OPENAI_API_KEY=secret-key-value"),
+                 which="/usr/bin/codex", key="llm_agent",
+                 code="llm_agent.local_cli_inherited_primary", params={"model": "openai/gpt-6.1-sol"},
+                 message="普通分析使用 Codex CLI；Agent 工具调用仍使用 LiteLLM 主模型: openai/gpt-6.1-sol",
+                 next_step=None, next_code=None),
+            dict(env=("GENERATION_BACKEND=codex_cli", "AGENT_GENERATION_BACKEND=litellm"),
+                 which="/usr/bin/codex", key="llm_agent", code="llm_agent.litellm_model_missing", params={},
+                 message="AGENT_GENERATION_BACKEND 已选择 litellm，但未检测到可用 LiteLLM 模型配置。",
+                 next_step="如需使用 Ask-Stock Agent，请配置 AGENT_LITELLM_MODEL、LITELLM_MODEL、LLM_CHANNELS 或 LITELLM_CONFIG。",
+                 next_code="llm_agent.configure_litellm_model"),
+            dict(env=("GENERATION_BACKEND=codex_cli",), which="/usr/bin/codex", key="llm_agent",
+                 code="llm_agent.local_cli_requires_litellm", params={},
+                 message="Agent 工具调用需要 LiteLLM 模型配置；local CLI 主生成方式不会被自动继承。",
+                 next_step="如需使用 Ask-Stock Agent，请配置 LiteLLM 模型，或将 AGENT_GENERATION_BACKEND 固定为 litellm 后补齐模型配置。",
+                 next_code="llm_agent.configure_litellm_or_pin_backend"),
+            dict(env=hermes_env, key="llm_agent", code="llm_agent.inherited_hermes_only", params={},
+                 message="Hermes Phase 3 不支持 Agent 工具调用，且当前继承的主模型没有非 Hermes deployment。",
+                 next_step="请选择非 Hermes Agent 模型，或配置包含非 Hermes deployment 的 mixed Agent route。",
+                 next_code="llm_agent.choose_non_hermes_model"),
+            dict(env=gemini_env, key="llm_agent", code="llm_agent.inherited", params={},
+                 message="未单独配置 Agent 主模型，将继承 LLM 主渠道。",
+                 next_step=None, next_code=None),
+            dict(env=("",), key="llm_agent", code="llm_agent.primary_unavailable", params={},
+                 message="Agent 未配置独立模型，且 LLM 主渠道尚不可用。",
+                 next_step="请先补齐 LLM 主渠道配置。", next_code="llm_agent.configure_primary_first"),
+            dict(env=self._AGENT_ONLY_BROKEN_ENV, key="llm_agent", code="llm_agent.model_hermes_only",
+                 params={"model": "openai/hermes-agent"},
+                 message="Agent 主模型 openai/hermes-agent 只有 Hermes deployment，Phase 3 不支持 Agent 工具调用。",
+                 next_step="请选择非 Hermes Agent 模型，或配置 mixed route 中的非 Hermes deployment。",
+                 next_code="llm_agent.choose_non_hermes_deployment"),
+            dict(env=gemini_env + ("AGENT_LITELLM_MODEL=openai/gpt-x", "OPENAI_API_KEY=secret-key-value"),
+                 key="llm_agent", code="llm_agent.configured", params={"model": "openai/gpt-x"},
+                 message="已配置 Agent 主模型: openai/gpt-x", next_step=None, next_code=None),
+            dict(env=("GENERATION_BACKEND=codex_cli", "AGENT_LITELLM_MODEL=openai/gpt-6.1-sol",
+                      "OPENAI_API_KEY=secret-key-value"),
+                 which="/usr/bin/codex", key="llm_agent",
+                 code="llm_agent.codex_split_configured", params={"model": "openai/gpt-6.1-sol"},
+                 message="普通分析使用 Codex CLI；Agent 工具调用仍使用 LiteLLM 主模型: openai/gpt-6.1-sol",
+                 next_step=None, next_code=None),
+            dict(env=gemini_env + ("AGENT_LITELLM_MODEL=openai/gpt-x",), key="llm_agent",
+                 code="llm_agent.model_unavailable", params={"model": "openai/gpt-x"},
+                 message="Agent 主模型 openai/gpt-x 缺少可用渠道或匹配的 API Key。",
+                 next_step="请调整 AGENT_LITELLM_MODEL 或补齐对应渠道配置。",
+                 next_code="llm_agent.fix_agent_model"),
+            # stock_list
+            dict(env=("STOCK_LIST=600519,000001,AAPL",), key="stock_list", code="stock_list.configured",
+                 params={"count": 3}, message="已配置 3 只股票。", next_step=None, next_code=None),
+            dict(env=("",), key="stock_list", code="stock_list.empty", params={},
+                 message="当前 STOCK_LIST 为空。", next_step="请至少添加 1 只股票用于首次试跑。",
+                 next_code="stock_list.add_stock"),
+            # notification
+            dict(env=("SLACK_WEBHOOK_URL=https://hooks.slack.com/services/test",), key="notification",
+                 code="notification.configured", params={}, message="已检测到至少一个通知渠道配置。",
+                 next_step=None, next_code=None),
+            dict(env=("",), key="notification", code="notification.optional", params={},
+                 message="通知为可选项，未配置也不影响首次跑通。",
+                 next_step="需要推送时可稍后配置飞书、钉钉、Telegram、邮件或其他通知渠道。",
+                 next_code="notification.configure_later"),
+            # storage
+            dict(env=(f"DATABASE_PATH={ready_db}",), key="storage", code="storage.path_ready",
+                 params={"path": str(ready_db)}, message=f"数据库路径可用: {ready_db}",
+                 next_step=None, next_code=None),
+            dict(env=(f"DATABASE_PATH={creatable_parent / 'stock_analysis.db'}",), key="storage",
+                 code="storage.parent_creatable", params={"path": str(creatable_parent)},
+                 message=f"数据库上级目录可创建: {creatable_parent}", next_step=None, next_code=None),
+            dict(env=(f"DATABASE_PATH={unavailable_parent / 'stock_analysis.db'}",), key="storage",
+                 code="storage.parent_unavailable", params={"path": str(unavailable_parent)},
+                 message=f"数据库路径父目录不可用: {unavailable_parent}",
+                 next_step="请检查 DATABASE_PATH 或上级目录权限。", next_code="storage.check_path"),
+        ]
+
+    def test_get_setup_status_check_codes_cover_each_branch_and_keep_legacy_text(self) -> None:
+        titles = {
+            "llm_primary": "LLM 主渠道",
+            "llm_agent": "Agent 渠道",
+            "stock_list": "自选股",
+            "notification": "通知渠道",
+            "storage": "数据库 / 本地存储",
+        }
+        seen_codes: Dict[str, str] = {}
+        seen_next_codes: Dict[str, str] = {}
+        for scenario in self._setup_code_scenarios():
+            with self.subTest(code=scenario["code"]):
+                checks = self._setup_checks_for(*scenario["env"], which=scenario.get("which"))
+                check = checks[scenario["key"]]
+                # Legacy fields stay byte-identical.
+                self.assertEqual(check["title"], titles[scenario["key"]])
+                self.assertEqual(check["message"], scenario["message"])
+                self.assertEqual(check["next_step"], scenario["next_step"])
+                # New fields.
+                self.assertTrue(check["message_code"])
+                self.assertTrue(check["message_code"].startswith(f"{scenario['key']}."))
+                self.assertEqual(check["message_code"], scenario["code"])
+                self.assertEqual(check["message_params"], scenario["params"])
+                for value in check["message_params"].values():
+                    self.assertIsInstance(value, (str, int, float))
+                self.assertEqual(check["next_step_code"], scenario["next_code"])
+                if check["next_step"] is None:
+                    self.assertIsNone(check["next_step_code"])
+                else:
+                    self.assertTrue(check["next_step_code"])
+                    # one next_step_code <-> one next_step text
+                    previous = seen_next_codes.setdefault(check["next_step_code"], check["next_step"])
+                    self.assertEqual(previous, check["next_step"])
+                # every distinct branch gets its own message_code
+                self.assertNotIn(check["message_code"], seen_codes)
+                seen_codes[check["message_code"]] = check["message"]
+        self.assertEqual(len(seen_codes), 27)
+
+    def test_get_setup_status_storage_not_writable_has_code(self) -> None:
+        with patch("src.services.system_config_service.os.access", return_value=False):
+            checks = self._setup_checks_for(f"DATABASE_PATH={Path(self.temp_dir.name) / 'stock_analysis.db'}")
+        storage = checks["storage"]
+        self.assertEqual(storage["message"], f"数据库路径上级目录不可写: {Path(self.temp_dir.name)}")
+        self.assertEqual(storage["next_step"], "请调整 DATABASE_PATH 或目录权限。")
+        self.assertEqual(storage["message_code"], "storage.not_writable")
+        self.assertEqual(storage["message_params"], {"path": str(Path(self.temp_dir.name))})
+        self.assertEqual(storage["next_step_code"], "storage.fix_permission")
+
+    def test_get_setup_status_stock_list_scenario_from_spec(self) -> None:
+        checks = self._setup_checks_for(
+            *("LITELLM_MODEL=gemini/gemini-3-flash-preview", "GEMINI_API_KEY=secret-key-value",
+              "STOCK_LIST=600519,000001,AAPL"),
+        )
+        stock = checks["stock_list"]
+        self.assertEqual(stock["key"], "stock_list")
+        self.assertEqual(stock["status"], "configured")
+        self.assertEqual(stock["message_code"], "stock_list.configured")
+        self.assertEqual(stock["message_params"], {"count": 3})
+        self.assertIsNone(stock["next_step_code"])
+        for check in checks.values():
+            self.assertIn("message_code", check)
+            self.assertIn("message_params", check)
+            self.assertIn("next_step_code", check)
+
     def test_get_setup_status_storage_check_does_not_create_database_parent(self) -> None:
         missing_parent = Path(self.temp_dir.name) / "missing-data"
         db_path = missing_parent / "stock_analysis.db"

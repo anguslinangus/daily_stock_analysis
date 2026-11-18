@@ -8,9 +8,14 @@ import {
   isParsedApiError,
   type ParsedApiError,
 } from '../api/error';
+import { formatUiText, UI_TEXT, type UiLanguage, type UiTextKey, type UiTextParams } from '../i18n/uiText';
 import { generateUUID } from '../utils/uuid';
 
 const STORAGE_KEY_SESSION = 'dsa_chat_session_id';
+
+/** Store copy follows the interface language passed by the caller (defaults to zh for callers that pass none). */
+const storeText = (language: UiLanguage, key: UiTextKey, params?: UiTextParams): string =>
+  formatUiText(UI_TEXT[language][key], params);
 
 export interface ProgressStep {
   type: string;
@@ -50,6 +55,8 @@ export interface Message {
 export interface StreamMeta {
   skillNames?: string[];
   skillName?: string;
+  /** Interface language for store-generated copy (errors, fallback names). Defaults to zh. */
+  language?: UiLanguage;
   onAccepted?: (event: StreamAcceptedEvent) => void;
 }
 
@@ -143,9 +150,9 @@ interface AgentChatActions {
   setCurrentRoute: (path: string) => void;
   clearCompletionBadge: () => void;
   loadSessions: () => Promise<void>;
-  loadInitialSession: () => Promise<void>;
-  switchSession: (targetSessionId: string) => Promise<void>;
-  refreshSession: () => Promise<void>;
+  loadInitialSession: (language?: UiLanguage) => Promise<void>;
+  switchSession: (targetSessionId: string, language?: UiLanguage) => Promise<void>;
+  refreshSession: (language?: UiLanguage) => Promise<void>;
   startNewChat: () => void;
   stopStream: () => Promise<void>;
   startStream: (payload: ChatStreamRequest, meta?: StreamMeta) => Promise<void>;
@@ -205,16 +212,16 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
       detailReadSequence: previous.detailReadSequence + 1 });
     localStorage.setItem(STORAGE_KEY_SESSION, sessionId);
   };
-  const readDetail = async () => {
+  const readDetail = async (language: UiLanguage = 'zh') => {
     const owner = get();
     const sequence = owner.detailReadSequence + 1;
     set({ detailReadSequence: sequence, detailLoading: true });
     const ownsRead = () => get().sessionId === owner.sessionId
       && get().sessionEpoch === owner.sessionEpoch && get().detailReadSequence === sequence;
     try {
-      const detail = await agentApi.getChatSessionMessages(owner.sessionId);
+      const detail = await agentApi.getChatSessionMessages(owner.sessionId, language);
       if (!ownsRead() || detail.session_id !== owner.sessionId) return;
-      const decoded = decodeChatState(detail, 'detail');
+      const decoded = decodeChatState(detail, 'detail', language);
       const current = get();
       const patch = mergeChatState(current, decoded, 'detail', owner.instanceBindingEpoch, owner.skillDraftRevision);
       if (!patch) return;
@@ -269,7 +276,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
     }
   },
 
-  loadInitialSession: async () => {
+  loadInitialSession: async (language = 'zh') => {
     const { hasInitialLoad, sessionEpoch, instanceBindingEpoch, activeRequestId, sessionId } = get();
     if (hasInitialLoad) return;
     const savedId = localStorage.getItem(STORAGE_KEY_SESSION);
@@ -290,7 +297,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
         const sessionExists = sessionList.some((s) => s.session_id === savedId);
         if (sessionExists) {
           if (get().sessionId !== savedId) resetSession(savedId);
-          await readDetail();
+          await readDetail(language);
         } else {
           resetSession(generateUUID());
         }
@@ -304,14 +311,14 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
     }
   },
 
-  switchSession: async (targetSessionId) => {
+  switchSession: async (targetSessionId, language = 'zh') => {
     const { sessionId, messages } = get();
     if (targetSessionId === sessionId && messages.length > 0) return;
     resetSession(targetSessionId);
-    await readDetail();
+    await readDetail(language);
   },
 
-  refreshSession: readDetail,
+  refreshSession: (language = 'zh') => readDetail(language),
 
   startNewChat: () => {
     resetSession(generateUUID());
@@ -326,6 +333,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
     const { abortController: prevAc, sessionId: storeSessionId, sessionEpoch,
       sessionGeneration, instanceBindingEpoch, skillDraftRevision } = get();
     prevAc?.abort();
+    const language = meta?.language ?? 'zh';
 
     const ac = new AbortController();
     const requestId = payload.request_id || generateUUID();
@@ -344,8 +352,8 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
     };
     const skillNames = meta?.skillNames?.length
       ? meta.skillNames
-      : [meta?.skillName ?? '通用'];
-    const skillName = skillNames.join('、');
+      : [meta?.skillName ?? storeText(language, 'chat.generalSkill')];
+    const skillName = skillNames.join(storeText(language, 'chat.skillSeparator'));
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -378,8 +386,8 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
       let acceptedEvent: StreamAcceptedEvent | null = null;
       const currentProgressSteps: ProgressStep[] = [];
       const protocolError = (message: string) => createParsedApiError({
-        title: '请求未被接受',
-        message: 'Agent 没有确认接收本次问题，请保留当前内容后重试。',
+        title: storeText(language, 'chat.error.notAcceptedTitle'),
+        message: storeText(language, 'chat.error.notAcceptedMessage'),
         rawMessage: message,
         category: 'upstream_network',
       });
@@ -402,7 +410,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
           ) {
             throw protocolError('Agent stream emitted an invalid accepted event.');
           }
-          const decoded = decodeChatState(event, 'accepted');
+          const decoded = decodeChatState(event, 'accepted', language);
           const statePatch = mergeChatState(get(), decoded, 'accepted', instanceBindingEpoch, skillDraftRevision);
           if (!statePatch) {
             // This request belonged to an instance superseded by a valid detail.
@@ -434,7 +442,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
           const failureEvent = event as unknown as StreamFailureEvent;
           throw getStreamFailureError(
             failureEvent,
-            '分析出错',
+            storeText(language, 'chat.error.analysisFailed'),
           );
         }
         if (!acceptedEvent) {
@@ -450,7 +458,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
           if (doneEvent.success === false) {
             throw getStreamFailureError(
               doneEvent,
-              '大模型调用出错，请检查 API Key 配置',
+              storeText(language, 'chat.error.llmFailed'),
             );
           }
           finalContent = doneEvent.content ?? '';
@@ -495,8 +503,8 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
 
       if (!receivedDoneEvent && !ac.signal.aborted) {
         throw createParsedApiError({
-          title: '回复未完整返回',
-          message: 'Agent 流式响应在完成前中断，请重试。',
+          title: storeText(language, 'chat.error.incompleteTitle'),
+          message: storeText(language, 'chat.error.incompleteMessage'),
           rawMessage: 'Agent stream ended before a done event was received.',
           category: 'upstream_network',
         });
@@ -512,7 +520,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
             {
               id: (Date.now() + 1).toString(),
               role: 'assistant',
-              content: finalContent || '（无内容）',
+              content: finalContent || storeText(language, 'chat.emptyReply'),
               skills: payload.skills,
               skill: payload.skills?.[0],
               skillNames,

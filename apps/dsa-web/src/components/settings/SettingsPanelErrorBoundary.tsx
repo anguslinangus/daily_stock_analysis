@@ -18,11 +18,13 @@ interface SettingsPanelErrorBoundaryLabels {
   runtimeErrorMessage: string;
   defaultDiagnosticHint: string;
   errorSummaryPrefix: string;
+  unknownErrorSummary: string;
 }
 
 interface SettingsPanelErrorBoundaryState {
   hasError: boolean;
-  errorSummary: string;
+  /** null: the error carried no usable message; the localized "unknown error" label is shown instead. */
+  errorSummary: string | null;
 }
 
 const MAX_ERROR_SUMMARY_LENGTH = 180;
@@ -43,13 +45,16 @@ function sanitizeUrlLikeText(value: string) {
   });
 }
 
-function getSafeErrorSummary(error: unknown) {
+function getSafeErrorSummary(error: unknown): string | null {
   const rawMessage = error instanceof Error
     ? error.message
     : typeof error === 'string'
       ? error
-      : '未知前端运行时异常';
-  const normalized = rawMessage.replace(/\s+/g, ' ').trim() || '未知前端运行时异常';
+      : '';
+  const normalized = rawMessage.replace(/\s+/g, ' ').trim();
+  if (!normalized) {
+    return null;
+  }
   const sanitized = sanitizeUrlLikeText(normalized)
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, 'Bearer [redacted]')
     .replace(/\b(sk-[A-Za-z0-9_-]{8,})\b/g, '[redacted-key]')
@@ -111,9 +116,9 @@ class SettingsPanelErrorBoundaryImpl extends Component<
               ) : (
                 <p>{this.props.labels.defaultDiagnosticHint}</p>
               )}
-              {this.state.errorSummary ? (
+              {this.state.errorSummary !== '' ? (
                 <p className="break-words font-mono text-xs opacity-80">
-                  {this.props.labels.errorSummaryPrefix}{this.state.errorSummary}
+                  {this.props.labels.errorSummaryPrefix}{this.state.errorSummary ?? this.props.labels.unknownErrorSummary}
                 </p>
               ) : null}
             </div>
@@ -137,6 +142,7 @@ export const SettingsPanelErrorBoundary = (props: SettingsPanelErrorBoundaryProp
       zh: '请补充 release 版本、运行环境和触发入口，便于定位问题。',
     }),
     errorSummaryPrefix: pickText(language, { en: 'Error summary: ', zh: '错误摘要：' }),
+    unknownErrorSummary: pickText(language, { en: 'Unknown frontend runtime error', zh: '未知前端运行时异常' }),
   };
 
   return <SettingsPanelErrorBoundaryImpl {...props} labels={labels} />;

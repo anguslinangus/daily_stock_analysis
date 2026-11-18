@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
 import type { ParsedApiError } from '../../api/error';
-import { isParsedApiError } from '../../api/error';
+import { isParsedApiError, localizeParsedApiError } from '../../api/error';
 import { useAuth } from '../../hooks';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { Button, Input } from '../common';
@@ -10,7 +10,7 @@ import { SettingsSectionCard } from './SettingsSectionCard';
 
 export const ChangePasswordCard: React.FC = () => {
   const { changePassword } = useAuth();
-  const { t } = useUiLanguage();
+  const { language, t } = useUiLanguage();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newPasswordConfirm, setNewPasswordConfirm] = useState('');
@@ -114,7 +114,7 @@ export const ChangePasswordCard: React.FC = () => {
 
         {error
           ? isParsedApiError(error)
-            ? <SettingsAlert title={t('settings.changePasswordFailure')} message={error.message} variant="error" className="!mt-3" />
+            ? <SettingsAlert title={t('settings.changePasswordFailure')} message={localizeParsedApiError(error, language).message} variant="error" className="!mt-3" />
             : <SettingsAlert title={t('settings.changePasswordFailure')} message={error} variant="error" className="!mt-3" />
           : null}
         {success ? (

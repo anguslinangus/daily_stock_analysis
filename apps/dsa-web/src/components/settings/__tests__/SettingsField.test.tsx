@@ -25,7 +25,7 @@ describe('SettingsField', () => {
     expect(screen.getByLabelText(title)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /TickPlus/ }));
     expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /TickPlus.*Register/ })).toHaveAttribute('href', registration);
+    expect(screen.getByRole('link', { name: language === 'zh' ? /TickPlus（推荐）— 注册/ : /TickPlus.*Register/ })).toHaveAttribute('href', registration);
     window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
   });
 

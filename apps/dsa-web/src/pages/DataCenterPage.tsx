@@ -7,6 +7,8 @@ import { AppPage, Button, EmptyState, FigureStrip, InlineAlert, Loading, StatusD
 import { useShellSlot } from '../components/layout/ShellSlotContext';
 import { DeskPanel } from '../components/report/DeskPanel';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
+import type { UiLanguage } from '../i18n/uiText';
+import { dataCenterStatusLabel, dataCenterWarningLabel } from '../locales/featureText';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import type { DataCapabilityOverview, DatasetQualityStatus, ProviderCapabilityStatus } from '../types/dataCapability';
 import { cn } from '../utils/cn';
@@ -46,17 +48,20 @@ function formatDatasetSources(dataset: Dataset): string | null {
   return dataset.source || null;
 }
 
-function formatDatasetNotes(dataset: Dataset): string | null {
-  return [dataset.lastError, ...dataset.warnings].filter(Boolean).join(' · ') || null;
+function formatDatasetNotes(dataset: Dataset, language: UiLanguage): string | null {
+  return [dataset.lastError, ...dataset.warnings.map((warning) => dataCenterWarningLabel(language, warning))].filter(Boolean).join(' · ') || null;
 }
 
 
-const StatusLabel: React.FC<{ status: Status }> = ({ status }) => (
-  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-foreground">
-    <StatusDot tone={statusTone(status)} className="h-1.5 w-1.5" />
-    {status}
-  </span>
-);
+const StatusLabel: React.FC<{ status: Status }> = ({ status }) => {
+  const { language } = useUiLanguage();
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-foreground">
+      <StatusDot tone={statusTone(status)} className="h-1.5 w-1.5" />
+      {dataCenterStatusLabel(language, status)}
+    </span>
+  );
+};
 
 const LastSuccess: React.FC<{ value?: string | null }> = ({ value }) => (
   value ? <span className="whitespace-nowrap font-mono" data-figure="">{formatDateTime(value)}</span> : <MissingValue />
@@ -72,7 +77,7 @@ const settingsLinkClass =
 const headCellClass = 'px-4 py-2 text-xs font-medium text-muted-text';
 
 const DatasetTable: React.FC<{ datasets: Dataset[] }> = ({ datasets }) => {
-  const { t } = useUiLanguage();
+  const { language, t } = useUiLanguage();
   const isWide = useMediaQuery('(min-width: 1180px)');
   const isPhone = useMediaQuery('(max-width: 767px)');
 
@@ -81,7 +86,7 @@ const DatasetTable: React.FC<{ datasets: Dataset[] }> = ({ datasets }) => {
       <ul role="list" data-dataset-list="" className="px-4 pb-2">
         {datasets.map((dataset) => {
           const source = formatDatasetSources(dataset);
-          const notes = formatDatasetNotes(dataset);
+          const notes = formatDatasetNotes(dataset, language);
           return (
             <li key={dataset.dataset} className="border-t border-border py-2.5 first:border-t-0">
               <div className="flex min-w-0 items-center justify-between gap-3">
@@ -117,7 +122,7 @@ const DatasetTable: React.FC<{ datasets: Dataset[] }> = ({ datasets }) => {
       <tbody>
         {datasets.map((dataset) => {
           const source = formatDatasetSources(dataset);
-          const notes = formatDatasetNotes(dataset);
+          const notes = formatDatasetNotes(dataset, language);
           return (
             <tr key={dataset.dataset} className="border-b border-border last:border-b-0">
               <td className="px-4 py-2.5 align-top">
@@ -149,7 +154,7 @@ const DatasetTable: React.FC<{ datasets: Dataset[] }> = ({ datasets }) => {
 };
 
 const DataCenterPage: React.FC = () => {
-  const { t } = useUiLanguage();
+  const { language, t } = useUiLanguage();
   const { setSlot } = useShellSlot();
   const [overview, setOverview] = useState<DataCapabilityOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -243,7 +248,7 @@ const DataCenterPage: React.FC = () => {
       {overview ? (
         <>
           {overview.warnings.length > 0 ? (
-            <InlineAlert variant="warning" title={t('dataCenter.partialTitle')} message={overview.warnings.join(' · ')} />
+            <InlineAlert variant="warning" title={t('dataCenter.partialTitle')} message={overview.warnings.map((warning) => dataCenterWarningLabel(language, warning)).join(' · ')} />
           ) : null}
 
           <FigureStrip
@@ -265,7 +270,12 @@ const DataCenterPage: React.FC = () => {
                 key: 'attention',
                 label: t('dataCenter.attentionDatasets'),
                 value: summary.attention,
-                hint: t('dataCenter.attentionNote'),
+                hint: t('dataCenter.attentionNote', {
+                  unknown: dataCenterStatusLabel(language, 'unknown'),
+                  partial: dataCenterStatusLabel(language, 'partial'),
+                  stale: dataCenterStatusLabel(language, 'stale'),
+                  unavailable: dataCenterStatusLabel(language, 'unavailable'),
+                }),
               },
             ]}
           />
@@ -304,7 +314,7 @@ const DataCenterPage: React.FC = () => {
                       ]}
                     />
                     {provider.warnings.length > 0 ? (
-                      <div className="mt-0.5 text-xs text-warning">{provider.warnings.join('・')}</div>
+                      <div className="mt-0.5 text-xs text-warning">{provider.warnings.map((warning) => dataCenterWarningLabel(language, warning)).join('・')}</div>
                     ) : null}
                   </li>
                 ))}

@@ -442,6 +442,28 @@ describe('HistoryList', () => {
     expect(coloredBackground(row)).toEqual([]);
   });
 
+  it('labels the market review row (code MARKET) in Traditional Chinese', () => {
+    const marketItem: HistoryItem = {
+      id: 9,
+      queryId: 'q-market',
+      stockCode: 'MARKET',
+      stockName: '大盘复盘',
+      sentimentScore: 50,
+      operationAdvice: '查看复盘',
+      trendPrediction: '大盘复盘',
+      createdAt: '2026-11-16T09:57:00Z',
+    };
+    renderZhTw(<HistoryList {...baseProps} items={[marketItem, pltrItem]} />);
+
+    const button = screen.getByRole('button', { name: /大盤復盤 MARKET/ });
+    const [name, score] = Array.from((button.firstElementChild as HTMLElement).children);
+    expect(name).toHaveTextContent(/^大盤復盤$/);
+    expect(score).toHaveTextContent(/^50 查看復盤$/);
+    expect(button.textContent).not.toMatch(/大盘复盘|查看复盘/);
+    // Non-MARKET rows keep their stored values.
+    expect(screen.getByRole('button', { name: /PLTR PLTR/ })).toBeInTheDocument();
+  });
+
   it.each([
     [-2.09, '\u22122.09%', 'text-market-down'],
     [0.5, '+0.50%', 'text-market-up'],

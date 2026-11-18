@@ -4,6 +4,7 @@ import { RefreshCw } from 'lucide-react';
 import { Button, EmptyState, InlineAlert } from '../common';
 import { useRunFlowSnapshot } from '../../hooks/useRunFlowSnapshot';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { localizeParsedApiError } from '../../api/error';
 import type { RunFlowNode, RunFlowSnapshotSource } from '../../types/runFlow';
 import { RunFlowEventList } from './RunFlowEventList';
 import { RunFlowGraph } from './RunFlowGraph';
@@ -17,7 +18,7 @@ interface RunFlowPanelProps {
 }
 
 export const RunFlowPanel: React.FC<RunFlowPanelProps> = ({ source, title }) => {
-  const { t } = useUiLanguage();
+  const { language, t } = useUiLanguage();
   const { snapshot, isLoading, error, refetch } = useRunFlowSnapshot({
     source,
     enabled: Boolean(source),
@@ -98,12 +99,13 @@ export const RunFlowPanel: React.FC<RunFlowPanelProps> = ({ source, title }) => 
   }
 
   if (error && !snapshot) {
+    const localizedError = localizeParsedApiError(error, language);
     return (
       <div className="space-y-4" data-testid="run-flow-panel-error">
         <InlineAlert
           variant="danger"
-          title={error.title || t('runFlow.errorTitle')}
-          message={error.message}
+          title={localizedError.title || t('runFlow.errorTitle')}
+          message={localizedError.message}
           className="rounded-[var(--radius)] px-3 py-2 text-sm shadow-none"
         />
         <Button type="button" variant="secondary" size="sm" onClick={() => void refetch()}>

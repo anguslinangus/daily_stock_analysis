@@ -4,6 +4,8 @@ import { analysisApi } from '../../../api/analysis';
 import { historyApi } from '../../../api/history';
 import type { RunFlowSnapshot } from '../../../types/runFlow';
 import { RunFlowPanel } from '../RunFlowPanel';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 
 vi.mock('../../../api/analysis', () => ({
   analysisApi: {
@@ -247,6 +249,18 @@ describe('RunFlowPanel', () => {
 
     expect(screen.getByTestId('run-flow-panel-loading')).toBeInTheDocument();
     expect(screen.getByText('正在加载运行流')).toBeInTheDocument();
+  });
+
+  it('shows the request error in the interface language', async () => {
+    vi.mocked(analysisApi.getTaskFlow).mockRejectedValue({ message: 'Network Error', code: 'ERR_NETWORK' });
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+    try {
+      render(<UiLanguageProvider><RunFlowPanel source={{ type: 'task', taskId: 'task-net' }} /></UiLanguageProvider>);
+      const panel = await screen.findByTestId('run-flow-panel-error');
+      expect(panel.textContent).not.toMatch(/[㐀-鿿]/);
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
   });
 
   it('renders an error state and reload action when the request fails', async () => {

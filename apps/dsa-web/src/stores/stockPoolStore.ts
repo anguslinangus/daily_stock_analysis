@@ -7,6 +7,7 @@ import type { AnalysisReport, HistoryItem, HistoryListResponse, ReportLanguage, 
 import { getRecentStartDate, getTodayInShanghai } from '../utils/format';
 import { toAssetAwareCodeKey, type AssetAwareAssetType } from '../utils/stockCode';
 import { isObviouslyInvalidStockQuery, looksLikeStockCode, validateStockCode } from '../utils/validation';
+import { formatUiText, UI_TEXT, type UiLanguage } from '../i18n/uiText';
 
 const PAGE_SIZE = 20;
 const STOCK_HISTORY_PAGE_SIZE = 20;
@@ -32,6 +33,8 @@ type SubmitAnalysisOptions = {
   forceRefresh?: boolean;
   skills?: string[];
   reportLanguage?: ReportLanguage;
+  /** Interface language for validation / duplicate-task messages (defaults to zh). */
+  uiLanguage?: UiLanguage;
 };
 
 type CompletedTaskSelectionIntent = {
@@ -117,7 +120,7 @@ export interface StockPoolState {
   setNotify: (notify: boolean) => void;
   syncTaskCreated: (task: TaskInfo) => void;
   syncTaskUpdated: (task: TaskInfo) => void;
-  syncTaskFailed: (task: TaskInfo) => void;
+  syncTaskFailed: (task: TaskInfo, uiLanguage?: UiLanguage) => void;
   refreshActiveTasks: () => Promise<void>;
   removeTask: (taskId: string) => void;
   resetDashboardState: () => void;
@@ -893,20 +896,21 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
     const notify = options?.notify ?? state.notify;
     const forceRefresh = options?.forceRefresh ?? false;
     const skills = options?.skills;
+    const uiLanguage = options?.uiLanguage ?? 'zh';
 
     if (!stockCodeInput) {
-      set({ inputError: '请输入股票代码', duplicateError: null });
+      set({ inputError: UI_TEXT[uiLanguage]['stockInput.codeRequired'], duplicateError: null });
       return;
     }
 
     if (selectionSource !== 'autocomplete' && isObviouslyInvalidStockQuery(stockCodeInput)) {
-      set({ inputError: '请输入有效的股票代码或股票名称', duplicateError: null });
+      set({ inputError: UI_TEXT[uiLanguage]['stockInput.invalidQuery'], duplicateError: null });
       return;
     }
 
     let normalizedStockCode = stockCodeInput;
     if (selectionSource === 'autocomplete' || looksLikeStockCode(stockCodeInput)) {
-      const { valid, message, normalized } = validateStockCode(stockCodeInput);
+      const { valid, message, normalized } = validateStockCode(stockCodeInput, uiLanguage);
       if (!valid) {
         set({ inputError: message, duplicateError: null });
         return;
@@ -950,7 +954,7 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
 
       if (error instanceof DuplicateTaskError) {
         set({
-          duplicateError: `股票 ${error.stockCode} 正在分析中，请等待完成`,
+          duplicateError: formatUiText(UI_TEXT[uiLanguage]['analysisTask.duplicateWait'], { code: error.stockCode }),
         });
         return;
       }
@@ -987,9 +991,9 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
     }
   },
 
-  syncTaskFailed: (task) => {
+  syncTaskFailed: (task, uiLanguage = 'zh') => {
     get().syncTaskUpdated(task);
-    set({ error: getParsedApiError(task.error || '分析失败') });
+    set({ error: getParsedApiError(task.error || UI_TEXT[uiLanguage]['analysisTask.failed']) });
   },
 
   refreshActiveTasks: async () => {

@@ -13,6 +13,7 @@ import { useStockIndex } from '../../hooks/useStockIndex';
 import { useAutocomplete } from '../../hooks/useAutocomplete';
 import { SuggestionsList } from './SuggestionsList';
 import { cn } from '../../utils/cn';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { Market } from '../../types/stockIndex';
 
 const AUTOCOMPLETE_INPUT_CLASS =
@@ -45,10 +46,12 @@ function FallbackInput({
   onChange,
   onSubmit,
   disabled = false,
-  placeholder = '输入股票代码或名称',
+  placeholder: placeholderProp,
   ariaLabel,
   className,
 }: StockAutocompleteProps) {
+  const { t } = useUiLanguage();
+  const placeholder = placeholderProp ?? t('stockInput.placeholder');
   return (
     <input
       type="text"
@@ -107,10 +110,12 @@ function StockAutocompleteInner({
   onChange,
   onSubmit,
   disabled = false,
-  placeholder = '输入股票代码或名称',
+  placeholder: placeholderProp,
   ariaLabel,
   className,
 }: StockAutocompleteProps) {
+  const { t } = useUiLanguage();
+  const placeholder = placeholderProp ?? t('stockInput.placeholder');
   const { index, loading, fallback } = useStockIndex();
   const {
     // query,

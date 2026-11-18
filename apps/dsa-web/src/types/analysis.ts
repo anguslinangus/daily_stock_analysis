@@ -3,6 +3,7 @@
  * Aligned with the API schema.
  */
 
+import { SENTIMENT_LABEL_ZH } from '../locales/reportComponents';
 import type { ResearchArtifact } from './researchArtifact';
 
 // ============ Request Types ============
@@ -88,6 +89,7 @@ export interface ReportMeta {
 }
 
 /** Sentiment label */
+// zh-match: backend sentiment label values
 export type SentimentLabel =
   | '极度悲观'
   | '悲观'
@@ -643,11 +645,11 @@ export const getSentimentLabel = (score: number, language: ReportLanguage = 'zh'
     if (score <= 80) return '낙관';
     return '매우 낙관';
   }
-  if (score <= 20) return '极度悲观';
-  if (score <= 40) return '悲观';
-  if (score <= 60) return '中性';
-  if (score <= 80) return '乐观';
-  return '极度乐观';
+  if (score <= 20) return SENTIMENT_LABEL_ZH.极度悲观;
+  if (score <= 40) return SENTIMENT_LABEL_ZH.悲观;
+  if (score <= 60) return SENTIMENT_LABEL_ZH.中性;
+  if (score <= 80) return SENTIMENT_LABEL_ZH.乐观;
+  return SENTIMENT_LABEL_ZH.极度乐观;
 };
 
 /** Get sentiment color by score */

@@ -526,6 +526,17 @@ describe('stockPoolStore', () => {
     expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
   });
 
+  it('localizes validation and duplicate-task messages with the caller interface language', async () => {
+    useStockPoolStore.getState().setQuery('00aaaaa');
+    await useStockPoolStore.getState().submitAnalysis({ uiLanguage: 'en' });
+    expect(useStockPoolStore.getState().inputError).toBe('Enter a valid stock code or stock name');
+
+    vi.mocked(analysisApi.analyzeAsync).mockRejectedValue(new DuplicateTaskError('600519', 'task-1'));
+    useStockPoolStore.getState().setQuery('600519');
+    await useStockPoolStore.getState().submitAnalysis({ uiLanguage: 'zh-TW' });
+    expect(useStockPoolStore.getState().duplicateError).toBe('股票 600519 正在分析中，請等待完成');
+  });
+
   it('accepts HK suffix codes from autocomplete without local validation errors', async () => {
     vi.mocked(analysisApi.analyzeAsync).mockResolvedValue({
       taskId: 'task-hk-1',

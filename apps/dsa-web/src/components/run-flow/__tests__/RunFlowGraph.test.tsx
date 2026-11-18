@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { RunFlowEdge, RunFlowLane, RunFlowNode } from '../../../types/runFlow';
 import { RunFlowGraph } from '../RunFlowGraph';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 
 const lanes: RunFlowLane[] = [
   { id: 'entry', label: '入口', order: 1 },
@@ -60,6 +62,50 @@ const heightFor = (testId: string): number => (
 );
 
 describe('RunFlowGraph', () => {
+  it('labels stable edge label ids in the interface language and keeps other labels as is', () => {
+    const idEdges: RunFlowEdge[] = [{ ...edges[0], kind: 'control', status: 'success', label: 'notify' }];
+    const { unmount } = render(<RunFlowGraph lanes={lanes} nodes={nodes} edges={idEdges} />);
+    expect(screen.getByText('通知')).toBeInTheDocument();
+    expect(screen.queryByText('notify')).not.toBeInTheDocument();
+    unmount();
+
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+    try {
+      render(<UiLanguageProvider><RunFlowGraph lanes={lanes} nodes={nodes} edges={idEdges} /></UiLanguageProvider>);
+      expect(screen.getByText('Notify')).toBeInTheDocument();
+      expect(screen.queryByText('通知')).not.toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
+  });
+
+  it('maps backend-shaped edge, lane and node labels to the interface language', () => {
+    const backendEdges: RunFlowEdge[] = [{ ...edges[0], kind: 'control', status: 'success', label: '调用' }];
+    const renderIn = (language: 'en' | 'zh-TW') => {
+      window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
+      return render(<UiLanguageProvider><RunFlowGraph lanes={lanes} nodes={nodes} edges={backendEdges} /></UiLanguageProvider>);
+    };
+    try {
+      const { unmount } = renderIn('en');
+      expect(screen.getByText('Invoke')).toBeInTheDocument();
+      expect(screen.getByText('Entry')).toBeInTheDocument();
+      expect(screen.getByText('Data sources')).toBeInTheDocument();
+      expect(screen.getByText('User request')).toBeInTheDocument();
+      expect(screen.queryByText('调用')).not.toBeInTheDocument();
+      expect(screen.queryByText('用户请求')).not.toBeInTheDocument();
+      // Backend data-type labels without a stable id are kept as written.
+      expect(screen.getByText('新闻舆情')).toBeInTheDocument();
+      unmount();
+
+      renderIn('zh-TW');
+      expect(screen.getByText('呼叫')).toBeInTheDocument();
+      expect(screen.getByText('資料來源')).toBeInTheDocument();
+      expect(screen.getByText('使用者請求')).toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
+  });
+
   it('renders auto-layered lanes, edge legend labels, and clickable nodes', () => {
     const onSelectNode = vi.fn();
     const { container } = render(

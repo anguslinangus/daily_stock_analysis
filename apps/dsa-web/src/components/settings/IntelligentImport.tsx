@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useCallback, useRef, useState } from 'react';
-import { getParsedApiError } from '../../api/error';
+import { formatParsedApiError, getParsedApiError, isParsedApiError, localizeParsedApiError } from '../../api/error';
 import { stocksApi, type ExtractItem } from '../../api/stocks';
-import { systemConfigApi, SystemConfigConflictError } from '../../api/systemConfig';
+import { systemConfigApi, SystemConfigConflictError, SystemConfigValidationError } from '../../api/systemConfig';
 import { Badge, Button, InlineAlert } from '../common';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { UiLanguage } from '../../i18n/uiText';
@@ -98,6 +98,18 @@ function mergeItems(
   return [...byCode.values(), ...failed];
 }
 
+/** 合併失敗訊息：帶 ParsedApiError 的錯誤依介面語言在地化，其餘 Error 沿用 message。 */
+function getMergeErrorText(error: unknown, language: UiLanguage): string | null {
+  if (error instanceof SystemConfigValidationError) {
+    return localizeParsedApiError(error.parsedError, language).message;
+  }
+  const carried = error && typeof error === 'object' ? (error as { parsedError?: unknown }).parsedError : undefined;
+  if (isParsedApiError(carried)) {
+    return formatParsedApiError(carried, language);
+  }
+  return error instanceof Error ? error.message : null;
+}
+
 export const IntelligentImport: React.FC<IntelligentImportProps> = ({
   stockListValue,
   configVersion,
@@ -145,12 +157,12 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
         let fallback = t('settings.intelligentImportRecognitionFailed');
         if (err?.response?.status === 429) fallback = t('settings.intelligentImportRateLimited');
         else if (err?.code === 'ECONNABORTED') fallback = t('settings.intelligentImportTimeout');
-        setError(parsed.message || fallback);
+        setError(localizeParsedApiError(parsed, language).message || fallback);
       } finally {
         setIsLoading(false);
       }
     },
-    [addItems, t],
+    [addItems, language, t],
   );
 
   const handleDataFile = useCallback(
@@ -162,16 +174,16 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
       setError(null);
       setIsLoading(true);
       try {
-        const res = await stocksApi.parseImport(file);
+        const res = await stocksApi.parseImport(file, undefined, language);
         addItems(res.items ?? res.codes.map((c) => ({ code: c, name: null, confidence: 'medium' })));
       } catch (e) {
         const parsed = getParsedApiError(e);
-        setError(parsed.message || t('settings.intelligentImportParseFailed'));
+        setError(localizeParsedApiError(parsed, language).message || t('settings.intelligentImportParseFailed'));
       } finally {
         setIsLoading(false);
       }
     },
-    [addItems, t],
+    [addItems, language, t],
   );
 
   const handlePasteParse = useCallback(() => {
@@ -184,17 +196,17 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
     setError(null);
     setIsLoading(true);
     stocksApi
-      .parseImport(undefined, trimmedText)
+      .parseImport(undefined, trimmedText, language)
       .then((res) => {
         addItems(res.items ?? res.codes.map((c) => ({ code: c, name: null, confidence: 'medium' })));
         setPasteText('');
       })
       .catch((e) => {
         const parsed = getParsedApiError(e);
-        setError(parsed.message || t('settings.intelligentImportParseFailed'));
+        setError(localizeParsedApiError(parsed, language).message || t('settings.intelligentImportParseFailed'));
       })
       .finally(() => setIsLoading(false));
-  }, [pasteText, addItems, t]);
+  }, [pasteText, addItems, language, t]);
 
   const onDrop = useCallback(
     (e: React.DragEvent) => {
@@ -281,12 +293,12 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
         await onMerged(value);
         setError(t('settings.intelligentImportConfigUpdated'));
       } else {
-        setError(e instanceof Error ? e.message : t('settings.intelligentImportMergeFailed'));
+        setError(getMergeErrorText(e, language) ?? t('settings.intelligentImportMergeFailed'));
       }
     } finally {
       setIsMerging(false);
     }
-  }, [items, configVersion, maskToken, onMerged, parseCurrentList, t]);
+  }, [items, configVersion, maskToken, onMerged, parseCurrentList, language, t]);
 
   const validCount = items.filter((i) => i.code).length;
   const checkedCount = items.filter((i) => i.checked && i.code).length;

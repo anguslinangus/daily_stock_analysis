@@ -16,7 +16,7 @@ import {
   ANALYSIS_CONTEXT_UNKNOWN_REASON_DETAILS_ZH,
 } from '../../locales/reportComponents';
 import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
-import { formatUiText } from '../../i18n/uiText';
+import { formatUiText, UI_TEXT, type UiTextKey } from '../../i18n/uiText';
 import { cn } from '../../utils/cn';
 import { StatusDot } from '../common';
 
@@ -320,6 +320,10 @@ type SummaryText = (typeof TEXT)[ReportTextLanguage];
 const isFullWidthLanguage = (language: ReportTextLanguage): boolean =>
   language === 'zh' || language === 'zh-TW';
 
+/** Punctuation copy for the report language: full-width languages use the zh separators, others the en ones. */
+const punctuation = (language: ReportTextLanguage, key: UiTextKey, params?: Record<string, string>): string =>
+  formatUiText(UI_TEXT[isFullWidthLanguage(language) ? 'zh' : 'en'][key], params);
+
 const getStatusLabel = (text: SummaryText, status: string): string => {
   const labels = text.statusLabel as Record<string, string>;
   return Object.prototype.hasOwnProperty.call(labels, status) && status !== 'unknown'
@@ -345,7 +349,7 @@ const formatLimitation = (
 
   const label = BLOCK_LABELS[language][key] || key;
   const statusLabel = getStatusLabel(text, status);
-  return isFullWidthLanguage(language) ? `${label}：${statusLabel}` : `${label}: ${statusLabel}`;
+  return `${punctuation(language, 'common.labelPrefix', { label })}${statusLabel}`;
 };
 
 /** 白話說明，不附診斷碼（代碼只在「進階」出現）。 */
@@ -362,7 +366,7 @@ const describeBlock = (
   if (unique.length === 0) {
     return guidance || UNKNOWN_REASON_DETAILS[language];
   }
-  return unique.join(isFullWidthLanguage(language) ? '；' : '; ');
+  return unique.join(punctuation(language, 'common.clauseSeparator'));
 };
 
 export const AnalysisContextSummary: React.FC<AnalysisContextSummaryProps> = ({
@@ -388,8 +392,8 @@ export const AnalysisContextSummary: React.FC<AnalysisContextSummaryProps> = ({
 
   const summary = summarizeDataStatus(overview);
   const fullWidth = isFullWidthLanguage(reportLanguage);
-  const colon = fullWidth ? '：' : ': ';
-  const clauseSeparator = fullWidth ? '；' : '; ';
+  const colon = punctuation(reportLanguage, 'common.labelPrefix', { label: '' });
+  const clauseSeparator = punctuation(reportLanguage, 'common.clauseSeparator');
   const countText = summary.ok === summary.total
     ? formatUiText(text.summaryAllOk, { count: summary.total })
     : [
@@ -482,7 +486,7 @@ export const AnalysisContextSummary: React.FC<AnalysisContextSummaryProps> = ({
                 <p>{text.newsResultCount}{colon}{newsResultCount}</p>
               ) : null}
               {limitations.length ? (
-                <p>{text.limitations}{colon}{limitations.join(fullWidth ? '、' : ', ')}</p>
+                <p>{text.limitations}{colon}{limitations.join(punctuation(reportLanguage, 'common.enumSeparator'))}</p>
               ) : null}
               {overview.warnings?.length ? (
                 <p>{text.warnings}{colon}<code className="font-mono">{overview.warnings.join(', ')}</code></p>

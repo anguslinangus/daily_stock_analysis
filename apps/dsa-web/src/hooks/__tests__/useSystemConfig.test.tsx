@@ -1,6 +1,9 @@
+import type React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSystemConfig } from '../useSystemConfig';
+import { UiLanguageProvider } from '../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../utils/uiLanguage';
 
 const { getConfig, validate, update } = vi.hoisted(() => ({
   getConfig: vi.fn(),
@@ -136,6 +139,25 @@ describe('useSystemConfig', () => {
     getConfig.mockResolvedValue(sampleConfig);
     validate.mockResolvedValue({ valid: true, issues: [] });
     update.mockResolvedValue({ warnings: [] });
+  });
+
+  it('reports the no-changes save result in Traditional Chinese for zh-TW', async () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    try {
+      const wrapper = ({ children }: { children: React.ReactNode }) => <UiLanguageProvider>{children}</UiLanguageProvider>;
+      const { result } = renderHook(() => useSystemConfig(), { wrapper });
+
+      let saveResult: Awaited<ReturnType<typeof result.current.save>> | undefined;
+      await act(async () => {
+        saveResult = await result.current.save();
+      });
+
+      expect(saveResult).toEqual({ success: true, message: '目前沒有可儲存的修改' });
+      expect(result.current.toast).toEqual({ type: 'success', message: '目前沒有可儲存的修改。' });
+      expect(update).not.toHaveBeenCalled();
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
   });
 
   it('keeps load callback stable after a successful load', async () => {

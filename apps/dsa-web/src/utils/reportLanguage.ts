@@ -15,15 +15,15 @@ export const normalizeReportTextLanguage = (value?: string | null): ReportTextLa
   value?.trim().toLowerCase().replace('_', '-') === 'zh-tw' ? 'zh-TW' : normalizeReportLanguage(value);
 
 /**
- * 報告區標籤語言：介面為 zh-TW 且報告語言正規化為 zh 時顯示繁體標籤，
- * 其餘情況一律跟隨報告語言（zh/en/ko），不受介面語言影響。
+ * 報告區標籤語言：報告語言正規化為 zh 時跟隨介面語言（zh / zh-TW / en），
+ * 報告語言為 en、ko 時跟隨報告語言，不受介面語言影響。報告正文仍為報告語言。
  */
 export const resolveReportTextLanguage = (
   uiLanguage: UiLanguage,
   reportLanguage?: string | null,
 ): ReportTextLanguage => {
   const normalized = normalizeReportLanguage(reportLanguage);
-  return uiLanguage === 'zh-TW' && normalized === 'zh' ? 'zh-TW' : normalized;
+  return normalized === 'zh' ? uiLanguage : normalized;
 };
 
 const REPORT_TEXT_ZH = {

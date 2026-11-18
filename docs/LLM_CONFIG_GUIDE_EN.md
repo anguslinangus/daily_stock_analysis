@@ -169,6 +169,8 @@ ANSPIRE_API_KEYS=sk-xxxxxxxxxxxxxxxx
 
 The backend exposes a read-only status endpoint at `GET /api/v1/system/config/setup/status`. It reports whether the minimum first-run pieces are present: primary LLM, Agent model inheritance/configuration, stock list, optional notification channel, and local storage. The endpoint only reads the saved `.env` plus the current process environment; it does not reload runtime config, write `.env`, test a real model, or create a database file. Frontend onboarding and later smoke-run flows can build on this endpoint incrementally.
 
+Each `checks[]` entry keeps its existing `key`, `title`, `category`, `required`, `status`, `message`, and `next_step` fields with unchanged values (older clients need no change), and additionally carries three optional fields for client-side localization: `message_code` (a stable code per message branch, shaped `<check key>.<branch>`, e.g. `stock_list.configured`; unique per branch), `message_params` (the variable parts of the message as string or number values, e.g. `{"count": 3}`; empty object when there are none), and `next_step_code` (a stable code for `next_step`; `null` when `next_step` is `null`).
+
 ### Web channel editor: compatibility, migration, and rollback rules
 
 - The preset provider / API surface / Base URL / sample models are **form defaults only**. What gets persisted is exactly what you submit in `LLM_{CHANNEL}_PROTOCOL`, `LLM_{CHANNEL}_API_SURFACE`, `LLM_{CHANNEL}_BASE_URL`, `LLM_{CHANNEL}_MODELS`, and `LLM_{CHANNEL}_API_KEY(S)`; the editor does not silently rewrite them to a different provider, surface, or URL.

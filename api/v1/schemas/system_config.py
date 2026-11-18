@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -113,6 +113,18 @@ class SetupStatusCheck(BaseModel):
     status: Literal["configured", "inherited", "optional", "needs_action"]
     message: str
     next_step: Optional[str] = None
+    message_code: str = Field(
+        default="",
+        description="Stable code of the message branch (e.g. stock_list.configured) for client-side localization.",
+    )
+    message_params: Dict[str, Union[str, int, float]] = Field(
+        default_factory=dict,
+        description="Variable parts of the message keyed by placeholder name; empty when the message has none.",
+    )
+    next_step_code: Optional[str] = Field(
+        default=None,
+        description="Stable code of next_step for client-side localization; null when next_step is null.",
+    )
 
 
 class SetupStatusResponse(BaseModel):

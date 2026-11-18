@@ -1,3 +1,4 @@
+import { UI_TEXT } from '../i18n/uiText';
 import type { DecisionAction } from '../types/analysis';
 
 export type DecisionActionTone = 'success' | 'warning' | 'danger' | 'default';
@@ -13,16 +14,6 @@ export type DecisionActionLabelTextKey =
   | 'history.actionAlert';
 export type DecisionActionLabelTranslator = (key: DecisionActionLabelTextKey) => string;
 
-export const DEFAULT_DECISION_ACTION_LABELS: DecisionActionLabelMap = {
-  buy: '买入',
-  add: '加仓',
-  hold: '持有',
-  reduce: '减仓',
-  sell: '卖出',
-  watch: '观望',
-  avoid: '回避',
-  alert: '预警',
-};
 
 const resolveActionLabels = (labels?: Partial<DecisionActionLabelMap>): DecisionActionLabelMap => ({
   ...DEFAULT_DECISION_ACTION_LABELS,
@@ -41,6 +32,9 @@ export const buildDecisionActionLabelMap = (
   avoid: t('history.actionAvoid'),
   alert: t('history.actionAlert'),
 });
+
+/** Fallback labels when a caller passes none: the Simplified Chinese UI text. */
+export const DEFAULT_DECISION_ACTION_LABELS: DecisionActionLabelMap = buildDecisionActionLabelMap((key) => UI_TEXT.zh[key]);
 
 const toneForAction = (action: DecisionAction): DecisionActionTone => {
   if (action === 'buy' || action === 'add' || action === 'hold') return 'success';
@@ -100,6 +94,7 @@ export const getLegacyDecisionAction = (advice?: string | null): DecisionAction 
     return null;
   }
 
+  // zh-match: backend operation_advice keywords
   if (
     includesAny(normalized, [
       '暂不买入',
@@ -127,6 +122,7 @@ export const getLegacyDecisionAction = (advice?: string | null): DecisionAction 
   ) {
     return 'avoid';
   }
+  // zh-match: backend operation_advice keywords
   if (
     includesAny(normalized, [
       '不建议加仓',
@@ -166,6 +162,7 @@ export const getLegacyDecisionAction = (advice?: string | null): DecisionAction 
     return 'hold';
   }
   const guardMatches = new Set<DecisionAction>();
+  // zh-match: backend operation_advice keywords
   if (
     normalized.includes('不建议买入') ||
     normalized.includes('避免买入') ||
@@ -175,6 +172,7 @@ export const getLegacyDecisionAction = (advice?: string | null): DecisionAction 
   ) {
     guardMatches.add('avoid');
   }
+  // zh-match: backend operation_advice keywords
   if (
     normalized.includes('风险预警') ||
     normalized.includes('触发告警') ||
@@ -192,21 +190,27 @@ export const getLegacyDecisionAction = (advice?: string | null): DecisionAction 
   }
 
   const matches = new Set<DecisionAction>();
+  // zh-match: backend operation_advice keywords
   if (normalized.includes('加仓') || normalized.includes('增持') || matchesEnglishTerm(lower, ['add', 'accumulate'])) {
     matches.add('add');
   }
+  // zh-match: backend operation_advice keywords
   if (normalized.includes('减仓') || matchesEnglishTerm(lower, ['reduce', 'trim'])) {
     matches.add('reduce');
   }
+  // zh-match: backend operation_advice keywords
   if (normalized.includes('强烈卖出') || normalized.includes('卖出') || normalized.includes('清仓') || matchesEnglishTerm(lower, ['sell'])) {
     matches.add('sell');
   }
+  // zh-match: backend operation_advice keywords
   if (normalized.includes('持有') || normalized.includes('洗盘观察') || matchesEnglishTerm(lower, ['hold'])) {
     matches.add('hold');
   }
+  // zh-match: backend operation_advice keywords
   if (normalized.includes('观望') || normalized.includes('等待') || matchesEnglishTerm(lower, ['watch', 'wait'])) {
     matches.add('watch');
   }
+  // zh-match: backend operation_advice keywords
   if (normalized.includes('强烈买入') || normalized.includes('买入') || normalized.includes('布局') || normalized.includes('建仓') || matchesEnglishTerm(lower, ['buy'])) {
     matches.add('buy');
   }
@@ -221,7 +225,7 @@ export const getDecisionActionLabel = (
   action?: DecisionAction | null,
   actionLabel?: string | null,
   legacyAdvice?: string | null,
-  emptyLabel: string | null = '建议',
+  emptyLabel: string | null = null,
   labels?: Partial<DecisionActionLabelMap>,
 ): string | null => {
   const actionLabels = resolveActionLabels(labels);
@@ -229,6 +233,21 @@ export const getDecisionActionLabel = (
   const explicitLabel = actionLabel?.trim();
   if (explicitLabel) return explicitLabel;
   return getLegacyDecisionActionLabel(legacyAdvice, actionLabels) || emptyLabel;
+};
+
+/**
+ * Report summary action label in the given language: the structured action, else an action recognized from
+ * the backend label / advice text, else the backend text as written.
+ */
+export const getSummaryActionLabel = (
+  summary: { action?: DecisionAction | null; actionLabel?: string | null; operationAdvice?: string | null },
+  labels: DecisionActionLabelMap,
+): string | undefined => {
+  const action = summary.action
+    ?? getLegacyDecisionAction(summary.actionLabel)
+    ?? getLegacyDecisionAction(summary.operationAdvice);
+  if (action) return labels[action];
+  return summary.actionLabel?.trim() || summary.operationAdvice?.trim() || undefined;
 };
 
 export const getDecisionActionTone = (
@@ -241,8 +260,11 @@ export const getDecisionActionTone = (
   const label = actionLabel?.trim() || '';
   if (label) {
     const lowerLabel = normalizeEnglishAdvice(label);
+    // zh-match: backend operation_advice keywords
     if (label.includes('买') || label.includes('加仓') || label.includes('持有')) return 'success';
+    // zh-match: backend operation_advice keywords
     if (label.includes('卖') || label.includes('减仓') || label.includes('清仓')) return 'danger';
+    // zh-match: backend operation_advice keywords
     if (label.includes('观望') || label.includes('等待') || label.includes('回避') || label.includes('预警')) {
       return 'warning';
     }

@@ -87,6 +87,108 @@ describe('LLMChannelEditor', () => {
     await waitFor(() => expect(onSavingChange).toHaveBeenLastCalledWith(false));
   });
 
+  it('renders Taiwan terms for channel management in zh-TW', () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    try {
+      const { container } = render(
+        <UiLanguageProvider>
+          <LLMChannelEditor items={openAiItems} configVersion="v1" maskToken="******" onSaved={() => {}} />
+        </UiLanguageProvider>,
+      );
+
+      expect(screen.getByText('通道管理')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '儲存 AI 設定' })).toBeInTheDocument();
+      expect(container).not.toHaveTextContent('渠道管理');
+      expect(container).not.toHaveTextContent('保存 AI 配置');
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
+  });
+
+  it('renders the editor without Chinese characters in en', () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+    try {
+      const { container } = render(
+        <UiLanguageProvider>
+          <LLMChannelEditor
+            items={[
+              { key: 'LLM_CHANNELS', value: 'mychannel,openai' },
+              { key: 'LLM_OPENAI_PROTOCOL', value: 'openai' },
+              { key: 'LLM_OPENAI_BASE_URL', value: 'https://api.openai.com/v1' },
+              { key: 'LLM_OPENAI_ENABLED', value: 'true' },
+              { key: 'LLM_OPENAI_MODELS', value: 'gpt-4o' },
+              { key: 'LLM_MYCHANNEL_PROTOCOL', value: 'openai' },
+              { key: 'LLM_MYCHANNEL_BASE_URL', value: 'https://llm.example.com/v1' },
+              { key: 'LLM_MYCHANNEL_ENABLED', value: 'true' },
+              { key: 'LLM_MYCHANNEL_MODELS', value: 'gpt-4o-mini' },
+              { key: 'LITELLM_MODEL', value: 'openai/gpt-4o-mini' },
+            ]}
+            configVersion="v1"
+            maskToken="******"
+            onSaved={() => {}}
+          />
+        </UiLanguageProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /mychannel/i }));
+      fireEvent.click(screen.getByRole('button', { name: /OpenAI \(official\)/ }));
+      expect(screen.getByText('Model discovery')).toBeInTheDocument();
+
+      expect(screen.getByRole('button', { name: 'Save AI settings' })).toBeInTheDocument();
+      expect(screen.getByText('Channel management')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Sign up for Modelflare' })).toBeInTheDocument();
+      expect(container.textContent).not.toMatch(/[㐀-鿿]/);
+      const attributeText = Array.from(container.querySelectorAll('[placeholder], [title], [aria-label]'))
+        .map((node) => ['placeholder', 'title', 'aria-label'].map((name) => node.getAttribute(name) ?? '').join(' '))
+        .join(' ');
+      expect(attributeText).not.toMatch(/[㐀-鿿]/);
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
+  });
+
+  it('keeps the header badges and collapse toggle on one line and lets the sign-up link wrap below the provider select', () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+    try {
+      render(
+        <UiLanguageProvider>
+          <LLMChannelEditor items={openAiItems} configVersion="v1" maskToken="******" onSaved={() => {}} />
+        </UiLanguageProvider>,
+      );
+      for (const text of ['Channel management', '▼ Collapse', /channel\(s\)$/]) {
+        expect(screen.getByText(text)).toHaveClass('whitespace-nowrap', 'shrink-0');
+      }
+      const link = screen.getByRole('link', { name: 'Sign up for Modelflare' });
+      const row = link.parentElement!;
+      expect(row).toHaveClass('flex-wrap', 'sm:flex-nowrap');
+      expect(row.firstElementChild).toHaveClass('basis-full', 'sm:basis-auto', 'min-w-0', 'flex-1');
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
+  });
+
+  it('localizes a ParsedApiError from a failed channel test in en', async () => {
+    testLLMChannel.mockRejectedValue({
+      title: '连接上游服务超时',
+      message: '服务端访问外部依赖时超时，请稍后重试，或检查当前网络与代理设置。',
+      rawMessage: 'upstream timeout',
+      category: 'upstream_timeout',
+    });
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+    try {
+      render(
+        <UiLanguageProvider>
+          <LLMChannelEditor items={openAiItems} configVersion="v1" maskToken="******" onSaved={() => {}} />
+        </UiLanguageProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /OpenAI \(official\)/ }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Test connection' }));
+      expect(await screen.findByText(/The server timed out while calling an external dependency/)).toBeInTheDocument();
+      expect(screen.queryByText(/服务端访问外部依赖时超时/)).toBeNull();
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
+  });
+
   it('renders the enabled channel counter from uiText with mono figures', () => {
     window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
     try {

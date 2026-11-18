@@ -7,54 +7,54 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
   "help": {
     "settings.base.STOCK_LIST": {
       "title": "自選股列表",
-      "summary": "配置需要分析的股票代碼列表，是手動分析、定時任務和通知報告的基礎輸入。",
+      "summary": "設定需要分析的股票代碼列表，是手動分析、定時任務和通知報告的基礎輸入。",
       "usage": "多個股票代碼推薦使用英文逗號分隔；從表格或聊天中貼上時，也會識別中文逗號、頓號、分號、空格和換行，並在儲存後規範為英文逗號。",
       "valueNotes": [
         "定時模式每次觸發前會重新讀取目前儲存的 STOCK_LIST。",
-        "如果命令列臨時傳入 --stocks，隻影響本次手動執行，不會鎖定後續計劃任務。",
-        "郵件分組裡的 STOCK_GROUP_N 應寫成 STOCK_LIST 的子集，隻影響郵件收件人，不改變分析範圍。"
+        "如果命令列臨時傳入 --stocks，只影響本次手動執行，不會鎖定後續計畫任務。",
+        "郵件分組裡的 STOCK_GROUP_N 應寫成 STOCK_LIST 的子集，只影響郵件收件人，不改變分析範圍。"
       ],
       "impact": [
-        "影響主分析任務、市場報告中的個股範圍、通知推送內容和歷史報告記錄。"
+        "影響主分析任務、市場報告中的個股範圍、通知推播內容和歷史報告記錄。"
       ],
       "notes": [
         "儲存後的 STOCK_LIST 會統一寫成英文逗號分隔。",
-        "修改後儲存配置即可供後續任務讀取。"
+        "修改後儲存設定即可供後續任務讀取。"
       ]
     },
     "settings.ai_model.GENERATION_BACKEND": {
       "title": "分析生成方式",
       "showFieldKey": false,
-      "summary": "決定系統用哪種方式生成個股分析、大盤復盤和普通文本回復。",
-      "usage": "通常保持“預設模型配置”。只有在本機已安裝並登入對應 CLI，且你信任它處理分析內容時，才選擇本地 CLI 生成方式（實驗）。",
+      "summary": "決定系統用哪種方式生成個股分析、大盤復盤和普通文字回覆。",
+      "usage": "通常保持「預設模型設定」。只有在本機已安裝並登入對應 CLI，且你信任它處理分析內容時，才選擇本地 CLI 生成方式（實驗）。",
       "valueNotes": [
         "本地 CLI 生成方式是本機啟動的命令列程式，不等於離線模型；背後的服務可能處理股票代碼、新聞、持股上下文、分析請求和報告草稿。",
         "Docker、雲伺服器、CI 不天然擁有你本機的登入狀態；DSA 不讀取 Codex/Claude/OpenCode 登入憑據檔案，但對應 CLI 自己可能使用它的登入狀態。"
       ],
       "impact": [
-        "影響普通分析、大盤復盤和文本生成入口，不改變問股助手的工具執行規則。"
+        "影響普通分析、大盤復盤和文字生成入口，不改變問股助手的工具執行規則。"
       ],
       "notes": [
-        "想恢復預設行為，選擇“預設模型配置”並儲存配置。",
-        "本地 CLI 生成方式目前仍是實驗能力；如果輸出不穩定或經常失敗，請設回預設模型配置。",
-        "預設模型配置會繼續使用現有 API Key、模型渠道和備用模型設定。"
+        "想恢復預設行為，選擇「預設模型設定」並儲存設定。",
+        "本地 CLI 生成方式目前仍是實驗能力；如果輸出不穩定或經常失敗，請設回預設模型設定。",
+        "預設模型設定會繼續使用現有 API Key、模型通道和備用模型設定。"
       ],
       "examples": []
     },
     "settings.ai_model.GENERATION_FALLBACK_BACKEND": {
       "title": "備用生成方式",
       "showFieldKey": false,
-      "summary": "決定本地 CLI 生成失敗後，是直接報錯，還是再嘗試預設模型配置。",
-      "usage": "選擇“停用”表示失敗就報錯；選擇“預設模型配置”表示再嘗試你已經配置好的普通模型。",
+      "summary": "決定本地 CLI 生成失敗後，是直接報錯，還是再嘗試預設模型設定。",
+      "usage": "選擇「停用」表示失敗就報錯；選擇「預設模型設定」表示再嘗試你已經設定好的普通模型。",
       "valueNotes": [
-        "如果只是想設定主模型失敗後的備用模型，請使用“備選模型”，不是這個欄位。",
-        "主生成方式本身就是預設模型配置時，這個欄位不會額外生效。"
+        "如果只是想設定主模型失敗後的備用模型，請使用「備選模型」，不是這個欄位。",
+        "主生成方式本身就是預設模型設定時，這個欄位不會額外生效。"
       ],
       "impact": [
-        "不改變現有備用模型順序，也不會影響渠道編輯器裡的模型配置。"
+        "不改變現有備用模型順序，也不會影響通道編輯器裡的模型設定。"
       ],
       "notes": [
-        "希望本地 CLI 失敗後立刻暴露錯誤時選擇“停用”；希望繼續嘗試雲端模型時選擇“預設模型配置”。"
+        "希望本地 CLI 失敗後立刻暴露錯誤時選擇「停用」；希望繼續嘗試雲端模型時選擇「預設模型設定」。"
       ],
       "examples": []
     },
@@ -62,48 +62,48 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "title": "OpenCode CLI 模型",
       "showFieldKey": true,
       "summary": "可選：指定 DSA 呼叫 OpenCode run 時傳給 --model 的模型名。",
-      "usage": "僅在“分析生成方式”選擇 OpenCode CLI 時生效。留空時 DSA 不傳 --model，使用你本機 OpenCode 的預設模型配置。",
+      "usage": "僅在「分析生成方式」選擇 OpenCode CLI 時生效。留空時 DSA 不傳 --model，使用你本機 OpenCode 的預設模型設定。",
       "valueNotes": [
-        "模型是否可用、如何認證由你本機的 OpenCode 配置負責。",
-        "配置時該值會作為單個 argv 參數傳給 OpenCode，不能包含空白或 shell 元字元。"
+        "模型是否可用、如何認證由你本機的 OpenCode 設定負責。",
+        "設定時該值會作為單個 argv 參數傳給 OpenCode，不能包含空白或 shell 元字元。"
       ],
       "impact": [
-        "影響普通分析、大盤復盤和文本生成的 OpenCode CLI 呼叫，不影響問股助手。"
+        "影響普通分析、大盤復盤和文字生成的 OpenCode CLI 呼叫，不影響問股助手。"
       ],
       "examples": [
         "OPENCODE_CLI_MODEL=provider/model"
       ]
     },
     "settings.ai_model.GENERATION_BACKEND_TIMEOUT_SECONDS": {
-      "title": "生成超時（秒）",
+      "title": "生成逾時（秒）",
       "summary": "限制一次模型生成最多等待多久。",
       "usage": "預設 300 秒，主要用於本地 CLI 這類命令列生成方式。",
       "valueNotes": [
-        "超時後會停止本次生成，並在日誌裡記錄明確的超時錯誤。"
+        "逾時後會停止本次生成，並在日誌裡記錄明確的逾時錯誤。"
       ]
     },
     "settings.ai_model.GENERATION_BACKEND_MAX_OUTPUT_BYTES": {
       "title": "最大輸出大小（位元組）",
       "summary": "限制一次本地命令列生成可讀取的輸出大小。",
-      "usage": "預設 1048576 位元組。超過限制時會停止解析，並記錄“輸出過大”錯誤。",
+      "usage": "預設 1048576 位元組。超過限制時會停止解析，並記錄「輸出過大」錯誤。",
       "valueNotes": [
         "日誌只展示脫敏後的片段，不展示完整分析內容、環境變數、金鑰或本機路徑。"
       ]
     },
     "settings.ai_model.GENERATION_BACKEND_MAX_CONCURRENCY": {
-      "title": "模型生成最大併發",
+      "title": "模型生成最大並行",
       "summary": "限制同時進行的模型生成任務數量。",
-      "usage": "預設 1。使用本地 CLI 生成方式時，實際併發還會受“本地命令列最大併發”限制。",
+      "usage": "預設 1。使用本地 CLI 生成方式時，實際並行還會受「本地命令列最大並行」限制。",
       "valueNotes": [
-        "使用預設模型配置時，這個欄位不會改變分析任務執行緒數。"
+        "使用預設模型設定時，這個欄位不會改變分析任務執行緒數。"
       ]
     },
     "settings.ai_model.LOCAL_CLI_BACKEND_MAX_CONCURRENCY": {
-      "title": "本地命令列最大併發",
-      "summary": "限制同時啟動多少個本地命令列生成程序。",
-      "usage": "預設 1，避免同時啟動多個本地 CLI 程序導致機器變慢或輸出互相干擾。",
+      "title": "本地命令列最大並行",
+      "summary": "限制同時啟動多少個本地命令列生成程式。",
+      "usage": "預設 1，避免同時啟動多個本地 CLI 程式導致機器變慢或輸出互相干擾。",
       "valueNotes": [
-        "最終併發不會超過“模型生成最大併發”。"
+        "最終並行不會超過「模型生成最大並行」。"
       ]
     },
     "settings.ai_model.LITELLM_MODEL": {
@@ -111,48 +111,48 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "summary": "指定普通分析流程預設使用的 LLM 模型。",
       "usage": "推薦使用 provider/model 格式，例如 deepseek/deepseek-v4-flash、gemini/gemini-3.6-flash 或 ollama/qwen3:8b。",
       "valueNotes": [
-        "系統配置優先順序為 LITELLM_CONFIG > LLM_CHANNELS > legacy provider keys。",
-        "如果留空，系統會嘗試根據已配置的 API Key 或渠道宣告自動推斷。",
+        "系統設定優先順序為 LITELLM_CONFIG > LLM_CHANNELS > legacy provider keys。",
+        "如果留空，系統會嘗試根據已設定的 API Key 或通道宣告自動推斷。",
         "Agent 可通過 AGENT_LITELLM_MODEL 單獨指定模型；留空時繼承主模型。"
       ],
       "impact": [
         "影響普通個股分析、大盤復盤、報告生成，以及未單獨覆蓋模型的 Agent 呼叫。"
       ],
       "notes": [
-        "無 provider 字首時，LiteLLM 可能無法判斷應該使用哪組 API Key。",
-        "Ollama 本地模型應配合 OLLAMA_API_BASE 或 Ollama 渠道使用，不要誤用 OPENAI_BASE_URL。"
+        "無 provider 前綴時，LiteLLM 可能無法判斷應該使用哪組 API Key。",
+        "Ollama 本地模型應配合 OLLAMA_API_BASE 或 Ollama 通道使用，不要誤用 OPENAI_BASE_URL。"
       ]
     },
     "settings.ai_model.LLM_CHANNELS": {
-      "title": "LLM 渠道列表",
-      "summary": "宣告多個模型渠道，用於多 provider、多 Key、備用模型和視覺化渠道管理。",
-      "usage": "填寫逗號分隔的渠道名，例如 deepseek,aihubmix；每個渠道再配置 LLM_<NAME>_BASE_URL、LLM_<NAME>_API_KEY(S)、LLM_<NAME>_MODELS 等欄位。",
+      "title": "LLM 通道列表",
+      "summary": "宣告多個模型通道，用於多 provider、多 Key、備用模型和視覺化通道管理。",
+      "usage": "填寫逗號分隔的通道名，例如 deepseek,aihubmix；每個通道再設定 LLM_<NAME>_BASE_URL、LLM_<NAME>_API_KEY(S)、LLM_<NAME>_MODELS 等欄位。",
       "valueNotes": [
-        "啟用渠道模式後，同層執行時優先讀取渠道配置。",
+        "啟用通道模式後，同層執行時優先讀取通道設定。",
         "在 Docker 或 GitHub Actions 中顯式注入的環境變數會覆蓋 Web 設定頁寫入的 .env。",
-        "渠道編輯器儲存時只更新本次提交的 key，不會靜默遷移整個舊配置。"
+        "通道編輯器儲存時只更新本次提交的 key，不會靜默遷移整個舊設定。"
       ],
       "impact": [
         "影響主模型、Agent 模型、fallback 模型和 Vision 模型的可選來源。"
       ],
       "notes": [
         "不要把極簡 legacy key 和 Channels 混用後期待兩邊同時生效。",
-        "自訂渠道名在 GitHub Actions 中通常還需要 workflow 顯式對映對應環境變數。"
+        "自訂通道名在 GitHub Actions 中通常還需要 workflow 顯式對映對應環境變數。"
       ]
     },
     "settings.ai_model.AGENT_LITELLM_MODEL": {
       "title": "Agent 主模型",
-      "summary": "為問股、策略 Agent 等 Agent 鏈路單獨指定模型。",
+      "summary": "為問股、策略 Agent 等 Agent 流程單獨指定模型。",
       "usage": "使用 provider/model 格式。留空時繼承普通分析主模型；裸模型名會按相容邏輯歸一到 openai/<model>。",
       "valueNotes": [
         "適合給 Agent 使用推理能力更強或上下文更長的模型。",
-        "該欄位隻影響 Agent 鏈路，不會改變普通個股分析的主模型。"
+        "該欄位只影響 Agent 流程，不會改變普通個股分析的主模型。"
       ],
       "impact": [
         "影響預設模型問股、策略選擇和相關工具呼叫。"
       ],
       "notes": [
-        "請確認該模型存在於已啟用渠道、YAML 路由或 legacy provider key 可達範圍內。"
+        "請確認該模型存在於已啟用通道、YAML 路由或 legacy provider key 可達範圍內。"
       ]
     },
     "settings.ai_model.LITELLM_FALLBACK_MODELS": {
@@ -160,11 +160,11 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "summary": "主模型失敗時按順序嘗試的備用模型列表。",
       "usage": "多個模型使用英文逗號分隔，推薦仍使用 provider/model 格式。",
       "valueNotes": [
-        "備用模型只在主模型失敗、超時或響應不可用時使用。",
-        "渠道編輯器儲存時會清理已不可達的託管 provider 模型引用。"
+        "備用模型只在主模型失敗、逾時或回應不可用時使用。",
+        "通道編輯器儲存時會清理已不可達的託管 provider 模型引用。"
       ],
       "impact": [
-        "提升 LLM 呼叫失敗時的可用性，但可能增加跨 provider 成本和響應差異。"
+        "提升 LLM 呼叫失敗時的可用性，但可能增加跨 provider 成本和回應差異。"
       ],
       "notes": [
         "不要把主模型重複加入備用模型列表。"
@@ -172,17 +172,17 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.ai_model.LITELLM_CONFIG": {
       "title": "進階模型路由 YAML",
-      "summary": "指定 LiteLLM 原生 YAML 路由檔案，適合複雜路由、限流和專家配置。",
-      "usage": "填寫專案可訪問的 YAML 檔案路徑，例如 ./litellm_config.yaml。",
+      "summary": "指定 LiteLLM 原生 YAML 路由檔案，適合複雜路由、限流和專家設定。",
+      "usage": "填寫專案可存取的 YAML 檔案路徑，例如 ./litellm_config.yaml。",
       "valueNotes": [
         "可解析且包含 model_list 時，優先順序高於 LLM_CHANNELS 和 legacy provider keys。",
-        "Web 渠道編輯器不會修改 YAML 檔案本身。"
+        "Web 通道編輯器不會修改 YAML 檔案本身。"
       ],
       "impact": [
         "影響模型選擇、路由、fallback 和可用模型宣告。"
       ],
       "notes": [
-        "如果 YAML 配置失效，系統會回退到渠道或 legacy 配置路徑。"
+        "如果 YAML 設定失效，系統會回退到通道或 legacy 設定路徑。"
       ]
     },
     "settings.ai_model.LLM_TEMPERATURE": {
@@ -194,7 +194,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "0.7 是通用預設值，兼顧穩定性和表達彈性。"
       ],
       "impact": [
-        "影響分析文本、報告語氣和結構化輸出穩定性。"
+        "影響分析文字、報告語氣和結構化輸出穩定性。"
       ],
       "notes": [
         "不同 provider 對 temperature 的實際支援範圍可能不同。"
@@ -202,7 +202,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.ai_model.LLM_PROMPT_CACHE_TELEMETRY_ENABLED": {
       "title": "Prompt Cache 遙測",
-      "summary": "記錄 provider 返回的 prompt cache usage 與歸一化診斷。",
+      "summary": "記錄 provider 回傳的 prompt cache usage 與歸一化診斷。",
       "usage": "預設開啟。關閉後不持久化 provider raw usage JSON、normalized cache fields 和 cache decision diagnostics，基礎 token usage 仍保持相容。",
       "valueNotes": [
         "該開關不控制 provider implicit cache，也不會改變請求參數。"
@@ -246,7 +246,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.ai_model.LLM_USAGE_HMAC_SECRET": {
       "title": "LLM 用量 HMAC 金鑰",
       "summary": "用於 LLM usage telemetry 的 message-level HMAC 指紋。",
-      "usage": "通常留空即可，系統會在資料目錄生成本地金鑰檔案；只有需要跨部署比較 HMAC 時才手動配置同一個高熵隨機金鑰，例如 openssl rand -hex 32。",
+      "usage": "通常留空即可，系統會在資料目錄生成本地金鑰檔案；只有需要跨部署比較 HMAC 時才手動設定同一個高熵隨機金鑰，例如 openssl rand -hex 32。",
       "valueNotes": [
         "該金鑰不會發送給 provider，也不會改變 prompt、模型參數或報告內容。",
         "修改後新舊 HMAC 不再可比較，應同步更新 LLM_USAGE_HMAC_KEY_VERSION。"
@@ -274,11 +274,11 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.ai_model.provider_keys": {
       "title": "模型服務 API Key",
-      "summary": "配置模型服務商或聚合閘道器的訪問金鑰。",
+      "summary": "設定模型服務商或聚合閘道的存取金鑰。",
       "usage": "在對應服務商控制台建立 API Key 後填入；如需輪換或負載均衡，對應的多 Key 變體欄位使用英文逗號分隔。",
       "valueNotes": [
         "金鑰欄位會在 Web 設定頁以密碼控制元件展示，儲存後通常只顯示掩碼。",
-        "渠道模式優先讀取 LLM_<NAME>_API_KEY(S)，legacy key 主要用於相容舊配置。"
+        "通道模式優先讀取 LLM_<NAME>_API_KEY(S)，legacy key 主要用於相容舊設定。"
       ],
       "impact": [
         "影響對應 provider 的模型呼叫、連線測試和可用模型發現。"
@@ -288,15 +288,15 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ]
     },
     "settings.ai_model.anspire_llm": {
-      "title": "Anspire LLM 閘道器",
-      "summary": "使用 Anspire API Key 作為 OpenAI-compatible 模型閘道器的相容入口。",
-      "usage": "ANSPIRE_LLM_ENABLED 控制是否啟用該相容路徑；ANSPIRE_LLM_BASE_URL 指定閘道器地址；ANSPIRE_LLM_MODEL 指定未顯式選擇主模型時的預設模型。",
+      "title": "Anspire LLM 閘道",
+      "summary": "使用 Anspire API Key 作為 OpenAI-compatible 模型閘道的相容入口。",
+      "usage": "ANSPIRE_LLM_ENABLED 控制是否啟用該相容路徑；ANSPIRE_LLM_BASE_URL 指定閘道地址；ANSPIRE_LLM_MODEL 指定未顯式選擇主模型時的預設模型。",
       "valueNotes": [
-        "該路徑主要用於相容未配置 LLM_CHANNELS 或 LITELLM_MODEL 的簡化場景。",
-        "如果已配置 LITELLM_CONFIG、LLM_CHANNELS 或明確的 LITELLM_MODEL，執行時會按既有優先順序選擇模型來源。"
+        "該路徑主要用於相容未設定 LLM_CHANNELS 或 LITELLM_MODEL 的簡化場景。",
+        "如果已設定 LITELLM_CONFIG、LLM_CHANNELS 或明確的 LITELLM_MODEL，執行時會按既有優先順序選擇模型來源。"
       ],
       "impact": [
-        "影響 Anspire API Key 參與 LLM 呼叫時的預設模型和閘道器地址。"
+        "影響 Anspire API Key 參與 LLM 呼叫時的預設模型和閘道地址。"
       ],
       "notes": [
         "不要把 Base URL 改成其他 provider 的地址後繼續複用 Anspire Key。"
@@ -304,14 +304,14 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.ai_model.legacy_provider_params": {
       "title": "Legacy Provider 參數",
-      "summary": "為舊版 provider 專用配置路徑設定模型名、溫度或 token 上限。",
-      "usage": "這些欄位用於相容歷史配置；新配置優先使用 LITELLM_MODEL、LITELLM_FALLBACK_MODELS、VISION_MODEL、LLM_TEMPERATURE 或 LLM Channels。",
+      "summary": "為舊版 provider 專用設定路徑設定模型名、溫度或 token 上限。",
+      "usage": "這些欄位用於相容歷史設定；新設定優先使用 LITELLM_MODEL、LITELLM_FALLBACK_MODELS、VISION_MODEL、LLM_TEMPERATURE 或 LLM Channels。",
       "valueNotes": [
         "啟用 LLM Channels 後，相關 legacy 欄位通常會從通用表單隱藏。",
-        "欄位隻影響對應 provider 的 legacy 路徑，不會自動遷移到渠道配置。"
+        "欄位只影響對應 provider 的 legacy 路徑，不會自動遷移到通道設定。"
       ],
       "impact": [
-        "影響未使用渠道/YAML 路由時的 legacy provider 模型選擇和取樣參數。"
+        "影響未使用通道/YAML 路由時的 legacy provider 模型選擇和取樣參數。"
       ],
       "notes": [
         "如果同時維護 legacy 欄位和 Channels，請以設定頁實際顯示的執行時模型來源為準。"
@@ -320,24 +320,24 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.ai_model.OPENAI_BASE_URL": {
       "title": "OpenAI 相容 Base URL",
       "summary": "指定 OpenAI-compatible 服務的介面根地址。",
-      "usage": "通常以 /v1 結尾；官方介面、中轉閘道器和本地相容服務的地址各不相同。",
+      "usage": "通常以 /v1 結尾；官方介面、中轉閘道和本地相容服務的地址各不相同。",
       "valueNotes": [
         "Base URL 必須與 API Key 所屬服務匹配。",
         "Gemini、Anthropic 等官方 SDK 路徑通常不需要填 OPENAI_BASE_URL。"
       ],
       "impact": [
-        "影響 OpenAI-compatible legacy 配置路徑下的模型請求。"
+        "影響 OpenAI-compatible legacy 設定路徑下的模型請求。"
       ],
       "notes": [
-        "渠道模式下優先維護各渠道自己的 LLM_<NAME>_BASE_URL。"
+        "通道模式下優先維護各通道自己的 LLM_<NAME>_BASE_URL。"
       ]
     },
     "settings.data_source.TUSHARE_TOKEN": {
       "title": "Tushare Token",
-      "summary": "用於訪問 Tushare Pro 資料介面。",
+      "summary": "用於存取 Tushare Pro 資料介面。",
       "usage": "在 Tushare 帳戶中取得 token 後填入。",
       "valueNotes": [
-        "不同 Tushare 許可權會影響可用介面和資料完整度。"
+        "不同 Tushare 權限會影響可用介面和資料完整度。"
       ],
       "impact": [
         "影響部分 A 股基礎資料、股票列表和相關增強資料取得。"
@@ -351,8 +351,8 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "summary": "首選推薦 A 股 / ETF 日 K、即時指標、名稱查詢；ETF 輪動使用前復權實例。",
       "usage": "在 TickPlus 控制台取得自己的 Key；未設定即時優先順序時自動首選 tickplus。",
       "valueNotes": [
-        "可選增強項，未配置時繼續使用其他行情源。",
-        "套餐額度、頻率和 Key 有效期以平臺確認為準。"
+        "可選增強項，未設定時繼續使用其他行情源。",
+        "套餐額度、頻率和 Key 有效期以平台確認為準。"
       ],
       "impact": [
         "影響普通 A 股 / ETF 日 K、即時指標及 ETF 輪動，不改變已登記指數和海外市場路由。"
@@ -366,7 +366,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "summary": "數字越小越優先，預設 0，同值先於內建源。",
       "usage": "僅影響普通 A 股 / ETF 日 K；即時行情由 REALTIME_SOURCE_PRIORITY 控制。",
       "valueNotes": [
-        "填寫非負整數；未配置 Key 時不啟用 TickPlus。"
+        "填寫非負整數；未設定 Key 時不啟用 TickPlus。"
       ],
       "impact": [
         "調整普通日 K 資料來源的嘗試順序。"
@@ -378,10 +378,10 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.data_source.TICKFLOW_API_KEY": {
       "title": "TickFlow API Key",
       "summary": "用於啟用 TickFlow A 股日 K、即時行情、股票列表/名稱與大盤復盤增強資料。",
-      "usage": "在 TickFlow 取得 API Key 後填入；未配置時系統會繼續使用其他可用資料來源和降級路徑。",
+      "usage": "在 TickFlow 取得 API Key 後填入；未設定時系統會繼續使用其他可用資料來源和降級路徑。",
       "valueNotes": [
         "該 Key 是可選增強項，不是執行主分析流程的必填項。",
-        "不同 TickFlow 套餐的批次日 K、即時行情、除權因子和深度許可權可能不同。"
+        "不同 TickFlow 套餐的批次日 K、即時行情、除權因子和深度權限可能不同。"
       ],
       "impact": [
         "影響 A 股日線回退鏈、即時行情、股票名稱/列表與大盤復盤資料覆蓋度。"
@@ -393,9 +393,9 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.data_source.MX_APIKEY": {
       "title": "妙想（MX_API）API Key",
       "summary": "用於啟用妙想補充資料來源：東財公開介面失敗或被限流時，兜底取得籌碼分佈與個股資金流。",
-      "usage": "在妙想 Skills 頁面取得 API Key 後填入；未配置時系統行為完全不變。",
+      "usage": "在妙想 Skills 頁面取得 API Key 後填入；未設定時系統行為完全不變。",
       "valueNotes": [
-        "該 Key 是可選補充項，不參與日 K 主鏈路。"
+        "該 Key 是可選補充項，不參與日 K 主流程。"
       ],
       "impact": [
         "影響籌碼分佈與個股資金流在東財介面異常時的可用性。"
@@ -407,7 +407,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.data_source.MX_PRIORITY": {
       "title": "妙想資料來源優先順序",
       "summary": "控制妙想補充資料來源在資料來源回退鏈中的位置。",
-      "usage": "填寫整數；數字越小越早嘗試，預設 6。未配置 MX_APIKEY 時該優先順序不會生效。",
+      "usage": "填寫整數；數字越小越早嘗試，預設 6。未設定 MX_APIKEY 時該優先順序不會生效。",
       "valueNotes": [
         "該資料來源不提供日 K 行情，優先順序僅影響籌碼分佈/資金流的兜底順序。"
       ],
@@ -421,9 +421,9 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.data_source.TICKFLOW_PRIORITY": {
       "title": "TickFlow 日 K 優先順序",
       "summary": "控制 TickFlow 在普通 A 股日 K 資料來源回退鏈中的位置。",
-      "usage": "填寫整數；數字越小越早嘗試，預設 2。未配置 TICKFLOW_API_KEY 時該優先順序不會生效；已登記指數固定按 Tencent → AkShare → TickFlow → YFinance 降級，不讀取本配置。",
+      "usage": "填寫整數；數字越小越早嘗試，預設 2。未設定 TICKFLOW_API_KEY 時該優先順序不會生效；已登記指數固定按 Tencent → AkShare → TickFlow → YFinance 降級，不讀取本設定。",
       "valueNotes": [
-        "該設定隻影響普通 A 股日 K 等通用資料來源回退鏈，不控制已登記指數或即時行情源順序。"
+        "該設定只影響普通 A 股日 K 等通用資料來源回退鏈，不控制已登記指數或即時行情源順序。"
       ],
       "impact": [
         "影響普通 A 股日 K 取得的資料來源嘗試順序；已登記指數和即時行情均使用各自獨立順序。"
@@ -449,15 +449,15 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.data_source.TICKFLOW_BATCH_DAILY_ENABLED": {
       "title": "TickFlow 批次日 K 預取",
       "summary": "控制批次分析時是否先用 TickFlow 批次介面預熱日 K 快取。",
-      "usage": "預設開啟。如果目前套餐沒有批次日 K 許可權，系統會短期記住失敗狀態並繼續回退。",
+      "usage": "預設開啟。如果目前套餐沒有批次日 K 權限，系統會短期記住失敗狀態並繼續回退。",
       "valueNotes": [
-        "該開關不改變 get_daily_data 的對外呼叫方式，只是提前填充程序內快取。"
+        "該開關不改變 get_daily_data 的對外呼叫方式，只是提前填充程式內快取。"
       ],
       "impact": [
-        "有批次許可權時可減少多隻 A 股分析的重複日 K 請求。"
+        "有批次權限時可減少多檔 A 股分析的重複日 K 請求。"
       ],
       "notes": [
-        "許可權不足時會 fail-open，不會阻斷原有資料來源鏈路。"
+        "權限不足時會 fail-open，不會阻斷原有資料來源流程。"
       ]
     },
     "settings.data_source.TICKFLOW_BATCH_SIZE": {
@@ -465,21 +465,21 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "summary": "控制 TickFlow 日 K 和即時行情批次請求的單批最大標的數。",
       "usage": "填寫正整數，預設 100。標的數超過該值時系統會拆分多批請求。",
       "valueNotes": [
-        "過大的批次可能受套餐或服務端限制影響，通常保持預設值即可。"
+        "過大的批次可能受套餐或伺服器限制影響，通常保持預設值即可。"
       ],
       "impact": [
         "影響 TickFlow 批次預取的請求次數和單次請求壓力。"
       ],
       "notes": [
-        "該配置僅影響 TickFlow 批次路徑。"
+        "該設定僅影響 TickFlow 批次路徑。"
       ]
     },
     "settings.data_source.stock_index_remote": {
       "title": "股票索引遠端更新",
       "summary": "從 GitHub main 分支取得最新股票自動補全索引，並快取到本地。",
-      "usage": "預設開啟；如執行環境無法訪問 GitHub raw，可關閉開關。遠端 URL、檢查頻率和超時時間均為系統內建值。",
+      "usage": "預設開啟；如執行環境無法連線 GitHub raw，可關閉開關。遠端 URL、檢查頻率和逾時時間均為系統內建值。",
       "valueNotes": [
-        "系統預設 48 小時檢查一次更新，避免頻繁訪問 GitHub。",
+        "系統預設 48 小時檢查一次更新，避免頻繁連線 GitHub。",
         "遠端檢查失敗不會阻斷 WebUI 或分析流程。"
       ],
       "impact": [
@@ -505,7 +505,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.data_source.REALTIME_SOURCE_PRIORITY": {
       "title": "即時行情源優先順序",
-      "summary": "配置多個即時行情源的嘗試順序。",
+      "summary": "設定多個即時行情源的嘗試順序。",
       "usage": "優先順序使用英文逗號分隔；系統會按順序嘗試可用資料來源。",
       "valueNotes": [
         "前面的資料來源優先使用，失敗後再降級到後續資料來源。"
@@ -518,9 +518,9 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ]
     },
     "settings.data_source.realtime_quotes": {
-      "title": "即時行情配置",
+      "title": "即時行情設定",
       "summary": "控制即時行情和盤中技術指標是否啟用。",
-      "usage": "開關欄位使用 true/false；行情源順序由 REALTIME_SOURCE_PRIORITY 單獨配置。",
+      "usage": "開關欄位使用 true/false；行情源順序由 REALTIME_SOURCE_PRIORITY 單獨設定。",
       "valueNotes": [
         "關閉即時行情後，分析會更依賴歷史收盤價。",
         "即時技術指標會把盤中價格納入均線和趨勢判斷。"
@@ -534,24 +534,24 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.data_source.FUTU_OPEND_HOST": {
       "title": "Futu OpenD 地址",
-      "summary": "配置 Futu OpenD 服務地址。留空時不啟用 Futu 資料來源。",
+      "summary": "設定 Futu OpenD 服務地址。留空時不啟用 Futu 資料來源。",
       "usage": "填寫 IPv4 地址或可解析到 IPv4 的主機名。",
       "valueNotes": [
-        "OpenD 必須允許 DSA 容器訪問。"
+        "OpenD 必須允許 DSA 容器連線。"
       ],
       "impact": [
-        "影響港股 Futu 即時行情、歷史行情和基本面資料訪問。"
+        "影響港股 Futu 即時行情、歷史行情和基本面資料存取。"
       ],
       "notes": [
         "這是服務地址，不是 Futu 帳號密碼。"
       ]
     },
     "settings.data_source.FUTU_OPEND_PORT": {
-      "title": "Futu OpenD 埠",
-      "summary": "配置 Futu OpenD TCP 埠。",
-      "usage": "填寫 1 到 65535 之間的埠，預設 11111。",
+      "title": "Futu OpenD 連接埠",
+      "summary": "設定 Futu OpenD TCP 連接埠。",
+      "usage": "填寫 1 到 65535 之間的連接埠，預設 11111。",
       "valueNotes": [
-        "埠必須與 OpenD 實際監聽埠一致。"
+        "連接埠必須與 OpenD 實際監聽連接埠一致。"
       ],
       "impact": [
         "影響 DSA 與 Futu OpenD 的連線。"
@@ -562,21 +562,21 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.data_source.FUTU_HK_REALTIME_SOURCE_PRIORITY": {
       "title": "Futu 港股即時資料來源優先順序",
-      "summary": "配置港股即時行情的 Futu/Longbridge/AkShare/Yfinance 嘗試順序。",
+      "summary": "設定港股即時行情的 Futu/Longbridge/AkShare/Yfinance 嘗試順序。",
       "usage": "使用英文逗號分隔，可選 futu、longbridge、akshare、yfinance。",
       "valueNotes": [
         "前面的資料來源優先嚐試；失敗後自動回退。"
       ],
       "impact": [
-        "隻影響港股即時行情，不改變 A 股即時資料來源優先順序。"
+        "只影響港股即時行情，不改變 A 股即時資料來源優先順序。"
       ],
       "notes": [
-        "未配置 Futu OpenD 時會自動跳過 futu。"
+        "未設定 Futu OpenD 時會自動跳過 futu。"
       ]
     },
     "settings.data_source.search_api_keys": {
       "title": "搜尋服務 API Key",
-      "summary": "配置新聞與搜尋增強所需的第三方搜尋服務金鑰。",
+      "summary": "設定新聞與搜尋增強所需的第三方搜尋服務金鑰。",
       "usage": "多 Key 欄位使用英文逗號分隔；系統會按現有搜尋優先順序和可用性選擇服務。",
       "valueNotes": [
         "搜尋結果用於補充新聞、公告和市場資訊上下文。"
@@ -590,10 +590,10 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.data_source.SEARXNG_BASE_URLS": {
       "title": "SearXNG 實例地址",
-      "summary": "配置自建或可信 SearXNG 搜尋實例。",
+      "summary": "設定自建或可信 SearXNG 搜尋實例。",
       "usage": "多個實例使用英文逗號分隔；自建實例需要啟用 JSON 輸出格式。",
       "valueNotes": [
-        "停用公開實例自動發現後，只會使用這裡配置的實例。"
+        "停用公開實例自動發現後，只會使用這裡設定的實例。"
       ],
       "impact": [
         "影響無商業搜尋 Key 時的新聞和網頁搜尋兜底能力。"
@@ -632,7 +632,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.data_source.pytdx": {
       "title": "Pytdx 通達信伺服器",
-      "summary": "配置通達信行情伺服器地址，覆蓋內建預設伺服器。",
+      "summary": "設定通達信行情伺服器地址，覆蓋內建預設伺服器。",
       "usage": "可分別填寫 PYTDX_HOST/PYTDX_PORT，也可使用 PYTDX_SERVERS 填寫多個 ip:port；PYTDX_SERVERS 優先順序更高。",
       "valueNotes": [
         "多個伺服器使用英文逗號分隔，系統會按既有資料來源邏輯嘗試連線。"
@@ -641,7 +641,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "影響使用 Pytdx 資料來源時的行情連線目標和可用性。"
       ],
       "notes": [
-        "伺服器不可達時應依賴資料來源 fallback，不建議只配置單個不穩定地址。"
+        "伺服器不可達時應依賴資料來源 fallback，不建議只設定單個不穩定地址。"
       ]
     },
     "settings.data_source.news_window": {
@@ -660,63 +660,63 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.notification.FEISHU_WEBHOOK_URL": {
       "title": "飛書群機器人 Webhook",
-      "summary": "配置飛書自訂群機器人，用於把分析報告推送到指定飛書群。",
+      "summary": "設定飛書自訂群機器人，用於把分析報告推播到指定飛書群。",
       "usage": "在飛書群中新增自訂機器人後，複製 open-apis/bot/v2/hook 開頭的 Webhook URL 到這裡。",
       "valueNotes": [
-        "如果機器人開啟“簽名校驗”，還需要填寫 FEISHU_WEBHOOK_SECRET。",
-        "如果機器人開啟“關鍵詞”，還需要填寫 FEISHU_WEBHOOK_KEYWORD，系統會自動補到訊息前。",
-        "FEISHU_APP_ID / FEISHU_APP_SECRET 用於飛書應用、雲文件或 Stream Bot，不會直接啟用群 Webhook 推送。"
+        "如果機器人開啟「簽名校驗」，還需要填寫 FEISHU_WEBHOOK_SECRET。",
+        "如果機器人開啟「關鍵詞」，還需要填寫 FEISHU_WEBHOOK_KEYWORD，系統會自動補到訊息前。",
+        "FEISHU_APP_ID / FEISHU_APP_SECRET 用於飛書應用、雲文件或 Stream Bot，不會直接啟用群 Webhook 推播。"
       ],
       "impact": [
-        "影響飛書通知渠道；失敗時不應拖垮主分析流程，隻影響該渠道送達。"
+        "影響飛書通知通道；失敗時不應拖垮主分析流程，只影響該通道送達。"
       ],
       "notes": [
         "不要把 FEISHU_APP_SECRET 當作 FEISHU_WEBHOOK_SECRET 使用。",
-        "如果飛書側配置 IP 白名單，需要確認目前執行環境出口 IP 已加入白名單。"
+        "如果飛書側設定 IP 白名單，需要確認目前執行環境出口 IP 已加入白名單。"
       ]
     },
     "settings.notification.FEISHU_STREAM_ENABLED": {
       "title": "飛書 Stream 模式",
-      "summary": "啟用飛書應用機器人 / Stream Bot 長連線模式，不是飛書群 Webhook 推送開關。",
-      "usage": "只有在已建立飛書應用、完成應用釋出、許可權和事件訂閱配置後才開啟；同時需要 FEISHU_APP_ID 和 FEISHU_APP_SECRET。",
+      "summary": "啟用飛書應用機器人 / Stream Bot 長連線模式，不是飛書群 Webhook 推播開關。",
+      "usage": "只有在已建立飛書應用、完成應用釋出、權限和事件訂閱設定後才開啟；同時需要 FEISHU_APP_ID 和 FEISHU_APP_SECRET。",
       "valueNotes": [
         "true 表示允許執行時使用應用機器人 Stream 模式。",
-        "false 表示不啟用 Stream 模式；群訊息推送仍應使用 FEISHU_WEBHOOK_URL。",
-        "只填寫 App ID/Secret 或只開啟 Stream，不等於啟用群 Webhook 推送。"
+        "false 表示不啟用 Stream 模式；群訊息推播仍應使用 FEISHU_WEBHOOK_URL。",
+        "只填寫 App ID/Secret 或只開啟 Stream，不等於啟用群 Webhook 推播。"
       ],
       "impact": [
-        "影響飛書應用機器人互動或 Stream Bot 鏈路。",
-        "不會改變 FEISHU_WEBHOOK_URL 的群機器人 Webhook 推送語義。"
+        "影響飛書應用機器人互動或 Stream Bot 流程。",
+        "不會改變 FEISHU_WEBHOOK_URL 的群機器人 Webhook 推播語義。"
       ],
       "notes": [
-        "儲存後通常需要重啟相關 bot/服務程序，已執行的長連線不會自動重建。",
-        "失敗只應影響飛書應用機器人鏈路，不應拖垮主分析流程。"
+        "儲存後通常需要重啟相關 bot/服務程式，已執行的長連線不會自動重建。",
+        "失敗只應影響飛書應用機器人流程，不應拖垮主分析流程。"
       ]
     },
     "settings.notification.FEISHU_CHAT_ID": {
-      "title": "飛書 App Bot 推送目標",
-      "summary": "配置飛書應用機器人主動推送的目標 chat_id（群聊模式）或 open_id（私聊模式）。",
-      "usage": "需要同時填寫 FEISHU_APP_ID 和 FEISHU_APP_SECRET。群聊模式填寫 oc_ 開頭的 chat_id；私聊模式填寫 ou_ 開頭的 open_id 並將 FEISHU_RECEIVE_ID_TYPE 設為 open_id。",
+      "title": "飛書 App Bot 推播目標",
+      "summary": "設定飛書應用機器人主動推播的目標 chat_id（群組模式）或 open_id（私訊模式）。",
+      "usage": "需要同時填寫 FEISHU_APP_ID 和 FEISHU_APP_SECRET。群組模式填寫 oc_ 開頭的 chat_id；私訊模式填寫 ou_ 開頭的 open_id 並將 FEISHU_RECEIVE_ID_TYPE 設為 open_id。",
       "valueNotes": [
-        "僅憑 FEISHU_APP_ID / FEISHU_APP_SECRET 不會自動啟用群 Webhook 推送。",
-        "App Bot 模式與 Webhook 模式互斥：Webhook URL 優先，未配置 Webhook 時才走 App Bot。"
+        "僅憑 FEISHU_APP_ID / FEISHU_APP_SECRET 不會自動啟用群 Webhook 推播。",
+        "App Bot 模式與 Webhook 模式互斥：Webhook URL 優先，未設定 Webhook 時才走 App Bot。"
       ],
       "impact": [
-        "影響飛書 App Bot 通知渠道的送達目標。",
-        "失敗時不應拖垮主分析流程，隻影響該渠道送達。"
+        "影響飛書 App Bot 通知通道的送達目標。",
+        "失敗時不應拖垮主分析流程，只影響該通道送達。"
       ],
       "notes": [
-        "App Bot 需要應用擁有 im:message:send_as_bot 許可權。",
-        "私聊需要使用者在飛書端主動開啟過與應用機器人的對話方塊。"
+        "App Bot 需要應用擁有 im:message:send_as_bot 權限。",
+        "私訊需要使用者在飛書端主動開啟過與應用機器人的對話方塊。"
       ]
     },
     "settings.notification.FEISHU_RECEIVE_ID_TYPE": {
-      "title": "飛書接收方 ID 型別",
-      "summary": "指定 FEISHU_CHAT_ID 的型別：chat_id 表示群聊，open_id 表示私聊。",
-      "usage": "群聊選擇 chat_id；私聊（給指定使用者發 P2P 訊息）選擇 open_id。",
+      "title": "飛書接收方 ID 類型",
+      "summary": "指定 FEISHU_CHAT_ID 的類型：chat_id 表示群組，open_id 表示私訊。",
+      "usage": "群組選擇 chat_id；私訊（給指定使用者發 P2P 訊息）選擇 open_id。",
       "valueNotes": [
         "僅當 FEISHU_CHAT_ID 已填寫時生效。",
-        "填錯型別會導致訊息傳送失敗；如果收到 invalid receive_id 錯誤，需要確認該值與前端的實際 ID 型別一致。"
+        "填錯類型會導致訊息傳送失敗；如果收到 invalid receive_id 錯誤，需要確認該值與前端的實際 ID 類型一致。"
       ],
       "impact": [
         "影響飛書 App Bot 訊息的路由方式。"
@@ -726,15 +726,15 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ]
     },
     "settings.notification.FEISHU_DOMAIN": {
-      "title": "飛書 API 域名",
+      "title": "飛書 API 網域",
       "summary": "選擇飛書 API 的區域：feishu 對應飛書國內版（feishu.cn），lark 對應 Lark 國際版（larksuite.com）。",
       "usage": "國內使用者選擇 feishu；海外 / Lark 使用者選擇 lark。",
       "valueNotes": [
-        "僅影響 App Bot 主動推送的 API 呼叫域名，不影響 Webhook URL。",
+        "僅影響 App Bot 主動推播的 API 呼叫網域，不影響 Webhook URL。",
         "選錯會導致 API 呼叫失敗（SDK 連錯伺服器）。"
       ],
       "impact": [
-        "影響飛書 App Bot 主動推送的 API 連通性。"
+        "影響飛書 App Bot 主動推播的 API 連通性。"
       ],
       "notes": [
         "如果值不是 feishu 或 lark，執行時會自動回退到 feishu。"
@@ -743,39 +743,39 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.notification.DINGTALK_STREAM_ENABLED": {
       "title": "釘釘 Stream 模式",
       "summary": "啟用釘釘應用機器人長連線模式，不是普通釘釘群機器人 Webhook 開關。",
-      "usage": "需要先在釘釘開放平臺配置應用機器人，並填寫 DINGTALK_APP_KEY 和 DINGTALK_APP_SECRET。",
+      "usage": "需要先在釘釘開放平台設定應用機器人，並填寫 DINGTALK_APP_KEY 和 DINGTALK_APP_SECRET。",
       "valueNotes": [
         "true 表示允許執行時使用釘釘應用機器人 Stream/長連線模式。",
         "false 表示不啟用該長連線模式；自訂 Webhook 中的釘釘群機器人地址仍走 CUSTOM_WEBHOOK_URLS。"
       ],
       "impact": [
-        "影響釘釘應用機器人互動或長連線鏈路。",
+        "影響釘釘應用機器人互動或長連線流程。",
         "不會改變自訂 Webhook 通知的傳送路徑。"
       ],
       "notes": [
-        "儲存後通常需要重啟相關 bot/服務程序，已執行的長連線不會自動重建。",
-        "不要把 Stream 模式和群機器人 Webhook 混為一條配置路徑。"
+        "儲存後通常需要重啟相關 bot/服務程式，已執行的長連線不會自動重建。",
+        "不要把 Stream 模式和群機器人 Webhook 混為一條設定路徑。"
       ]
     },
     "settings.notification.DINGTALK_WEBHOOK_URL": {
       "title": "釘釘群機器人 Webhook",
-      "summary": "通過普通釘釘群機器人 Webhook 推送通知，與 App/Stream 模式相互獨立。",
+      "summary": "通過普通釘釘群機器人 Webhook 推播通知，與 App/Stream 模式相互獨立。",
       "usage": "在釘釘群安全設定中新增自訂機器人，複製以 oapi.dingtalk.com/robot/send 開頭的 Webhook 地址。",
       "valueNotes": [
         "Webhook 包含 access_token，必須按金鑰保護。",
-        "若機器人啟用了關鍵詞安全模式，通知內容必須包含配置的關鍵詞。"
+        "若機器人啟用了關鍵詞安全模式，通知內容必須包含設定的關鍵詞。"
       ],
       "impact": [
         "影響釘釘群機器人通知的送達目標。"
       ],
       "notes": [
-        "不要填寫釘釘應用 App Key；App/Stream 模式使用獨立配置。"
+        "不要填寫釘釘應用 App Key；App/Stream 模式使用獨立設定。"
       ]
     },
     "settings.notification.DINGTALK_SECRET": {
       "title": "釘釘群機器人加簽金鑰",
-      "summary": "配置釘釘群機器人安全設定中的 SEC 開頭加簽金鑰。",
-      "usage": "僅在機器人啟用“加簽”安全設定時填寫；未啟用加簽時保持為空。",
+      "summary": "設定釘釘群機器人安全設定中的 SEC 開頭加簽金鑰。",
+      "usage": "僅在機器人啟用「加簽」安全設定時填寫；未啟用加簽時保持為空。",
       "valueNotes": [
         "該值屬於敏感憑證，Web 設定頁僅顯示遮罩。"
       ],
@@ -788,23 +788,23 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.notification.webhooks": {
       "title": "企業微信 Webhook",
-      "summary": "配置企業微信群機器人 Webhook，用於把分析報告推送到指定群。",
+      "summary": "設定企業微信群機器人 Webhook，用於把分析報告推播到指定群。",
       "usage": "在企業微信群中建立機器人後，複製 qyapi.weixin.qq.com/cgi-bin/webhook/send 開頭的 Webhook URL。",
       "valueNotes": [
         "Webhook URL 通常包含敏感 token，應按金鑰處理。",
-        "不同平臺對訊息長度、格式和頻率限制不同。"
+        "不同平台對訊息長度、格式和頻率限制不同。"
       ],
       "impact": [
-        "影響對應 Webhook 通知渠道的報告送達。"
+        "影響對應 Webhook 通知通道的報告送達。"
       ],
       "notes": [
-        "單個通知渠道失敗不應阻斷主分析流程。"
+        "單個通知通道失敗不應阻斷主分析流程。"
       ]
     },
     "settings.notification.CUSTOM_WEBHOOK_URLS": {
       "title": "自訂 Webhook",
-      "summary": "向任意支援 POST JSON 的服務推送報告。",
-      "usage": "多個 URL 使用英文逗號分隔；如需自訂 body，可配置 CUSTOM_WEBHOOK_BODY_TEMPLATE。",
+      "summary": "向任意支援 POST JSON 的服務推播報告。",
+      "usage": "多個 URL 使用英文逗號分隔；如需自訂 body，可設定 CUSTOM_WEBHOOK_BODY_TEMPLATE。",
       "valueNotes": [
         "模板必須渲染為 JSON object。",
         "推薦使用 $content_json、$title_json 避免換行和引號破壞 JSON。",
@@ -812,7 +812,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "本欄位僅影響自訂 Webhook 的 payload 行為，不會改寫 LLM provider、模型名、Base URL 或遷移優先順序。"
       ],
       "impact": [
-        "影響 AstrBot、NapCat、自建服務等自訂推送。"
+        "影響 AstrBot、NapCat、自建服務等自訂推播。"
       ],
       "notes": [
         "先用一個 Webhook 驗證成功，再擴充套件到多個目標。"
@@ -833,14 +833,14 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ]
     },
     "settings.notification.telegram": {
-      "title": "Telegram 推送",
-      "summary": "通過 Telegram Bot 向個人、群組或 Topic 推送報告。",
+      "title": "Telegram 推播",
+      "summary": "通過 Telegram Bot 向個人、群組或 Topic 推播報告。",
       "usage": "使用 @BotFather 建立 Bot，填寫 Bot Token 和目標 Chat ID；群組 Topic 可額外填寫 Thread ID。",
       "valueNotes": [
         "Bot 需要被加入目標群組並具備發言權限。"
       ],
       "impact": [
-        "影響 Telegram 通知渠道。"
+        "影響 Telegram 通知通道。"
       ],
       "notes": [
         "群組 Chat ID 通常是負數或 -100 開頭。"
@@ -852,7 +852,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "usage": "填寫發件郵箱、SMTP 授權碼和收件人列表；多個收件人使用英文逗號分隔。",
       "valueNotes": [
         "EMAIL_PASSWORD 通常是郵箱授權碼，不是網頁登入密碼。",
-        "可用 STOCK_GROUP_N / EMAIL_GROUP_N 配置分組收件人。"
+        "可用 STOCK_GROUP_N / EMAIL_GROUP_N 設定分組收件人。"
       ],
       "impact": [
         "影響郵件報告發送、分組收件和大盤復盤郵件送達。"
@@ -862,14 +862,14 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ]
     },
     "settings.notification.chat_bots": {
-      "title": "聊天平臺 Bot",
-      "summary": "配置 Discord、Slack、Pushover、ServerChan 等聊天或推送平臺。",
-      "usage": "按平臺選擇 Webhook 或 Bot Token 模式；Bot 模式通常還需要頻道 ID。",
+      "title": "聊天平台 Bot",
+      "summary": "設定 Discord、Slack、Pushover、ServerChan 等聊天或推播平台。",
+      "usage": "按平台選擇 Webhook 或 Bot Token 模式；Bot 模式通常還需要頻道 ID。",
       "valueNotes": [
-        "同一平臺同時配置 Bot 與 Webhook 時，代碼可能按既定優先順序選擇其中一種。"
+        "同一平台同時設定 Bot 與 Webhook 時，代碼可能按既定優先順序選擇其中一種。"
       ],
       "impact": [
-        "影響對應聊天平臺通知渠道。"
+        "影響對應聊天平台通知通道。"
       ],
       "notes": [
         "Bot Token、Webhook URL、SendKey 都應按金鑰處理。"
@@ -886,89 +886,89 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "影響通知正文長度、語言和未顯式指定語言的 Agent Chat 閱讀體驗。"
       ],
       "notes": [
-        "full 報告可能更長，部分平臺可能觸發分段傳送。"
+        "full 報告可能更長，部分平台可能觸發分段傳送。"
       ]
     },
     "settings.system.WEBUI_HOST": {
       "title": "WebUI 監聽地址",
       "summary": "控制 WebUI 服務繫結在哪個網路地址上。",
-      "usage": "本機訪問通常使用 127.0.0.1；雲伺服器、Docker 或需要外部訪問時通常使用 0.0.0.0。",
+      "usage": "本機存取通常使用 127.0.0.1；雲伺服器、Docker 或需要外部存取時通常使用 0.0.0.0。",
       "valueNotes": [
-        "啟動時顯式傳入的 --host 會優先生效；若未傳 --host，則會使用執行時配置中的 WEBUI_HOST（或其預設值）。",
-        "在設定頁儲存後，只會寫入 .env 並重載執行時配置物件，不會讓目前 WebUI/API 程序重新繫結監聽地址。",
-        "Docker Compose 中通常會在容器內使用 0.0.0.0，宿主機訪問還取決於埠對映。"
+        "啟動時顯式傳入的 --host 會優先生效；若未傳 --host，則會使用執行時設定中的 WEBUI_HOST（或其預設值）。",
+        "在設定頁儲存後，只會寫入 .env 並重載執行時設定物件，不會讓目前 WebUI/API 程式重新繫結監聽地址。",
+        "Docker Compose 中通常會在容器內使用 0.0.0.0，宿主機存取還取決於連接埠對映。"
       ],
       "impact": [
-        "影響重啟後瀏覽器能否從本機、區域網或公網訪問 WebUI。"
+        "影響重啟後瀏覽器能否從本機、區域網或公網存取 WebUI。"
       ],
       "notes": [
-        "修改 WEBUI_HOST 後需要重啟目前程序、Docker 容器或服務管理器才會生效。",
+        "修改 WEBUI_HOST 後需要重啟目前程式、Docker 容器或服務管理器才會生效。",
         "直連公網時建議同時啟用 ADMIN_AUTH_ENABLED。",
         "如果部署在反向代理後面，登入限流與真實 IP 識別還需要評估 TRUST_X_FORWARDED_FOR。"
       ]
     },
     "settings.system.WEBUI_PORT": {
-      "title": "WebUI 埠",
-      "summary": "控制 WebUI 服務監聽的埠。",
-      "usage": "本地預設 8000；如埠衝突可改為其他 1-65535 範圍內埠。",
+      "title": "WebUI 連接埠",
+      "summary": "控制 WebUI 服務監聽的連接埠。",
+      "usage": "本地預設 8000；如連接埠衝突可改為其他 1-65535 範圍內連接埠。",
       "valueNotes": [
-        "啟動時顯式傳入的 --port 會優先生效；若未傳 --port，則會使用執行時配置中的 WEBUI_PORT（或其預設值）。",
-        "Docker 或雲伺服器訪問還取決於宿主機埠對映和安全組。",
-        "設定頁儲存只會寫入 .env，不會讓目前 WebUI/API 程序重新繫結埠。"
+        "啟動時顯式傳入的 --port 會優先生效；若未傳 --port，則會使用執行時設定中的 WEBUI_PORT（或其預設值）。",
+        "Docker 或雲伺服器存取還取決於宿主機連接埠對映和安全組。",
+        "設定頁儲存只會寫入 .env，不會讓目前 WebUI/API 程式重新繫結連接埠。"
       ],
       "impact": [
-        "影響重啟後瀏覽器訪問 WebUI 的 URL 埠。"
+        "影響重啟後瀏覽器存取 WebUI 的 URL 連接埠。"
       ],
       "notes": [
-        "修改 WEBUI_PORT 後需要重啟目前程序、Docker 容器或服務管理器才會生效。"
+        "修改 WEBUI_PORT 後需要重啟目前程式、Docker 容器或服務管理器才會生效。"
       ]
     },
     "settings.system.LOG_DIR": {
       "title": "日誌目錄",
-      "summary": "配置應用日誌輸出目錄。",
+      "summary": "設定應用日誌輸出目錄。",
       "usage": "填寫執行使用者或容器可寫的目錄路徑；本地預設 ./logs，容器內常見路徑為 /app/logs。",
       "valueNotes": [
-        "相對路徑按執行程序的工作目錄解析。",
+        "相對路徑按執行程式的工作目錄解析。",
         "Longbridge SDK 等元件也可能在該目錄下寫入日誌檔案。"
       ],
       "impact": [
         "影響應用日誌、部分 SDK 日誌和排障檔案的落盤位置。"
       ],
       "notes": [
-        "修改後通常需要重啟程序，已初始化的 logger 不一定會立即切換目錄。",
-        "Docker、桌面端和本地原始碼執行的可寫路徑不同，儲存前需確認許可權。"
+        "修改後通常需要重啟程式，已初始化的 logger 不一定會立即切換目錄。",
+        "Docker、桌面端和本地原始碼執行的可寫路徑不同，儲存前需確認權限。"
       ]
     },
     "settings.system.WEBUI_ENABLED": {
       "title": "預設啟動 WebUI",
       "summary": "控制啟動期是否預設進入 WebUI/API 服務模式。",
-      "usage": "這是相容舊啟動入口的啟動期配置；儲存後不會讓目前頁面立即啟動或關閉 WebUI。",
+      "usage": "這是相容舊啟動入口的啟動期設定；儲存後不會讓目前頁面立即啟動或關閉 WebUI。",
       "valueNotes": [
         "true 表示後續按預設入口啟動時傾向進入 WebUI/API 服務模式。",
-        "false 表示保持非 WebUI 預設啟動行為；顯式 CLI 參數仍可能覆蓋該配置。"
+        "false 表示保持非 WebUI 預設啟動行為；顯式 CLI 參數仍可能覆蓋該設定。"
       ],
       "impact": [
         "影響 main.py 或相關服務入口下一次啟動時的預設模式。"
       ],
       "notes": [
-        "儲存後需要重啟相關程序才會生效。",
+        "儲存後需要重啟相關程式才會生效。",
         "不要把該開關理解為目前 Web 設定頁的即時啟停按鈕。"
       ]
     },
     "settings.system.WEBUI_AUTO_BUILD": {
       "title": "啟動前自動構建前端",
-      "summary": "控制後端啟動 WebUI 前是否自動檢查並構建前端靜態產物。",
+      "summary": "控制後端啟動 WebUI 前是否自動檢查並構建前端靜態產出。",
       "usage": "原始碼部署通常保持 true；已預構建映象、離線環境或受限環境可設為 false。",
       "valueNotes": [
-        "true 時啟動流程會嘗試準備 apps/dsa-web 靜態產物。",
-        "false 時只檢查已有構建產物；如果產物缺失，WebUI 可能不可用或只看到後端警告。"
+        "true 時啟動流程會嘗試準備 apps/dsa-web 靜態產出。",
+        "false 時只檢查已有構建產出；如果產出缺失，WebUI 可能不可用或只看到後端警告。"
       ],
       "impact": [
         "影響 WebUI 下一次啟動時前端靜態資源是否自動準備。"
       ],
       "notes": [
-        "儲存後不會立即觸發構建，需要重啟相關後端程序。",
-        "在 Docker 或釋出包中關閉前，請確認構建產物已經隨映象或安裝包提供。"
+        "儲存後不會立即觸發構建，需要重啟相關後端程式。",
+        "在 Docker 或釋出包中關閉前，請確認構建產出已經隨映象或安裝包提供。"
       ]
     },
     "settings.system.ADMIN_AUTH_ENABLED": {
@@ -977,13 +977,13 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "usage": "請通過 WebUI 的認證設定入口啟用或關閉；忘記密碼可執行 python -m src.auth reset_password。",
       "valueNotes": [
         "直連公網、區域網共享或反向代理部署時建議啟用。",
-        "該欄位在通用配置頁僅作說明展示，避免繞過認證設定流程。"
+        "該欄位在通用設定頁僅作說明展示，避免繞過認證設定流程。"
       ],
       "impact": [
-        "影響 WebUI 登入、設定頁訪問和管理操作保護。"
+        "影響 WebUI 登入、設定頁存取和管理操作保護。"
       ],
       "notes": [
-        "啟用前請確認部署環境可以持久化認證資料；手動改 .env 後需要重啟程序或使用認證設定流程重新整理狀態。"
+        "啟用前請確認部署環境可以持久化認證資料；手動改 .env 後需要重啟程式或使用認證設定流程重新整理狀態。"
       ]
     },
     "settings.system.TRUST_X_FORWARDED_FOR": {
@@ -1003,15 +1003,15 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.system.schedule": {
       "title": "定時任務",
       "summary": "控制是否啟用每日定時分析以及啟動時是否立即執行一次。",
-      "usage": "SCHEDULE_TIME 使用 HH:MM 24 小時格式；SCHEDULE_TIMES 可配置逗號分隔的多個 HH:MM 時間點；SCHEDULE_ENABLED 控制 runtime scheduler 是否啟用；DSA_RUNTIME_SCHEDULER_TIMEOUT_SECONDS 控制單次 Web/API 定時分析的硬超時，預設 2700 秒、最小 60 秒。",
+      "usage": "SCHEDULE_TIME 使用 HH:MM 24 小時格式；SCHEDULE_TIMES 可設定逗號分隔的多個 HH:MM 時間點；SCHEDULE_ENABLED 控制 runtime scheduler 是否啟用；DSA_RUNTIME_SCHEDULER_TIMEOUT_SECONDS 控制單次 Web/API 定時分析的硬逾時，預設 2700 秒、最小 60 秒。",
       "valueNotes": [
         "已執行的 schedule 模式會在下一輪排程檢查中讀取新的 SCHEDULE_TIME / SCHEDULE_TIMES 並重建 daily jobs。",
-        "WebUI/API/Desktop 長執行程序儲存 SCHEDULE_ENABLED、SCHEDULE_TIME 或 SCHEDULE_TIMES 後會按新配置啟停或重建 runtime scheduler。",
-        "修改 DSA_RUNTIME_SCHEDULER_TIMEOUT_SECONDS 後，下一次分析會使用新值，無需重建 daily jobs；超時會終止獨立分析程序。",
+        "WebUI/API/Desktop 長執行程式儲存 SCHEDULE_ENABLED、SCHEDULE_TIME 或 SCHEDULE_TIMES 後會按新設定啟停或重建 runtime scheduler。",
+        "修改 DSA_RUNTIME_SCHEDULER_TIMEOUT_SECONDS 後，下一次分析會使用新值，無需重建 daily jobs；逾時會終止獨立分析程式。",
         "定時任務觸發時會讀取目前儲存的 STOCK_LIST。"
       ],
       "impact": [
-        "影響 schedule 模式下自動分析頻率、啟動行為和通知推送時間。"
+        "影響 schedule 模式下自動分析頻率、啟動行為和通知推播時間。"
       ],
       "notes": [
         "注意執行環境時區，容器和伺服器時區可能與本地不同。",
@@ -1029,8 +1029,8 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "影響服務啟動後的首次分析行為。"
       ],
       "notes": [
-        "這是非 schedule 模式的啟動期單次執行配置，儲存後不會讓目前 WebUI/API 程序立即觸發分析。",
-        "CLI 參數和執行模式也會影響最終行為；修改後需重啟非 schedule 程序後生效。"
+        "這是非 schedule 模式的啟動期單次執行設定，儲存後不會讓目前 WebUI/API 程式立即觸發分析。",
+        "CLI 參數和執行模式也會影響最終行為；修改後需重啟非 schedule 程式後生效。"
       ]
     },
     "settings.system.TRADING_DAY_CHECK_ENABLED": {
@@ -1049,7 +1049,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.system.HTTP_PROXY": {
       "title": "網路代理",
-      "summary": "為外部 API、模型服務或搜尋請求配置代理地址。",
+      "summary": "為外部 API、模型服務或搜尋請求設定代理地址。",
       "usage": "填寫 http://host:port 形式；HTTPS_PROXY 可用於 HTTPS 請求代理。",
       "valueNotes": [
         "代理是否生效取決於底層庫和執行環境變數讀取方式。"
@@ -1062,25 +1062,25 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ]
     },
     "settings.llm_channel.channel_name": {
-      "title": "渠道名稱",
-      "summary": "渠道名稱用於生成 LLM_<NAME>_* 環境變數。",
-      "usage": "只能使用小寫字母、數字和下劃線；儲存後會寫入 LLM_CHANNELS。",
+      "title": "通道名稱",
+      "summary": "通道名稱用於生成 LLM_<NAME>_* 環境變數。",
+      "usage": "只能使用小寫字母、數字和底線；儲存後會寫入 LLM_CHANNELS。",
       "valueNotes": [
         "例如 deepseek 會對應 LLM_DEEPSEEK_BASE_URL、LLM_DEEPSEEK_API_KEY(S)、LLM_DEEPSEEK_MODELS。"
       ],
       "impact": [
-        "影響渠道環境變數命名、執行時選擇和 GitHub Actions 顯式對映。"
+        "影響通道環境變數命名、執行時選擇和 GitHub Actions 顯式對映。"
       ],
       "notes": [
-        "修改名稱不會自動遷移舊渠道的所有外部環境變數。"
+        "修改名稱不會自動遷移舊通道的所有外部環境變數。"
       ]
     },
     "settings.llm_channel.protocol": {
-      "title": "渠道協議",
-      "summary": "宣告該渠道使用哪類相容協議。",
+      "title": "通道協議",
+      "summary": "宣告該通道使用哪類相容協議。",
       "usage": "OpenAI Compatible 適合大多數中轉和相容服務；官方 Gemini/Anthropic/DeepSeek 可選擇對應協議。",
       "valueNotes": [
-        "協議會影響模型名字首歸一、連線測試和模型發現方式。"
+        "協議會影響模型名前綴歸一、連線測試和模型發現方式。"
       ],
       "impact": [
         "影響請求介面卡、模型列表解析和執行時模型引用。"
@@ -1091,27 +1091,27 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.llm_channel.api_surface": {
       "title": "API Surface",
-      "summary": "選擇該渠道實際呼叫 Chat Completions 還是 Responses API。",
+      "summary": "選擇該通道實際呼叫 Chat Completions 還是 Responses API。",
       "usage": "絕大多數相容服務保持預設；僅在模型明確要求 Responses API 時選擇 Responses。",
       "valueNotes": [
-        "一個渠道內的模型共享同一 API Surface；同一模型別名跨渠道也不能混用兩種 Surface，需要時請使用不同別名。"
+        "一個通道內的模型共享同一 API Surface；同一模型別名跨通道也不能混用兩種 Surface，需要時請使用不同別名。"
       ],
       "impact": [
         "影響連線測試、普通分析、Agent、流式輸出和工具呼叫的實際端點。"
       ],
       "notes": [
-        "Responses 目前僅支援 OpenAI Compatible 協議，模型不能顯式使用 anthropic/、gemini/、xai/ 等其他 LiteLLM provider 字首；不會在失敗後自動切換端點。"
+        "Responses 目前僅支援 OpenAI Compatible 協議，模型不能顯式使用 anthropic/、gemini/、xai/ 等其他 LiteLLM provider 前綴；不會在失敗後自動切換端點。"
       ]
     },
     "settings.llm_channel.base_url": {
       "title": "Base URL",
-      "summary": "該渠道的介面根地址。",
-      "usage": "OpenAI-compatible 服務通常填寫以 /v1 結尾的地址；部分官方 SDK 渠道可留空。",
+      "summary": "該通道的介面根地址。",
+      "usage": "OpenAI-compatible 服務通常填寫以 /v1 結尾的地址；部分官方 SDK 通道可留空。",
       "valueNotes": [
         "服務商預設只提供參考值，實際可用性取決於帳號、地區和 provider 目前介面。"
       ],
       "impact": [
-        "影響連線測試、模型發現和所有該渠道的 LLM 請求。"
+        "影響連線測試、模型發現和所有該通道的 LLM 請求。"
       ],
       "notes": [
         "不要把不同 provider 的 API Key 和 Base URL 混用。"
@@ -1119,10 +1119,10 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.llm_channel.api_key": {
       "title": "API Key",
-      "summary": "該渠道呼叫模型服務所需的訪問金鑰。",
+      "summary": "該通道呼叫模型服務所需的存取金鑰。",
       "usage": "單個 Key 直接填寫；多個 Key 使用英文逗號分隔。",
       "valueNotes": [
-        "本地 Ollama 等無需鑑權的服務可留空。"
+        "本地 Ollama 等無需驗證的服務可留空。"
       ],
       "impact": [
         "影響連線測試、模型發現、執行時呼叫和 Key 輪換。"
@@ -1132,9 +1132,9 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ]
     },
     "settings.llm_channel.models": {
-      "title": "渠道模型列表",
-      "summary": "宣告該渠道可供執行時選擇的模型。",
-      "usage": "可點選“取得模型”從支援 /models 的渠道拉取，也可手動填寫逗號分隔列表。",
+      "title": "通道模型列表",
+      "summary": "宣告該通道可供執行時選擇的模型。",
+      "usage": "可點選「取得模型」從支援 /models 的通道拉取，也可手動填寫逗號分隔列表。",
       "valueNotes": [
         "儲存時執行時主模型、Agent 模型、Vision 模型和 fallback 會引用這裡的模型。"
       ],
@@ -1142,18 +1142,18 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "影響可選擇模型、儲存前失效模型清理和執行時模型路由。"
       ],
       "notes": [
-        "模型是否真正可用仍取決於服務商許可權和執行時連線測試。"
+        "模型是否真正可用仍取決於服務商權限和執行時連線測試。"
       ]
     },
     "settings.llm_channel.capability_checks": {
       "title": "執行時能力檢測",
-      "summary": "手動驗證目前渠道模型是否支援 JSON、tools、stream 或 vision。",
+      "summary": "手動驗證目前通道模型是否支援 JSON、tools、stream 或 vision。",
       "usage": "選擇能力後點擊檢測；檢測會發起真實 LLM 請求。",
       "valueNotes": [
         "多選檢測可能需要 20-40 秒，並可能消耗 provider 額度。"
       ],
       "impact": [
-        "僅影響目前頁面診斷結果，不會改變儲存配置。"
+        "僅影響目前頁面診斷結果，不會改變儲存設定。"
       ],
       "notes": [
         "能力標籤是參考，最終以檢測結果和實際呼叫為準。"
@@ -1176,7 +1176,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.llm_channel.primary_model": {
       "title": "主模型",
       "summary": "普通分析流程預設使用的執行時模型。",
-      "usage": "從已啟用渠道的模型列表中選擇；自動模式使用第一個可用模型。",
+      "usage": "從已啟用通道的模型列表中選擇；自動模式使用第一個可用模型。",
       "valueNotes": [
         "儲存後寫入 LITELLM_MODEL。"
       ],
@@ -1184,12 +1184,12 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "影響個股分析、大盤復盤和預設報告生成。"
       ],
       "notes": [
-        "如果模型不在已啟用渠道列表中，儲存時可能被清理或要求重新選擇。"
+        "如果模型不在已啟用通道列表中，儲存時可能被清理或要求重新選擇。"
       ]
     },
     "settings.llm_channel.agent_primary_model": {
       "title": "Agent 主模型",
-      "summary": "Agent 鏈路專用主模型。",
+      "summary": "Agent 流程專用主模型。",
       "usage": "可選擇獨立模型；自動模式繼承普通分析主模型。",
       "valueNotes": [
         "儲存後寫入 AGENT_LITELLM_MODEL。"
@@ -1226,13 +1226,13 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "影響圖片/截圖相關提取和視覺分析能力。"
       ],
       "notes": [
-        "DeepSeek 等文本模型不一定支援 vision，請用能力檢測確認。"
+        "DeepSeek 等文字模型不一定支援 vision，請用能力檢測確認。"
       ]
     },
     "settings.agent.AGENT_MODE": {
       "title": "Agent 模式",
       "summary": "啟用 ReAct Agent 進行股票分析，替代普通分析流程。",
-      "usage": "開啟後，系統使用多步推理 Agent 替代單輪 LLM 分析，可呼叫工具、檢索新聞和執行復雜推理鏈路。",
+      "usage": "開啟後，系統使用多步推理 Agent 替代單輪 LLM 分析，可呼叫工具、檢索新聞和執行複雜推理流程。",
       "valueNotes": [
         "關閉時使用普通單輪 LLM 分析模式。",
         "Agent 模式可配合 AGENT_ARCH 選擇 single（經典 ReAct）或 multi（編排器 pipeline）。"
@@ -1248,15 +1248,15 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "title": "問股生成方式",
       "showFieldKey": false,
       "summary": "選擇問股 Chat 的預設模型執行方式。",
-      "usage": "通常保持“自動（推薦）”；自動與預設模型配置都使用現有 LiteLLM 路由。",
+      "usage": "通常保持「自動（推薦）」；自動與預設模型設定都使用現有 LiteLLM 路由。",
       "valueNotes": [
         "Codex App Server 已移除。舊值仍顯示，須主動選擇合法值並儲存；不會自動切換模型或帳號。"
       ],
       "impact": [
-        "隻影響問股 Chat；獨立 Codex CLI 普通報告、定時分析、Multi Agent 和 Deep Research 保持原路徑。"
+        "只影響問股 Chat；獨立 Codex CLI 普通報告、定時分析、Multi Agent 和 Deep Research 保持原路徑。"
       ],
       "notes": [
-        "狀態與草稿預覽只檢查配置，不啟動外部命令或呼叫模型。顯式儲存或匯入退役值會被拒絕，無關設定儲存不受舊值影響。"
+        "狀態與草稿預覽只檢查設定，不啟動外部命令或呼叫模型。顯式儲存或匯入退役值會被拒絕，無關設定儲存不受舊值影響。"
       ],
       "examples": []
     },
@@ -1264,18 +1264,18 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "title": "問股生成方式",
       "showFieldKey": false,
       "summary": "決定問股助手用哪種方式生成回覆，並配合工具查詢行情、新聞和歷史資料。",
-      "usage": "通常保持“自動”。系統會選擇目前可用的方式來回答問題並呼叫資料工具；如果沒有明確要固定方式，無需調整。",
+      "usage": "通常保持「自動」。系統會選擇目前可用的方式來回答問題並呼叫資料工具；如果沒有明確要固定方式，無需調整。",
       "valueNotes": [
-        "如果不確定，選擇“自動”即可。",
-        "只有當你明確要固定使用普通模型配置時，才改為“預設模型配置”。",
-        "本地 CLI 生成方式目前不能直接用於問股助手的資料工具呼叫；顯式選擇後會提示不可用，或按配置改用普通模型配置。"
+        "如果不確定，選擇「自動」即可。",
+        "只有當你明確要固定使用普通模型設定時，才改為「預設模型設定」。",
+        "本地 CLI 生成方式目前不能直接用於問股助手的資料工具呼叫；顯式選擇後會提示不可用，或按設定改用普通模型設定。"
       ],
       "impact": [
         "影響問股助手的回覆生成和工具呼叫入口，不改變它能使用哪些工具。"
       ],
       "notes": [
-        "想恢復預設行為，選擇“自動”並儲存配置。",
-        "這項設定隻影響問股助手，不會改變普通個股分析和大盤復盤的生成方式。"
+        "想恢復預設行為，選擇「自動」並儲存設定。",
+        "這項設定只影響問股助手，不會改變普通個股分析和大盤復盤的生成方式。"
       ],
       "examples": []
     },
@@ -1326,7 +1326,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.agent.AGENT_NL_ROUTING": {
       "title": "自然語言路由",
       "summary": "允許 bot dispatcher 通過自然語言識別將股票查詢路由到 Agent。",
-      "usage": "開啟後，私聊中高置信度的股票相關訊息（或群聊 @機器人）會自動路由到 Agent，無需顯式命令。",
+      "usage": "開啟後，私訊中高置信度的股票相關訊息（或群組 @機器人）會自動路由到 Agent，無需顯式命令。",
       "valueNotes": [
         "僅影響 bot 接入場景（飛書、Telegram 等），不影響 Web API。"
       ],
@@ -1334,7 +1334,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "影響 bot 互動體驗和 Agent 觸發方式。"
       ],
       "notes": [
-        "需要同時啟用 Agent 模式和對應 bot 渠道。"
+        "需要同時啟用 Agent 模式和對應 bot 通道。"
       ]
     },
     "settings.agent.AGENT_ARCH": {
@@ -1342,7 +1342,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "summary": "選擇 Agent 執行架構。",
       "usage": "single 使用經典 ReAct 執行器；multi 使用編排器 pipeline，可分配多個專項子 Agent。",
       "valueNotes": [
-        "single 適合簡單場景，推理鏈路短。",
+        "single 適合簡單場景，推理流程短。",
         "multi 適合複雜分析，支援技術分析、情報收集、風險評估等專項子 Agent 協作。"
       ],
       "impact": [
@@ -1368,33 +1368,33 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ]
     },
     "settings.agent.AGENT_ORCHESTRATOR_TIMEOUT_S": {
-      "title": "Agent 超時",
-      "summary": "Agent 執行的共享超時預算（秒）。",
-      "usage": "single 模式下作為整體 ReAct 迴圈超時；multi 模式下作為協作 pipeline 總超時。設為 0 停用超時。",
+      "title": "Agent 逾時",
+      "summary": "Agent 執行的共享逾時預算（秒）。",
+      "usage": "single 模式下作為整體 ReAct 迴圈逾時；multi 模式下作為協作 pipeline 總逾時。設為 0 停用逾時。",
       "valueNotes": [
-        "超時後 Agent 會返回已完成的部分結果。",
-        "分析多隻股票或 specialist 模式建議適當調高。"
+        "逾時後 Agent 會回傳已完成的部分結果。",
+        "分析多檔股票或 specialist 模式建議適當調高。"
       ],
       "impact": [
         "影響 Agent 分析的最大等待時間。"
       ],
       "notes": [
-        "超時不影響其他股票的分析流程。"
+        "逾時不影響其他股票的分析流程。"
       ]
     },
     "settings.agent.AGENT_SKILL_CONCURRENCY": {
-      "title": "策略專家併發數",
+      "title": "策略專家並行數",
       "summary": "控制 specialist 模式下最多同時執行多少個策略專家 Agent。",
       "usage": "預設 3，允許範圍 1 到 4。調低可減少瞬時模型呼叫壓力，調高可縮短多策略批處理等待時間。",
       "valueNotes": [
-        "該值只限制策略專家 batch 的併發，不改變最終參與綜合的策略選擇。",
-        "整體 Agent 超時仍是共享預算；併發數低於策略數時，單個策略會按批次數量分攤剩餘預算。"
+        "該值只限制策略專家 batch 的並行，不改變最終參與綜合的策略選擇。",
+        "整體 Agent 逾時仍是共享預算；並行數低於策略數時，單個策略會按批次數量分攤剩餘預算。"
       ],
       "impact": [
-        "影響 specialist 多策略分析的併發度、耗時和模型呼叫峰值。"
+        "影響 specialist 多策略分析的並行度、耗時和模型呼叫峰值。"
       ],
       "notes": [
-        "單個策略失敗或超時會進入診斷資訊，不阻塞其它策略和最終決策。"
+        "單個策略失敗或逾時會進入診斷資訊，不阻塞其它策略和最終決策。"
       ]
     },
     "settings.agent.AGENT_RISK_OVERRIDE": {
@@ -1413,8 +1413,8 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.agent.DEEP_RESEARCH": {
       "title": "Deep Research",
-      "summary": "控制 Deep Research 的 token 預算和超時。",
-      "usage": "AGENT_DEEP_RESEARCH_BUDGET 設定最大 token 預算；AGENT_DEEP_RESEARCH_TIMEOUT 設定超時秒數。",
+      "summary": "控制 Deep Research 的 token 預算和逾時。",
+      "usage": "AGENT_DEEP_RESEARCH_BUDGET 設定最大 token 預算；AGENT_DEEP_RESEARCH_TIMEOUT 設定逾時秒數。",
       "valueNotes": [
         "預算覆蓋規劃、後續研究和最終綜合所有階段。",
         "預算越高，研究越深入，但消耗也越大。"
@@ -1465,13 +1465,13 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "影響 Agent 分析時的策略覆蓋面。"
       ],
       "notes": [
-        "manual 模式下需要確保 AGENT_SKILLS 已正確配置。"
+        "manual 模式下需要確保 AGENT_SKILLS 已正確設定。"
       ]
     },
     "settings.agent.context_compression": {
       "title": "問股上下文壓縮",
       "summary": "控制問股可見對話歷史的滾動摘要壓縮，預設關閉以保持既有行為。",
-      "usage": "AGENT_CONTEXT_COMPRESSION_ENABLED 開啟後，僅壓縮同一 session_id 下使用者可見的 user/assistant 文本歷史；profile 控制預設觸發閾值和保留輪次。",
+      "usage": "AGENT_CONTEXT_COMPRESSION_ENABLED 開啟後，僅壓縮同一 session_id 下使用者可見的 user/assistant 文字歷史；profile 控制預設觸發閾值和保留輪次。",
       "valueNotes": [
         "cost、balanced、long_context_raw_first 分別偏向節省 token、均衡推薦和保留更多原文。",
         "AGENT_CONTEXT_COMPRESSION_TRIGGER_TOKENS 和 AGENT_CONTEXT_PROTECTED_TURNS 留空時跟隨目前 profile preset，顯式填寫時覆蓋 preset。"
@@ -1481,37 +1481,37 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ],
       "notes": [
         "該功能不處理 provider trace、thinking blocks、tool calls 或 tool results，也不改變同輪工具呼叫透傳。",
-        "該配置隻影響問股可見歷史壓縮，不改變 LLM provider、模型、Base URL、儲存清理或執行時優先順序語義。"
+        "該設定只影響問股可見歷史壓縮，不改變 LLM provider、模型、Base URL、儲存清理或執行時優先順序語義。"
       ]
     },
     "settings.agent.event_monitor": {
       "title": "事件監控",
-      "summary": "在定時模式下啟用後台事件監控，定期輪詢告警規則。",
+      "summary": "在定時模式下啟用後台事件監控，定期輪詢警示規則。",
       "usage": "AGENT_EVENT_MONITOR_ENABLED 開啟後台監控；AGENT_EVENT_MONITOR_INTERVAL_MINUTES 設定輪詢間隔（分鐘）。",
       "valueNotes": [
         "僅在定時（schedule）模式下生效。",
         "輪詢間隔過短可能增加 API 呼叫頻率。"
       ],
       "impact": [
-        "影響後台告警檢測頻率和通知推送時機。"
+        "影響後台警示檢測頻率和通知推播時機。"
       ],
       "notes": [
-        "需要配合告警規則使用。"
+        "需要配合警示規則使用。"
       ]
     },
     "settings.agent.EVENT_ALERT_RULES_JSON": {
-      "title": "事件告警規則（Legacy JSON）",
-      "summary": "通過 JSON 陣列配置基礎價格和成交量告警規則。",
-      "usage": "JSON 陣列格式，每條規則包含 alert_type、stock_code 和條件欄位。僅支援 price_cross、price_change_percent 和 volume_spike 三種基礎型別。",
+      "title": "事件警示規則（Legacy JSON）",
+      "summary": "通過 JSON 陣列設定基礎價格和成交量警示規則。",
+      "usage": "JSON 陣列格式，每條規則包含 alert_type、stock_code 和條件欄位。僅支援 price_cross、price_change_percent 和 volume_spike 三種基礎類型。",
       "valueNotes": [
-        "技術指標、自選股、持股、大盤紅綠燈等進階規則需通過 Alert API 或 Web 告警中心管理，不在此 JSON 中配置。",
+        "技術指標、自選股、持股、大盤紅綠燈等進階規則需通過 Alert API 或 Web 警示中心管理，不在此 JSON 中設定。",
         "規則在定時模式下由事件監控定期評估。"
       ],
       "impact": [
-        "影響後台告警檢測和通知推送。"
+        "影響後台警示檢測和通知推播。"
       ],
       "notes": [
-        "該欄位為 Legacy 配置方式，進階規則請使用告警中心。"
+        "該欄位為 Legacy 設定方式，進階規則請使用警示中心。"
       ]
     },
     "settings.backtest.BACKTEST_ENABLED": {
@@ -1560,14 +1560,14 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ]
     },
     "settings.report.REPORT_SUMMARY_ONLY": {
-      "title": "僅推送摘要",
-      "summary": "只推送分析摘要，不推送個股詳情。適合跟蹤大量股票時快速概覽。",
-      "usage": "開啟後，通知只包含整體摘要資訊；關閉後包含每隻股票的詳細分析。",
+      "title": "僅推播摘要",
+      "summary": "只推播分析摘要，不推播個股詳情。適合跟蹤大量股票時快速概覽。",
+      "usage": "開啟後，通知只包含整體摘要資訊；關閉後包含每檔股票的詳細分析。",
       "valueNotes": [
         "跟蹤股票較多時開啟可減少通知篇幅。"
       ],
       "impact": [
-        "影響通知推送的內容詳細程度。"
+        "影響通知推播的內容詳細程度。"
       ],
       "notes": [
         "不影響 Web 端報告檢視。"
@@ -1632,7 +1632,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.report.REPORT_HISTORY_COMPARE_N": {
       "title": "歷史訊號對比",
-      "summary": "展示每隻股票最近 N 次分析的訊號對比。設為 0 關閉。",
+      "summary": "展示每檔股票最近 N 次分析的訊號對比。設為 0 關閉。",
       "usage": "開啟後，報告中會展示最近 N 次分析訊號的對比表格。",
       "valueNotes": [
         "N 越大對比範圍越廣，但表格越長。"
@@ -1645,14 +1645,14 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ]
     },
     "settings.report.SINGLE_STOCK_NOTIFY": {
-      "title": "逐股即時推送",
-      "summary": "每完成一隻股票分析後立即推送，而不是等全部完成後批次推送。",
-      "usage": "開啟後，每隻股票分析完成後獨立傳送通知；關閉後彙總傳送。",
+      "title": "逐股即時推播",
+      "summary": "每完成一檔股票分析後立即推播，而不是等全部完成後批次推播。",
+      "usage": "開啟後，每檔股票分析完成後獨立傳送通知；關閉後彙總傳送。",
       "valueNotes": [
-        "開啟後通知更及時，但推送頻率更高。"
+        "開啟後通知更及時，但推播頻率更高。"
       ],
       "impact": [
-        "影響通知推送時機和頻率。"
+        "影響通知推播時機和頻率。"
       ],
       "notes": [
         "跟蹤大量股票時可能產生較多通知訊息。"
@@ -1673,47 +1673,47 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ]
     },
     "settings.notification.channel_routing": {
-      "title": "通知渠道路由",
-      "summary": "為不同型別的通知指定目標推送渠道。",
-      "usage": "三個路由欄位分別控制報告推送、告警推送和系統錯誤推送的目標渠道。使用英文逗號分隔渠道名；留空則推送到所有已配置渠道。",
+      "title": "通知通道路由",
+      "summary": "為不同類型的通知指定目標推播通道。",
+      "usage": "三個路由欄位分別控制報告推播、警示推播和系統錯誤推播的目標通道。使用英文逗號分隔通道名；留空則推播到所有已設定通道。",
       "valueNotes": [
-        "NOTIFICATION_REPORT_CHANNELS 控制日常分析報告推送渠道。",
-        "NOTIFICATION_ALERT_CHANNELS 控制事件告警推送渠道。",
-        "NOTIFICATION_SYSTEM_ERROR_CHANNELS 控制系統錯誤推送渠道。",
-        "可用渠道取決於已配置的通知渠道（如 email、feishu、telegram 等）。"
+        "NOTIFICATION_REPORT_CHANNELS 控制日常分析報告推播通道。",
+        "NOTIFICATION_ALERT_CHANNELS 控制事件警示推播通道。",
+        "NOTIFICATION_SYSTEM_ERROR_CHANNELS 控制系統錯誤推播通道。",
+        "可用通道取決於已設定的通知通道（如 email、feishu、telegram 等）。"
       ],
       "impact": [
-        "影響不同通知型別的推送目標。"
+        "影響不同通知類型的推播目標。"
       ],
       "notes": [
-        "指定的渠道必須已完成對應配置，否則不會生效。"
+        "指定的通道必須已完成對應設定，否則不會生效。"
       ]
     },
     "settings.notification.dedup": {
       "title": "通知去重與冷卻",
       "summary": "控制靜態通知的去重時間視窗和冷卻時間。",
-      "usage": "NOTIFICATION_DEDUP_TTL_SECONDS 設定去重時間視窗，同一去重 key 在視窗內只推送一次；NOTIFICATION_COOLDOWN_SECONDS 設定冷卻時間，同一冷卻 key 在視窗內只推送一次。",
+      "usage": "NOTIFICATION_DEDUP_TTL_SECONDS 設定去重時間視窗，同一去重 key 在視窗內只推播一次；NOTIFICATION_COOLDOWN_SECONDS 設定冷卻時間，同一冷卻 key 在視窗內只推播一次。",
       "valueNotes": [
         "兩個機制獨立生效，互不影響。",
         "都設為 0 時關閉對應去重或冷卻功能。"
       ],
       "impact": [
-        "影響通知推送頻率和重複控制。"
+        "影響通知推播頻率和重複控制。"
       ],
       "notes": [
-        "動態通知（如告警）有獨立的觸發和冷卻邏輯。"
+        "動態通知（如警示）有獨立的觸發和冷卻邏輯。"
       ]
     },
     "settings.notification.quiet_hours": {
       "title": "靜默時段",
-      "summary": "在指定時間段內抑制通知推送。",
+      "summary": "在指定時間段內抑制通知推播。",
       "usage": "NOTIFICATION_QUIET_HOURS 使用 HH:MM-HH:MM 格式，支援跨夜；NOTIFICATION_TIMEZONE 指定對應時區。",
       "valueNotes": [
         "留空關閉靜默時段。",
         "時區留空時使用系統本地時區。"
       ],
       "impact": [
-        "影響通知推送的時段。"
+        "影響通知推播的時段。"
       ],
       "notes": [
         "靜默時段內的靜態通知會被抑制並跳過，不會在時段結束後補發。"
@@ -1722,15 +1722,15 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.notification.MIN_SEVERITY": {
       "title": "最低通知等級",
       "summary": "過濾低於指定等級的靜態通知。",
-      "usage": "設為 warning 時，只有 warning 及以上等級的通知會被推送；留空保留目前行為。",
+      "usage": "設為 warning 時，只有 warning 及以上等級的通知會被推播；留空保留目前行為。",
       "valueNotes": [
         "等級從低到高依次為 info、warning、error、critical。"
       ],
       "impact": [
-        "影響靜態通知的推送量。"
+        "影響靜態通知的推播量。"
       ],
       "notes": [
-        "動態通知（如告警）有獨立的事件和等級評估。"
+        "動態通知（如警示）有獨立的事件和等級評估。"
       ]
     },
     "settings.notification.DAILY_DIGEST_ENABLED": {
@@ -1738,13 +1738,13 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "summary": "預留功能開關，目前不會發送每日摘要。",
       "usage": "該欄位為 P4 預留功能，目前開啟後不會產生任何效果。",
       "valueNotes": [
-        "保留用於後續每日摘要聚合推送功能。"
+        "保留用於後續每日摘要聚合推播功能。"
       ],
       "impact": [
         "目前無實際影響。"
       ],
       "notes": [
-        "未來版本啟用後會聚合當日通知為一條摘要推送。"
+        "未來版本啟用後會聚合當日通知為一條摘要推播。"
       ]
     },
     "settings.system.LOG_LEVEL": {
@@ -1777,9 +1777,9 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ]
     },
     "settings.system.MAX_WORKERS": {
-      "title": "最大併發執行緒數",
+      "title": "最大並行執行緒數",
       "summary": "控制同時執行的股票分析執行緒數量。",
-      "usage": "設定併發分析的工作執行緒數；數值越高併發越高，但 API 限流風險也越大。",
+      "usage": "設定並行分析的工作執行緒數；數值越高並行越高，但 API 限流風險也越大。",
       "valueNotes": [
         "建議保持較低值以避免觸發資料來源或 LLM API 的頻率限制。",
         "受限於 API Key 配額和網路頻寬。"
@@ -1788,13 +1788,13 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "影響分析總耗時和 API 呼叫頻率。"
       ],
       "notes": [
-        "併發過高可能導致 API 返回限流錯誤。"
+        "並行過高可能導致 API 回傳限流錯誤。"
       ]
     },
     "settings.system.ANALYSIS_DELAY": {
       "title": "分析間隔",
-      "summary": "控制每隻股票分析之間的間隔秒數，用於限速。",
-      "usage": "設為 0 無間隔；設為正值時每完成一隻股票後等待指定秒數再分析下一隻。",
+      "summary": "控制每檔股票分析之間的間隔秒數，用於限速。",
+      "usage": "設為 0 無間隔；設為正值時每完成一檔股票後等待指定秒數再分析下一檔。",
       "valueNotes": [
         "適合在 API 有嚴格頻率限制時使用。"
       ],
@@ -1826,8 +1826,8 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "summary": "控制大盤分析功能的開關、支援的市場子集和配色方案。",
       "usage": "MARKET_REVIEW_ENABLED 開啟大盤分析；DAILY_MARKET_CONTEXT_ENABLED 預設開啟，會把當日大盤摘要用於個股分析 Prompt 與保守護欄；MARKET_REVIEW_REGION 支援輸入逗號分隔的市場子集（如 cn,us,jp 或 cn,us,jp,kr），不傳可回退為 cn；MARKET_REVIEW_COLOR_SCHEME 選擇配色。",
       "valueNotes": [
-        "cn 覆蓋 A 股，hk 覆蓋港股，us 覆蓋美股，jp 覆蓋日股，kr 覆蓋韓股，tw 覆蓋臺股，both 覆蓋全部六市場（cn,hk,us,jp,kr,tw），會增加請求次數和耗時；保留舊範圍請填 cn,hk,us,jp,kr。",
-        "MARKET_REVIEW_REGION 直接寫入文本框，支援逗號分隔的子集；空值或非法值會回退到 cn。",
+        "cn 覆蓋 A 股，hk 覆蓋港股，us 覆蓋美股，jp 覆蓋日股，kr 覆蓋韓股，tw 覆蓋台股，both 覆蓋全部六市場（cn,hk,us,jp,kr,tw），會增加請求次數和耗時；保留舊範圍請填 cn,hk,us,jp,kr。",
+        "MARKET_REVIEW_REGION 直接寫入文字方塊，支援逗號分隔的子集；空值或非法值會回退到 cn。",
         "預設開啟 DAILY_MARKET_CONTEXT_ENABLED；設為 false 後仍可生成大盤復盤報告，但個股分析不會讀取大盤摘要或軟化買入/加碼建議。",
         "配色方案影響大盤報告中指數漲跌的顏色顯示：green_up 為綠漲紅跌，red_up 為紅漲綠跌。"
       ],

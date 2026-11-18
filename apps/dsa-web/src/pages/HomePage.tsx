@@ -2,7 +2,7 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, FileText, LineChart, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { getParsedApiError, type ParsedApiError } from '../api/error';
+import { getParsedApiError, localizeParsedApiError, type ParsedApiError } from '../api/error';
 import { analysisApi, DuplicateTaskError } from '../api/analysis';
 import { historyApi } from '../api/history';
 import { agentApi, type SkillInfo } from '../api/agent';
@@ -40,6 +40,9 @@ import { ScoreSegmentBar } from '../components/report/ScoreSegmentBar';
 import { resolveSentimentLabel, selectDashboard } from '../utils/reportDesk';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { normalizeReportLanguage, resolveReportTextLanguage } from '../utils/reportLanguage';
+import { buildDecisionActionLabelMap, getSummaryActionLabel } from '../utils/decisionAction';
+import { UI_TEXT } from '../i18n/uiText';
+import { MARKET_REVIEW_ROW_LABELS } from '../locales/featureText';
 import type {
   AnalyzeAsyncResponse,
   HistoryItem,
@@ -581,6 +584,11 @@ const HomePage: React.FC = () => {
     setTodayAnalysisRefreshVersion((version) => version + 1);
   }, []);
 
+  const handleSyncTaskFailed = useCallback(
+    (task: TaskInfo) => syncTaskFailed(task, uiLanguage),
+    [syncTaskFailed, uiLanguage],
+  );
+
   useDashboardLifecycle({
     loadInitialHistory,
     refreshHistory,
@@ -591,7 +599,7 @@ const HomePage: React.FC = () => {
     refreshStockBar,
     syncTaskCreated,
     syncTaskUpdated,
-    syncTaskFailed,
+    syncTaskFailed: handleSyncTaskFailed,
     refreshActiveTasks,
     removeTask,
     onDashboardDataRefresh: handleDashboardDataRefresh,
@@ -782,9 +790,10 @@ const HomePage: React.FC = () => {
         originalQuery: query,
         selectionSource: selectionSource ?? 'manual',
         skills: analysisSkills ?? selectedAnalysisSkills,
+        uiLanguage,
       });
     },
-    [query, selectedAnalysisSkills, submitAnalysis],
+    [query, selectedAnalysisSkills, submitAnalysis, uiLanguage],
   );
 
   useEffect(() => {
@@ -824,8 +833,9 @@ const HomePage: React.FC = () => {
       selectionSource: 'manual',
       forceRefresh: true,
       skills: selectedAnalysisSkills,
+      uiLanguage,
     });
-  }, [selectedAnalysisSkills, selectedReport, submitAnalysis]);
+  }, [selectedAnalysisSkills, selectedReport, submitAnalysis, uiLanguage]);
 
   const openTaskRunFlow = useCallback((task: TaskInfo) => {
     const stock = task.stockName || task.stockCode || task.taskId;
@@ -981,7 +991,7 @@ const HomePage: React.FC = () => {
       const result = await analysisApi.triggerMarketReview({
         sendNotification: notify,
         regions: marketReviewRegionOverride,
-      });
+      }, uiLanguage);
       setMarketReviewNotice({
         variant: 'success',
         title: t('home.marketReviewSubmitted'),
@@ -1002,7 +1012,7 @@ const HomePage: React.FC = () => {
     } finally {
       setIsSubmittingMarketReview(false);
     }
-  }, [marketReviewRegionOverride, notify, pollMarketReviewStatus, scrollMarketReviewFeedbackIntoView, t]);
+  }, [marketReviewRegionOverride, notify, pollMarketReviewStatus, scrollMarketReviewFeedbackIntoView, t, uiLanguage]);
 
   const todayDateKey = getTodayInShanghai();
   useEffect(() => {
@@ -1214,7 +1224,7 @@ const HomePage: React.FC = () => {
             reportType: 'detailed',
             notify,
             skills: selectedAnalysisSkills,
-          });
+          }, uiLanguage);
           const counts = countBatchAccepted(result);
           acceptedCount += counts.accepted;
           duplicateCount += counts.duplicates;
@@ -1265,13 +1275,13 @@ const HomePage: React.FC = () => {
               duplicates: duplicateCount,
               rejected: rejectedCount,
               unconfirmed: targetCodes.length - confirmedCodeCount,
-              error: submissionError.message || t('watchlist.batchFailed'),
+              error: localizeParsedApiError(submissionError, uiLanguage).message || t('watchlist.batchFailed'),
             }),
           });
         } else {
           setBatchAnalyzeStatus({
             variant: 'danger',
-            message: submissionError.message || t('watchlist.batchFailed'),
+            message: localizeParsedApiError(submissionError, uiLanguage).message || t('watchlist.batchFailed'),
           });
         }
         return;
@@ -1298,10 +1308,10 @@ const HomePage: React.FC = () => {
         }),
       });
     } catch (error: unknown) {
-      const parsed = getParsedApiError(error);
+      const { message } = localizeParsedApiError(getParsedApiError(error), uiLanguage);
       setBatchAnalyzeStatus({
         variant: 'danger',
-        message: parsed.message || t('watchlist.batchFailed'),
+        message: message || t('watchlist.batchFailed'),
       });
     } finally {
       setIsBatchAnalyzingWatchlist(false);
@@ -1314,6 +1324,7 @@ const HomePage: React.FC = () => {
     refreshActiveTasks,
     selectedAnalysisSkills,
     t,
+    uiLanguage,
     watchlistTodayStatusBlocked,
     watchlistState.watchlistCodes,
   ]);
@@ -1325,13 +1336,14 @@ const HomePage: React.FC = () => {
       return stockItems;
     }
 
+    const marketReviewLabels = MARKET_REVIEW_ROW_LABELS[uiLanguage];
     const marketReviewItem: StockBarItem = {
       id: latestMarketReview.id,
       stockCode: 'MARKET',
-      stockName: latestMarketReview.stockName || t('home.marketReview'),
+      stockName: marketReviewLabels.stockName,
       reportType: 'market_review',
       sentimentScore: latestMarketReview.sentimentScore,
-      operationAdvice: latestMarketReview.operationAdvice,
+      operationAdvice: marketReviewLabels.operationAdvice,
       analysisCount: Math.max(marketReviewHistoryItems.length, 1),
       lastAnalysisTime: latestMarketReview.createdAt,
       modelUsed: latestMarketReview.modelUsed,
@@ -1343,7 +1355,7 @@ const HomePage: React.FC = () => {
       const rightTime = right.lastAnalysisTime ? Date.parse(right.lastAnalysisTime) : 0;
       return rightTime - leftTime;
     });
-  }, [marketReviewHistoryItems, stockBarItems, t]);
+  }, [marketReviewHistoryItems, stockBarItems, uiLanguage]);
 
   const sidebarContent = useMemo(
     () => (
@@ -1515,15 +1527,19 @@ const HomePage: React.FC = () => {
   const showsPageHeadingFallback = !(
     isDeskStockReport && !isLoadingReport && !isHistoryTrendOpen
   );
+  // The score panel's action and sentiment labels follow the report text language (Korean reports keep theirs).
+  const scoreTextLanguage = resolveReportTextLanguage(uiLanguage, reportLanguage);
   const deskRight: [React.ReactNode, React.ReactNode] | null = hasDeskRightColumn && selectedReport ? [
     <>
       <ScoreSegmentBar
         score={selectedReport.summary.sentimentScore}
-        actionLabel={selectedReport.summary.actionLabel || selectedReport.summary.operationAdvice || undefined}
-        sentimentLabel={resolveSentimentLabel(
-          selectedReport.summary.sentimentScore,
-          resolveReportTextLanguage(uiLanguage, reportLanguage),
-        )}
+        actionLabel={scoreTextLanguage === 'ko'
+          ? selectedReport.summary.actionLabel || selectedReport.summary.operationAdvice || undefined
+          : getSummaryActionLabel(
+            selectedReport.summary,
+            buildDecisionActionLabelMap((key) => UI_TEXT[scoreTextLanguage][key]),
+          )}
+        sentimentLabel={resolveSentimentLabel(selectedReport.summary.sentimentScore, scoreTextLanguage)}
       />
       <KeyLevelsPanel
         strategy={selectedReport.strategy}
