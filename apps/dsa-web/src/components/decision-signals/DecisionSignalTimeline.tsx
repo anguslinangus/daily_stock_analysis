@@ -1,5 +1,4 @@
 import type React from 'react';
-import { Activity } from 'lucide-react';
 import {
   CartesianGrid,
   ResponsiveContainer,
@@ -11,15 +10,20 @@ import {
 } from 'recharts';
 import { EmptyState, InlineAlert } from '../common';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
-import type { UiLanguage, UiTextKey } from '../../i18n/uiText';
-import type { DecisionSignalItem, DecisionSignalStatus } from '../../types/decisionSignals';
+import type { DecisionSignalItem } from '../../types/decisionSignals';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../../utils/decisionAction';
 import { getDecisionSignalProfileLabel } from '../../utils/decisionSignalProfile';
 import {
   getDecisionSignalHorizonLabel,
 } from '../../utils/decisionSignalLabels';
-import { parseDecisionSignalDate } from '../../utils/decisionSignalTime';
-import { buildTimelineData, type TimelineDatum } from '../../utils/decisionSignalTimeline';
+import { STATUS_LABEL_KEYS, formatConfidence, formatDateTime, formatNumber } from './signalFormat';
+import {
+  buildTimelineData,
+  getTimelineLegendStyle,
+  type ActionFamily,
+  type PointShape,
+  type TimelineDatum,
+} from '../../utils/decisionSignalTimeline';
 
 const RANK_LABELS: Record<number, string> = {
   [-3]: 'sell',
@@ -31,20 +35,6 @@ const RANK_LABELS: Record<number, string> = {
   3: 'buy',
 };
 
-const STATUS_LABEL_KEYS: Record<DecisionSignalStatus, UiTextKey> = {
-  active: 'decisionSignals.active',
-  expired: 'decisionSignals.expired',
-  invalidated: 'decisionSignals.invalidated',
-  closed: 'decisionSignals.closed',
-  archived: 'decisionSignals.archived',
-};
-
-const LOCALE_BY_LANGUAGE: Record<UiLanguage, string> = {
-  zh: 'zh-CN',
-  'zh-TW': 'zh-TW',
-  en: 'en-US',
-};
-
 export type DecisionSignalTimelineProps = {
   items: DecisionSignalItem[];
   selectedId?: number | null;
@@ -53,34 +43,6 @@ export type DecisionSignalTimelineProps = {
   truncated?: boolean;
   onSelect: (item: DecisionSignalItem) => void;
 };
-
-function formatDateTime(value: string | null | undefined, language: UiLanguage): string {
-  const date = parseDecisionSignalDate(value);
-  if (!date) return '-';
-  return new Intl.DateTimeFormat(LOCALE_BY_LANGUAGE[language], {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
-}
-
-function formatNumber(value: number | null | undefined): string {
-  const number = finiteNumber(value);
-  if (number === null) return '-';
-  return number.toFixed(2).replace(/\.?0+$/, '');
-}
-
-function finiteNumber(value: number | null | undefined): number | null {
-  if (value === null || value === undefined || Number.isNaN(value) || !Number.isFinite(value)) return null;
-  return value;
-}
-
-function formatConfidence(value: number | null | undefined): string {
-  const number = finiteNumber(value);
-  if (number === null) return '-';
-  return `${formatNumber(Math.abs(number) <= 1 ? number * 100 : number)}%`;
-}
 
 type TimelineShapeProps = {
   cx?: number;
@@ -95,6 +57,20 @@ function getTimelineDatumFromClick(value: unknown): TimelineDatum | null {
   if (record.payload && typeof record.payload === 'object') return record.payload as TimelineDatum;
   return null;
 }
+
+/** A legend swatch drawn with the same shape, fill and stroke as the active points it explains. */
+export const TimelineLegendSwatch: React.FC<{ family: ActionFamily; shape?: PointShape }> = ({ family, shape = 'circle' }) => {
+  const { fill, stroke } = getTimelineLegendStyle(family);
+  return (
+    <svg width={10} height={10} viewBox="0 0 10 10" aria-hidden="true" data-testid={`timeline-legend-${family}${shape === 'diamond' ? '-diamond' : ''}`}>
+      {shape === 'diamond' ? (
+        <rect x={2} y={2} width={6} height={6} rx={1} fill={fill} stroke={stroke} strokeWidth={1} opacity={0.92} transform="rotate(45 5 5)" />
+      ) : (
+        <circle cx={5} cy={5} r={4} fill={fill} stroke={stroke} strokeWidth={1} opacity={0.92} />
+      )}
+    </svg>
+  );
+};
 
 const TimelinePointShape: React.FC<TimelineShapeProps> = ({ cx = 0, cy = 0, payload }) => {
   if (!payload) return null;
@@ -169,13 +145,13 @@ export const TimelineTooltip: React.FC<TimelineTooltipProps> = ({ active, payloa
     actionLabels,
   ) ?? item.action;
   return (
-    <div className="rounded-xl border border-border/70 bg-card/95 px-3 py-2 text-xs shadow-card">
+    <div data-testid="timeline-tooltip" className="rounded-[var(--radius)] border border-border bg-card px-3 py-2 text-xs shadow-none">
       <div className="font-semibold text-foreground">{item.stockName || item.stockCode}</div>
       <div className="mt-2 grid gap-1 text-secondary-text">
-        <span>{t('decisionSignals.createdAt')}: {formatDateTime(item.createdAt, language)}</span>
+        <span>{t('decisionSignals.createdAt')}: <span className="font-mono" data-figure="">{formatDateTime(item.createdAt, language)}</span></span>
         <span>{t('decisionSignals.action')}: {actionLabel}</span>
-        <span>{t('decisionSignals.score')}: {formatNumber(item.score)}</span>
-        <span>{t('decisionSignals.confidence')}: {formatConfidence(item.confidence)}</span>
+        <span>{t('decisionSignals.score')}: <span className="font-mono" data-figure="">{formatNumber(item.score)}</span></span>
+        <span>{t('decisionSignals.confidence')}: <span className="font-mono" data-figure="">{formatConfidence(item.confidence)}</span></span>
         <span>{t('decisionSignals.horizon')}: {getDecisionSignalHorizonLabel(item.horizon, t)}</span>
         <span>{t('decisionSignals.status')}: {t(STATUS_LABEL_KEYS[item.status])}</span>
         <span>{t('decisionSignals.sourceReport')}: {item.sourceReportId ? `#${item.sourceReportId}` : '-'}</span>
@@ -209,10 +185,9 @@ export const DecisionSignalTimeline: React.FC<DecisionSignalTimelineProps> = ({
   if (items.length === 0) {
     return (
       <EmptyState
-        className="border-none bg-transparent py-6 shadow-none"
+        variant="desk"
         title={t('decisionSignals.timelineEmptyTitle')}
         description={t('decisionSignals.timelineEmptyDescription')}
-        icon={<Activity className="h-6 w-6" />}
       />
     );
   }
@@ -228,14 +203,14 @@ export const DecisionSignalTimeline: React.FC<DecisionSignalTimelineProps> = ({
       ) : null}
       <div className="h-[320px] min-h-[320px] w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <ScatterChart margin={{ top: 18, right: 18, bottom: 20, left: 4 }}>
+          <ScatterChart margin={{ top: 18, right: 40, bottom: 20, left: 4 }}>
             <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
             <XAxis
               dataKey="x"
               type="number"
               domain={['dataMin', 'dataMax']}
               tickFormatter={(value) => formatDateTime(new Date(Number(value)).toISOString(), language)}
-              tick={{ fontSize: 11, fill: 'currentColor' }}
+              tick={{ fontSize: 11, fill: 'currentColor', fontFamily: 'var(--font-mono-stack)' }}
               stroke="hsl(var(--muted-text))"
             />
             <YAxis
@@ -266,10 +241,10 @@ export const DecisionSignalTimeline: React.FC<DecisionSignalTimelineProps> = ({
         </ResponsiveContainer>
       </div>
       <div className="flex flex-wrap gap-3 text-xs text-secondary-text">
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-market-up" />{t('decisionSignals.timelineFamilyBullish')}</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-market-down" />{t('decisionSignals.timelineFamilyDefensive')}</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-primary" />{t('decisionSignals.timelineFamilyNeutral')}</span>
-        <span>{t('decisionSignals.timelineAlertShape')}</span>
+        <span className="inline-flex items-center gap-1.5"><TimelineLegendSwatch family="bullish" />{t('decisionSignals.timelineFamilyBullish')}</span>
+        <span className="inline-flex items-center gap-1.5"><TimelineLegendSwatch family="defensive" />{t('decisionSignals.timelineFamilyDefensive')}</span>
+        <span className="inline-flex items-center gap-1.5"><TimelineLegendSwatch family="neutral" />{t('decisionSignals.timelineFamilyNeutral')}</span>
+        <span className="inline-flex items-center gap-1.5"><TimelineLegendSwatch family="neutral" shape="diamond" />{t('decisionSignals.timelineAlertShape')}</span>
         {selectedIndex !== null ? <span>{t('decisionSignals.timelineSelected', { index: selectedIndex + 1 })}</span> : null}
       </div>
     </div>

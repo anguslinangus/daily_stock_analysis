@@ -95,7 +95,7 @@ describe('SidebarNav', () => {
       </MemoryRouter>,
     );
 
-    const signalsLink = screen.getByRole('link', { name: 'AI 建议' });
+    const signalsLink = screen.getByRole('link', { name: '决策信号' });
     expect(signalsLink).toHaveAttribute('href', '/decision-signals');
     expect(signalsLink).toHaveClass('font-medium');
   });
@@ -123,7 +123,7 @@ describe('SidebarNav', () => {
     expect(screen.getByRole('link', { name: '设置' })).toHaveClass('shrink-0');
   });
 
-  const RAIL_LABELS = ['首页', '问股', '选股', '持仓', 'AI 建议', '回测', '告警', '数据中心', '用量', '设置'];
+  const RAIL_LABELS = ['首页', '问股', '选股', '持仓', '决策信号', '回测', '告警', '数据中心', '用量', '设置'];
 
   it('lists all ten routes in the rail with settings last, marked by aria-current', () => {
     render(<MemoryRouter initialEntries={['/']}><SidebarNav variant="rail" /></MemoryRouter>);

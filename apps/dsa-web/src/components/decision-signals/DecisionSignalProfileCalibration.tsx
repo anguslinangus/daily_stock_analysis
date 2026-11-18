@@ -113,7 +113,7 @@ export const DecisionSignalProfileCalibration: React.FC<Props> = ({ calibration 
         </p>
       </div>
 
-      <div className="mt-4 grid gap-2 sm:grid-cols-3">
+      <div className="mt-4 grid gap-2 border-b border-border sm:grid-cols-3">
         {PROFILE_OPTIONS.map((profile) => {
           const bucket = profileBuckets.find((item) => item.dimensions.decisionProfile === profile);
           const completed = bucket?.completed ?? 0;
@@ -125,10 +125,10 @@ export const DecisionSignalProfileCalibration: React.FC<Props> = ({ calibration 
               aria-pressed={selected}
               onClick={() => setSelectedProfile(profile)}
               className={cn(
-                'rounded-xl border px-3 py-3 text-left transition-colors',
+                "relative px-3 py-3 text-left transition-colors after:pointer-events-none after:absolute after:inset-x-3 after:bottom-0 after:h-px after:content-['']",
                 selected
-                  ? 'border-primary/70 bg-primary/10 text-foreground'
-                  : 'border-border/60 bg-elevated/30 text-secondary-text hover:border-primary/40 hover:text-foreground',
+                  ? 'text-foreground after:bg-primary'
+                  : 'text-secondary-text hover:text-foreground',
               )}
             >
               <span className="block text-sm font-medium">{getDecisionProfileLabel(profile, t)}</span>
@@ -146,7 +146,7 @@ export const DecisionSignalProfileCalibration: React.FC<Props> = ({ calibration 
         </p>
       ) : null}
 
-      <div className="mt-4 rounded-xl border border-border/60 bg-elevated/25 p-4">
+      <div className="mt-4 rounded-[var(--radius)] border border-border/60 bg-elevated/25 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-semibold text-foreground">
             {getDecisionProfileLabel(selectedProfile, t)}
@@ -159,15 +159,15 @@ export const DecisionSignalProfileCalibration: React.FC<Props> = ({ calibration 
           </p>
         </div>
         {!selectedProfileBucket?.sampleSufficient ? (
-          <p className="mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
+          <p className="mt-3 rounded-[var(--radius)] border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
             {t('decisionSignals.profileCalibrationInsufficient')}
           </p>
         ) : (
           <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
             {metricRows(selectedProfileBucket).map((metric) => (
-              <div key={metric.label} className="rounded-lg border border-border/50 bg-background/30 px-3 py-2">
+              <div key={metric.label} className="rounded-[var(--radius)] border border-border/50 bg-background/30 px-3 py-2">
                 <p className="text-xs text-secondary-text">{metric.label}</p>
-                <p className={cn('mt-1 text-lg font-semibold', metric.tone)}>
+                <p className={cn('mt-1 font-mono text-lg font-semibold', metric.tone)} data-figure="">
                   {metric.value || t('decisionSignals.profileCalibrationUnavailable')}
                 </p>
               </div>
@@ -180,7 +180,7 @@ export const DecisionSignalProfileCalibration: React.FC<Props> = ({ calibration 
         {t('decisionSignals.profileCalibrationMaeDescription')}
       </p>
 
-      <div className="mt-5 flex flex-wrap gap-2" aria-label={t('decisionSignals.profileCalibrationBreakdownLabel')}>
+      <div className="mt-5 flex flex-wrap gap-2 border-b border-border" aria-label={t('decisionSignals.profileCalibrationBreakdownLabel')}>
         {(['horizon', 'action'] as BreakdownMode[]).map((mode) => (
           <button
             key={mode}
@@ -188,10 +188,10 @@ export const DecisionSignalProfileCalibration: React.FC<Props> = ({ calibration 
             aria-pressed={breakdownMode === mode}
             onClick={() => setBreakdownMode(mode)}
             className={cn(
-              'rounded-lg border px-3 py-2 text-sm transition-colors',
+              "relative min-h-9 px-3 py-2 text-sm transition-colors after:pointer-events-none after:absolute after:inset-x-3 after:bottom-0 after:h-px after:content-['']",
               breakdownMode === mode
-                ? 'border-primary/70 bg-primary/10 text-foreground'
-                : 'border-border/60 text-secondary-text hover:border-primary/40 hover:text-foreground',
+                ? 'text-foreground after:bg-primary'
+                : 'text-secondary-text hover:text-foreground',
             )}
           >
             {mode === 'horizon'
@@ -212,7 +212,7 @@ export const DecisionSignalProfileCalibration: React.FC<Props> = ({ calibration 
             return (
               <article
                 key={`${selectedProfile}-${breakdownMode}-${label}`}
-                className="rounded-xl border border-border/60 bg-elevated/25 p-4"
+                className="rounded-[var(--radius)] border border-border/60 bg-elevated/25 p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h5 className="text-sm font-semibold text-foreground">{label}</h5>
@@ -224,15 +224,15 @@ export const DecisionSignalProfileCalibration: React.FC<Props> = ({ calibration 
                   </p>
                 </div>
                 {!bucket.sampleSufficient ? (
-                  <p className="mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
+                  <p className="mt-3 rounded-[var(--radius)] border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
                     {t('decisionSignals.profileCalibrationInsufficient')}
                   </p>
                 ) : (
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {metricRows(bucket).map((metric) => (
-                      <div key={metric.label} className="rounded-lg border border-border/50 bg-background/30 px-3 py-2">
+                      <div key={metric.label} className="rounded-[var(--radius)] border border-border/50 bg-background/30 px-3 py-2">
                         <p className="text-xs text-secondary-text">{metric.label}</p>
-                        <p className={cn('mt-1 text-base font-semibold', metric.tone)}>
+                        <p className={cn('mt-1 font-mono text-base font-semibold', metric.tone)} data-figure="">
                           {metric.value || t('decisionSignals.profileCalibrationUnavailable')}
                         </p>
                       </div>

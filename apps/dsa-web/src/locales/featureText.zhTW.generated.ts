@@ -552,7 +552,7 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "topWeight": "Top1 權重",
     "yes": "是",
     "no": "否",
-    "writeBlocked": "目前處於“全部帳戶”檢視。為避免誤寫，請先選擇一個具體帳戶後再進行手工錄入或 CSV 提交。",
+    "writeBlocked": "目前處於「全部帳戶」檢視。為避免誤寫，請先選擇一個具體帳戶後再進行手工錄入或 CSV 提交。",
     "drawdownMonitor": "回撤監控",
     "maxDrawdown": "最大回撤",
     "currentDrawdown": "目前回撤",

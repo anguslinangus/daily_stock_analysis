@@ -18,6 +18,7 @@ import type {
 } from '../../types/decisionSignals';
 import type { StockIndexItem } from '../../types/stockIndex';
 import DecisionSignalsPage from '../DecisionSignalsPage';
+import { ShellSlotProvider, useShellSlotContent } from '../../components/layout/ShellSlotContext';
 
 let stockIndexState: {
   index: StockIndexItem[];
@@ -366,10 +367,19 @@ const persistedReassessResponse: DecisionSignalReassessResponse = {
   blockedReason: null,
 };
 
+// The page places 重新整理 in the shell top bar slot; render the slot next to the page.
+const ShellSlotOutlet = () => {
+  const slot = useShellSlotContent();
+  return slot ? <div data-testid="shell-top-bar-slot">{slot}</div> : null;
+};
+
 function renderPage() {
   return render(
     <UiLanguageProvider>
-      <DecisionSignalsPage />
+      <ShellSlotProvider>
+        <ShellSlotOutlet />
+        <DecisionSignalsPage />
+      </ShellSlotProvider>
     </UiLanguageProvider>,
   );
 }
@@ -382,15 +392,24 @@ function deferredPromise<T>() {
   return { promise, resolve };
 }
 
+/** The 共 N 条信号 line (its count is a separate mono figure element). */
+function totalLine(total: number) {
+  return screen.getByText((_, element) => element?.tagName === 'P' && element.textContent === `共 ${total} 条信号`);
+}
+
+function latestRows() {
+  return screen.getByTestId('decision-signal-latest-rows');
+}
+
 function submitCurrentStock(value: string) {
-  const input = screen.getByLabelText('当前股票');
+  const input = screen.getByLabelText('当前股票', { selector: 'input' });
   fireEvent.change(input, { target: { value } });
   fireEvent.click(screen.getByRole('button', { name: '查看股票' }));
 }
 
 async function persistReassessFromFirstSignal() {
   await screen.findByText('贵州茅台');
-  fireEvent.click(screen.getAllByRole('button', { name: '查看 贵州茅台 AI 建议详情' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: '查看 贵州茅台 决策信号详情' })[0]);
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '生成预览' }));
   fireEvent.click(await screen.findByRole('button', { name: '确认保存' }));
   const confirmButtons = screen.getAllByRole('button', { name: '确认保存' });
@@ -429,7 +448,7 @@ describe('DecisionSignalsPage', () => {
   it('loads active signals by default', async () => {
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'AI 建议' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '决策信号' })).toBeInTheDocument();
     await waitFor(() => {
       expect(decisionSignalsApi.list).toHaveBeenCalledWith(expect.objectContaining({
         status: 'active',
@@ -440,13 +459,89 @@ describe('DecisionSignalsPage', () => {
     expect(screen.getByText('贵州茅台')).toBeInTheDocument();
     expect(await screen.findByText('信号表现统计')).toBeInTheDocument();
     expect(screen.getByText('50%')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '查看 贵州茅台 AI 建议详情' })).toBeInTheDocument();
-    expect(screen.getByText('贵州茅台').closest('button')).toBeNull();
-    expect(screen.getByText('放量下跌风险')).toBeInTheDocument();
-    expect(screen.getByText(formattedCreatedAt)).toBeInTheDocument();
+    const rowButton = screen.getByRole('button', { name: '查看 贵州茅台 决策信号详情' });
+    expect(rowButton).toBeInTheDocument();
+    expect(screen.getByTestId('decision-signal-rows').querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(screen.queryByText('放量下跌风险')).not.toBeInTheDocument();
+    expect(screen.getByText(formattedCreatedAt)).toHaveAttribute('data-figure');
+    fireEvent.click(rowButton);
+    expect(within(await screen.findByRole('dialog')).getByText('放量下跌风险')).toBeInTheDocument();
     expect(screen.getByText('当前统计为全局已复盘 outcome 口径，不等于当前可见信号数量，也不随当前股票过滤。')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '决策风格历史表现' })).toBeInTheDocument();
     expect(decisionSignalsApi.getOutcomeStats).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists signals as table rows and marks the row whose drawer is open', async () => {
+    vi.mocked(decisionSignalsApi.list).mockResolvedValueOnce(listResponse([
+      signal,
+      makeSignal({ id: 2, stockCode: '000001', stockName: '平安银行' }),
+      makeSignal({ id: 3, stockCode: 'AAPL', stockName: 'Apple', market: 'us' }),
+    ], 3));
+    renderPage();
+
+    const rowsTable = await screen.findByTestId('decision-signal-rows');
+    await waitFor(() => expect(rowsTable.querySelectorAll('tbody tr')).toHaveLength(3));
+    const firstRow = rowsTable.querySelectorAll('tbody tr')[0];
+    fireEvent.click(within(firstRow as HTMLElement).getByRole('button'));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(firstRow).toHaveAttribute('aria-selected', 'true');
+    expect(rowsTable.querySelectorAll('tbody tr')[1]).toHaveAttribute('aria-selected', 'false');
+    expect(within(dialog).getByText('趋势保持')).toBeInTheDocument();
+    expect(within(dialog).getByText('放量下跌风险')).toBeInTheDocument();
+    expect(within(dialog).getByText('跌破 1550')).toBeInTheDocument();
+    expect(totalLine(3).querySelector('[data-figure]')).toHaveTextContent('3');
+  });
+
+  it('names the page in one hidden h1 and puts 重新整理 in the top bar slot', async () => {
+    const view = renderPage();
+
+    await screen.findByText('信号表现统计');
+    const headings = document.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent('决策信号');
+    expect(headings[0]).toHaveClass('sr-only');
+    expect(screen.queryByText('默认展示 active 信号')).not.toBeInTheDocument();
+
+    const refresh = within(screen.getByTestId('shell-top-bar-slot')).getByRole('button', { name: '刷新' });
+    await waitFor(() => expect(refresh).not.toBeDisabled());
+    const listCalls = vi.mocked(decisionSignalsApi.list).mock.calls.length;
+    const statsCalls = vi.mocked(decisionSignalsApi.getOutcomeStats).mock.calls.length;
+    fireEvent.click(refresh);
+    await waitFor(() => {
+      expect(vi.mocked(decisionSignalsApi.list).mock.calls.length).toBe(listCalls + 1);
+      expect(vi.mocked(decisionSignalsApi.getOutcomeStats).mock.calls.length).toBe(statsCalls + 1);
+    });
+
+    const stats = screen.getByTestId('decision-signal-stats');
+    stats.querySelectorAll('dd').forEach((value) => expect(value).toHaveAttribute('data-figure'));
+
+    view.unmount();
+    expect(screen.queryByTestId('shell-top-bar-slot')).not.toBeInTheDocument();
+  });
+
+  it('collapses filters behind one button on phones and counts only filters changed from the default', async () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: /max-width:\s*767px/.test(query), media: query, onchange: null,
+        addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+      })),
+    });
+    try {
+      renderPage();
+      const toggle = await screen.findByRole('button', { name: /筛选已套用\s*0\s*项/ });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('heading', { name: '筛选' })).toHaveClass('sr-only');
+      fireEvent.click(toggle);
+      fireEvent.change(screen.getByLabelText('市场'), { target: { value: 'cn' } });
+      fireEvent.click(screen.getByRole('button', { name: '筛选' }));
+      expect(await screen.findByRole('button', { name: /筛选已套用\s*1\s*项/ })).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { writable: true, configurable: true, value: original });
+    }
   });
 
   it('keeps the existing stats card usable when the backend omits profile calibration', async () => {
@@ -487,7 +582,7 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'AI 建议' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '决策信号' })).toBeInTheDocument();
     await waitFor(() => {
       expect(decisionSignalsApi.list).toHaveBeenCalledWith({
         sourceReportId: 3001,
@@ -524,17 +619,20 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'AI signals' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Signals' })).toBeInTheDocument();
     expect(within(screen.getByLabelText('Market')).getByRole('option', { name: 'Japan' })).toHaveValue('jp');
     expect(within(screen.getByLabelText('Market')).getByRole('option', { name: 'Korea' })).toHaveValue('kr');
     expect(within(screen.getByLabelText('Phase')).getByRole('option', { name: 'Closing auction' })).toHaveValue('closing_auction');
     expect(within(screen.getByLabelText('Source')).getByRole('option', { name: 'Market review' })).toHaveValue('market_review');
     expect(screen.getByLabelText('Source report ID')).toBeInTheDocument();
-    expect(screen.getAllByText('Japan').length).toBeGreaterThan(1);
-    expect(screen.getByText('Horizon')).toBeInTheDocument();
-    expect(screen.getByText('10 days')).toBeInTheDocument();
-    expect(screen.getByText('Plan quality: Partial')).toBeInTheDocument();
-    expect(screen.getByText('Phase: Closing auction')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /^View signal details for / }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByText(/Japan/).length).toBeGreaterThan(0);
+    expect(within(dialog).getByText('Horizon')).toBeInTheDocument();
+    expect(within(dialog).getByText('10 days')).toBeInTheDocument();
+    expect(within(dialog).getByText('Plan quality')).toBeInTheDocument();
+    expect(within(dialog).getByText('Partial')).toBeInTheDocument();
+    expect(within(dialog).getAllByText('Closing auction').length).toBeGreaterThan(0);
     expect(screen.queryByText('10d')).not.toBeInTheDocument();
     expect(screen.queryByText('closing_auction')).not.toBeInTheDocument();
   });
@@ -586,7 +684,7 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await screen.findByText('贵州茅台');
 
-    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     expect(await screen.findByText('决策风格重评估预览')).toBeInTheDocument();
     vi.mocked(decisionSignalsApi.list).mockClear();
 
@@ -641,7 +739,7 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
     await screen.findByText('贵州茅台');
-    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     submitCurrentStock('600519');
     await waitFor(() => {
       expect(decisionSignalsApi.list).toHaveBeenCalledWith(expect.objectContaining({
@@ -873,7 +971,7 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await screen.findByText('贵州茅台');
     submitCurrentStock('AAPL');
-    fireEvent.click(await screen.findByRole('button', { name: '查看 Apple AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 Apple 决策信号详情' }));
 
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '生成预览' }));
     fireEvent.click(await screen.findByRole('button', { name: '确认保存' }));
@@ -952,7 +1050,7 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
     await screen.findByText('贵州茅台');
-    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     fireEvent.click(screen.getByRole('button', { name: '生成预览' }));
     fireEvent.click(await screen.findByRole('button', { name: '确认保存' }));
     const confirmButtons = screen.getAllByRole('button', { name: '确认保存' });
@@ -972,7 +1070,7 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
     await screen.findByText('贵州茅台');
-    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
 
     await waitFor(() => {
       expect(screen.getAllByText('该信号不支持重评估').length).toBeGreaterThan(0);
@@ -988,7 +1086,7 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
     await screen.findByText('决策风格重评估预览');
-    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
 
     await waitFor(() => {
       expect(screen.getAllByText('该信号不支持重评估').length).toBeGreaterThan(0);
@@ -1010,9 +1108,9 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
     await screen.findByText('贵州茅台');
-    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     fireEvent.click(await screen.findByRole('button', { name: '生成预览' }));
-    fireEvent.click(screen.getByRole('button', { name: '查看 平安银行 AI 建议详情' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看 平安银行 决策信号详情' }));
 
     await act(async () => {
       pending.resolve({
@@ -1052,7 +1150,7 @@ describe('DecisionSignalsPage', () => {
     });
     expect(screen.getByText('当前查看：AAPL')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('当前股票'), { target: { value: 'MSFT' } });
+    fireEvent.change(screen.getByLabelText('当前股票', { selector: 'input' }), { target: { value: 'MSFT' } });
 
     expect(screen.getByText('当前查看：AAPL')).toBeInTheDocument();
     expect(decisionSignalsApi.getLatest).toHaveBeenCalledTimes(1);
@@ -1063,7 +1161,9 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await screen.findByText('贵州茅台');
 
-    fireEvent.change(screen.getByLabelText('当前股票'), { target: { value: '6005' } });
+    const contextInput = screen.getByLabelText('当前股票', { selector: 'input' });
+    fireEvent.focus(contextInput);
+    fireEvent.change(contextInput, { target: { value: '6005' } });
     const listbox = await screen.findByRole('listbox');
     fireEvent.click(within(listbox).getByRole('option', { name: /贵州茅台.*600519/ }));
 
@@ -1074,7 +1174,7 @@ describe('DecisionSignalsPage', () => {
       });
     });
     expect(screen.getByText('当前查看：600519 / 贵州茅台 / cn')).toBeInTheDocument();
-    expect(screen.getByLabelText('当前股票')).toHaveValue('600519');
+    expect(screen.getByLabelText('当前股票', { selector: 'input' })).toHaveValue('600519');
   });
 
   it('shows recent history candidates and passes normalized market when a candidate is selected', async () => {
@@ -1104,7 +1204,7 @@ describe('DecisionSignalsPage', () => {
         limit: 5,
       });
     });
-    expect(screen.getByLabelText('当前股票')).toHaveValue('600519');
+    expect(screen.getByLabelText('当前股票', { selector: 'input' })).toHaveValue('600519');
 
     fireEvent.click(screen.getByRole('button', { name: '查看股票' }));
 
@@ -1177,7 +1277,7 @@ describe('DecisionSignalsPage', () => {
     renderPage();
 
     expect(await screen.findByText('暂无可用候选，可直接输入股票代码或名称。')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'AI 建议' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '决策信号' })).toBeInTheDocument();
   });
 
   it('deduplicates history candidates with market-aware keys and falls back to stock code without market', async () => {
@@ -1194,7 +1294,8 @@ describe('DecisionSignalsPage', () => {
 
     expect(await screen.findByText('最近分析')).toBeInTheDocument();
     const candidateButtons = screen.getAllByRole('button').filter((button) => (
-      button.textContent?.includes('600519') || button.textContent?.includes('AAPL')
+      !button.getAttribute('aria-label')?.startsWith('查看')
+      && (button.textContent?.includes('600519') || button.textContent?.includes('AAPL'))
     ));
 
     expect(candidateButtons.filter((button) => button.textContent?.includes('600519'))).toHaveLength(2);
@@ -1245,7 +1346,7 @@ describe('DecisionSignalsPage', () => {
 
     submitCurrentStock('AAPL');
 
-    expect(await screen.findByText('第二次查询结果')).toBeInTheDocument();
+    await waitFor(() => expect(within(latestRows()).getByText('Apple')).toBeInTheDocument());
 
     await act(async () => {
       firstSearch.resolve(listResponse([{ ...signal, riskSummary: '第一次晚返回结果' }]));
@@ -1253,9 +1354,9 @@ describe('DecisionSignalsPage', () => {
     });
 
     await waitFor(() => {
-      expect(screen.queryByText('第一次晚返回结果')).not.toBeInTheDocument();
+      expect(within(latestRows()).queryByText('贵州茅台')).not.toBeInTheDocument();
     });
-    expect(screen.getByText('第二次查询结果')).toBeInTheDocument();
+    expect(within(latestRows()).getByText('Apple')).toBeInTheDocument();
   });
 
   it('renders latest empty and error states', async () => {
@@ -1277,7 +1378,7 @@ describe('DecisionSignalsPage', () => {
     renderPage();
 
     await screen.findByText('贵州茅台');
-    expect(screen.getAllByText('选择股票查看 AI 建议').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('选择股票查看决策信号').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: '查询时间线' })).toBeDisabled();
     expect(decisionSignalsApi.list).toHaveBeenCalledTimes(1);
     expect(within(screen.getByLabelText('时间线状态')).queryByRole('option', { name: '已关闭' })).not.toBeInTheDocument();
@@ -1486,7 +1587,7 @@ describe('DecisionSignalsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '清空当前股票' }));
 
-    expect(screen.getAllByText('选择股票查看 AI 建议').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('选择股票查看决策信号').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: '查询时间线' })).toBeDisabled();
     expect(screen.queryByTestId('timeline-click-8')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -1495,7 +1596,7 @@ describe('DecisionSignalsPage', () => {
 
   it('clears current stock derived state without closing a list-sourced drawer', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     expect(within(await screen.findByRole('dialog')).getByText('趋势保持')).toBeInTheDocument();
 
     submitCurrentStock('AAPL');
@@ -1503,8 +1604,8 @@ describe('DecisionSignalsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '清空当前股票' }));
 
-    expect(screen.getByLabelText('当前股票')).toHaveValue('');
-    expect(screen.getAllByText('选择股票查看 AI 建议').length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('当前股票', { selector: 'input' })).toHaveValue('');
+    expect(screen.getAllByText('选择股票查看决策信号').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: '查询时间线' })).toBeDisabled();
     expect(within(screen.getByRole('dialog')).getByText('趋势保持')).toBeInTheDocument();
   });
@@ -1576,7 +1677,11 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('暂无决策信号')).toBeInTheDocument();
+    const emptyTitle = await screen.findByText('暂无决策信号');
+    const emptyState = emptyTitle.closest('[data-variant]') as HTMLElement;
+    expect(emptyState).toHaveAttribute('data-variant', 'desk');
+    expect(emptyState).toHaveClass('text-left', 'border');
+    expect(emptyState.className).not.toMatch(/border-dashed/);
     vi.mocked(decisionSignalsApi.list).mockRejectedValueOnce(new Error('boom'));
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
 
@@ -1589,7 +1694,7 @@ describe('DecisionSignalsPage', () => {
       .mockRejectedValueOnce(new Error('filter failed'));
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('股票代码'), { target: { value: 'AAPL' } });
@@ -1597,8 +1702,8 @@ describe('DecisionSignalsPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('filter failed');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: '查看 贵州茅台 AI 建议详情' })).not.toBeInTheDocument();
-    expect(screen.getByText('共 0 条信号')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '查看 贵州茅台 决策信号详情' })).not.toBeInTheDocument();
+    expect(totalLine(0)).toBeInTheDocument();
   });
 
   it('opens details and confirms terminal status updates', async () => {
@@ -1607,7 +1712,7 @@ describe('DecisionSignalsPage', () => {
       .mockResolvedValueOnce(listResponse([], 0));
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     const dialog = await screen.findByRole('dialog');
     expect(screen.getAllByText('贵州茅台')).toHaveLength(2);
     expect(within(dialog).getByText('趋势保持')).toBeInTheDocument();
@@ -1623,14 +1728,14 @@ describe('DecisionSignalsPage', () => {
       expect(decisionSignalsApi.updateStatus).toHaveBeenCalledWith(7, { status: 'invalidated' });
     });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByText('共 0 条信号')).toBeInTheDocument();
+    expect(totalLine(0)).toBeInTheDocument();
     expect(screen.getByText('暂无决策信号')).toBeInTheDocument();
   });
 
   it('submits useful feedback from the details drawer', async () => {
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(await within(dialog).findByRole('button', { name: '有用' }));
 
@@ -1662,10 +1767,10 @@ describe('DecisionSignalsPage', () => {
     vi.mocked(decisionSignalsApi.putFeedback).mockReturnValueOnce(feedbackSave.promise);
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     let dialog = await screen.findByRole('dialog');
     fireEvent.click(await within(dialog).findByRole('button', { name: '有用' }));
-    fireEvent.click(screen.getByRole('button', { name: '查看 Apple AI 建议详情' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看 Apple 决策信号详情' }));
     dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('Second signal reason')).toBeInTheDocument();
 
@@ -1690,7 +1795,7 @@ describe('DecisionSignalsPage', () => {
       .mockResolvedValueOnce(listResponse([], 0));
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('股票代码'), { target: { value: 'AAPL' } });
@@ -1716,7 +1821,7 @@ describe('DecisionSignalsPage', () => {
 
     await screen.findByText('贵州茅台');
     submitCurrentStock('AAPL');
-    fireEvent.click(await screen.findByRole('button', { name: '查看 Apple AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 Apple 决策信号详情' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Latest risk')).toBeInTheDocument();
 
@@ -1750,12 +1855,12 @@ describe('DecisionSignalsPage', () => {
 
     await screen.findByText('贵州茅台');
     submitCurrentStock('AAPL');
-    fireEvent.click(await screen.findByRole('button', { name: '查看 Apple AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 Apple 决策信号详情' }));
     expect(within(await screen.findByRole('dialog')).getByText('Latest A risk')).toBeInTheDocument();
 
     submitCurrentStock('MSFT');
 
-    expect(await screen.findByText('Latest B risk')).toBeInTheDocument();
+    await waitFor(() => expect(within(latestRows()).getByText('Microsoft')).toBeInTheDocument());
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
@@ -1774,7 +1879,7 @@ describe('DecisionSignalsPage', () => {
 
     await screen.findByText('贵州茅台');
     submitCurrentStock('AAPL');
-    fireEvent.click(await screen.findByRole('button', { name: '查看 Apple AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 Apple 决策信号详情' }));
     expect(within(await screen.findByRole('dialog')).getByText('Latest risk before failure')).toBeInTheDocument();
 
     submitCurrentStock('MSFT');
@@ -1794,12 +1899,12 @@ describe('DecisionSignalsPage', () => {
     vi.mocked(decisionSignalsApi.getLatest).mockResolvedValueOnce(listResponse([latestSignal]));
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     expect(within(await screen.findByRole('dialog')).getByText('趋势保持')).toBeInTheDocument();
 
     submitCurrentStock('AAPL');
 
-    expect(await screen.findByText('Latest lookup risk')).toBeInTheDocument();
+    await waitFor(() => expect(within(latestRows()).getByText('Apple')).toBeInTheDocument());
     expect(within(screen.getByRole('dialog')).getByText('趋势保持')).toBeInTheDocument();
   });
 
@@ -1808,7 +1913,7 @@ describe('DecisionSignalsPage', () => {
     vi.mocked(decisionSignalsApi.updateStatus).mockReturnValueOnce(statusUpdate.promise);
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: '标记失效' }));
     const confirmButton = await screen.findByRole('button', { name: '确定' });
@@ -1837,7 +1942,7 @@ describe('DecisionSignalsPage', () => {
 
     await screen.findByText('贵州茅台');
     fireEvent.click(screen.getByRole('button', { name: '2' }));
-    fireEvent.click(await screen.findByRole('button', { name: '查看 Apple AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 Apple 决策信号详情' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: '标记失效' }));
     fireEvent.click(await screen.findByRole('button', { name: '确定' }));
@@ -1848,7 +1953,7 @@ describe('DecisionSignalsPage', () => {
         pageSize: 20,
       }));
     });
-    expect(screen.getByText('共 20 条信号')).toBeInTheDocument();
+    expect(totalLine(20)).toBeInTheDocument();
     expect(screen.queryByText('暂无决策信号')).not.toBeInTheDocument();
   });
 
@@ -1856,7 +1961,7 @@ describe('DecisionSignalsPage', () => {
     vi.mocked(decisionSignalsApi.updateStatus).mockRejectedValueOnce(new Error('status update failed'));
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: '标记失效' }));
     expect(await screen.findByRole('heading', { name: '更新信号状态' })).toBeInTheDocument();
@@ -1878,7 +1983,7 @@ describe('DecisionSignalsPage', () => {
     vi.mocked(decisionSignalsApi.updateStatus).mockResolvedValueOnce({ ...signal, status });
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 决策信号详情' }));
     const dialog = await screen.findByRole('dialog');
 
     expect(within(dialog).getByRole('button', { name: '关闭信号' })).toBeInTheDocument();

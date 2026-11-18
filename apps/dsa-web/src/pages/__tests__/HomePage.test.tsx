@@ -399,8 +399,71 @@ describe('HomePage', () => {
     expect(await screen.findByText('开始分析')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '开始分析', level: 3 })).toBeInTheDocument();
     // The hint no longer says “left”: below 1180px the history lives in a drawer.
-    expect(screen.getByText('输入股票代码进行分析，或从历史报告中选一份查看。')).toBeInTheDocument();
+    expect(screen.getByText('在上方输入股票代码或名称，按「分析」产生报告。')).toBeInTheDocument();
     expect(screen.getByText('暂无个股记录')).toBeInTheDocument();
+
+    const startPanel = screen.getByRole('heading', { name: '开始分析', level: 3 }).closest('[data-variant]') as HTMLElement;
+    expect(startPanel).toHaveAttribute('data-variant', 'desk');
+    expect(startPanel.className).not.toMatch(/border-dashed|text-center/);
+    expect(screen.getByTestId('home-start-panel').parentElement?.className ?? '').not.toMatch(/items-center/);
+    expect(screen.queryByTestId('home-start-recent')).not.toBeInTheDocument();
+
+    fireEvent.click(within(startPanel).getByRole('button', { name: '输入代码' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('股票代码'));
+  });
+
+  it('leaves recent records to the phone history list below 768px instead of repeating them in the start panel', async () => {
+    stubViewport(390);
+    const records = Array.from({ length: 7 }, (_, index) => ({
+      ...historyItem,
+      id: 200 + index,
+      queryId: `qp-${index}`,
+      stockCode: `60010${index}`,
+      stockName: `手机${index}`,
+      createdAt: `2026-03-1${index}T08:00:00Z`,
+    }));
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 7, page: 1, limit: 20, items: records });
+    vi.mocked(historyApi.getDetail).mockRejectedValue(new Error('detail failed'));
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByTestId('home-start-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-start-recent')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('home-compact-history')).toHaveTextContent('手机6');
+  });
+
+  it('lists the five most recent records in the start panel and opens the first', async () => {
+    const records = Array.from({ length: 7 }, (_, index) => ({
+      ...historyItem,
+      id: 100 + index,
+      queryId: `q-${index}`,
+      stockCode: `60000${index}`,
+      stockName: `样本${index}`,
+      createdAt: `2026-03-1${index}T08:00:00Z`,
+    }));
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 7, page: 1, limit: 20, items: records });
+    vi.mocked(historyApi.getDetail)
+      .mockRejectedValueOnce(new Error('detail failed'))
+      .mockResolvedValue(historyReport);
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    const recent = await screen.findByTestId('home-start-recent');
+    const buttons = within(recent).getAllByRole('button');
+    expect(buttons).toHaveLength(5);
+    expect(buttons[0]).toHaveTextContent('样本6');
+    expect(buttons[4]).toHaveTextContent('样本2');
+
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(historyApi.getDetail).toHaveBeenLastCalledWith(106));
   });
 
   it('opens the run-flow drawer from an active task in TaskPanel', async () => {

@@ -127,6 +127,8 @@ interface AgentChatState {
   sessionId: string;
   sessions: ChatSessionItem[];
   sessionsLoading: boolean;
+  /** True while the open session's messages are being read (the page shows a loading state, not the empty one). */
+  detailLoading: boolean;
   chatError: ParsedApiError | null;
   currentRoute: string;
   completionBadge: boolean;
@@ -198,7 +200,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
   const resetSession = (sessionId: string) => {
     const previous = get();
     previous.abortController?.abort();
-    set({ ...emptySessionState, ...emptyStreamState, sessionId, messages: [], chatError: null,
+    set({ ...emptySessionState, ...emptyStreamState, sessionId, messages: [], chatError: null, detailLoading: false,
       sessionEpoch: previous.sessionEpoch + 1, instanceBindingEpoch: previous.instanceBindingEpoch + 1,
       detailReadSequence: previous.detailReadSequence + 1 });
     localStorage.setItem(STORAGE_KEY_SESSION, sessionId);
@@ -206,7 +208,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
   const readDetail = async () => {
     const owner = get();
     const sequence = owner.detailReadSequence + 1;
-    set({ detailReadSequence: sequence });
+    set({ detailReadSequence: sequence, detailLoading: true });
     const ownsRead = () => get().sessionId === owner.sessionId
       && get().sessionEpoch === owner.sessionEpoch && get().detailReadSequence === sequence;
     try {
@@ -223,6 +225,8 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
         messages: detail.messages.map((m) => ({ id: m.id, role: m.role, content: m.content })), chatError: null });
     } catch (error) {
       if (ownsRead()) set({ chatError: getParsedApiError(error) });
+    } finally {
+      if (ownsRead()) set({ detailLoading: false });
     }
   };
 
@@ -237,6 +241,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
   sessionId: getInitialSessionId(),
   sessions: [],
   sessionsLoading: false,
+  detailLoading: false,
   chatError: null,
   currentRoute: '',
   completionBadge: false,

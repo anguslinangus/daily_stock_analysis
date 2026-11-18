@@ -8,7 +8,10 @@ type CompactHistoryListProps = {
   items: StockBarItem[];
   selectedRecordId?: number;
   onItemClick: (recordId: number) => void;
-  onViewAll: () => void;
+  /** Opens the full history; the 查看全部 row is hidden when omitted. */
+  onViewAll?: () => void;
+  title?: string;
+  'data-testid'?: string;
   limit?: number;
 };
 
@@ -19,13 +22,15 @@ export const CompactHistoryList: React.FC<CompactHistoryListProps> = ({
   onItemClick,
   onViewAll,
   limit = 6,
+  title,
+  ...rest
 }) => {
   const { t } = useUiLanguage();
   if (items.length === 0) {
     return null;
   }
   return (
-    <DeskPanel title={t('home.recentHistory')} data-testid="home-compact-history">
+    <DeskPanel title={title ?? t('home.recentHistory')} data-testid={rest['data-testid'] ?? 'home-compact-history'}>
       <ul>
         {items.slice(0, limit).map((item) => (
           <li key={item.id} className="border-t border-border px-2 py-1">
@@ -38,13 +43,15 @@ export const CompactHistoryList: React.FC<CompactHistoryListProps> = ({
           </li>
         ))}
       </ul>
-      <button
-        type="button"
-        onClick={onViewAll}
-        className="block min-h-11 w-full border-t border-border px-4 text-left text-xs text-secondary-text transition-colors hover:text-foreground"
-      >
-        {t('home.viewAllHistory')}
-      </button>
+      {onViewAll ? (
+        <button
+          type="button"
+          onClick={onViewAll}
+          className="block min-h-11 w-full border-t border-border px-4 text-left text-xs text-secondary-text transition-colors hover:text-foreground"
+        >
+          {t('home.viewAllHistory')}
+        </button>
+      ) : null}
     </DeskPanel>
   );
 };

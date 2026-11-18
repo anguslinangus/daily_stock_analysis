@@ -25,6 +25,10 @@ describe('Button', () => {
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByText('Saving')).toBeInTheDocument();
+    // The spinner only turns when the user has not asked for reduced motion.
+    const spinner = button.querySelector('svg');
+    expect(spinner).toHaveClass('motion-safe:animate-spin');
+    expect(spinner).not.toHaveClass('animate-spin');
   });
 
   it('renders the primary variant as an inverse neutral button without the selection hue', () => {

@@ -81,7 +81,7 @@ describe('MobileTabBar', () => {
 
     const sheet = screen.getByRole('dialog');
     expect(within(sheet).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
-      '回测', 'AI 建议', '告警', '数据中心', '用量', '设置',
+      '回测', '决策信号', '告警', '数据中心', '用量', '设置',
     ]);
     expect(within(sheet).getByRole('button', { name: '切换主题' })).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: '切换界面语言' })).toBeInTheDocument();

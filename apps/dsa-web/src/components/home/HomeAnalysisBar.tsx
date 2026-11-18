@@ -29,6 +29,8 @@ export type HomeAnalysisBarProps = {
   onTriggerMarketReview: () => void;
   showHistoryButton: boolean;
   onOpenHistory: () => void;
+  /** Receives `focusSearch()` (moves focus to the 股票代碼 input) on mount and `null` on unmount. */
+  onRegisterFocus?: (focusSearch: (() => void) | null) => void;
 };
 
 // 34px controls on desktop, 44px touch targets below 768px.
@@ -63,8 +65,19 @@ export const HomeAnalysisBar: React.FC<HomeAnalysisBarProps> = ({
   onTriggerMarketReview,
   showHistoryButton,
   onOpenHistory,
+  onRegisterFocus,
 }) => {
   const { t } = useUiLanguage();
+  const barRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!onRegisterFocus) {
+      return undefined;
+    }
+    onRegisterFocus(() => {
+      barRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+    });
+    return () => onRegisterFocus(null);
+  }, [onRegisterFocus]);
   // 768–1179px: the slot shares the bar with the clock, so the search hint is shortened.
   const isCompactBar = useMediaQuery('(min-width: 768px) and (max-width: 1179px)');
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -157,7 +170,7 @@ export const HomeAnalysisBar: React.FC<HomeAnalysisBarProps> = ({
   );
 
   return (
-    <div className="flex w-full min-w-0 items-center gap-2 md:w-auto" data-testid="home-analysis-bar">
+    <div ref={barRef} className="flex w-full min-w-0 items-center gap-2 md:w-auto" data-testid="home-analysis-bar">
       {showHistoryButton ? (
         <button
           type="button"

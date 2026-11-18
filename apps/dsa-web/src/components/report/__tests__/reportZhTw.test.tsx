@@ -218,6 +218,7 @@ describe('report area labels follow Traditional Chinese interface', () => {
   it('shows Traditional market review labels', () => {
     renderWithUi('zh-TW', <MarketReviewReportView report={marketReviewReport} content="## 指数\n内容" reportLanguage="zh" />);
     expect(screen.getByText('復盤摘要')).toBeInTheDocument();
-    expect(screen.getByText('暫無摘要')).toBeInTheDocument();
+    expect(screen.getByText('復盤結論')).toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBe(4);
   });
 });

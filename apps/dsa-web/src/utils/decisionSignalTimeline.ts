@@ -22,7 +22,7 @@ export const ACTION_RANK: Record<DecisionAction, number> = {
   buy: 3,
 };
 
-type ActionFamily = 'bullish' | 'defensive' | 'neutral';
+export type ActionFamily = 'bullish' | 'defensive' | 'neutral';
 export type PointShape = 'circle' | 'diamond';
 
 export type TimelinePointStyle = {
@@ -59,12 +59,19 @@ function getActionFamily(action: DecisionAction): ActionFamily {
   return 'neutral';
 }
 
-function getPointColor(family: ActionFamily, terminal: boolean): string {
-  // Market-direction tokens (green up / red down); neutral uses the brand hue.
+export function getPointColor(family: ActionFamily, terminal: boolean): string {
+  // Market-direction tokens (green up / red down); neutral is the highest-contrast neutral ink,
+  // never the selection hue; terminal signals fade to --muted-text.
   if (terminal) return 'hsl(var(--muted-text))';
   if (family === 'bullish') return 'hsl(var(--market-up))';
   if (family === 'defensive') return 'hsl(var(--market-down))';
-  return 'hsl(var(--primary))';
+  return 'hsl(var(--foreground))';
+}
+
+/** Point fill/stroke of an active signal of the family: the legend swatches reuse it. */
+export function getTimelineLegendStyle(family: ActionFamily): { fill: string; stroke: string } {
+  const color = getPointColor(family, false);
+  return { fill: color, stroke: color };
 }
 
 export function getTimelinePointStyle(item: DecisionSignalItem): TimelinePointStyle {

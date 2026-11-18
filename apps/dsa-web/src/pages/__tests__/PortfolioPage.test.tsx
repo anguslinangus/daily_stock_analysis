@@ -1,6 +1,5 @@
-import type React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decisionSignalsApi } from '../../api/decisionSignals';
 import { createApiError, createParsedApiError } from '../../api/error';
 import { UiLanguageProvider } from '../../contexts/UiLanguageContext';
@@ -83,15 +82,6 @@ vi.mock('../../api/portfolio', () => ({
     deleteAccount,
     analyzePosition,
   },
-}));
-
-vi.mock('recharts', () => ({
-  ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  PieChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Pie: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Tooltip: () => null,
-  Legend: () => null,
-  Cell: () => null,
 }));
 
 type AccountItem = {
@@ -277,6 +267,13 @@ function deferredPromise<T>() {
   return { promise, resolve, reject };
 }
 
+/** Matches the innermost element whose whole text is `text` (figures inside it are separate spans). */
+const byTextContent = (text: string) => (_: string, element: Element | null) => (
+  Boolean(element)
+  && element?.textContent === text
+  && Array.from(element.children).every((child) => child.textContent !== text)
+);
+
 async function waitForInitialLoad() {
   await waitFor(() => expect(getAccounts).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(getSnapshot).toHaveBeenCalledTimes(1));
@@ -284,8 +281,32 @@ async function waitForInitialLoad() {
   await waitFor(() => expect(listTrades).toHaveBeenCalledTimes(1));
 }
 
+// Width-driven matchMedia stub (the holdings table switches layout at 768px and 1180px).
+let viewportWidth = 1440;
+const stubMatchMedia = () => {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => {
+      const min = /min-width:\s*(\d+)px/.exec(query);
+      const max = /max-width:\s*(\d+)px/.exec(query);
+      const matches = min ? viewportWidth >= Number(min[1]) : max ? viewportWidth <= Number(max[1]) : false;
+      return {
+        matches, media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn(),
+        addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+      };
+    }),
+  });
+};
+
 describe('PortfolioPage FX refresh', () => {
+  afterEach(() => {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
   beforeEach(() => {
+    viewportWidth = 1440;
+    stubMatchMedia();
     vi.clearAllMocks();
     window.localStorage.clear();
 
@@ -375,6 +396,108 @@ describe('PortfolioPage FX refresh', () => {
     expect(cellsWith('600002', 'text-market-down')).toHaveLength(2);
     expect(cellsWith('600003', 'text-muted-text')).toHaveLength(2);
     expect(cellsWith('600003', 'text-market-up')).toHaveLength(0);
+  });
+
+  it('signs profit and loss, colours it by direction and sets numeric cells as mono figures', async () => {
+    getSnapshot.mockImplementation(async ({ accountId }: { accountId?: number } = {}) => makeSnapshot({
+      accountId,
+      positions: [
+        makePosition({ symbol: '600001', unrealizedPnlBase: 1234.5, unrealizedPnlPct: 6.67 }),
+        makePosition({ symbol: '600002', unrealizedPnlBase: -88, unrealizedPnlPct: -5.33 }),
+        makePosition({ symbol: '600003', unrealizedPnlBase: 0, unrealizedPnlPct: 0 }),
+      ],
+    }));
+
+    render(<PortfolioPage />);
+    await waitForInitialLoad();
+
+    const headings = document.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent('持仓');
+    expect(headings[0]).toHaveClass('sr-only');
+
+    const table = await screen.findByTestId('portfolio-position-table');
+    expect(table.closest('.overflow-x-auto')).toBeNull();
+    expect(table.className).not.toMatch(/min-w-/);
+    const pnlOf = (symbol: string) => {
+      const row = within(table).getByText(symbol).closest('tr') as HTMLElement;
+      return within(row).getAllByRole('cell').at(-4)?.querySelector('[data-figure]') as HTMLElement;
+    };
+    await waitFor(() => expect(pnlOf('600001')).toHaveTextContent('+1,234.50'));
+    expect(pnlOf('600001')).toHaveClass('font-mono', 'text-market-up');
+    expect(pnlOf('600002')).toHaveTextContent('\u221288.00');
+    expect(pnlOf('600002')).toHaveClass('text-market-down');
+    expect(pnlOf('600003')).toHaveTextContent('0.00');
+    expect(pnlOf('600003').textContent).not.toMatch(/[+\u2212]/);
+    expect(pnlOf('600003')).toHaveClass('text-muted-text');
+
+    const firstRow = within(table).getByText('600001').closest('tr') as HTMLElement;
+    const cells = within(firstRow).getAllByRole('cell');
+    expect(cells[2]).toHaveAttribute('data-figure');
+    expect(cells[2]).toHaveClass('text-right', 'font-mono', 'whitespace-nowrap');
+    within(table).getAllByRole('columnheader').slice(2, 8).forEach((header) => expect(header).toHaveClass('text-right'));
+    expect(within(table).getByRole('columnheader', { name: '市值（CNY）' })).toBeInTheDocument();
+    expect(pnlOf('600001').textContent).toBe('+1,234.50');
+
+    const summary = screen.getByTestId('portfolio-summary');
+    expect(summary.querySelectorAll('[data-figure]')).toHaveLength(3);
+    expect(summary.querySelector('[data-figure]')).toHaveClass('md:text-[30px]');
+  });
+
+  it('keeps the tablet holdings table to six columns with figures that never wrap', async () => {
+    viewportWidth = 768;
+    getSnapshot.mockImplementation(async ({ accountId }: { accountId?: number } = {}) => makeSnapshot({
+      accountId,
+      positions: [makePosition({ symbol: '600001', marketValueBase: 12345.6, unrealizedPnlBase: 1234.5, unrealizedPnlPct: 6.67 })],
+    }));
+    render(<PortfolioPage />);
+    await waitForInitialLoad();
+
+    const table = await screen.findByTestId('portfolio-position-table');
+    expect(table).toHaveAttribute('data-layout', 'tablet');
+    const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent);
+    expect(headers).toEqual(['代码', '数量', '现价', '市值（CNY）', '未实现盈亏（CNY）', '操作']);
+    const row = within(table).getByText('600001').closest('tr') as HTMLElement;
+    expect(row).toHaveTextContent('12,345.60');
+    expect(row).toHaveTextContent('+6.67%');
+    expect(within(row).getByRole('button', { name: '分析' })).toHaveClass('whitespace-nowrap');
+    within(row).getAllByRole('cell').slice(1, 5).forEach((cell) => expect(cell).toHaveClass('whitespace-nowrap'));
+  });
+
+  it('renders holdings as two-line rows below 768px', async () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: /max-width:\s*767px/.test(query),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+    try {
+      getSnapshot.mockImplementation(async ({ accountId }: { accountId?: number } = {}) => makeSnapshot({
+        accountId,
+        positions: [1, 2, 3, 4, 5].map((index) => makePosition({ symbol: `60000${index}` })),
+      }));
+      render(<PortfolioPage />);
+      await waitForInitialLoad();
+
+      const list = await screen.findByTestId('portfolio-position-list');
+      expect(screen.queryByTestId('portfolio-position-table')).not.toBeInTheDocument();
+      const items = within(list).getAllByRole('listitem');
+      expect(items).toHaveLength(5);
+      expect(items[0]).toHaveTextContent('600001');
+      expect(items[0]).toHaveTextContent('CNY');
+      expect(within(items[0]).getByRole('button', { name: '分析' })).toHaveClass('h-11');
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { writable: true, configurable: true, value: original });
+    }
   });
 
   it('renders stale FX status with a manual refresh button', async () => {
@@ -617,7 +740,7 @@ describe('PortfolioPage FX refresh', () => {
     expect(dashboard).not.toBeNull();
     const dashboardScope = within(dashboard as HTMLElement);
     for (const label of ['市场暴露', '币种暴露']) {
-      const exposure = dashboardScope.getByText(label).closest('div.rounded-xl');
+      const exposure = dashboardScope.getByText(label).closest('[data-risk-flag], [data-exposure-list]');
       const scope = within(exposure as HTMLElement);
       expect(scope.getByText('CNY 70.00')).toBeInTheDocument();
       expect(scope.getByText('CNY 700.00')).toBeInTheDocument();
@@ -666,12 +789,12 @@ describe('PortfolioPage FX refresh', () => {
       return;
     }
     for (const label of ['市场暴露', '币种暴露']) {
-      const exposure = within(dashboard.getByText(label).closest('div.rounded-xl') as HTMLElement);
+      const exposure = within(dashboard.getByText(label).closest('[data-risk-flag], [data-exposure-list]') as HTMLElement);
       for (const value of ['CNY 700.00', 'CNY 180.00', 'CNY 70.00', '73.68%', '18.95%', '7.37%']) {
         expect(exposure.getByText(value)).toBeInTheDocument();
       }
       if (evidence === 'zero-value-account') {
-        expect(exposure.getByText('持仓 2')).toBeInTheDocument();
+        expect(exposure.getByText(byTextContent('持仓 2'))).toBeInTheDocument();
       }
     }
   });
@@ -699,9 +822,9 @@ describe('PortfolioPage FX refresh', () => {
     await waitForInitialLoad();
     const dashboard = within(screen.getByText('风险与暴露看板').closest('section') as HTMLElement);
     expect(dashboard.getAllByText('暂无暴露数据')).toHaveLength(2);
-    expect(dashboard.getByText('总市值: CNY 0.00')).toBeInTheDocument();
-    expect(dashboard.getByText('持仓: 0')).toBeInTheDocument();
-    expect(screen.getByText('共 0 项')).toBeInTheDocument();
+    expect(dashboard.getByText(byTextContent('总市值: CNY 0.00'))).toBeInTheDocument();
+    expect(dashboard.getByText(byTextContent('持仓: 0'))).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '共 0 项' && el.children.length > 0)).toBeInTheDocument();
     expect(screen.getByText('当前无持仓数据')).toBeInTheDocument();
     expect(screen.getByText('最新')).toBeInTheDocument();
     expect(dashboard.queryByText('暴露不可用')).not.toBeInTheDocument();
@@ -797,7 +920,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const marketExposure = screen.getByText('市场暴露').closest('div.rounded-xl');
+    const marketExposure = screen.getByText('市场暴露').closest('[data-risk-flag], [data-exposure-list]');
     expect(marketExposure).not.toBeNull();
     const exposureScope = within(marketExposure as HTMLElement);
     for (const market of ['CN', 'HK', 'US', 'JP', 'KR', 'TW']) {
@@ -854,7 +977,7 @@ describe('PortfolioPage FX refresh', () => {
     expect(concentrationCard).not.toBeNull();
     const concentrationScope = within(concentrationCard as HTMLElement);
     expect(concentrationScope.getByText('板块集中度告警: 不可用')).toBeInTheDocument();
-    expect(concentrationScope.getByText('Top1 权重: --')).toBeInTheDocument();
+    expect(concentrationScope.getByText(byTextContent('Top1 权重: --'))).toBeInTheDocument();
 
     const drawdownCard = screen.getByText('回撤监控').closest('[data-surface="card"]');
     expect(drawdownCard).not.toBeNull();
@@ -910,7 +1033,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const drawdownFlag = screen.getByText('回撤').closest('div.rounded-xl');
+    const drawdownFlag = screen.getByText('回撤').closest('[data-risk-flag], [data-exposure-list]');
     expect(drawdownFlag).not.toBeNull();
     expect(within(drawdownFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(within(drawdownFlag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
@@ -930,7 +1053,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const drawdownFlag = screen.getByText('回撤').closest('div.rounded-xl');
+    const drawdownFlag = screen.getByText('回撤').closest('[data-risk-flag], [data-exposure-list]');
     expect(drawdownFlag).not.toBeNull();
     expect(within(drawdownFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(within(drawdownFlag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
@@ -950,7 +1073,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const drawdownFlag = screen.getByText('回撤').closest('div.rounded-xl');
+    const drawdownFlag = screen.getByText('回撤').closest('[data-risk-flag], [data-exposure-list]');
     expect(drawdownFlag).not.toBeNull();
     expect(within(drawdownFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(within(drawdownFlag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
@@ -979,7 +1102,7 @@ describe('PortfolioPage FX refresh', () => {
 
     await waitForInitialLoad();
     for (const label of ['个股集中', '行业集中']) {
-      const flag = screen.getByText(label).closest('div.rounded-xl');
+      const flag = screen.getByText(label).closest('[data-risk-flag], [data-exposure-list]');
       expect(flag).not.toBeNull();
       expect(within(flag as HTMLElement).getByText('--')).toBeInTheDocument();
       expect(within(flag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
@@ -1069,7 +1192,7 @@ describe('PortfolioPage FX refresh', () => {
 
     await waitForInitialLoad();
     for (const label of ['个股集中', '行业集中']) {
-      const flag = screen.getByText(label).closest('div.rounded-xl');
+      const flag = screen.getByText(label).closest('[data-risk-flag], [data-exposure-list]');
       expect(flag).not.toBeNull();
       expect(within(flag as HTMLElement).getByText('--')).toBeInTheDocument();
       expect(within(flag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
@@ -1082,12 +1205,12 @@ describe('PortfolioPage FX refresh', () => {
     const concentrationScope = within(concentrationCard as HTMLElement);
     expect(concentrationScope.getByText('暂无集中度数据')).toBeInTheDocument();
     expect(concentrationScope.getByText('板块集中度告警: 不可用')).toBeInTheDocument();
-    expect(concentrationScope.getByText('Top1 权重: --')).toBeInTheDocument();
-    const priceFlag = screen.getByText('价格质量').closest('div.rounded-xl');
+    expect(concentrationScope.getByText(byTextContent('Top1 权重: --'))).toBeInTheDocument();
+    const priceFlag = screen.getByText('价格质量').closest('[data-risk-flag], [data-exposure-list]');
     expect(priceFlag).not.toBeNull();
     expect(within(priceFlag as HTMLElement).getByText('缺价: 1 · 过期价: 0')).toBeInTheDocument();
     expect(within(priceFlag as HTMLElement).getByText('需处理')).toBeInTheDocument();
-    const stopLossFlag = screen.getByText('止损', { exact: true }).closest('div.rounded-xl');
+    const stopLossFlag = screen.getByText('止损', { exact: true }).closest('[data-risk-flag], [data-exposure-list]');
     expect(stopLossFlag).not.toBeNull();
     expect(within(stopLossFlag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
     const stopLossCard = screen.getByText('止损接近预警').closest('[data-surface="card"]');
@@ -1118,13 +1241,13 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const flag = screen.getByText('个股集中').closest('div.rounded-xl');
+    const flag = screen.getByText('个股集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(flag).not.toBeNull();
     const flagScope = within(flag as HTMLElement);
     expect(flagScope.getByText('100.00%')).toBeInTheDocument();
     expect(flagScope.getByText('Top1: 600519')).toBeInTheDocument();
     expect(flagScope.getByText('需处理')).toBeInTheDocument();
-    expect(screen.getByText('Top1 权重: 100.00%')).toBeInTheDocument();
+    expect(screen.getByText(byTextContent('Top1 权重: 100.00%'))).toBeInTheDocument();
     expect(screen.queryByText('暂无集中度数据')).not.toBeInTheDocument();
   });
 
@@ -1147,7 +1270,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const concentrationFlag = screen.getByText('个股集中').closest('div.rounded-xl');
+    const concentrationFlag = screen.getByText('个股集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(concentrationFlag).not.toBeNull();
     expect(within(concentrationFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(within(concentrationFlag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
@@ -1160,15 +1283,15 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await screen.findByText('snapshot unavailable');
-    const priceFlag = (await screen.findByText('价格质量')).closest('div.rounded-xl');
+    const priceFlag = (await screen.findByText('价格质量')).closest('[data-risk-flag], [data-exposure-list]');
     expect(priceFlag).not.toBeNull();
     expect(within(priceFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(within(priceFlag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
     const dashboard = screen.getByText('风险与暴露看板').closest('section');
-    expect(within(dashboard as HTMLElement).getByText('总市值: --')).toBeInTheDocument();
+    expect(within(dashboard as HTMLElement).getByText(byTextContent('总市值: --'))).toBeInTheDocument();
     expect(within(dashboard as HTMLElement).queryByText(/总市值: CNY 0/)).not.toBeInTheDocument();
-    expect(within(dashboard as HTMLElement).getByText('持仓: --')).toBeInTheDocument();
-    expect(screen.getByText('共 -- 项')).toBeInTheDocument();
+    expect(within(dashboard as HTMLElement).getByText(byTextContent('持仓: --'))).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '共 -- 项' && el.children.length > 0)).toBeInTheDocument();
     expect(screen.getByText('账户数: --')).toBeInTheDocument();
     expect(screen.getByText('计价币种: --')).toBeInTheDocument();
     expect(screen.getByText('持仓快照不可用')).toBeInTheDocument();
@@ -1215,7 +1338,7 @@ describe('PortfolioPage FX refresh', () => {
     await waitForInitialLoad();
 
     for (const label of ['个股集中', '行业集中', '回撤', '止损', 'AI 信号']) {
-      const card = screen.getByText(label).closest('div.rounded-xl');
+      const card = screen.getByText(label).closest('[data-risk-flag], [data-exposure-list]');
       expect(card).not.toBeNull();
       const cardScope = within(card as HTMLElement);
       expect(cardScope.getAllByText('不可用').length).toBeGreaterThanOrEqual(1);
@@ -1226,7 +1349,7 @@ describe('PortfolioPage FX refresh', () => {
     expect(concentrationCard).not.toBeNull();
     const concentrationScope = within(concentrationCard as HTMLElement);
     expect(concentrationScope.getByText('板块集中度告警: 不可用')).toBeInTheDocument();
-    expect(concentrationScope.getByText('Top1 权重: --')).toBeInTheDocument();
+    expect(concentrationScope.getByText(byTextContent('Top1 权重: --'))).toBeInTheDocument();
     expect(concentrationScope.queryByText('600519')).not.toBeInTheDocument();
 
     const drawdownCard = screen.getByText('回撤监控').closest('[data-surface="card"]');
@@ -1246,6 +1369,43 @@ describe('PortfolioPage FX refresh', () => {
     const aiRiskCard = screen.getByText('AI 风险信号').closest('[data-surface="card"]');
     expect(aiRiskCard).not.toBeNull();
     expect(within(aiRiskCard as HTMLElement).getByText('信号风险暂不可用')).toBeInTheDocument();
+  });
+
+  it('draws sector concentration as ranked bars with 其他 and only the largest bar in the selection hue', async () => {
+    const weights = [20, 20, 15, 15, 10, 10, 6, 4];
+    getSnapshot.mockResolvedValueOnce(makeSnapshot({ fxStale: false }));
+    getRisk.mockResolvedValueOnce(makeRisk({
+      sectorConcentration: {
+        totalMarketValue: 10000,
+        topWeightPct: 20,
+        alert: false,
+        topSectors: weights.map((weightPct, index) => ({
+          sector: `行业${String.fromCharCode(65 + index)}`,
+          marketValueBase: weightPct * 100,
+          weightPct,
+          symbolCount: 1,
+          isAlert: false,
+        })),
+        coverage: { classifiedCount: 8, unclassifiedCount: 0, failedCount: 0 },
+        errors: [],
+      },
+    }));
+
+    const { container } = render(<PortfolioPage />);
+    await waitForInitialLoad();
+
+    const panel = await screen.findByTestId('portfolio-concentration');
+    await waitFor(() => expect(panel.querySelectorAll('[data-allocation-row]')).toHaveLength(7));
+    const rows = panel.querySelectorAll('[data-allocation-row]');
+    expect(rows[6]).toHaveTextContent('其他');
+    expect(rows[6]).toHaveTextContent('10.0%');
+    expect(rows[0].querySelector('[data-bar]')).toHaveClass('bg-primary');
+    expect(panel.querySelectorAll('.bg-primary')).toHaveLength(1);
+    expect(container.querySelector('.recharts-pie')).toBeNull();
+    container.querySelectorAll('[data-exposure-list]').forEach((list) => {
+      expect(list.querySelector('.bg-primary')).toBeNull();
+      list.querySelectorAll('[data-bar]').forEach((bar) => expect(bar).toHaveClass('bg-muted-text'));
+    });
   });
 
   it('treats an all-UNCLASSIFIED sector result as unavailable and falls back to positions', async () => {
@@ -1277,7 +1437,7 @@ describe('PortfolioPage FX refresh', () => {
 
     await waitForInitialLoad();
 
-    const sectorFlag = screen.getByText('行业集中').closest('div.rounded-xl');
+    const sectorFlag = screen.getByText('行业集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(sectorFlag).not.toBeNull();
     expect(within(sectorFlag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
     expect(within(sectorFlag as HTMLElement).getByText('--')).toBeInTheDocument();
@@ -1286,7 +1446,7 @@ describe('PortfolioPage FX refresh', () => {
     expect(concentrationCard).not.toBeNull();
     const concentrationScope = within(concentrationCard as HTMLElement);
     expect(concentrationScope.getByText('板块集中度告警: 不可用')).toBeInTheDocument();
-    expect(concentrationScope.getByText('Top1 权重: 60.00%')).toBeInTheDocument();
+    expect(concentrationScope.getByText(byTextContent('Top1 权重: 60.00%'))).toBeInTheDocument();
     expect(screen.queryByText('UNCLASSIFIED')).not.toBeInTheDocument();
   });
 
@@ -1328,7 +1488,7 @@ describe('PortfolioPage FX refresh', () => {
     expect(concentrationCard).not.toBeNull();
     const concentrationScope = within(concentrationCard as HTMLElement);
     expect(concentrationScope.getByText('板块集中度告警: 不可用')).toBeInTheDocument();
-    expect(concentrationScope.getByText('Top1 权重: --')).toBeInTheDocument();
+    expect(concentrationScope.getByText(byTextContent('Top1 权重: --'))).toBeInTheDocument();
     expect(screen.queryByText('UNCLASSIFIED')).not.toBeInTheDocument();
   });
 
@@ -1353,7 +1513,7 @@ describe('PortfolioPage FX refresh', () => {
 
     render(<PortfolioPage />);
     await waitForInitialLoad();
-    const flag = screen.getByText('行业集中').closest('div.rounded-xl');
+    const flag = screen.getByText('行业集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(within(flag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(within(flag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
     expect(screen.getByText('板块集中度告警: 不可用')).toBeInTheDocument();
@@ -1376,7 +1536,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const sectorFlag = screen.getByText('行业集中').closest('div.rounded-xl');
+    const sectorFlag = screen.getByText('行业集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(sectorFlag).not.toBeNull();
     expect(within(sectorFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(within(sectorFlag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
@@ -1398,7 +1558,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const sectorFlag = screen.getByText('行业集中').closest('div.rounded-xl');
+    const sectorFlag = screen.getByText('行业集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(sectorFlag).not.toBeNull();
     expect(within(sectorFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(screen.queryByText('Top1: 白酒')).not.toBeInTheDocument();
@@ -1426,7 +1586,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const sectorFlag = screen.getByText('行业集中').closest('div.rounded-xl');
+    const sectorFlag = screen.getByText('行业集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(sectorFlag).not.toBeNull();
     expect(within(sectorFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(screen.getByText('行业数据暂不可用，当前展示个股集中度')).toBeInTheDocument();
@@ -1454,7 +1614,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const sectorFlag = screen.getByText('行业集中').closest('div.rounded-xl');
+    const sectorFlag = screen.getByText('行业集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(sectorFlag).not.toBeNull();
     expect(within(sectorFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(screen.getByText('行业数据暂不可用，当前展示个股集中度')).toBeInTheDocument();
@@ -1476,7 +1636,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const sectorFlag = screen.getByText('行业集中').closest('div.rounded-xl');
+    const sectorFlag = screen.getByText('行业集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(sectorFlag).not.toBeNull();
     expect(within(sectorFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(screen.getByText('行业数据暂不可用，当前展示个股集中度')).toBeInTheDocument();
@@ -1496,7 +1656,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const concentrationFlag = screen.getByText('个股集中').closest('div.rounded-xl');
+    const concentrationFlag = screen.getByText('个股集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(concentrationFlag).not.toBeNull();
     expect(within(concentrationFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(within(concentrationFlag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
@@ -1522,7 +1682,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const concentrationFlag = screen.getByText('个股集中').closest('div.rounded-xl');
+    const concentrationFlag = screen.getByText('个股集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(within(concentrationFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(within(concentrationFlag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
     expect(screen.queryByText('Top1: AAPL')).not.toBeInTheDocument();
@@ -1552,7 +1712,7 @@ describe('PortfolioPage FX refresh', () => {
     }));
     render(<PortfolioPage />);
     await waitForInitialLoad();
-    const sectorFlag = screen.getByText('行业集中').closest('div.rounded-xl');
+    const sectorFlag = screen.getByText('行业集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(within(sectorFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(within(sectorFlag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
     expect(screen.queryByText('Top1: 白酒')).not.toBeInTheDocument();
@@ -1579,7 +1739,7 @@ describe('PortfolioPage FX refresh', () => {
     }));
     render(<PortfolioPage />);
     await waitForInitialLoad();
-    const flag = screen.getByText(kind === 'sector' ? '行业集中' : '个股集中').closest('div.rounded-xl');
+    const flag = screen.getByText(kind === 'sector' ? '行业集中' : '个股集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(within(flag as HTMLElement).getByText('100.00%')).toBeInTheDocument();
     expect(within(flag as HTMLElement).getByText('需处理')).toBeInTheDocument();
     expect(within(flag as HTMLElement).getByText(kind === 'sector' ? 'Top1: 白酒' : 'Top1: 600519')).toBeInTheDocument();
@@ -1608,7 +1768,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const stopLossFlag = screen.getByText('止损').closest('div.rounded-xl');
+    const stopLossFlag = screen.getByText('止损').closest('[data-risk-flag], [data-exposure-list]');
     expect(stopLossFlag).not.toBeNull();
     expect(within(stopLossFlag as HTMLElement).getByText('--')).toBeInTheDocument();
     expect(within(stopLossFlag as HTMLElement).getAllByText('不可用')).toHaveLength(2);
@@ -1633,7 +1793,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     await waitForInitialLoad();
-    const sectorFlag = screen.getByText('行业集中').closest('div.rounded-xl');
+    const sectorFlag = screen.getByText('行业集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(sectorFlag).not.toBeNull();
     expect(within(sectorFlag as HTMLElement).getByText('需处理')).toBeInTheDocument();
     expect(within(sectorFlag as HTMLElement).getByText('70.00%')).toBeInTheDocument();
@@ -1671,7 +1831,7 @@ describe('PortfolioPage FX refresh', () => {
 
     await waitForInitialLoad();
 
-    const card = screen.getByText('价格质量').closest('div.rounded-xl');
+    const card = screen.getByText('价格质量').closest('[data-risk-flag], [data-exposure-list]');
     expect(card).not.toBeNull();
     const cardScope = within(card as HTMLElement);
     expect(cardScope.getByText('2')).toBeInTheDocument();
@@ -1700,7 +1860,7 @@ describe('PortfolioPage FX refresh', () => {
 
     await waitForInitialLoad();
 
-    const card = screen.getByText('价格质量').closest('div.rounded-xl');
+    const card = screen.getByText('价格质量').closest('[data-risk-flag], [data-exposure-list]');
     expect(card).not.toBeNull();
     const cardScope = within(card as HTMLElement);
     expect(cardScope.getByText('1')).toBeInTheDocument();
@@ -1727,7 +1887,7 @@ describe('PortfolioPage FX refresh', () => {
 
     await waitForInitialLoad();
 
-    expect(await screen.findByText('Portfolio management')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Portfolio' })).toHaveClass('sr-only');
     expect(screen.getByText('Drawdown monitor')).toBeInTheDocument();
     expect(screen.getAllByText(/Max drawdown:/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Current drawdown:/).length).toBeGreaterThan(0);
@@ -1909,7 +2069,7 @@ describe('PortfolioPage FX refresh', () => {
     expect(screen.getByText('+5.00%')).toBeInTheDocument();
     expect(screen.getByText('收盘价 · 2026-03-18')).toBeInTheDocument();
     expect(screen.getByText('缺价')).toBeInTheDocument();
-    expect(screen.getAllByText('--').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
 
     const hkRow = screen.getByText('HK00700').closest('tr');
     const aaplRow = screen.getByText('AAPL').closest('tr');
@@ -1919,7 +2079,7 @@ describe('PortfolioPage FX refresh', () => {
     const hkRowCells = within(hkRow as HTMLTableRowElement).getAllByRole('cell');
     const aaplRowCells = within(aaplRow as HTMLTableRowElement).getAllByRole('cell');
     expect(hkRowCells.at(-3)).toHaveClass('text-market-up');
-    expect(aaplRowCells.at(-3)).toHaveClass('text-secondary');
+    expect(aaplRowCells.at(-3)).toHaveClass('text-muted-text');
   });
 
   it('loads latest active signals for holdings without scanning paginated signal lists', async () => {
@@ -2141,7 +2301,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     expect(await screen.findByText('已加载风险')).toBeInTheDocument();
-    expect(await screen.findByText('AI 建议降级')).toBeInTheDocument();
+    expect(await screen.findByText('决策信号降级')).toBeInTheDocument();
     expect(screen.getByText(/latest AAPL failed/)).toBeInTheDocument();
   });
 

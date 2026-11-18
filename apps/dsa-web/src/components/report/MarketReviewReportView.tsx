@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, Clipboard, FileText, Gauge, Layers, ShieldAlert, TrendingUp, WalletCards, Workflow } from 'lucide-react';
+import { BarChart3, Clipboard, FileText, ShieldAlert, Workflow } from 'lucide-react';
 import { historyApi } from '../../api/history';
 import { formatUiText, UI_TEXT } from '../../i18n/uiText';
 import type {
@@ -17,7 +17,9 @@ import { MARKET_REVIEW_TEXT_ZH } from '../../locales/reportComponents';
 import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
 import { Card } from '../common';
 import { Tooltip } from '../common/Tooltip';
+import { DeskPanel } from './DeskPanel';
 import { ReportMarkdownBody } from './ReportMarkdownBody';
+import { ScoreSegments } from './ScoreSegmentBar';
 import { ShareImageButton } from './ShareImageButton';
 
 interface MarketReviewReportViewProps {
@@ -43,7 +45,6 @@ type MarketReviewSection = {
   id: string;
   title: string;
   content: string;
-  icon: typeof FileText;
 };
 type StructuredMarketData = {
   id: string;
@@ -86,26 +87,6 @@ const stripTopHeading = (markdown: string, title?: string): string => {
   return markdown.trim();
 };
 
-const getSectionIcon = (title: string): typeof FileText => {
-  const normalized = normalizeHeading(title);
-  if (/指数|index|overview|大盘/.test(normalized)) {
-    return BarChart3;
-  }
-  if (/情绪|赚钱|sentiment|breadth|temperature/.test(normalized)) {
-    return Gauge;
-  }
-  if (/行业|板块|主题|轮动|sector|theme|rotation/.test(normalized)) {
-    return TrendingUp;
-  }
-  if (/资金|成交|量能|flow|turnover|volume|capital/.test(normalized)) {
-    return WalletCards;
-  }
-  if (/风险|机会|观察|risk|watch|next/.test(normalized)) {
-    return ShieldAlert;
-  }
-  return FileText;
-};
-
 const splitMarketReviewSections = (markdown: string): MarketReviewSection[] => {
   const matches = Array.from(markdown.matchAll(SECTION_HEADING_PATTERN));
   if (matches.length === 0) {
@@ -113,7 +94,6 @@ const splitMarketReviewSections = (markdown: string): MarketReviewSection[] => {
       id: 'full-review',
       title: '复盘正文',
       content: markdown,
-      icon: FileText,
     }];
   }
 
@@ -123,7 +103,6 @@ const splitMarketReviewSections = (markdown: string): MarketReviewSection[] => {
         id: 'overview',
         title: '复盘概览',
         content: intro,
-        icon: FileText,
       }]
     : [];
 
@@ -139,7 +118,6 @@ const splitMarketReviewSections = (markdown: string): MarketReviewSection[] => {
       id: `${index}-${normalizeHeading(title).replace(/[^a-z0-9\u4e00-\u9fa5]+/g, '-').replace(/^-|-$/g, '') || 'section'}`,
       title,
       content,
-      icon: getSectionIcon(title),
     });
   });
 
@@ -170,7 +148,6 @@ const getPayloadSections = (payload?: MarketReviewPayload | null): MarketReviewS
       id: `${section.key || index}-${normalizeHeading(section.title).replace(/[^a-z0-9\u4e00-\u9fa5]+/g, '-') || 'section'}`,
       title: section.title || '',
       content: section.markdown,
-      icon: getSectionIcon(section.title || ''),
     }));
 };
 
@@ -263,6 +240,7 @@ const formatMarketHighLow = (high: unknown, low: unknown): string => {
 
 const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
   reviewSummary: string;
+  reviewConclusion: string;
   noReviewSummary: string;
   noSentimentScore: string;
   rotationAndFunds: string;
@@ -292,6 +270,7 @@ const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
   'zh-TW': REPORT_COMPONENT_TEXT_ZH_TW.marketReview.text,
   en: {
     reviewSummary: 'Review Summary',
+    reviewConclusion: 'Review conclusion',
     noReviewSummary: 'No review summary yet',
     noSentimentScore: 'No score yet',
     rotationAndFunds: 'Rotation & Funds',
@@ -319,6 +298,7 @@ const MARKET_REVIEW_TEXT: Record<ReportTextLanguage, {
   },
   ko: {
     reviewSummary: '리뷰 요약',
+    reviewConclusion: '리뷰 결론',
     noReviewSummary: '요약 없음',
     noSentimentScore: '점수 없음',
     rotationAndFunds: '순환과 자금',
@@ -449,30 +429,15 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
     }
   }, [content]);
 
-  const insightCards = useMemo(() => [
-    {
-      icon: FileText,
-      label: marketReviewText.reviewSummary,
-      value: summary?.analysisSummary || marketReviewText.noReviewSummary,
-    },
-    {
-      icon: Gauge,
-      label: text.marketSentiment,
-      value: summary?.sentimentScore !== undefined
-        ? `${summary.sentimentScore} / 100`
-        : marketReviewText.noSentimentScore,
-    },
-    {
-      icon: Layers,
-      label: marketReviewText.rotationAndFunds,
-      value: summary?.operationAdvice || marketReviewText.noRotationView,
-    },
-    {
-      icon: ShieldAlert,
-      label: marketReviewText.riskAndWatch,
-      value: summary?.trendPrediction || marketReviewText.noRiskWatch,
-    },
+  const summaryRows = useMemo(() => [
+    { key: 'conclusion', label: marketReviewText.reviewConclusion, value: summary?.analysisSummary?.trim() || null },
+    { key: 'sentiment', label: text.marketSentiment, value: null },
+    { key: 'rotation', label: marketReviewText.rotationAndFunds, value: summary?.operationAdvice?.trim() || null },
+    { key: 'risk', label: marketReviewText.riskAndWatch, value: summary?.trendPrediction?.trim() || null },
   ], [marketReviewText, summary, text.marketSentiment]);
+  const sentimentScore = typeof summary?.sentimentScore === 'number' && Number.isFinite(summary.sentimentScore)
+    ? summary.sentimentScore
+    : null;
 
   return (
     <div className={`animate-fade-in space-y-4 pb-8 ${className}`}>
@@ -557,31 +522,43 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
       </Card>
 
       {summary ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {insightCards.map(({ icon: Icon, label, value }) => (
-            <Card key={label} variant="bordered" padding="sm" className="home-panel-card text-left">
-              <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius)] bg-hover text-secondary-text">
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <p className="label-uppercase">{label}</p>
-                  <p className="mt-2 line-clamp-4 text-sm leading-6 text-foreground">{value}</p>
-                </div>
+        <DeskPanel title={marketReviewText.reviewSummary} data-testid="market-review-summary">
+          <dl className="px-4 pb-3">
+            {summaryRows.map(({ key, label, value }) => (
+              <div
+                key={key}
+                data-summary-row={key}
+                className="grid gap-1 border-t border-border py-2.5 first:border-t-0 md:grid-cols-[120px_minmax(0,1fr)] md:gap-4"
+              >
+                <dt className="text-xs text-muted-text">{label}</dt>
+                <dd className="min-w-0 text-sm leading-6 text-foreground">
+                  {key === 'sentiment' ? (
+                    sentimentScore === null ? (
+                      <span className="text-muted-text">—</span>
+                    ) : (
+                      <span className="flex max-w-xs flex-col gap-1.5">
+                        <span>
+                          <span className="font-mono" data-figure="">{Math.round(sentimentScore)}</span>
+                          <span className="text-muted-text"> /100</span>
+                        </span>
+                        <ScoreSegments score={sentimentScore} />
+                      </span>
+                    )
+                  ) : value ? (
+                    <span className="line-clamp-4">{value}</span>
+                  ) : (
+                    <span className="text-muted-text">—</span>
+                  )}
+                </dd>
               </div>
-            </Card>
-          ))}
-        </div>
+            ))}
+          </dl>
+        </DeskPanel>
       ) : null}
 
       {structuredMarketData.length > 0 ? (
         <Card variant="bordered" padding="md" className="home-panel-card text-left">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius)] bg-hover text-secondary-text">
-              <BarChart3 className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <h3 className="text-base font-semibold text-foreground">{marketReviewText.structuredMarketData}</h3>
-          </div>
+          <h3 className="mb-3 text-sm font-semibold text-foreground">{marketReviewText.structuredMarketData}</h3>
           <div className="space-y-5">
             {structuredMarketData.map((marketData) => (
               <div key={marketData.id} className="space-y-3">
@@ -589,40 +566,35 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
                   <h4 className="text-sm font-semibold text-foreground">{marketData.title}</h4>
                 ) : null}
                 {marketData.breadth ? (
-                  <div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
-                    <div className="rounded-[var(--radius)] border border-subtle p-3">
-                      <p className="label-uppercase">{marketReviewText.advancers}</p>
-                      <p className="mt-1 font-semibold text-foreground">
-                        {formatMarketCount(marketData.breadth.upCount)}
-                      </p>
-                    </div>
-                    <div className="rounded-[var(--radius)] border border-subtle p-3">
-                      <p className="label-uppercase">{marketReviewText.decliners}</p>
-                      <p className="mt-1 font-semibold text-foreground">
-                        {formatMarketCount(marketData.breadth.downCount)}
-                      </p>
-                    </div>
-                    <div className="rounded-[var(--radius)] border border-subtle p-3">
-                      <p className="label-uppercase">{marketReviewText.limitUpDown}</p>
-                      <p className="mt-1 font-semibold text-foreground">
-                        {formatMarketCount(marketData.breadth.limitUpCount)} /{' '}
-                        {formatMarketCount(marketData.breadth.limitDownCount)}
-                      </p>
-                    </div>
-                    <div className="rounded-[var(--radius)] border border-subtle p-3">
-                      <p className="label-uppercase">{marketReviewText.turnover}</p>
-                      <p className="mt-1 font-semibold text-foreground">
-                        {formatMarketAmount(marketData.breadth.totalAmount, marketData.breadth.turnoverUnit)}
-                      </p>
-                    </div>
-                  </div>
+                  <dl
+                    data-testid="market-review-breadth"
+                    className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius)] border border-border bg-border text-sm md:grid-cols-4"
+                  >
+                    {[
+                      { label: marketReviewText.advancers, value: formatMarketCount(marketData.breadth.upCount) },
+                      { label: marketReviewText.decliners, value: formatMarketCount(marketData.breadth.downCount) },
+                      {
+                        label: marketReviewText.limitUpDown,
+                        value: `${formatMarketCount(marketData.breadth.limitUpCount)} / ${formatMarketCount(marketData.breadth.limitDownCount)}`,
+                      },
+                      {
+                        label: marketReviewText.turnover,
+                        value: formatMarketAmount(marketData.breadth.totalAmount, marketData.breadth.turnoverUnit),
+                      },
+                    ].map((cell) => (
+                      <div key={cell.label} className="min-w-0 bg-card px-3 py-2.5">
+                        <dt className="truncate text-xs text-muted-text">{cell.label}</dt>
+                        <dd className="mt-1 truncate font-mono font-medium text-foreground" data-figure="">{cell.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 ) : marketData.indices.length === 0 ? (
                   <p className="text-sm text-secondary-text">{marketReviewText.noBreadthData}</p>
                 ) : null}
                 {marketData.indices.length > 0 ? (
                   <div className="overflow-x-auto">
                     <table className="min-w-full text-sm">
-                      <thead className="text-left text-xs uppercase text-muted-text">
+                      <thead className="text-left text-xs text-muted-text">
                         <tr>
                           <th className="px-2 py-2">{marketReviewText.index}</th>
                           <th className="px-2 py-2 text-right">{marketReviewText.last}</th>
@@ -668,7 +640,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
                     return (
                       <div key={`${key}-${side}`} className="rounded-[var(--radius)] border border-subtle p-3">
                         <div className="mb-2 flex items-center justify-between gap-2">
-                          <p className="label-uppercase">{title}</p>
+                          <p className="text-xs font-medium text-muted-text">{title}</p>
                           <span className="text-xs text-secondary-text">
                             {side === 'top' ? marketReviewText.leading : marketReviewText.lagging}
                           </span>
@@ -677,7 +649,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
                           {rows.slice(0, 5).map((item, index) => (
                             <div key={`${item.name}-${index}`} className="flex items-center justify-between gap-3 text-sm">
                               <span className="min-w-0 truncate text-foreground">{item.name}</span>
-                              <span className="shrink-0 font-mono text-secondary-text">
+                              <span className="shrink-0 font-mono text-secondary-text" data-figure="">
                                 {formatRankingChange(item.changePct)}
                               </span>
                             </div>
@@ -729,14 +701,9 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
         </Card>
       ) : (
         <div data-testid="market-review-report" className="space-y-4">
-          {sections.map(({ id, title, content: sectionContent, icon: Icon }) => (
+          {sections.map(({ id, title, content: sectionContent }) => (
             <Card key={id} variant="bordered" padding="md" className="home-panel-card text-left">
-              <div className="mb-3 flex items-center gap-2">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius)] bg-hover text-secondary-text">
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <h3 className="text-base font-semibold text-foreground">{localizeSectionTitle(title)}</h3>
-              </div>
+              <h3 className="mb-3 text-sm font-semibold text-foreground">{localizeSectionTitle(title)}</h3>
               <ReportMarkdownBody
                 content={sectionContent}
                 className="market-review-markdown"

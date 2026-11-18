@@ -115,6 +115,9 @@ describe('DecisionSignalProfileCalibration', () => {
     expect(screen.getByRole('heading', { name: '决策风格历史表现' })).toBeInTheDocument();
     const balancedButton = screen.getByRole('button', { name: /均衡.*已完成 30/ });
     expect(balancedButton).toHaveAttribute('aria-pressed', 'true');
+    expect(balancedButton.className).not.toMatch(/(?<!after:)bg-primary|border-primary/);
+    expect(balancedButton).toHaveClass('text-foreground', 'after:bg-primary');
+    expect(screen.getByRole('button', { name: /保守.*已完成 29/ }).className).not.toMatch(/primary/);
     expect(screen.getAllByText('0%').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('暂无可计算结果').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('另有 2 条历史样本缺少决策风格标记，未计入三类风格。')).toBeInTheDocument();

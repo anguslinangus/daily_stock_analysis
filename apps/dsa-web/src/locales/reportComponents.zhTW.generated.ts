@@ -172,6 +172,7 @@ export const REPORT_COMPONENT_TEXT_ZH_TW: ReportComponentTextZhTw = {
   "marketReview": {
     "text": {
       "reviewSummary": "復盤摘要",
+      "reviewConclusion": "復盤結論",
       "noReviewSummary": "暫無摘要",
       "noSentimentScore": "暫無評分",
       "rotationAndFunds": "輪動與資金",

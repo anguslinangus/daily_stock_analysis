@@ -124,6 +124,27 @@ function openStream() {
 }
 
 describe('agentChatStore authoritative session owner', () => {
+  it('marks detailLoading while a switched session is read and clears it after', async () => {
+    const detail = createDeferred<ChatSessionDetail>();
+    vi.mocked(agentApi.getChatSessionMessages).mockReturnValue(detail.promise);
+    const switching = useAgentChatStore.getState().switchSession('other-session');
+    expect(useAgentChatStore.getState().detailLoading).toBe(true);
+    detail.resolve(detailState('g', 1, null, [], 'other-session'));
+    await switching;
+    expect(useAgentChatStore.getState().detailLoading).toBe(false);
+  });
+
+  it('clears detailLoading when a new chat replaces an unfinished read', async () => {
+    const detail = createDeferred<ChatSessionDetail>();
+    vi.mocked(agentApi.getChatSessionMessages).mockReturnValue(detail.promise);
+    const switching = useAgentChatStore.getState().switchSession('other-session');
+    useAgentChatStore.getState().startNewChat();
+    expect(useAgentChatStore.getState().detailLoading).toBe(false);
+    detail.resolve(detailState('g', 1, null, [], 'other-session'));
+    await switching;
+    expect(useAgentChatStore.getState().detailLoading).toBe(false);
+  });
+
   it.each(['switch', 'new'] as const)('ignores old initialization after %s changes its route owner', async (action) => {
     localStorage.setItem('dsa_chat_session_id', 'session-test');
     useAgentChatStore.setState({ hasInitialLoad: false });

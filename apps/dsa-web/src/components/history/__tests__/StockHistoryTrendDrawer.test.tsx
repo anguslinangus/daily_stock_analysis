@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
 import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
@@ -202,8 +202,49 @@ describe('StockHistoryTrendDrawer', () => {
       />,
     );
 
-    expect(screen.getByText('+1.50%').style.color).toBe('hsl(var(--market-up))');
-    expect(screen.getByText('-2.09%').style.color).toBe('hsl(var(--market-down))');
-    expect(screen.getByText('0.00%').style.color).toBe('');
+    expect(screen.getByText('+1.50%')).toHaveClass('text-market-up', 'font-mono');
+    expect(screen.getByText('\u22122.09%')).toHaveClass('text-market-down');
+    expect(screen.getByText('0.00%')).toHaveClass('text-muted-text');
+    expect(screen.getByText('+1.50%')).toHaveAttribute('data-figure');
+  });
+
+  it('marks the selected record by a line, uses an underline range control and mono figures', () => {
+    const rows: HistoryItem[] = [
+      { ...items[0], id: 1, queryId: 'q-1', currentPrice: 1600, changePct: 1.2 },
+      { ...items[0], id: 2, queryId: 'q-2', currentPrice: 1580, changePct: -0.4 },
+    ];
+    const { container } = render(
+      <StockHistoryTrendDrawer
+        report={report}
+        items={rows}
+        total={2}
+        hasMore={false}
+        isLoading={false}
+        isLoadingMore={false}
+        filters={{ range: '30d', model: 'all', sort: 'desc' }}
+        onClose={vi.fn()}
+        onRangeChange={vi.fn()}
+        onLoadMore={vi.fn()}
+        onSelectRecord={vi.fn()}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    const bodyRows = container.querySelectorAll('tbody tr');
+    expect(bodyRows[0]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(bodyRows[1]);
+    expect(bodyRows[1]).toHaveAttribute('aria-selected', 'true');
+    expect(bodyRows[1]).toHaveClass('bg-hover');
+    expect(bodyRows[1].querySelector('td')?.className).toContain('inset_1px_0_0_hsl(var(--primary))');
+    expect(bodyRows[0]).toHaveAttribute('aria-selected', 'false');
+
+    const range = screen.getByRole('button', { name: '近30天' });
+    expect(range).toHaveAttribute('aria-pressed', 'true');
+    expect(range).toHaveClass('text-foreground', 'after:bg-primary');
+    expect(range.className).not.toMatch(/(?<!after:)bg-primary|border-primary/);
+
+    expect(screen.getByText('1600.00')).toHaveAttribute('data-figure');
+    expect(container.innerHTML).not.toMatch(/(?<!after:)bg-primary\/|ring-primary|border-primary\//);
+    expect(screen.getAllByRole('button', { name: '查看报告' })[0]).toHaveAttribute('data-variant', 'secondary');
   });
 });

@@ -149,6 +149,38 @@ describe('DecisionSignalTimeline', () => {
     expect(onSelect).toHaveBeenCalledWith(baseSignal);
   });
 
+  it('draws legend swatches like the points and never in the selection hue', () => {
+    renderTimeline({ items: [makeSignal({ id: 7, action: 'watch' }), makeSignal({ id: 8, action: 'buy' })] });
+
+    const neutralPoint = screen.getByTestId('timeline-point-7');
+    const neutralSwatch = screen.getByTestId('timeline-legend-neutral').querySelector('circle') as SVGElement;
+    expect(neutralPoint.getAttribute('fill')).toBe('hsl(var(--foreground))');
+    expect(neutralSwatch.getAttribute('fill')).toBe(neutralPoint.getAttribute('fill'));
+    expect(neutralSwatch.getAttribute('stroke')).toBe(neutralPoint.getAttribute('stroke'));
+    expect(screen.getByTestId('timeline-legend-bullish').querySelector('circle')?.getAttribute('fill'))
+      .toBe(screen.getByTestId('timeline-point-8').getAttribute('fill'));
+    expect(screen.getByTestId('timeline-legend-neutral-diamond').querySelector('rect')).not.toBeNull();
+    document.querySelectorAll('[fill], [stroke]').forEach((node) => {
+      expect(node.getAttribute('fill') ?? '').not.toContain('--primary');
+      expect(node.getAttribute('stroke') ?? '').not.toContain('--primary');
+    });
+    expect(document.querySelector('.bg-primary')).toBeNull();
+  });
+
+  it('renders the tooltip as a plain box with mono figures', () => {
+    render(
+      <UiLanguageProvider>
+        <TimelineTooltip active payload={[{ payload: buildTimelineData([makeSignal({ score: 72, confidence: 0.645 })])[0] }]} />
+      </UiLanguageProvider>,
+    );
+    const tooltip = screen.getByTestId('timeline-tooltip');
+    expect(tooltip).toHaveClass('rounded-[var(--radius)]', 'border-border', 'shadow-none');
+    expect(tooltip.className).not.toMatch(/shadow-card|rounded-xl/);
+    const figures = [...tooltip.querySelectorAll('[data-figure]')].map((node) => node.textContent);
+    expect(figures).toContain('72');
+    expect(figures).toContain('64.5%');
+  });
+
   it('renders empty and error states', () => {
     const { rerender } = render(
       <UiLanguageProvider>

@@ -132,6 +132,10 @@ function StockAutocompleteInner({
   const inputRef = useRef<HTMLInputElement>(null);
   const prevValueRef = useRef(value);
   const [dropdownStyle, setDropdownStyle] = useState<{ top: number; left: number; width: string } | null>(null);
+  // Suggestions belong to typing: a value set from outside (a candidate chip, a cleared draft)
+  // must not pop the list open while focus is elsewhere.
+  const [hasFocus, setHasFocus] = useState(false);
+  const showSuggestions = isOpen && hasFocus;
 
   const updateDropdownPosition = () => {
     if (!inputRef.current) {
@@ -233,7 +237,10 @@ function StockAutocompleteInner({
 
   // Delay closing on blur (avoid immediate close when clicking suggestion items)
   const handleBlur = () => {
-    setTimeout(() => closeSuggestions(), 200);
+    setTimeout(() => {
+      setHasFocus(false);
+      closeSuggestions();
+    }, 200);
   };
 
   // Fallback mode: use normal input
@@ -262,6 +269,7 @@ function StockAutocompleteInner({
         onCompositionStart={handleCompositionStart}
         onCompositionEnd={handleCompositionEnd}
         onFocus={() => {
+          setHasFocus(true);
           if (isOpen) {
             updateDropdownPosition();
           }
@@ -272,12 +280,12 @@ function StockAutocompleteInner({
         disabled={disabled}
         className={cn(
           AUTOCOMPLETE_INPUT_CLASS,
-          isOpen && "rounded-b-none",
+          showSuggestions && "rounded-b-none",
           className
         )}
         aria-autocomplete="none"
         role="combobox"
-        aria-expanded={isOpen}
+        aria-expanded={showSuggestions}
         aria-haspopup="listbox"
         aria-controls="suggestions-list"
       />
@@ -290,7 +298,7 @@ function StockAutocompleteInner({
       )}
 
       {/* Suggestion dropdown list */}
-      {isOpen && dropdownStyle && createPortal(
+      {showSuggestions && dropdownStyle && createPortal(
         <SuggestionsList
           suggestions={suggestions}
           highlightedIndex={highlightedIndex}

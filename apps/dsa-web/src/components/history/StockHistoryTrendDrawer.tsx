@@ -9,7 +9,10 @@ import {
   type DecisionActionLabelMap,
 } from '../../utils/decisionAction';
 import { formatDateTime } from '../../utils/format';
-import { Badge, Button, Card } from '../common';
+import { Badge, Button } from '../common';
+import { TemplateFigures } from '../report/DeskPanel';
+import { cn } from '../../utils/cn';
+import { formatSignedNumber, signedToneClass } from '../../utils/signedNumber';
 import { DashboardStateBlock } from '../dashboard';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { UiTextKey } from '../../i18n/uiText';
@@ -42,25 +45,17 @@ const isPresent = <T,>(value: T | null | undefined): value is T =>
 const formatNumber = (value?: number, digits = 2): string =>
   typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '--';
 
-const formatChangePct = (value?: number): string => {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return '--';
-  }
-  const sign = value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(2)}%`;
-};
+const formatChangePct = (value?: number): string => (
+  typeof value === 'number' && Number.isFinite(value) ? `${formatSignedNumber(value, 2, { grouping: false })}%` : '--'
+);
 
 const formatHistoryTime = (value?: string | null): string => {
   const formatted = formatDateTime(value);
   return formatted.length > 11 ? formatted.slice(5) : formatted;
 };
 
-const getPriceChangeStyle = (value?: number): React.CSSProperties | undefined => {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value === 0) {
-    return undefined;
-  }
-  return { color: value > 0 ? 'hsl(var(--market-up))' : 'hsl(var(--market-down))' };
-};
+/** Change percents: green up, red down, --muted-text when the shown value is zero or missing. */
+const getChangeToneClass = (value?: number): string => signedToneClass(value, 2);
 
 const formatModelName = (value: string | undefined, t: (key: UiTextKey, params?: Record<string, string | number>) => string): string => {
   const model = value?.trim();
@@ -130,19 +125,27 @@ const summarizeView = (
   };
 };
 
-const MetricCard: React.FC<{ label: string; value: React.ReactNode; hint?: string; title?: string }> = ({
+/** One cell of the summary strip (cells are split by 1px --border dividers). */
+const MetricCell: React.FC<{ label: string; value: React.ReactNode; hint?: React.ReactNode; title?: string }> = ({
   label,
   value,
   hint,
   title,
 }) => (
-  <div className="rounded-xl border border-border/70 bg-background/45 px-4 py-3">
-    <p className="text-xs text-secondary-text">{label}</p>
+  <div className="min-w-0 bg-card px-4 py-3">
+    <p className="text-xs text-muted-text">{label}</p>
     <p className="mt-1 truncate text-lg font-semibold text-foreground" title={title}>
       {value}
     </p>
-    {hint ? <p className="mt-1 text-xs text-muted-text">{hint}</p> : null}
+    {hint ? <p className="mt-1 truncate text-xs text-muted-text">{hint}</p> : null}
   </div>
+);
+
+/** A tabular mono figure; missing values become a grey em dash. */
+const Figure: React.FC<{ value: string; className?: string; style?: React.CSSProperties }> = ({ value, className, style }) => (
+  value === '--'
+    ? <span className="text-muted-text">—</span>
+    : <span className={cn('font-mono', className)} style={style} data-figure="">{value}</span>
 );
 
 const RangeControls: React.FC<{
@@ -152,21 +155,24 @@ const RangeControls: React.FC<{
   const { t } = useUiLanguage();
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {RANGE_OPTIONS.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          onClick={() => onRangeChange(option.value)}
-          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-            filters.range === option.value
-              ? 'border-primary/50 bg-primary/10 text-primary'
-              : 'border-border/70 bg-background/50 text-secondary-text hover:bg-hover hover:text-foreground'
-          }`}
-        >
-          {t(option.labelKey)}
-        </button>
-      ))}
+    <div className="flex flex-wrap items-center border-b border-border" role="group" aria-label={t('stockTrend.title')}>
+      {RANGE_OPTIONS.map((option) => {
+        const selected = filters.range === option.value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onRangeChange(option.value)}
+            className={cn(
+              "relative min-h-9 px-3 text-xs font-medium transition-colors after:pointer-events-none after:absolute after:inset-x-2 after:-bottom-px after:h-px after:content-['']",
+              selected ? 'text-foreground after:bg-primary' : 'text-secondary-text hover:text-foreground',
+            )}
+          >
+            {t(option.labelKey)}
+          </button>
+        );
+      })}
     </div>
   );
 };
@@ -200,27 +206,20 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
   }, [currentRecordId]);
 
   return (
-    <div className="space-y-4 animate-fade-in">
-      <Card variant="default" padding="md" className="home-panel-card">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 19V5m0 14h16M8 17V9m4 8V7m4 10v-5" />
-              </svg>
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold text-foreground">{t('stockTrend.title')}</h2>
-              <p className="mt-1 text-sm text-secondary-text">
-                {report.meta.stockName || report.meta.stockCode} · {report.meta.stockCode}
-              </p>
-            </div>
+    <div className="space-y-3 animate-fade-in" data-testid="stock-history-trend">
+      <section data-surface="card" className="rounded-[var(--radius)] border border-border bg-card px-4 py-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-foreground">{t('stockTrend.title')}</h2>
+            <p className="mt-0.5 text-sm text-secondary-text">
+              {report.meta.stockName || report.meta.stockCode} · <span className="font-mono">{report.meta.stockCode}</span>
+            </p>
           </div>
-          <Button variant="secondary" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose} className="rounded-[var(--radius)]">
             {t('stockTrend.backToCurrentReport')}
           </Button>
         </div>
-      </Card>
+      </section>
 
       {isLoading ? (
         <DashboardStateBlock loading title={t('stockTrend.loading')} />
@@ -229,38 +228,41 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
           title={t('stockTrend.loadFailed')}
           description={t('common.retry')}
           action={(
-            <Button variant="secondary" size="sm" onClick={onRetry}>
+            <Button variant="secondary" size="sm" onClick={onRetry} className="rounded-[var(--radius)]">
               {t('stockTrend.reload')}
             </Button>
           )}
         />
       ) : items.length === 0 ? (
-        <Card variant="bordered" padding="md" className="home-panel-card">
+        <section data-surface="card" className="rounded-[var(--radius)] border border-border bg-card px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-semibold text-foreground">{t('stockTrend.moreEmptyTitle')}</h3>
-              <p className="mt-1 text-sm text-secondary-text">
+              <h3 className="text-sm font-semibold text-foreground">{t('stockTrend.moreEmptyTitle')}</h3>
+              <p className="mt-1 text-[13px] text-secondary-text">
                 {t('stockTrend.moreEmptyDescription')}
               </p>
             </div>
             <RangeControls filters={filters} onRangeChange={onRangeChange} />
           </div>
-        </Card>
+        </section>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <MetricCard
+          <div
+            data-testid="stock-history-summary"
+            className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius)] border border-border bg-border min-[1180px]:grid-cols-4"
+          >
+            <MetricCell
               label={t('stockTrend.records')}
-              value={t('stockTrend.modelCountSuffix', { count: total || items.length })}
+              value={<TemplateFigures template={t('stockTrend.modelCountSuffix')} params={{ count: total || items.length }} />}
               hint={t('stockTrend.latestTime', { time: summary.latestTime })}
             />
-            <MetricCard label={t('stockTrend.currentAdvice')} value={summary.currentAdvice} />
-            <MetricCard
+            <MetricCell label={t('stockTrend.currentAdvice')} value={summary.currentAdvice} />
+            <MetricCell
               label={t('stockTrend.currentScore')}
-              value={formatNumber(summary.currentScore, 0)}
-              hint={t('stockTrend.averageScore', { score: formatNumber(summary.averageScore, 1) })}
+              value={<Figure value={formatNumber(summary.currentScore, 0)} />}
+              hint={<TemplateFigures template={t('stockTrend.averageScore')} params={{ score: formatNumber(summary.averageScore, 1) }} />}
             />
-            <MetricCard
+            <MetricCell
               label={t('stockTrend.model')}
               value={summary.currentModel}
               hint={t('stockTrend.historyModelCount', { count: summary.modelCount })}
@@ -268,12 +270,15 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
             />
           </div>
 
-          <Card variant="bordered" padding="md" className="home-panel-card">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <section data-surface="card" className="rounded-[var(--radius)] border border-border bg-card">
+            <div className="flex flex-wrap items-end justify-between gap-3 px-4 pt-3">
               <div>
-                <h3 className="text-base font-semibold text-foreground">{t('stockTrend.records')}</h3>
-                <p className="mt-1 text-sm text-secondary-text">
-                  {t('stockTrend.loadedSummary', { loaded: items.length, total: total || items.length })}
+                <h3 className="text-xs font-medium text-muted-text">{t('stockTrend.records')}</h3>
+                <p className="mt-1 text-[13px] text-secondary-text">
+                  <TemplateFigures
+                    template={t('stockTrend.loadedSummary')}
+                    params={{ loaded: items.length, total: total || items.length }}
+                  />
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -285,6 +290,7 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
                     onClick={onLoadMore}
                     isLoading={isLoadingMore}
                     loadingText={t('stockTrend.loadingMore')}
+                    className="rounded-[var(--radius)]"
                   >
                     {t('stockTrend.loadMore')}
                   </Button>
@@ -292,33 +298,22 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
               </div>
             </div>
 
-            <div className="mt-4 overflow-hidden rounded-xl border border-border/60 bg-card/30">
+            <div className="mt-3">
               <table className="w-full table-fixed text-left text-sm">
-                <colgroup>
-                  <col className="w-[15%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[22%]" />
-                  <col className="w-[11%]" />
-                </colgroup>
-                <thead className="border-b border-border/60 bg-background/35 text-xs text-secondary-text">
+                <thead className="border-b border-border text-xs text-muted-text">
                   <tr>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{t('stockTrend.time')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{t('stockTrend.result')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{t('stockTrend.score')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{t('stockTrend.stockPrice')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{t('stockTrend.changePct')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{t('stockTrend.volumeRatio')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{t('stockTrend.turnoverRate')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{t('stockTrend.model')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{t('stockTrend.table.action')}</th>
+                    <th className="w-[22%] whitespace-nowrap px-3 py-2 pl-4 font-normal md:w-[15%]">{t('stockTrend.time')}</th>
+                    <th className="w-[22%] whitespace-nowrap px-3 py-2 font-normal md:w-[13%]">{t('stockTrend.result')}</th>
+                    <th className="w-[52px] whitespace-nowrap px-2 py-2 text-right font-normal">{t('stockTrend.score')}</th>
+                    <th className="w-[84px] whitespace-nowrap px-2 py-2 text-right font-normal">{t('stockTrend.stockPrice')}</th>
+                    <th className="w-[84px] whitespace-nowrap px-2 py-2 text-right font-normal">{t('stockTrend.changePct')}</th>
+                    <th className="hidden w-[60px] whitespace-nowrap px-2 py-2 text-right font-normal md:table-cell">{t('stockTrend.volumeRatio')}</th>
+                    <th className="hidden w-[72px] whitespace-nowrap px-2 py-2 text-right font-normal md:table-cell">{t('stockTrend.turnoverRate')}</th>
+                    <th className="hidden w-[14%] whitespace-nowrap px-3 py-2 font-normal min-[1180px]:table-cell">{t('stockTrend.model')}</th>
+                    <th className="w-[92px] whitespace-nowrap py-2 pl-2 pr-4 text-right font-normal">{t('stockTrend.table.action')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/55">
+                <tbody>
                   {items.map((item) => {
                     const isSelected = item.id === selectedRecordId;
                     const sentimentColor = isPresent(item.sentimentScore)
@@ -327,15 +322,22 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
                     return (
                       <tr
                         key={item.id}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected ? 'bg-primary/10 ring-1 ring-inset ring-primary/35' : 'hover:bg-hover/35'
-                        }`}
+                        aria-selected={isSelected}
+                        className={cn(
+                          'cursor-pointer border-b border-border transition-colors last:border-b-0',
+                          isSelected ? 'bg-hover' : 'hover:bg-hover',
+                        )}
                         onClick={() => setSelectedRecordId(item.id)}
                       >
-                        <td className="whitespace-nowrap px-3 py-3 font-mono text-sm text-secondary-text">
-                          {formatHistoryTime(item.createdAt)}
+                        <td
+                          className={cn(
+                            'whitespace-nowrap px-3 py-2.5 pl-4 text-secondary-text',
+                            isSelected && 'shadow-[inset_1px_0_0_hsl(var(--primary))]',
+                          )}
+                        >
+                          <Figure value={formatHistoryTime(item.createdAt)} />
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3">
+                        <td className="truncate whitespace-nowrap px-3 py-2.5">
                           <Badge
                             variant={getDecisionActionTone(item.action, item.actionLabel, item.operationAdvice)}
                             size="sm"
@@ -344,31 +346,29 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
                             {formatAdvice(item, actionLabels)}
                           </Badge>
                         </td>
-                        <td
-                          className="px-3 py-3 font-mono text-lg font-semibold"
-                          style={sentimentColor ? { color: sentimentColor } : undefined}
-                        >
-                          {formatNumber(item.sentimentScore, 0)}
+                        <td className="px-2 py-2.5 text-right font-semibold">
+                          <Figure value={formatNumber(item.sentimentScore, 0)} style={sentimentColor ? { color: sentimentColor } : undefined} />
                         </td>
-                        <td className="px-3 py-3 font-mono text-secondary-text">
-                          {formatNumber(item.currentPrice, 2)}
+                        <td className="whitespace-nowrap px-2 py-2.5 text-right text-secondary-text">
+                          <Figure value={formatNumber(item.currentPrice, 2)} />
                         </td>
-                        <td className="px-3 py-3 font-mono font-semibold" style={getPriceChangeStyle(item.changePct)}>
-                          {formatChangePct(item.changePct)}
+                        <td className="whitespace-nowrap px-2 py-2.5 text-right">
+                          <Figure value={formatChangePct(item.changePct)} className={getChangeToneClass(item.changePct)} />
                         </td>
-                        <td className="px-3 py-3 font-mono text-secondary-text">
-                          {formatNumber(item.volumeRatio, 2)}
+                        <td className="hidden whitespace-nowrap px-2 py-2.5 text-right text-secondary-text md:table-cell">
+                          <Figure value={formatNumber(item.volumeRatio, 2)} />
                         </td>
-                        <td className="px-3 py-3 font-mono text-secondary-text">
-                          {formatNumber(item.turnoverRate, 2)}{isPresent(item.turnoverRate) ? '%' : ''}
+                        <td className="hidden whitespace-nowrap px-2 py-2.5 text-right text-secondary-text md:table-cell">
+                          <Figure value={isPresent(item.turnoverRate) ? `${formatNumber(item.turnoverRate, 2)}%` : '--'} />
                         </td>
-                        <td className="truncate px-3 py-3 text-secondary-text" title={item.modelUsed || t('stockTrend.noModelTitle')}>
+                        <td className="hidden truncate px-3 py-2.5 text-secondary-text min-[1180px]:table-cell" title={item.modelUsed || t('stockTrend.noModelTitle')}>
                           {formatModelName(item.modelUsed, t)}
                         </td>
-                        <td className="px-3 py-3">
-                          <button
-                            type="button"
-                            className="rounded-lg border border-primary/35 bg-primary/8 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/14"
+                        <td className="py-2.5 pl-2 pr-4 text-right">
+                          <Button
+                            variant="secondary"
+                            size="xsm"
+                            className="whitespace-nowrap rounded-[var(--radius)] text-xs"
                             onClick={(event) => {
                               event.stopPropagation();
                               onSelectRecord(item.id);
@@ -376,7 +376,7 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
                             }}
                           >
                             {t('stockTrend.report')}
-                          </button>
+                          </Button>
                         </td>
                       </tr>
                     );
@@ -384,7 +384,7 @@ export const StockHistoryTrendDrawer: React.FC<StockHistoryTrendDrawerProps> = (
                 </tbody>
               </table>
             </div>
-          </Card>
+          </section>
         </>
       )}
     </div>

@@ -173,6 +173,7 @@ export const REPORT_DIAGNOSTICS_TEXT_ZH = {
 
 export const MARKET_REVIEW_TEXT_ZH = {
   reviewSummary: '复盘摘要',
+  reviewConclusion: '复盘结论',
   noReviewSummary: '暂无摘要',
   noSentimentScore: '暂无评分',
   rotationAndFunds: '轮动与资金',

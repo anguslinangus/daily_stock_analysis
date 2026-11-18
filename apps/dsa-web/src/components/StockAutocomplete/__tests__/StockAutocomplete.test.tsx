@@ -142,6 +142,20 @@ describe('StockAutocomplete', () => {
     });
   });
 
+  it('shows open suggestions only while the input has focus', async () => {
+    const baseImpl = autocompleteHookImpl;
+    autocompleteHookImpl = () => ({ ...baseImpl(), isOpen: true });
+    render(<StockAutocomplete value="600" onChange={mockOnChange} onSubmit={mockOnSubmit} ariaLabel="股票" />);
+
+    const input = screen.getByRole('combobox', { name: '股票' });
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    fireEvent.focus(input);
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('listbox')).toBeInTheDocument();
+  });
+
   it('renders the input element', () => {
     render(
       <StockAutocomplete

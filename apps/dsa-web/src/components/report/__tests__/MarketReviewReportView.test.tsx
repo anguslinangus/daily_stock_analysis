@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { AnalysisReport, MarketReviewPayload } from '../../../types/analysis';
 import { MarketReviewReportView } from '../MarketReviewReportView';
@@ -116,15 +116,48 @@ describe('MarketReviewReportView', () => {
     );
 
     expect(screen.getByText('Review Summary')).toBeInTheDocument();
-    expect(screen.getByText('No review summary yet')).toBeInTheDocument();
+    expect(screen.getByText('Review conclusion')).toBeInTheDocument();
     expect(screen.getByText('Market Sentiment')).toBeInTheDocument();
-    expect(screen.getByText('No score yet')).toBeInTheDocument();
     expect(screen.getByText('Rotation & Funds')).toBeInTheDocument();
-    expect(screen.getByText('No rotation view yet')).toBeInTheDocument();
     expect(screen.getByText('Risks & Watchlist')).toBeInTheDocument();
-    expect(screen.getByText('No key observations yet')).toBeInTheDocument();
+    expect(screen.getAllByText('—')).toHaveLength(4);
+    expect(screen.queryByText('No review summary yet')).not.toBeInTheDocument();
     expect(screen.queryByText('复盘摘要')).not.toBeInTheDocument();
     expect(screen.queryByText('暂无摘要')).not.toBeInTheDocument();
+  });
+
+  it('shows the summary as one panel with a dash for missing values and no uppercase labels', () => {
+    const { container } = render(
+      <MarketReviewReportView
+        report={{
+          ...englishMarketReviewReport,
+          meta: { ...englishMarketReviewReport.meta, reportLanguage: 'zh' },
+          summary: {
+            analysisSummary: '指数分化，量能温和',
+            operationAdvice: '',
+            trendPrediction: '',
+            sentimentScore: 58,
+          },
+        }}
+        content="# 大盘复盘"
+        reportLanguage="zh"
+        payload={combinedMarketReviewPayload}
+      />,
+    );
+
+    const panel = screen.getByTestId('market-review-summary');
+    expect(within(panel).getByRole('heading', { name: '复盘摘要' })).toBeInTheDocument();
+    const rows = panel.querySelectorAll('[data-summary-row]');
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toHaveTextContent('复盘结论');
+    expect(rows[1]).toHaveTextContent('58 /100');
+    expect(rows[1].querySelectorAll('[data-segment="filled"]')).toHaveLength(11);
+    expect(rows[2].querySelector('dd span')).toHaveTextContent('—');
+    expect(rows[2].querySelector('dd span')).toHaveClass('text-muted-text');
+    expect(rows[3].querySelector('dd span')).toHaveTextContent('—');
+    expect(container.querySelector('.label-uppercase')).toBeNull();
+    const breadth = screen.getAllByTestId('market-review-breadth')[0];
+    breadth.querySelectorAll('dd').forEach((value) => expect(value).toHaveAttribute('data-figure'));
   });
 
   it('renders structured data for every market in a combined market review payload', () => {

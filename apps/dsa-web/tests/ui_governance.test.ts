@@ -76,6 +76,30 @@ function findBackdropViolations(): string[] {
   return violations;
 }
 
+export type AccentFillRule = {
+  guardedPaths: RegExp[];
+  pattern: RegExp;
+  exempt?: ReadonlySet<string>;
+};
+
+/** `file:line match` for every line of a guarded file that matches the rule's pattern. */
+export function findAccentFillViolations(
+  files: Array<{ path: string; content: string }>,
+  rule: AccentFillRule,
+): string[] {
+  const violations: string[] = [];
+  for (const { path, content } of files) {
+    if (rule.exempt?.has(path) || !rule.guardedPaths.some((pattern) => pattern.test(path))) {
+      continue;
+    }
+    content.split('\n').forEach((line, index) => {
+      const match = line.match(rule.pattern);
+      if (match) violations.push(`${path}:${index + 1} ${match[0]}`);
+    });
+  }
+  return violations;
+}
+
 // Night desk home: the selection hue only draws 1px lines (an ::after line via `after:bg-primary`
 // is a line, not a fill), checkboxes use the neutral accent, and panels never use rounded-2xl.
 const homeAccentFillPattern = /(?<!after:)(?<!before:)\bbg-primary\b|\baccent-primary\b|\brounded-2xl\b/;
@@ -86,23 +110,36 @@ const HOME_GUARDED_PATHS = [
   /^components\/history\//,
   /^components\/watchlist\//,
 ];
-// StockHistoryTrendDrawer's inner tints belong to the change night-desk-pages-research (roadmap #3).
-const HOME_GUARD_EXEMPT = new Set(['components/history/StockHistoryTrendDrawer.tsx']);
+const HOME_ACCENT_RULE: AccentFillRule = {
+  guardedPaths: HOME_GUARDED_PATHS,
+  pattern: homeAccentFillPattern,
+};
 
 /** `file:line match` for every accent fill, primary accent or rounded-2xl in the home-route sources. */
 export function findHomeAccentFillViolations(files: Array<{ path: string; content: string }>): string[] {
-  const violations: string[] = [];
-  for (const { path, content } of files) {
-    if (HOME_GUARD_EXEMPT.has(path) || !HOME_GUARDED_PATHS.some((pattern) => pattern.test(path))) {
-      continue;
-    }
-    content.split('\n').forEach((line, index) => {
-      const match = line.match(homeAccentFillPattern);
-      if (match) violations.push(`${path}:${index + 1} ${match[0]}`);
-    });
-  }
-  return violations;
+  return findAccentFillViolations(files, HOME_ACCENT_RULE);
 }
+
+// Night desk research pages (/chat, /decision-signals, /portfolio): no accent fills or tints, no
+// large or arbitrary radii other than var(--radius), no glass surfaces, no resting shadows.
+export const researchAccentFillPattern =
+  /(?<!after:)(?<!before:)\bbg-primary\b|\baccent-primary\b|\bring-primary\b|\bborder-primary\/\d+|\brounded-(xl|2xl|3xl)\b|\brounded-\[(?!var\(--radius\))|\bglass-(card|panel)|\bshadow-(sm|md|lg|xl|2xl|card|soft-card)\b/;
+/** Every source path of the research pages (used by the helper tests). */
+const RESEARCH_SOURCE_PATHS = [
+  /^pages\/ChatPage\.tsx$/,
+  /^pages\/DecisionSignalsPage\.tsx$/,
+  /^pages\/PortfolioPage\.tsx$/,
+  /^components\/chat\//,
+  /^components\/decision-signals\//,
+];
+/** Research page sources already migrated to the night desk; each migration task adds its paths. */
+export const RESEARCH_GUARDED_PATHS: RegExp[] = [
+  /^pages\/ChatPage\.tsx$/,
+  /^components\/chat\//,
+  /^pages\/DecisionSignalsPage\.tsx$/,
+  /^components\/decision-signals\//,
+  /^pages\/PortfolioPage\.tsx$/,
+];
 
 describe('web UI governance guards', () => {
   it('does not reintroduce native title attributes on common interactive elements', () => {
@@ -129,6 +166,44 @@ describe('web UI governance guards', () => {
       content: readFileSync(filePath, 'utf8'),
     }));
     expect(findHomeAccentFillViolations(files)).toEqual([]);
+  });
+
+  it('keeps accent fills, large radii, glass and resting shadows out of the migrated research pages', () => {
+    const files = sourceFiles.map((filePath) => ({
+      path: filePath.slice(srcRoot.length + 1).split('\\').join('/'),
+      content: readFileSync(filePath, 'utf8'),
+    }));
+    expect(findAccentFillViolations(files, {
+      guardedPaths: RESEARCH_GUARDED_PATHS,
+      pattern: researchAccentFillPattern,
+    })).toEqual([]);
+  });
+
+  it('reports a research page violation and allows selection lines', () => {
+    const rule = { guardedPaths: RESEARCH_SOURCE_PATHS, pattern: researchAccentFillPattern };
+    expect(findAccentFillViolations([
+      { path: 'pages/PortfolioPage.tsx', content: 'a\nb\n<div className="h-full rounded-full bg-primary" />' },
+    ], rule)).toEqual(['pages/PortfolioPage.tsx:3 bg-primary']);
+    expect(findAccentFillViolations([
+      { path: 'pages/ChatPage.tsx', content: 'className="after:bg-primary"' },
+    ], rule)).toEqual([]);
+    expect(findAccentFillViolations([
+      { path: 'components/chat/X.tsx', content: 'rounded-[var(--radius)] shadow-none\nrounded-xl\nrounded-[1.25rem]\nglass-card\nshadow-2xl\nborder-primary/35\nring-primary' },
+      { path: 'components/report/X.tsx', content: 'rounded-xl' },
+    ], rule)).toEqual([
+      'components/chat/X.tsx:2 rounded-xl',
+      'components/chat/X.tsx:3 rounded-[',
+      'components/chat/X.tsx:4 glass-card',
+      'components/chat/X.tsx:5 shadow-2xl',
+      'components/chat/X.tsx:6 border-primary/35',
+      'components/chat/X.tsx:7 ring-primary',
+    ]);
+  });
+
+  it('guards StockHistoryTrendDrawer without an exemption', () => {
+    expect(findHomeAccentFillViolations([
+      { path: 'components/history/StockHistoryTrendDrawer.tsx', content: '<div className="bg-primary/12" />' },
+    ])).toEqual(['components/history/StockHistoryTrendDrawer.tsx:1 bg-primary']);
   });
 
   it('reports the file and line of a home accent fill', () => {

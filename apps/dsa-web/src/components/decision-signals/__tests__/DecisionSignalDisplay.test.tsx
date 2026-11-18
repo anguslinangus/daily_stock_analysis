@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
 import type { DecisionSignalItem } from '../../../types/decisionSignals';
-import { DecisionSignalCard, DecisionSignalDetails, PortfolioSignalSummary } from '../DecisionSignalDisplay';
+import { DecisionSignalDetails, PortfolioSignalSummary } from '../DecisionSignalDisplay';
 
 const signal: DecisionSignalItem = {
   id: 7,
@@ -38,78 +38,6 @@ const signal: DecisionSignalItem = {
   metadata: { source: 'test', decision_profile: 'balanced' },
 };
 
-function renderCard(onSelect?: (item: DecisionSignalItem) => void) {
-  window.localStorage.setItem('dsa.uiLanguage', 'zh');
-  render(
-    <UiLanguageProvider>
-      <DecisionSignalCard item={signal} onSelect={onSelect} />
-    </UiLanguageProvider>,
-  );
-}
-
-describe('DecisionSignalCard', () => {
-  it('uses a dedicated details button for interactive cards', () => {
-    const onSelect = vi.fn();
-    renderCard(onSelect);
-
-    expect(screen.getByText('贵州茅台').closest('button')).toBeNull();
-    expect(screen.getByText('72%')).toBeInTheDocument();
-    expect(screen.getByText('风格: 进取')).toBeInTheDocument();
-    expect(screen.getByText('1600 - 1620')).toBeInTheDocument();
-    expect(screen.getByText('业绩窗口')).toBeInTheDocument();
-    expect(screen.getByText('跌破 1550')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 AI 建议详情' }));
-
-    expect(onSelect).toHaveBeenCalledWith(signal);
-    expect(screen.getByText('3 日')).toBeInTheDocument();
-    expect(screen.getByText('计划质量: 完整')).toBeInTheDocument();
-    expect(screen.getByText('阶段: 盘中')).toBeInTheDocument();
-    expect(screen.queryByText('3d')).not.toBeInTheDocument();
-    expect(screen.queryByText('complete')).not.toBeInTheDocument();
-    expect(screen.queryByText('intraday')).not.toBeInTheDocument();
-  });
-
-  it('renders non-interactive cards without a details button', () => {
-    renderCard();
-
-    expect(screen.getByText('贵州茅台')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '查看 贵州茅台 AI 建议详情' })).not.toBeInTheDocument();
-  });
-
-  it('hides missing optional plan text for sparse legacy signals', () => {
-    window.localStorage.setItem('dsa.uiLanguage', 'zh');
-    render(
-      <UiLanguageProvider>
-        <DecisionSignalCard
-          item={{
-            ...signal,
-            score: null,
-            confidence: null,
-            horizon: null,
-            entryLow: null,
-            entryHigh: null,
-            stopLoss: null,
-            targetPrice: null,
-            invalidation: null,
-            watchConditions: null,
-            catalystSummary: null,
-          }}
-        />
-      </UiLanguageProvider>,
-    );
-
-    expect(screen.getByText('评分')).toBeInTheDocument();
-    expect(screen.getByText('置信度')).toBeInTheDocument();
-    expect(screen.getByText('周期')).toBeInTheDocument();
-    expect(screen.getAllByText('-').length).toBeGreaterThanOrEqual(3);
-    expect(screen.queryByText('入场区间')).not.toBeInTheDocument();
-    expect(screen.queryByText('止损')).not.toBeInTheDocument();
-    expect(screen.queryByText('目标价')).not.toBeInTheDocument();
-    expect(screen.queryByText('催化')).not.toBeInTheDocument();
-    expect(screen.queryByText('失效条件')).not.toBeInTheDocument();
-  });
-});
-
 describe('DecisionSignalDetails', () => {
   it('renders secondary-only entry_high as a valid entry range', () => {
     window.localStorage.setItem('dsa.uiLanguage', 'zh');
@@ -130,18 +58,30 @@ describe('DecisionSignalDetails', () => {
     expect(screen.queryByText('3d')).not.toBeInTheDocument();
   });
 
-  it('renders explicit null profile as unknown on card and details', () => {
+  it('sets drawer numbers as mono figures, missing values as a grey dash and labels in secondary text', () => {
     window.localStorage.setItem('dsa.uiLanguage', 'zh');
     render(
       <UiLanguageProvider>
-        <>
-          <DecisionSignalCard item={{ ...signal, decisionProfile: null, metadata: { decision_profile: 'balanced' } }} />
-          <DecisionSignalDetails item={{ ...signal, decisionProfile: null, metadata: { decision_profile: 'balanced' } }} />
-        </>
+        <DecisionSignalDetails item={{ ...signal, stopLoss: null }} />
       </UiLanguageProvider>,
     );
 
-    expect(screen.getAllByText('风格: 未知').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('82')).toHaveAttribute('data-figure');
+    expect(screen.getByText('72%')).toHaveClass('font-mono');
+    const stopLoss = screen.getByText('止损').closest('div') as HTMLElement;
+    expect(stopLoss.querySelector('.text-muted-text')).toHaveTextContent('—');
+    expect(screen.getByText('风险', { selector: 'p' })).toHaveClass('text-secondary-text');
+  });
+
+  it('renders explicit null profile as unknown on details', () => {
+    window.localStorage.setItem('dsa.uiLanguage', 'zh');
+    render(
+      <UiLanguageProvider>
+        <DecisionSignalDetails item={{ ...signal, decisionProfile: null, metadata: { decision_profile: 'balanced' } }} />
+      </UiLanguageProvider>,
+    );
+
+    expect(screen.getAllByText('风格: 未知').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('风格').closest('div')).toHaveTextContent('未知');
     expect(screen.queryByText('均衡')).not.toBeInTheDocument();
   });

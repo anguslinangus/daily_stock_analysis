@@ -1,13 +1,17 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Layers3, ShieldCheck } from 'lucide-react';
-import { Pie, PieChart, ResponsiveContainer, Tooltip, Legend, Cell } from 'recharts';
 import { decisionSignalsApi } from '../api/decisionSignals';
 import { portfolioApi } from '../api/portfolio';
 import type { ParsedApiError } from '../api/error';
 import { getParsedApiError } from '../api/error';
-import { ApiErrorAlert, Card, Badge, ConfirmDialog, EmptyState, InlineAlert, StatusDot } from '../components/common';
+import { AllocationBarList, ApiErrorAlert, Badge, ConfirmDialog, EmptyState, InlineAlert, StatusDot } from '../components/common';
+import { buildAllocationRows } from '../utils/allocation';
 import { PortfolioSignalSummary } from '../components/decision-signals/DecisionSignalDisplay';
+import { DeskPanel, TemplateFigures } from '../components/report/DeskPanel';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { cn } from '../utils/cn';
+import { formatSignedNumber, signedToneClass } from '../utils/signedNumber';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
 import { formatUiText, type UiLanguage } from '../i18n/uiText';
 import { PORTFOLIO_LIMITATION_LABELS, PORTFOLIO_RISK_DASHBOARD_TEXT, PORTFOLIO_TEXT } from '../locales/featureText';
@@ -19,10 +23,8 @@ import {
   formatCorporateActionLabel,
   formatMoney,
   formatPct,
-  formatPositionMoney,
   formatPositionPrice,
   formatSideLabel,
-  formatSignedPct,
   getCsvCommitVariant,
   getCsvParseVariant,
   getFxRefreshFeedbackVariant,
@@ -54,15 +56,6 @@ import { areStockCodesEquivalent, normalizeStockCode } from '../utils/stockCode'
 import { parseDecisionSignalDate } from '../utils/decisionSignalTime';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../utils/decisionAction';
 
-// Single-hue chart: brand colour for the largest slice, then five neutral steps (slices are rendered largest first).
-const PIE_COLORS = [
-  'hsl(var(--primary))',
-  'hsl(var(--secondary-text))',
-  'hsl(var(--muted-text))',
-  'hsl(var(--input))',
-  'hsl(var(--muted-text) / 0.55)',
-  'hsl(var(--muted-text) / 0.3)',
-];
 const UNCLASSIFIED_SECTOR = 'UNCLASSIFIED';
 const DEFAULT_PAGE_SIZE = 20;
 const PORTFOLIO_SIGNAL_LOOKUP_CONCURRENCY = 6;
@@ -106,10 +99,10 @@ type FxRefreshContext = {
 };
 
 const PORTFOLIO_INPUT_CLASS =
-  'input-surface input-focus h-11 w-full rounded-xl border bg-transparent px-4 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60';
+  'input-surface input-focus h-11 w-full rounded-[var(--radius)] border bg-transparent px-4 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60';
 const PORTFOLIO_SELECT_CLASS = `${PORTFOLIO_INPUT_CLASS} appearance-none pr-10`;
 const PORTFOLIO_FILE_PICKER_CLASS =
-  'input-surface input-focus flex h-11 w-full cursor-pointer items-center justify-center rounded-xl border bg-transparent px-4 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60';
+  'input-surface input-focus flex h-11 w-full cursor-pointer items-center justify-center rounded-[var(--radius)] border bg-transparent px-4 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60';
 
 type RiskDashboardText = typeof PORTFOLIO_RISK_DASHBOARD_TEXT[UiLanguage];
 type PortfolioRiskFlagTone = 'success' | 'warning' | 'danger' | 'neutral';
@@ -454,23 +447,24 @@ function riskFlagBadgeVariant(tone: PortfolioRiskFlagTone): 'success' | 'warning
   return 'default';
 }
 
-const PortfolioRiskFlagCard: React.FC<{
+/** A risk flag as a panel row: status dot and name, the value as a right-aligned figure, a detail subline. */
+const PortfolioRiskFlagRow: React.FC<{
   flag: PortfolioRiskFlag;
   text: RiskDashboardText;
 }> = ({ flag, text }) => (
-  <div className="rounded-xl border border-border/70 bg-surface/55 px-3 py-2.5">
-    <div className="flex min-w-0 items-center justify-between gap-2">
+  <li data-risk-flag={flag.key} className="border-t border-border py-2.5 first:border-t-0">
+    <div className="flex min-w-0 items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2">
-        <StatusDot tone={flag.tone} className="h-2 w-2" />
-        <span className="truncate text-sm font-semibold text-foreground">{flag.label}</span>
+        <StatusDot tone={flag.tone} className="h-1.5 w-1.5" />
+        <span className="truncate text-sm font-medium text-foreground">{flag.label}</span>
+        <Badge variant={riskFlagBadgeVariant(flag.tone)}>
+          {flag.tone === 'success' ? text.stable : flag.tone === 'neutral' ? text.unavailable : text.active}
+        </Badge>
       </div>
-      <Badge variant={riskFlagBadgeVariant(flag.tone)}>
-        {flag.tone === 'success' ? text.stable : flag.tone === 'neutral' ? text.unavailable : text.active}
-      </Badge>
+      <span className="shrink-0 font-mono text-sm text-foreground" data-figure="">{flag.value}</span>
     </div>
-    <div className="mt-2 text-lg font-semibold text-foreground">{flag.value}</div>
-    <div className="mt-1 truncate text-xs text-secondary">{flag.detail}</div>
-  </div>
+    <div className="mt-1 truncate pl-3.5 text-xs text-muted-text">{flag.detail}</div>
+  </li>
 );
 
 const PortfolioExposureList: React.FC<{
@@ -480,35 +474,64 @@ const PortfolioExposureList: React.FC<{
   emptyLabel: string;
   positionLabel: string;
 }> = ({ title, rows, currency, emptyLabel, positionLabel }) => (
-  <div className="rounded-xl border border-border/70 bg-surface/45 p-3">
-    <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+  <div data-exposure-list="" className="min-w-0">
+    <h3 className="text-xs font-medium text-muted-text">{title}</h3>
     {rows.length === 0 ? (
-      <div className="mt-3 rounded-lg border border-dashed border-border px-3 py-6 text-center text-xs text-secondary">
-        {emptyLabel}
-      </div>
+      <p className="mt-2 text-xs text-muted-text">{emptyLabel}</p>
     ) : (
-      <div className="mt-3 space-y-3">
-        {rows.map((row) => (
-          <div key={row.key}>
-            <div className="flex items-center justify-between gap-3 text-xs">
-              <span className="font-mono font-semibold text-foreground">{row.label}</span>
-              <span className="text-secondary">{formatPct(row.weightPct)}</span>
-            </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-border/60">
-              <div
-                className="h-full rounded-full bg-primary"
-                style={{ width: `${Math.min(100, Math.max(0, row.weightPct))}%` }}
-              />
-            </div>
-            <div className="mt-1 flex justify-between gap-2 text-[11px] text-muted-text">
-              <span>{formatMoney(row.value, currency)}</span>
-              <span>{positionLabel} {row.count}</span>
-            </div>
+      <AllocationBarList
+        className="mt-2"
+        ariaLabel={title}
+        emphasis="none"
+        barHeight={4}
+        rows={rows.map((row) => ({ name: row.label, weightPct: row.weightPct, isOther: false }))}
+        formatWeight={(weightPct) => formatPct(weightPct)}
+        renderDetail={(_, index) => (
+          <div className="mt-1 flex justify-between gap-2 text-[11px] text-muted-text">
+            <span className="font-mono" data-figure="">{formatMoney(rows[index].value, currency)}</span>
+            <span>{positionLabel} <span className="font-mono" data-figure="">{rows[index].count}</span></span>
           </div>
-        ))}
-      </div>
+        )}
+      />
     )}
   </div>
+);
+
+/** Green up, red down by the displayed (rounded) value; zero, missing or unpriced values stay --muted-text. */
+function pnlToneClass(value: number | null | undefined, available: boolean, decimals = 2): string {
+  return available ? signedToneClass(value, decimals) : 'text-muted-text';
+}
+
+const MissingFigure: React.FC = () => <span className="text-muted-text">—</span>;
+
+const NUM_HEAD = 'whitespace-nowrap px-2 py-2 text-right font-normal';
+const NUM_CELL = 'whitespace-nowrap px-2 py-2 text-right font-mono';
+
+/** Money as a mono figure; the currency prefix is dropped when the column header already names it. */
+const MoneyFigure: React.FC<{ value: number; available: boolean; currency: string | null; className?: string }> = ({ value, available, currency, className }) => (
+  available && Number.isFinite(value)
+    ? (
+      <span className={cn('whitespace-nowrap font-mono', className)} data-figure="">
+        {currency ? formatMoney(value, currency) : formatMoney(value, '').trim()}
+      </span>
+    )
+    : <MissingFigure />
+);
+
+const PnlFigure: React.FC<{ value: number; available: boolean; currency: string | null }> = ({ value, available, currency }) => (
+  available && Number.isFinite(value)
+    ? (
+      <span className={cn('whitespace-nowrap font-mono', pnlToneClass(value, available))} data-figure="">
+        {currency ? `${currency} ` : ''}{formatSignedNumber(value, 2)}
+      </span>
+    )
+    : <MissingFigure />
+);
+
+const PctFigure: React.FC<{ value: number | null | undefined; available: boolean }> = ({ value, available }) => (
+  available && value !== null && value !== undefined && Number.isFinite(value)
+    ? <span className={cn('font-mono', pnlToneClass(value, available))} data-figure="">{formatSignedNumber(value, 2)}%</span>
+    : <MissingFigure />
 );
 
 const DECISION_SIGNAL_MARKETS = new Set<DecisionSignalMarket>(['cn', 'hk', 'us', 'jp', 'kr', 'tw']);
@@ -656,6 +679,8 @@ const PortfolioPage: React.FC = () => {
   const refreshViewKey = `${selectedAccount === 'all' ? 'all' : `account:${selectedAccount}`}:cost:${costMethod}`;
   const refreshContextRef = useRef<FxRefreshContext>({ viewKey: refreshViewKey, requestId: 0 });
   const hasAccounts = accounts.length > 0;
+  const isPhone = useMediaQuery('(max-width: 767px)');
+  const isWide = useMediaQuery('(min-width: 1180px)');
   const writableAccount = selectedAccount === 'all' ? undefined : accounts.find((item) => item.id === selectedAccount);
   const writableAccountId = writableAccount?.id;
   const writeBlocked = !writableAccountId;
@@ -1001,7 +1026,6 @@ const PortfolioPage: React.FC = () => {
   const sectorPieData = useMemo(() => {
     if (!riskAvailability.sectorConcentration) return [];
     return getClassifiedSectorRows(risk)
-      .slice(0, 6)
       .map((item) => ({
         name: item.sector,
         value: Number(item.weightPct || 0),
@@ -1014,7 +1038,6 @@ const PortfolioPage: React.FC = () => {
       return [];
     }
     return getValidTopPositionRows(risk)
-      .slice(0, 6)
       .map((item) => ({
         name: item.symbol,
         value: Number(item.weightPct || 0),
@@ -1024,10 +1047,10 @@ const PortfolioPage: React.FC = () => {
 
   const concentrationPieData = sectorPieData.length > 0 ? sectorPieData : positionFallbackPieData;
   const concentrationMode = sectorPieData.length > 0 ? 'sector' : 'position';
-  // Largest slice first so it takes the brand colour; the rest step through neutral greys.
-  const sortedConcentrationPieData = useMemo(
-    () => [...concentrationPieData].sort((a, b) => b.value - a.value),
-    [concentrationPieData],
+  // Ranked bars, largest first (the chart's one selection-hue bar); parts beyond six fold into 其他.
+  const concentrationRows = useMemo(
+    () => buildAllocationRows(concentrationPieData, 6, t('common.other')),
+    [concentrationPieData, t],
   );
 
   const handleTradeSubmit = async (e: React.FormEvent) => {
@@ -1368,20 +1391,21 @@ const PortfolioPage: React.FC = () => {
       .join(language === 'en' ? '; ' : '；')
     : null;
 
+  // One valuation currency for every holding: name it once in the money headers and print bare figures.
+  const tableCurrency = positionRows.length > 0 && positionRows.every((row) => row.valuationCurrency === positionRows[0].valuationCurrency)
+    ? positionRows[0].valuationCurrency
+    : null;
+  const withUnit = (label: string) => (tableCurrency ? `${label}（${tableCurrency}）` : label);
+
   return (
     <div className="portfolio-page min-h-screen space-y-4 p-4 md:p-6">
-      <section className="space-y-3">
-        <div className="space-y-2">
-          <h1 className="text-xl md:text-2xl font-semibold text-foreground">{text.title}</h1>
-          <p className="text-xs md:text-sm text-secondary">
-            {text.description}
-          </p>
-        </div>
+      <h1 className="sr-only">{t('layout.route.portfolio.title')}</h1>
+      <section>
         {hasAccounts ? (
-          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
-            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_220px_280px] gap-2 items-end">
+          <div data-testid="portfolio-toolbar" data-surface="card" className="rounded-[var(--radius)] border border-border bg-card p-3">
+            <div className={cn('grid grid-cols-1 items-end gap-2', isWide ? 'grid-cols-[minmax(0,1fr)_220px_auto]' : 'md:grid-cols-[minmax(0,1fr)_200px]')}>
               <div>
-                <p className="text-xs text-secondary mb-1">{text.accountView}</p>
+                <p className="mb-1 text-xs text-muted-text">{text.accountView}</p>
                 <select
                   value={String(selectedAccount)}
                   onChange={(e) => setSelectedAccount(e.target.value === 'all' ? 'all' : Number(e.target.value))}
@@ -1396,7 +1420,7 @@ const PortfolioPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <p className="text-xs text-secondary mb-1">{text.costMethod}</p>
+                <p className="mb-1 text-xs text-muted-text">{text.costMethod}</p>
                 <select
                   value={costMethod}
                   onChange={(e) => setCostMethod(e.target.value as PortfolioCostMethod)}
@@ -1406,10 +1430,10 @@ const PortfolioPage: React.FC = () => {
                   <option value="avg">{text.avg}</option>
                 </select>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className={cn('flex flex-col gap-2 md:flex-row md:flex-wrap', !isWide && 'md:col-span-2')}>
                 <button
                   type="button"
-                  className="btn-secondary text-sm flex-1"
+                  className="btn-secondary h-11 flex-1 whitespace-nowrap text-sm"
                   onClick={() => {
                     setShowCreateAccount((prev) => !prev);
                     setAccountCreateError(null);
@@ -1422,7 +1446,7 @@ const PortfolioPage: React.FC = () => {
                   type="button"
                   onClick={() => void handleRefresh()}
                   disabled={isLoading || fxRefreshing}
-                  className="btn-secondary text-sm flex-1"
+                  className="btn-secondary h-11 flex-1 whitespace-nowrap text-sm"
                 >
                   {isLoading ? text.refreshing : text.refreshData}
                 </button>
@@ -1430,7 +1454,7 @@ const PortfolioPage: React.FC = () => {
                   type="button"
                   onClick={openAccountDeleteDialog}
                   disabled={!canDeleteSelectedAccount}
-                  className="btn-secondary text-sm flex-1 border-danger/40 text-danger hover:bg-danger/10 disabled:border-border disabled:text-muted-text"
+                  className="btn-secondary h-11 flex-1 whitespace-nowrap text-sm border-danger/40 text-danger hover:bg-danger/10 disabled:border-border disabled:text-muted-text"
                 >
                   {accountDeleteLoading ? text.deletingAccount : text.deleteAccount}
                 </button>
@@ -1440,7 +1464,7 @@ const PortfolioPage: React.FC = () => {
         ) : (
           <InlineAlert
             variant="warning"
-            className="inline-block rounded-lg px-3 py-2 text-xs shadow-none"
+            className="inline-block rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
             message={text.noAccounts}
           />
         )}
@@ -1470,7 +1494,7 @@ const PortfolioPage: React.FC = () => {
       ) : null}
 
       {(showCreateAccount || !hasAccounts) ? (
-        <Card padding="md">
+        <section data-surface="card" className="rounded-[var(--radius)] border border-border bg-card p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-foreground">新建账户</h2>
             {hasAccounts ? (
@@ -1492,7 +1516,7 @@ const PortfolioPage: React.FC = () => {
           {accountCreateError ? (
             <InlineAlert
               variant="danger"
-              className="mt-2 rounded-lg px-2 py-1 text-xs shadow-none"
+              className="mt-2 rounded-[var(--radius)] px-2 py-1 text-xs shadow-none"
               title="创建账户失败"
               message={accountCreateError}
             />
@@ -1500,7 +1524,7 @@ const PortfolioPage: React.FC = () => {
           {accountCreateSuccess ? (
             <InlineAlert
               variant="success"
-              className="mt-2 rounded-lg px-2 py-1 text-xs shadow-none"
+              className="mt-2 rounded-[var(--radius)] px-2 py-1 text-xs shadow-none"
               title="创建账户成功"
               message={accountCreateSuccess}
             />
@@ -1540,7 +1564,7 @@ const PortfolioPage: React.FC = () => {
               {accountCreating ? '创建中...' : '创建账户'}
             </button>
           </form>
-        </Card>
+        </section>
       ) : null}
 
       {snapshotQualityMessage ? (
@@ -1548,276 +1572,347 @@ const PortfolioPage: React.FC = () => {
           variant="warning"
           title={text.snapshotPartialTitle}
           message={snapshotQualityMessage}
-          className="rounded-xl px-3 py-2 text-xs shadow-none"
+          className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
         />
       ) : null}
 
-      <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-        <Card variant="default" padding="md">
-          <p className="text-xs text-secondary">{text.totalEquity}</p>
-          <p className="mt-1 text-xl font-semibold text-foreground">{formatMoney(snapshot?.totalEquity, snapshot?.currency || 'CNY')}</p>
-        </Card>
-        <Card variant="default" padding="md">
-          <p className="text-xs text-secondary">{text.totalMarketValue}</p>
-          <p className="mt-1 text-xl font-semibold text-foreground">{formatMoney(snapshot?.totalMarketValue, snapshot?.currency || 'CNY')}</p>
-        </Card>
-        <Card variant="default" padding="md">
-          <p className="text-xs text-secondary">{text.totalCash}</p>
-          <p className="mt-1 text-xl font-semibold text-foreground">{formatMoney(snapshot?.totalCash, snapshot?.currency || 'CNY')}</p>
-        </Card>
-        <Card variant="default" padding="md">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-xs text-secondary">{text.fxStatus}</p>
+      <section
+        data-testid="portfolio-summary"
+        data-surface="card"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius)] border border-border bg-border min-[1180px]:grid-cols-4"
+      >
+        <div className="min-w-0 bg-card px-4 py-3">
+          <p className="text-xs text-muted-text">{text.totalEquity}</p>
+          <p className="mt-1 truncate font-mono text-[22px] font-medium leading-tight text-foreground md:text-[30px]" data-figure="">
+            {formatMoney(snapshot?.totalEquity, snapshot?.currency || 'CNY')}
+          </p>
+        </div>
+        <div className="min-w-0 bg-card px-4 py-3">
+          <p className="text-xs text-muted-text">{text.totalMarketValue}</p>
+          <p className="mt-1 truncate font-mono text-base font-medium text-foreground md:text-xl" data-figure="">
+            {formatMoney(snapshot?.totalMarketValue, snapshot?.currency || 'CNY')}
+          </p>
+        </div>
+        <div className="min-w-0 bg-card px-4 py-3">
+          <p className="text-xs text-muted-text">{text.totalCash}</p>
+          <p className="mt-1 truncate font-mono text-base font-medium text-foreground md:text-xl" data-figure="">
+            {formatMoney(snapshot?.totalCash, snapshot?.currency || 'CNY')}
+          </p>
+        </div>
+        <div className="min-w-0 bg-card px-4 py-3">
+          <p className="whitespace-nowrap text-xs text-muted-text">{text.fxStatus}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {snapshot?.fxStale === true
+              ? <Badge variant="warning">{text.stale}</Badge>
+              : snapshot?.fxStale === false
+                ? <Badge variant="success">{text.latest}</Badge>
+                : <Badge variant="default">{riskDashboardText.unavailable}</Badge>}
             <button
               type="button"
-              className="btn-secondary !px-3 !py-1 !text-xs shrink-0"
+              className="btn-secondary min-h-9 shrink-0 whitespace-nowrap !px-3 !py-1 !text-xs"
               onClick={() => void handleRefreshFx()}
               disabled={!hasAccounts || isLoading || fxRefreshing}
             >
               {fxRefreshing ? text.refreshing : text.refreshFx}
             </button>
           </div>
-          <div className="mt-2">{snapshot?.fxStale === true
-            ? <Badge variant="warning">{text.stale}</Badge>
-            : snapshot?.fxStale === false
-              ? <Badge variant="success">{text.latest}</Badge>
-              : <Badge variant="default">{riskDashboardText.unavailable}</Badge>}</div>
           {fxRefreshFeedback ? (
             <InlineAlert
               variant={getFxRefreshFeedbackVariant(fxRefreshFeedback.tone)}
               title={text.fxRefreshResult}
               message={fxRefreshFeedback.text}
-              className="mt-3 rounded-xl px-3 py-2 text-xs shadow-none"
+              className="mt-3 rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
             />
           ) : null}
-        </Card>
+        </div>
       </section>
 
-      <section>
-        <Card padding="md">
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-secondary-text" />
-              <h2 className="text-sm font-semibold text-foreground">{riskDashboardText.title}</h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-secondary">
-              <span>{riskDashboardText.positions}: {positionCount}</span>
-              <span>{text.totalMarketValue}: {formatMoney(exposureTotal, snapshot?.currency || 'CNY')}</span>
-            </div>
+      <section data-surface="card" className="rounded-[var(--radius)] border border-border bg-card" data-testid="portfolio-risk-dashboard">
+        <div className="flex flex-col gap-1 px-4 pb-2 pt-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-muted-text" aria-hidden="true" />
+            <h2 className="text-xs font-medium text-muted-text">{riskDashboardText.title}</h2>
           </div>
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
-            <div className="min-w-0">
-              <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-secondary">
-                <AlertTriangle className="h-3.5 w-3.5 text-warning" />
-                {riskDashboardText.riskFlags}
-              </div>
-              <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-                {portfolioRiskFlags.map((flag) => (
-                  <PortfolioRiskFlagCard key={flag.key} flag={flag} text={riskDashboardText} />
-                ))}
-              </div>
-            </div>
-            <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-1">
-              <div className="mb-[-0.25rem] hidden items-center gap-2 text-xs font-semibold text-secondary xl:flex">
-                <Layers3 className="h-3.5 w-3.5 text-secondary-text" />
-                {riskDashboardText.marketExposure} / {riskDashboardText.currencyExposure}
-              </div>
-              <PortfolioExposureList
-                title={riskDashboardText.marketExposure}
-                rows={marketExposureRows}
-                currency={snapshot?.currency || 'CNY'}
-                emptyLabel={exposureEmptyLabel}
-                positionLabel={riskDashboardText.positions}
-              />
-              <PortfolioExposureList
-                title={riskDashboardText.currencyExposure}
-                rows={currencyExposureRows}
-                currency={snapshot?.currency || 'CNY'}
-                emptyLabel={exposureEmptyLabel}
-                positionLabel={riskDashboardText.positions}
-              />
-            </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary-text">
+            <span>{riskDashboardText.positions}: <span className="font-mono" data-figure="">{positionCount}</span></span>
+            <span>{text.totalMarketValue}: <span className="font-mono" data-figure="">{formatMoney(exposureTotal, snapshot?.currency || 'CNY')}</span></span>
           </div>
-        </Card>
+        </div>
+        <div className="grid gap-4 px-4 pb-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+          <div className="min-w-0">
+            <div className="mb-1 flex items-center gap-2 text-xs font-medium text-secondary-text">
+              <AlertTriangle className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
+              {riskDashboardText.riskFlags}
+            </div>
+            <ul className="grid gap-x-6 md:grid-cols-2">
+              {portfolioRiskFlags.map((flag) => (
+                <PortfolioRiskFlagRow key={flag.key} flag={flag} text={riskDashboardText} />
+              ))}
+            </ul>
+          </div>
+          <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-1">
+            <div className="-mb-2 hidden items-center gap-2 text-xs font-medium text-secondary-text xl:flex">
+              <Layers3 className="h-3.5 w-3.5 text-muted-text" aria-hidden="true" />
+              {riskDashboardText.marketExposure} / {riskDashboardText.currencyExposure}
+            </div>
+            <PortfolioExposureList
+              title={riskDashboardText.marketExposure}
+              rows={marketExposureRows}
+              currency={snapshot?.currency || 'CNY'}
+              emptyLabel={exposureEmptyLabel}
+              positionLabel={riskDashboardText.positions}
+            />
+            <PortfolioExposureList
+              title={riskDashboardText.currencyExposure}
+              rows={currencyExposureRows}
+              currency={snapshot?.currency || 'CNY'}
+              emptyLabel={exposureEmptyLabel}
+              positionLabel={riskDashboardText.positions}
+            />
+          </div>
+        </div>
       </section>
 
       <section className="grid grid-cols-1 xl:grid-cols-3 gap-3">
-        <Card className="xl:col-span-2" padding="md">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-foreground">{text.positionsTitle}</h2>
-            <span className="text-xs text-secondary">{formatUiText(text.countItems, { count: positionCount })}</span>
-          </div>
+        <DeskPanel
+          title={(
+            <span className="flex items-center justify-between gap-2">
+              <span>{text.positionsTitle}</span>
+              <span className="font-normal">
+                <TemplateFigures template={text.countItems} params={{ count: positionCount }} />
+              </span>
+            </span>
+          )}
+          className="xl:col-span-2"
+          data-testid="portfolio-positions"
+        >
           {portfolioSignalsWarning ? (
-            <InlineAlert
-              variant="warning"
-              title={t('decisionSignals.portfolioWarningTitle')}
-              message={portfolioSignalsWarning}
-              className="mb-3 rounded-xl px-3 py-2 text-xs shadow-none"
-            />
+            <div className="px-4 pb-3">
+              <InlineAlert
+                variant="warning"
+                title={t('decisionSignals.portfolioWarningTitle')}
+                message={portfolioSignalsWarning}
+                className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
+              />
+            </div>
           ) : null}
           {snapshot === null ? (
-            <EmptyState
-              title={isLoading ? text.refreshing : riskDashboardText.snapshotUnavailable}
-              description={riskDashboardText.snapshotUnavailableDescription}
-              className="border-none bg-transparent px-4 py-8 shadow-none"
-            />
+            <div className="px-4 pb-4">
+              <EmptyState
+                variant="desk"
+                title={isLoading ? text.refreshing : riskDashboardText.snapshotUnavailable}
+                description={riskDashboardText.snapshotUnavailableDescription}
+              />
+            </div>
           ) : positionRows.length === 0 ? (
-            <EmptyState
-              title={text.noPositionsTitle}
-              description={text.noPositionsDescription}
-              className="border-none bg-transparent px-4 py-8 shadow-none"
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-[860px] w-full text-sm">
-                <thead className="text-xs text-secondary border-b border-white/10">
-                  <tr>
-                    <th className="text-left py-2 pr-2">{text.account}</th>
-                    <th className="text-left py-2 pr-2">{text.code}</th>
-                    <th className="text-right py-2 pr-2">{text.quantity}</th>
-                    <th className="text-right py-2 pr-2">{text.avgCost}</th>
-                    <th className="text-right py-2 pr-2">{text.lastPrice}</th>
-                    <th className="text-right py-2 pr-2">{text.marketValue}</th>
-                    <th className="text-right py-2 pr-3">{text.unrealizedPnl}</th>
-                    <th className="text-right py-2 pr-3">{text.returnPct}</th>
-                    <th className="min-w-[9rem] text-right py-2 pr-3">{t('decisionSignals.portfolioColumn')}</th>
-                    <th className="w-20 text-right py-2">{text.action}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {positionRows.map((row) => {
-                    const rowKey = `${row.accountId}-${row.symbol}-${row.market}`;
-                    const analyzing = positionAnalysisLoadingKey === rowKey;
-                    const signal = signalByPositionKey.get(rowKey);
-                    return (
-                    <tr key={rowKey} className="border-b border-white/5">
-                      <td className="py-2 pr-2 text-secondary">{row.accountName}</td>
-                      <td className="py-2 pr-2 font-mono text-foreground">{row.symbol}</td>
-                      <td className="py-2 pr-2 text-right">{row.quantity.toFixed(2)}</td>
-                      <td className="py-2 pr-2 text-right">{row.avgCost.toFixed(4)}</td>
-                      <td className="py-2 pr-2 text-right">
-                        <div>{formatPositionPrice(row)}</div>
-                        <div className={`text-[11px] ${hasPositionPrice(row) ? 'text-secondary' : 'text-warning'}`}>
-                          {getPositionPriceLabel(row)}
+            <div className="px-4 pb-4">
+              <EmptyState
+                variant="desk"
+                title={text.noPositionsTitle}
+                description={text.noPositionsDescription}
+              />
+            </div>
+          ) : isPhone ? (
+            <ul data-testid="portfolio-position-list" className="border-t border-border">
+              {positionRows.map((row) => {
+                const rowKey = `${row.accountId}-${row.symbol}-${row.market}`;
+                const analyzing = positionAnalysisLoadingKey === rowKey;
+                const signal = signalByPositionKey.get(rowKey);
+                const priced = hasPositionPrice(row);
+                return (
+                  <li key={rowKey} className="border-b border-border px-4 py-2.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="font-mono text-sm font-medium text-foreground">{row.symbol}</span>
                         </div>
-                      </td>
-                      <td className="py-2 pr-2 text-right">{formatPositionMoney(row.marketValueBase, row)}</td>
-                      <td
-                        className={`py-2 pr-3 text-right ${
-                          hasPositionPrice(row)
-                            ? row.unrealizedPnlBase > 0
-                              ? 'text-market-up'
-                              : row.unrealizedPnlBase < 0
-                                ? 'text-market-down'
-                                : 'text-muted-text'
-                            : 'text-secondary'
-                        }`}
-                      >
-                        {formatPositionMoney(row.unrealizedPnlBase, row)}
-                      </td>
-                      <td
-                        className={`py-2 pr-3 text-right ${
-                          hasPositionPrice(row) && row.unrealizedPnlPct !== null && row.unrealizedPnlPct !== undefined
-                            ? row.unrealizedPnlPct > 0
-                              ? 'text-market-up'
-                              : row.unrealizedPnlPct < 0
-                                ? 'text-market-down'
-                                : 'text-muted-text'
-                            : 'text-secondary'
-                        }`}
-                      >
-                        {formatSignedPct(row.unrealizedPnlPct)}
-                      </td>
-                      <td className="py-2 pr-3 text-right align-top">
-                        <PortfolioSignalSummary item={signal} loading={portfolioSignalsLoading} />
-                      </td>
-                      <td className="py-2 text-right">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-1 text-[13px] text-muted-text">
+                          {[
+                            <span key="qty" className="font-mono" data-figure="">{row.quantity.toFixed(2)}</span>,
+                            priced
+                              ? <span key="price" className="font-mono" data-figure="">{formatPositionPrice(row)}</span>
+                              : <span key="price" className="text-warning">{getPositionPriceLabel(row)}</span>,
+                            <PnlFigure key="pnl" value={row.unrealizedPnlBase} available={priced} currency={row.valuationCurrency} />,
+                            <PctFigure key="pct" value={row.unrealizedPnlPct} available={priced} />,
+                          ].map((part, index) => (
+                            // Each separator travels with the value after it, so a wrap never leaves an orphan dot.
+                            <span key={index} className="inline-flex items-center gap-x-1 whitespace-nowrap">
+                              {index > 0 ? <span aria-hidden="true">・</span> : null}
+                              {part}
+                            </span>
+                          ))}
+                        </div>
+                        {signal || portfolioSignalsLoading ? (
+                          <div className="mt-1"><PortfolioSignalSummary item={signal} loading={portfolioSignalsLoading} /></div>
+                        ) : null}
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1.5">
+                        <MoneyFigure value={row.marketValueBase} available={priced} currency={row.valuationCurrency} className="text-sm text-foreground" />
                         <button
                           type="button"
                           onClick={() => void handleAnalyzePosition(row)}
                           disabled={analyzing}
-                          className="btn-secondary px-2 py-1 text-xs disabled:cursor-wait disabled:opacity-60"
+                          className="btn-secondary h-11 px-3 text-xs disabled:cursor-wait disabled:opacity-60"
                         >
                           {analyzing ? text.submitting : text.analyze}
                         </button>
-                      </td>
-                    </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-
-        <Card padding="md">
-          <h2 className="text-sm font-semibold text-foreground mb-3">
-            {concentrationMode === 'sector' ? text.sectorConcentration : text.positionConcentrationFallback}
-          </h2>
-          {concentrationPieData.length > 0 ? (
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={sortedConcentrationPieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={90}>
-                    {sortedConcentrationPieData.map((entry, index) => (
-                      <Cell key={`cell-${entry.name}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value) => `${Number(value).toFixed(2)}%`} />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
-            <EmptyState
-              title={text.noConcentrationTitle}
-              description={text.noConcentrationDescription}
-              className="border-none bg-transparent px-4 py-10 shadow-none"
-            />
+            <table className="w-full text-sm" data-testid="portfolio-position-table" data-layout={isWide ? 'wide' : 'tablet'}>
+              <thead className="border-b border-border text-xs text-muted-text">
+                <tr>
+                  {isWide ? <th className="px-2 py-2 pl-4 text-left font-normal">{text.account}</th> : null}
+                  <th className={cn('px-2 py-2 text-left font-normal', !isWide && 'pl-4')}>{text.code}</th>
+                  <th className={NUM_HEAD}>{text.quantity}</th>
+                  {isWide ? <th className={NUM_HEAD}>{text.avgCost}</th> : null}
+                  <th className={NUM_HEAD}>{text.lastPrice}</th>
+                  <th className={NUM_HEAD}>{withUnit(text.marketValue)}</th>
+                  <th className={NUM_HEAD}>{withUnit(text.unrealizedPnl)}</th>
+                  {isWide ? <th className={NUM_HEAD}>{text.returnPct}</th> : null}
+                  {isWide ? <th className={NUM_HEAD}>{t('decisionSignals.portfolioColumn')}</th> : null}
+                  <th className={cn(NUM_HEAD, 'pr-4')}>{text.action}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {positionRows.map((row) => {
+                  const rowKey = `${row.accountId}-${row.symbol}-${row.market}`;
+                  const analyzing = positionAnalysisLoadingKey === rowKey;
+                  const signal = signalByPositionKey.get(rowKey);
+                  const priced = hasPositionPrice(row);
+                  const cellCurrency = tableCurrency ? null : row.valuationCurrency;
+                  return (
+                  <tr key={rowKey} className="border-b border-border align-top last:border-b-0">
+                    {isWide ? <td className="px-2 py-2 pl-4 text-secondary-text">{row.accountName}</td> : null}
+                    <td className={cn('px-2 py-2', !isWide && 'pl-4')}>
+                      <div className="font-mono text-foreground">{row.symbol}</div>
+                      {!isWide ? <div className="text-xs text-muted-text">{row.accountName}</div> : null}
+                      {!isWide && (signal || portfolioSignalsLoading) ? (
+                        <div className="mt-1"><PortfolioSignalSummary item={signal} loading={portfolioSignalsLoading} align="start" /></div>
+                      ) : null}
+                    </td>
+                    <td className={NUM_CELL} data-figure="">
+                      {row.quantity.toFixed(2)}
+                      {!isWide ? (
+                        <div className="whitespace-nowrap font-sans text-[11px] text-muted-text">
+                          {text.avgCost} <span className="font-mono" data-figure="">{row.avgCost.toFixed(4)}</span>
+                        </div>
+                      ) : null}
+                    </td>
+                    {isWide ? <td className={NUM_CELL} data-figure="">{row.avgCost.toFixed(4)}</td> : null}
+                    <td className="whitespace-nowrap px-2 py-2 text-right">
+                      {priced ? <div className="font-mono" data-figure="">{formatPositionPrice(row)}</div> : <div className="text-muted-text">—</div>}
+                      <div className={`text-[11px] ${priced ? 'text-secondary-text' : 'text-warning'}`}>
+                        {getPositionPriceLabel(row)}
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-2 text-right">
+                      <MoneyFigure value={row.marketValueBase} available={priced} currency={cellCurrency} />
+                    </td>
+                    <td className={cn('whitespace-nowrap px-2 py-2 text-right', pnlToneClass(row.unrealizedPnlBase, priced))}>
+                      <PnlFigure value={row.unrealizedPnlBase} available={priced} currency={cellCurrency} />
+                      {!isWide ? (
+                        <div className="text-[11px]"><PctFigure value={row.unrealizedPnlPct} available={priced} /></div>
+                      ) : null}
+                    </td>
+                    {isWide ? (
+                      <td className={cn('whitespace-nowrap px-2 py-2 text-right', pnlToneClass(row.unrealizedPnlPct, priced))}>
+                        <PctFigure value={row.unrealizedPnlPct} available={priced} />
+                      </td>
+                    ) : null}
+                    {isWide ? (
+                      <td className="px-2 py-2 text-right">
+                        <PortfolioSignalSummary item={signal} loading={portfolioSignalsLoading} />
+                      </td>
+                    ) : null}
+                    <td className="px-2 py-2 pr-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => void handleAnalyzePosition(row)}
+                        disabled={analyzing}
+                        className="btn-secondary whitespace-nowrap px-2 py-1 text-xs disabled:cursor-wait disabled:opacity-60"
+                      >
+                        {analyzing ? text.submitting : text.analyze}
+                      </button>
+                    </td>
+                  </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
-          <div className="mt-3 text-xs text-secondary space-y-1">
-            <div>{text.displayScope}: {concentrationMode === 'sector' ? text.sectorDimension : text.positionDimensionFallback}</div>
-            <div>{text.sectorAlert}: {riskAvailability.sectorConcentration ? (risk?.sectorConcentration?.alert ? text.yes : text.no) : riskDashboardText.unavailable}</div>
-            <div>{text.topWeight}: {formatPct(concentrationTopWeight)}</div>
+        </DeskPanel>
+
+        <DeskPanel
+          title={concentrationMode === 'sector' ? text.sectorConcentration : text.positionConcentrationFallback}
+          data-testid="portfolio-concentration"
+        >
+          <div className="px-4 pb-4">
+            {concentrationRows.some((row) => row.weightPct > 0) ? (
+              <AllocationBarList
+                rows={concentrationRows}
+                emphasis="largest"
+                barHeight={6}
+                ariaLabel={concentrationMode === 'sector' ? text.sectorConcentration : text.positionConcentrationFallback}
+              />
+            ) : (
+              <EmptyState
+                variant="desk"
+                title={text.noConcentrationTitle}
+                description={text.noConcentrationDescription}
+              />
+            )}
+            <div className="mt-3 space-y-1 border-t border-border pt-3 text-xs text-secondary-text">
+              <div>{text.displayScope}: {concentrationMode === 'sector' ? text.sectorDimension : text.positionDimensionFallback}</div>
+              <div>{text.sectorAlert}: {riskAvailability.sectorConcentration ? (risk?.sectorConcentration?.alert ? text.yes : text.no) : riskDashboardText.unavailable}</div>
+              <div>{text.topWeight}: <span className="font-mono" data-figure="">{formatPct(concentrationTopWeight)}</span></div>
+            </div>
           </div>
-        </Card>
+        </DeskPanel>
       </section>
 
       {writeBlocked && hasAccounts ? (
         <InlineAlert
           variant="warning"
-          className="rounded-lg px-3 py-2 text-xs shadow-none"
+          className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
           message={text.writeBlocked}
         />
       ) : null}
 
       <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-        <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-2">{text.drawdownMonitor}</h3>
+        <DeskPanel title={text.drawdownMonitor}>
+          <div className="px-4 pb-4">
           <div className="text-xs text-secondary space-y-1">
             <div>{text.maxDrawdown}: {riskAvailability.drawdown ? formatPct(risk?.drawdown?.maxDrawdownPct) : '--'}</div>
             <div>{text.currentDrawdown}: {riskAvailability.drawdown ? formatPct(risk?.drawdown?.currentDrawdownPct) : '--'}</div>
             <div>{text.alert}: {riskAvailability.drawdown ? (risk?.drawdown?.alert ? text.yes : text.no) : riskDashboardText.unavailable}</div>
           </div>
-        </Card>
-        <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-2">{text.stopLossWarning}</h3>
+          </div>
+        </DeskPanel>
+        <DeskPanel title={text.stopLossWarning}>
+          <div className="px-4 pb-4">
           <div className="text-xs text-secondary space-y-1">
             <div>{text.triggeredCount}: {riskAvailability.stopLoss ? (risk?.stopLoss?.triggeredCount ?? 0) : '--'}</div>
             <div>{text.nearCount}: {riskAvailability.stopLoss ? (risk?.stopLoss?.nearCount ?? 0) : '--'}</div>
             <div>{text.alert}: {riskAvailability.stopLoss ? (risk?.stopLoss?.nearAlert ? text.yes : text.no) : riskDashboardText.unavailable}</div>
           </div>
-        </Card>
-        <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-2">{text.scope}</h3>
+          </div>
+        </DeskPanel>
+        <DeskPanel title={text.scope}>
+          <div className="px-4 pb-4">
           <div className="text-xs text-secondary space-y-1">
             <div>{text.accountCount}: {snapshot?.accountCount ?? '--'}</div>
             <div>{text.currency}: {snapshot?.currency || '--'}</div>
             <div>{text.costMethodShort}: {(snapshot?.costMethod || costMethod).toUpperCase()}</div>
           </div>
-        </Card>
-        <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-2">{text.aiRiskSignals}</h3>
+          </div>
+        </DeskPanel>
+        <DeskPanel title={text.aiRiskSignals}>
+          <div className="px-4 pb-4">
           <div className="text-xs text-secondary space-y-1">
             {!riskAvailability.decisionSignalRisk ? (
               <div className="text-warning">{text.aiRiskUnavailable}</div>
@@ -1841,12 +1936,13 @@ const PortfolioPage: React.FC = () => {
               </>
             )}
           </div>
-        </Card>
+          </div>
+        </DeskPanel>
       </section>
 
       <section className="grid grid-cols-1 xl:grid-cols-3 gap-3">
-        <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-3">手工录入：交易</h3>
+        <DeskPanel title="手工录入：交易">
+          <div className="px-4 pb-4">
           <form className="space-y-2" onSubmit={handleTradeSubmit}>
             <input className={PORTFOLIO_INPUT_CLASS} placeholder="股票代码（例如 600519）" value={tradeForm.symbol}
               onChange={(e) => setTradeForm((prev) => ({ ...prev, symbol: e.target.value }))} required />
@@ -1874,10 +1970,11 @@ const PortfolioPage: React.FC = () => {
             <p className="text-xs text-secondary">手续费和税费可留空，系统将按 0 处理。</p>
             <button type="submit" className="btn-secondary w-full" disabled={!writableAccountId}>提交交易</button>
           </form>
-        </Card>
+          </div>
+        </DeskPanel>
 
-        <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-3">手工录入：资金流水</h3>
+        <DeskPanel title="手工录入：资金流水">
+          <div className="px-4 pb-4">
           <form className="space-y-2" onSubmit={handleCashSubmit}>
             <div className="grid grid-cols-2 gap-2">
               <input className={PORTFOLIO_INPUT_CLASS} type="date" value={cashForm.eventDate}
@@ -1894,10 +1991,11 @@ const PortfolioPage: React.FC = () => {
               onChange={(e) => setCashForm((prev) => ({ ...prev, currency: e.target.value }))} />
             <button type="submit" className="btn-secondary w-full" disabled={!writableAccountId}>提交资金流水</button>
           </form>
-        </Card>
+          </div>
+        </DeskPanel>
 
-        <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-3">手工录入：公司行为</h3>
+        <DeskPanel title="手工录入：公司行为">
+          <div className="px-4 pb-4">
           <form className="space-y-2" onSubmit={handleCorporateSubmit}>
             <input className={PORTFOLIO_INPUT_CLASS} placeholder="股票代码" value={corpForm.symbol}
               onChange={(e) => setCorpForm((prev) => ({ ...prev, symbol: e.target.value }))} required />
@@ -1921,17 +2019,18 @@ const PortfolioPage: React.FC = () => {
             )}
             <button type="submit" className="btn-secondary w-full" disabled={!writableAccountId}>提交企业行为</button>
           </form>
-        </Card>
+          </div>
+        </DeskPanel>
       </section>
 
       <section className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-        <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-3">券商 CSV 导入</h3>
+        <DeskPanel title="券商 CSV 导入">
+          <div className="px-4 pb-4">
           <div className="space-y-2">
             {brokerLoadWarning ? (
               <InlineAlert
                 variant="warning"
-                className="rounded-lg px-2 py-1 text-xs shadow-none"
+                className="rounded-[var(--radius)] px-2 py-1 text-xs shadow-none"
                 message={brokerLoadWarning}
               />
             ) : null}
@@ -1967,7 +2066,7 @@ const PortfolioPage: React.FC = () => {
                 variant={getCsvParseVariant(csvParseResult)}
                 title="CSV 解析结果"
                 message={`有效 ${csvParseResult.recordCount} 条，跳过 ${csvParseResult.skippedCount} 条，错误 ${csvParseResult.errorCount} 条。`}
-                className="rounded-lg px-3 py-2 text-xs shadow-none"
+                className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
               />
             ) : null}
             {csvCommitResult ? (
@@ -1975,14 +2074,15 @@ const PortfolioPage: React.FC = () => {
                 variant={getCsvCommitVariant(csvCommitResult, csvDryRun)}
                 title={csvDryRun ? 'CSV 预演结果' : 'CSV 提交结果'}
                 message={`${csvDryRun ? '预演检查' : '实际写入'}：写入 ${csvCommitResult.insertedCount} 条，重复 ${csvCommitResult.duplicateCount} 条，失败 ${csvCommitResult.failedCount} 条。`}
-                className="rounded-lg px-3 py-2 text-xs shadow-none"
+                className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
               />
             ) : null}
           </div>
-        </Card>
+          </div>
+        </DeskPanel>
 
-        <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-3">事件记录</h3>
+        <DeskPanel title="事件记录">
+          <div className="px-4 pb-4">
           <div className="space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <select className={PORTFOLIO_SELECT_CLASS} value={eventType} onChange={(e) => setEventType(e.target.value as EventType)}>
@@ -2028,9 +2128,9 @@ const PortfolioPage: React.FC = () => {
             <div className="text-[11px] text-secondary">
               {writeBlocked ? '删除修正仅在单账户视图可用。请先选择具体账户后再删除错误流水。' : '如有错误流水，可直接删除后重新录入。'}
             </div>
-            <div className="max-h-64 overflow-auto rounded-lg border border-white/10 p-2">
+            <div className="max-h-64 overflow-auto rounded-[var(--radius)] border border-border p-2">
               {eventType === 'trade' && tradeEvents.map((item) => (
-                <div key={`t-${item.id}`} className="flex items-start justify-between gap-3 border-b border-white/5 py-2 text-xs text-secondary">
+                <div key={`t-${item.id}`} className="flex items-start justify-between gap-3 border-b border-border py-2 text-xs text-secondary">
                   <div className="min-w-0">
                     {item.tradeDate} {formatSideLabel(item.side)} {item.symbol} 数量={item.quantity} 价格={item.price}
                   </div>
@@ -2050,7 +2150,7 @@ const PortfolioPage: React.FC = () => {
                 </div>
               ))}
               {eventType === 'cash' && cashEvents.map((item) => (
-                <div key={`c-${item.id}`} className="flex items-start justify-between gap-3 border-b border-white/5 py-2 text-xs text-secondary">
+                <div key={`c-${item.id}`} className="flex items-start justify-between gap-3 border-b border-border py-2 text-xs text-secondary">
                   <div className="min-w-0">
                     {item.eventDate} {formatCashDirectionLabel(item.direction)} {item.amount} {item.currency}
                   </div>
@@ -2070,7 +2170,7 @@ const PortfolioPage: React.FC = () => {
                 </div>
               ))}
               {eventType === 'corporate' && corporateEvents.map((item) => (
-                <div key={`ca-${item.id}`} className="flex items-start justify-between gap-3 border-b border-white/5 py-2 text-xs text-secondary">
+                <div key={`ca-${item.id}`} className="flex items-start justify-between gap-3 border-b border-border py-2 text-xs text-secondary">
                   <div className="min-w-0">
                     {item.effectiveDate} {formatCorporateActionLabel(item.actionType)} {item.symbol}
                   </div>
@@ -2094,9 +2194,10 @@ const PortfolioPage: React.FC = () => {
                   || (eventType === 'cash' && cashEvents.length === 0)
                   || (eventType === 'corporate' && corporateEvents.length === 0)) ? (
                     <EmptyState
+                      variant="desk"
                       title="暂无流水"
                       description="调整筛选条件或先录入一笔交易、资金流水或公司行为。"
-                      className="border-none bg-transparent px-3 py-6 shadow-none"
+                      className="border-0 bg-transparent px-1 py-2"
                     />
                   ) : null}
             </div>
@@ -2114,7 +2215,8 @@ const PortfolioPage: React.FC = () => {
               </div>
             </div>
           </div>
-        </Card>
+          </div>
+        </DeskPanel>
       </section>
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}

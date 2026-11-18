@@ -1427,6 +1427,11 @@ const HomePage: React.FC = () => {
     },
     [handleSubmitAnalysis],
   );
+  const focusSearchRef = useRef<(() => void) | null>(null);
+  const registerSearchFocus = useCallback((focusSearch: (() => void) | null) => {
+    focusSearchRef.current = focusSearch;
+  }, []);
+  const focusStockSearch = useCallback(() => focusSearchRef.current?.(), []);
   const handleAnalysisBarMarketReview = useCallback(() => {
     void handleTriggerMarketReview();
   }, [handleTriggerMarketReview]);
@@ -1451,9 +1456,11 @@ const HomePage: React.FC = () => {
         onTriggerMarketReview={handleAnalysisBarMarketReview}
         showHistoryButton={!isWideDesk}
         onOpenHistory={openHistoryDrawer}
+        onRegisterFocus={registerSearchFocus}
       />,
     );
   }, [
+    registerSearchFocus,
     handleAnalysisBarMarketReview,
     handleAnalysisBarSubmit,
     inputError,
@@ -1719,17 +1726,26 @@ const HomePage: React.FC = () => {
                 }}
               />
             ) : !marketReviewReport ? (
-              <div className="flex h-full items-center justify-center">
+              <div className="space-y-3" data-testid="home-start-panel">
                 <EmptyState
+                  variant="desk"
                   title={t('home.startAnalysisTitle')}
-                  description={t('home.startAnalysisDescription')}
-                  className="max-w-xl border-dashed"
-                  icon={(
-                    <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                    </svg>
+                  description={t('home.startAnalysisHint')}
+                  action={(
+                    <Button variant="secondary" size="sm" onClick={focusStockSearch} className="h-11 rounded-[var(--radius)] md:h-9">
+                      {t('home.focusSearch')}
+                    </Button>
                   )}
                 />
+                {!isPhone && recentHistoryItems.length > 0 ? (
+                  <CompactHistoryList
+                    data-testid="home-start-recent"
+                    items={recentHistoryItems}
+                    limit={5}
+                    selectedRecordId={selectedReport?.meta.id}
+                    onItemClick={handleHistoryItemClick}
+                  />
+                ) : null}
               </div>
             ) : null}
     </section>

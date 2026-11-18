@@ -44,6 +44,17 @@ describe('HomeAnalysisBar', () => {
     expect(screen.getByRole('button', { name: /分析中/ })).toBeDisabled();
   });
 
+  it('registers focusSearch, which moves focus to the 股票代碼 input, and clears it on unmount', () => {
+    const onRegisterFocus = vi.fn();
+    const { unmount } = renderBar(baseProps({ onRegisterFocus }));
+    const focusSearch = onRegisterFocus.mock.calls[0][0] as () => void;
+    expect(typeof focusSearch).toBe('function');
+    focusSearch();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '股票代碼' }));
+    unmount();
+    expect(onRegisterFocus).toHaveBeenLastCalledWith(null);
+  });
+
   it('submits on click and on Enter with an inverse neutral primary button', () => {
     const props = baseProps({ query: 'PLTR' });
     renderBar(props);

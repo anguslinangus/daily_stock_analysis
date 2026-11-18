@@ -5,6 +5,8 @@ import { ThemeProvider } from '../../theme/ThemeProvider';
 import { useEffect } from 'react';
 import { Shell } from '../Shell';
 import { useShellSlot } from '../ShellSlotContext';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 
 const mockLogout = vi.fn().mockResolvedValue(undefined);
 
@@ -171,6 +173,29 @@ describe('Shell', () => {
     expect(within(topBar).getByRole('button', { name: '切换主题' })).toBeInTheDocument();
     expect(within(topBar).getByRole('button', { name: '切换界面语言' })).toBeInTheDocument();
     expect(screen.queryByTestId('shell-top-bar-slot')).not.toBeInTheDocument();
+  });
+
+  it('names /decision-signals 決策訊號 in the rail and the top bar in zh-TW', () => {
+    localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    try {
+      render(
+        <MemoryRouter initialEntries={['/decision-signals']}>
+          <UiLanguageProvider>
+            <ThemeProvider>
+              <Shell>
+                <div>page content</div>
+              </Shell>
+            </ThemeProvider>
+          </UiLanguageProvider>
+        </MemoryRouter>
+      );
+
+      expect(within(screen.getByTestId('shell-top-bar')).getByText('決策訊號')).toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: '決策訊號' }).length).toBeGreaterThan(0);
+      expect(screen.queryByText('AI 建議')).not.toBeInTheDocument();
+    } finally {
+      localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
   });
 
   it('renders page controls placed through the shell slot', () => {
