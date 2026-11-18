@@ -11,6 +11,8 @@ interface AllocationBarListProps {
   className?: string;
   /** Weight label; one decimal by default (`42.0%`). */
   formatWeight?: (weightPct: number) => string;
+  /** Optional figure shown before the weight on the right of the name (for example a token count). */
+  renderValue?: (row: AllocationRow, index: number) => React.ReactNode;
   /** Optional subline under a row's bar (for example the value and the position count). */
   renderDetail?: (row: AllocationRow, index: number) => React.ReactNode;
 }
@@ -28,6 +30,7 @@ export const AllocationBarList: React.FC<AllocationBarListProps> = ({
   ariaLabel,
   className,
   formatWeight = (weightPct) => `${weightPct.toFixed(1)}%`,
+  renderValue,
   renderDetail,
 }) => (
   <ul role="list" aria-label={ariaLabel} className={cn('space-y-2.5', className)}>
@@ -38,9 +41,18 @@ export const AllocationBarList: React.FC<AllocationBarListProps> = ({
         <li key={`${row.name}-${index}`} data-allocation-row="" data-other={row.isOther ? '' : undefined} className="min-w-0">
           <div className="flex items-baseline justify-between gap-3 text-[13px]">
             <span className="min-w-0 truncate text-foreground">{row.name}</span>
-            <span className="shrink-0 font-mono text-secondary-text" data-figure="">
-              {formatWeight(row.weightPct)}
-            </span>
+            {renderValue ? (
+              <span className="ml-auto flex shrink-0 items-baseline gap-3">
+                {renderValue(row, index)}
+                <span className="font-mono text-secondary-text" data-figure="">
+                  {formatWeight(row.weightPct)}
+                </span>
+              </span>
+            ) : (
+              <span className="shrink-0 font-mono text-secondary-text" data-figure="">
+                {formatWeight(row.weightPct)}
+              </span>
+            )}
           </div>
           <div
             aria-hidden="true"

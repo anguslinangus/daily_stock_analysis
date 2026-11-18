@@ -3,7 +3,6 @@
 
 export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
   "BACKTEST_TEXT": {
-    "documentTitle": "策略回測 - DSA",
     "codePlaceholder": "按股票代碼篩選（留空表示全部）",
     "filter": "篩選",
     "evalWindow": "評估視窗",
@@ -24,6 +23,8 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "loadingResults": "正在載入結果...",
     "noResultsTitle": "暫無結果",
     "noResultsDescription": "執行回測後可評估歷史分析準確性。",
+    "noResultsNextStep": "選擇股票與日期後按「執行回測」。",
+    "parameters": "回測參數",
     "nextDayValidation": "次日驗證",
     "resultSet": "結果集",
     "allStocks": "全部股票",
@@ -31,7 +32,6 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "dayWindow": "{days} 日視窗",
     "fromDate": "自 {date}",
     "toDate": "至 {date}",
-    "scrollHint": "小螢幕可橫向滾動",
     "stock": "股票",
     "analysisDate": "分析日期",
     "aiPrediction": "AI 預測",
@@ -169,7 +169,7 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "alertTypeFilter": "規則型別",
     "loadingRules": "正在載入規則",
     "emptyTitle": "暫無告警規則",
-    "emptyDescription": "建立規則後，後台評估任務會按輪詢週期處理已啟用的告警。",
+    "emptyDescription": "已建立的告警規則會列在這裡，可按啟停狀態與型別篩選；用「建立告警規則」表單新增第一條。",
     "rule": "規則",
     "target": "目標",
     "type": "型別",
@@ -496,7 +496,6 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     }
   ],
   "PORTFOLIO_TEXT": {
-    "documentTitle": "持股分析 - DSA",
     "title": "持股管理",
     "description": "組合快照、手工錄入、CSV 匯入與風險分析（支援全組合 / 單帳戶切換）",
     "accountView": "帳戶檢視",
@@ -597,7 +596,9 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "stalePrice": "過期價",
     "positions": "持股",
     "snapshotUnavailable": "持股快照不可用",
-    "snapshotUnavailableDescription": "無法確認持股數量或估值，請重新整理重試。"
+    "snapshotUnavailableDescription": "無法確認持股數量或估值，請重新整理重試。",
+    "statusWatch": "注意",
+    "statusAlert": "警示"
   },
   "PORTFOLIO_LIMITATION_LABELS": {
     "realtime_quote_best_effort": "即時行情為盡力取得",

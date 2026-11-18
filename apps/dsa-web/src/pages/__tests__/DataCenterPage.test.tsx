@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ShellSlotProvider, useShellSlotContent } from '../../components/layout/ShellSlotContext';
 import { UiLanguageProvider, useUiLanguage } from '../../contexts/UiLanguageContext';
 import DataCenterPage from '../DataCenterPage';
 
@@ -109,6 +111,35 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+const ShellSlotOutlet = () => {
+  const slot = useShellSlotContent();
+  return slot ? <div data-testid="shell-top-bar-slot">{slot}</div> : null;
+};
+
+function renderWithSlot() {
+  return render(
+    <MemoryRouter>
+      <ShellSlotProvider>
+        <ShellSlotOutlet />
+        <DataCenterPage />
+      </ShellSlotProvider>
+    </MemoryRouter>,
+  );
+}
+
+function stubViewport(width: number) {
+  vi.stubGlobal('matchMedia', (query: string) => {
+    const min = /min-width:\s*(\d+)px/.exec(query);
+    const max = /max-width:\s*(\d+)px/.exec(query);
+    const matches = (min ? width >= Number(min[1]) : true) && (max ? width <= Number(max[1]) : true) && Boolean(min || max);
+    return { matches, media: query, addEventListener: () => undefined, removeEventListener: () => undefined };
+  });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   getOverview.mockResolvedValue(overview);
@@ -176,5 +207,86 @@ describe('DataCenterPage', () => {
 
     await waitFor(() => expect(screen.queryByText('Failed to load data overview')).not.toBeInTheDocument());
     expect(screen.getByText('AkShare')).toBeInTheDocument();
+  });
+
+  it('renders one sr-only h1, no page header, and 重新整理 in the top bar slot', async () => {
+    renderWithSlot();
+
+    await screen.findByText('AkShare');
+    const headings = document.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveClass('sr-only');
+    expect(headings[0]).toHaveTextContent('数据中心');
+    expect(screen.queryByText('Data Center')).not.toBeInTheDocument();
+    expect(screen.queryByText('只读查看数据源能力、数据集质量和运行时路由优先级，不展示原始配置值。')).not.toBeInTheDocument();
+
+    const slot = screen.getByTestId('shell-top-bar-slot');
+    const refresh = within(slot).getByRole('button', { name: '刷新' });
+    await waitFor(() => expect(refresh).not.toBeDisabled());
+    // The old in-page refresh button is gone: the only refresh control is the slot one.
+    expect(screen.getAllByRole('button', { name: /刷新/ })).toEqual([refresh]);
+    fireEvent.click(refresh);
+    await waitFor(() => expect(getOverview).toHaveBeenCalledTimes(2));
+  });
+
+  it('clears the top bar slot when the page unmounts', async () => {
+    const Harness = () => {
+      const [shown, setShown] = useState(true);
+      return (
+        <MemoryRouter>
+          <ShellSlotProvider>
+            <ShellSlotOutlet />
+            <button type="button" onClick={() => setShown(false)}>leave</button>
+            {shown ? <DataCenterPage /> : null}
+          </ShellSlotProvider>
+        </MemoryRouter>
+      );
+    };
+    render(<Harness />);
+
+    expect(await screen.findByTestId('shell-top-bar-slot')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'leave' }));
+    expect(screen.queryByTestId('shell-top-bar-slot')).not.toBeInTheDocument();
+  });
+
+  it('lists providers and priorities as panel rows and the overview as a figure strip', async () => {
+    renderWithSlot();
+
+    const provider = (await screen.findByText('AkShare')).closest('li');
+    expect(provider).toHaveTextContent('partial');
+    expect(document.querySelectorAll('[data-figure-strip]')).toHaveLength(1);
+    expect(screen.getByText('tencent → akshare').closest('li')).toHaveTextContent('cn.quote');
+    const table = document.querySelector('table');
+    expect(table?.className ?? '').not.toMatch(/min-w-\[/);
+    expect(document.querySelector('.overflow-x-auto')).toBeNull();
+    expect(screen.queryByText('--')).not.toBeInTheDocument();
+  });
+
+  it('shows every dataset field as a two-line list item below 768px', async () => {
+    stubViewport(390);
+    renderWithSlot();
+
+    const item = (await screen.findByText('quote.snapshot')).closest('li');
+    expect(document.querySelector('table')).toBeNull();
+    expect(item).toHaveTextContent('ok');
+    expect(item).toHaveTextContent('akshare');
+    expect(item?.querySelector('[data-figure]')).not.toBeNull();
+    expect(within(screen.getByText('screening.snapshot').closest('li') as HTMLElement).getByText('screening_health_unknown')).toBeInTheDocument();
+  });
+
+  it('uses desk empty states for missing datasets and priorities', async () => {
+    getOverview.mockResolvedValue({ ...overview, datasets: [], priorities: [] });
+    renderWithSlot();
+
+    expect((await screen.findByText('暂无数据集质量记录')).closest('[data-variant]')).toHaveAttribute('data-variant', 'desk');
+    expect(screen.getByText('暂无优先级配置').closest('[data-variant]')).toHaveAttribute('data-variant', 'desk');
+    expect(document.querySelector('[data-variant="default"]')).toBeNull();
+  });
+
+  it('uses a desk empty state when there is no capability data', async () => {
+    getOverview.mockResolvedValue({ ...overview, providers: [], datasets: [], priorities: [], warnings: [] });
+    renderWithSlot();
+
+    expect((await screen.findByText('暂无能力数据')).closest('[data-variant]')).toHaveAttribute('data-variant', 'desk');
   });
 });

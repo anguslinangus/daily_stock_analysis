@@ -3696,6 +3696,131 @@ describe('HomePage', () => {
     expect(screen.queryByTestId('market-clock-phase')).not.toBeInTheDocument();
   });
 
+  it.each([
+    { width: 1024, column: 'center' },
+    { width: 1179, column: 'center' },
+    { width: 900, column: 'right' },
+    { width: 1180, column: 'left' },
+    { width: 1440, column: 'left' },
+  ] as const)('places the risk panel in the $column column at $width px', async ({ width, column }) => {
+    stubViewport(width);
+    const riskReport = {
+      ...historyReport,
+      details: {
+        rawResult: {
+          dashboard: { intelligence: { riskAlerts: ['r1', 'r2'], positiveCatalysts: ['c1'] } },
+        },
+      },
+    };
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 1, page: 1, limit: 20, items: [historyItem] });
+    vi.mocked(historyApi.getDetail).mockResolvedValue(riskReport as never);
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    const panel = await screen.findByTestId('risk-catalyst-panel');
+    const dashboard = screen.getByTestId('home-dashboard');
+    expect(screen.getAllByTestId('risk-catalyst-panel')).toHaveLength(1);
+    expect(panel.closest('[data-desk-column]')).toHaveAttribute('data-desk-column', column);
+    const right = dashboard.querySelector('[data-desk-column="right"]') as HTMLElement;
+    expect(within(right).getByTestId('entry-checklist-panel')).toBeInTheDocument();
+    if (column === 'center') {
+      // Last item of the center column, after the quote panel and its report tabs.
+      const center = dashboard.querySelector('[data-desk-column="center"]') as HTMLElement;
+      expect(center.lastElementChild).toBe(panel);
+      expect(within(center).getByRole('tablist', { name: '报告分页' })).toBeInTheDocument();
+      expect(dashboard.querySelector('[data-desk-column="left"]')).toBeNull();
+    }
+  });
+
+  it.each([1024, 1179, 1180, 1440])('hides the previous report risk panel while a new report loads at %i px', async (width) => {
+    stubViewport(width);
+    const riskReport = {
+      ...historyReport,
+      details: {
+        rawResult: {
+          dashboard: { intelligence: { riskAlerts: ['r1', 'r2'], positiveCatalysts: ['c1'] } },
+        },
+      },
+    };
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 1, page: 1, limit: 20, items: [historyItem] });
+    vi.mocked(historyApi.getDetail).mockResolvedValue(riskReport as never);
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByTestId('risk-catalyst-panel')).toBeInTheDocument();
+    act(() => {
+      useStockPoolStore.setState({ isLoadingReport: true });
+    });
+    expect(screen.queryByTestId('risk-catalyst-panel')).not.toBeInTheDocument();
+    expect(screen.getByTestId('home-dashboard').querySelector('[data-desk-column="right"]')).toBeNull();
+
+    act(() => {
+      useStockPoolStore.setState({ isLoadingReport: false });
+    });
+    expect(await screen.findByTestId('risk-catalyst-panel')).toBeInTheDocument();
+  });
+
+  it('renders exactly one visually hidden h1 with the page title when no report is selected', async () => {
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 0, page: 1, limit: 20, items: [] });
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByTestId('home-start-panel')).toBeInTheDocument();
+    const headings = screen.getAllByRole('heading', { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveClass('sr-only');
+    expect(headings[0]).toHaveTextContent('首页');
+  });
+
+  it('renders exactly one visually hidden h1 for a market review report', async () => {
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 1, page: 1, limit: 20, items: [marketReviewHistoryItem] });
+    vi.mocked(historyApi.getDetail).mockResolvedValue(marketReviewHistoryReport as never);
+    vi.mocked(historyApi.getStockBarList).mockResolvedValue({ total: 0, items: [] });
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('大盘复盘摘要')).toBeInTheDocument();
+    // A `#` line inside the report markdown body renders as an h2 (ReportMarkdownBody), so the
+    // sr-only page title is the only h1.
+    const headings = screen.getAllByRole('heading', { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveClass('sr-only');
+    expect(headings[0]).toHaveTextContent('首页');
+  });
+
+  it('keeps the report title as the only h1 for a stock report', async () => {
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 1, page: 1, limit: 20, items: [historyItem] });
+    vi.mocked(historyApi.getDetail).mockResolvedValue(historyReport as never);
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('tablist', { name: '报告分页' })).toBeInTheDocument();
+    const headings = screen.getAllByRole('heading', { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).not.toHaveClass('sr-only');
+    expect(within(screen.getByTestId('report-quote-panel')).getByRole('heading', { level: 1 })).toBe(headings[0]);
+  });
+
   it('passes the selected strategy when submitting stock analysis', async () => {
     vi.mocked(agentApi.getSkills).mockResolvedValue({
       default_skill_id: 'bull_trend',

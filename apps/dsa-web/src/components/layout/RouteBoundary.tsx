@@ -1,7 +1,9 @@
 import type React from 'react';
 import { Component, Suspense } from 'react';
 import type { ErrorInfo } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { Button } from '../common/Button';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 
 type PageLoadingFallbackProps = {
@@ -16,7 +18,7 @@ export const PageLoadingFallback: React.FC<PageLoadingFallbackProps> = ({ fullPa
         : 'flex min-h-[60vh] items-center justify-center'
     }
   >
-    <div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" />
+    <div className="h-8 w-8 rounded-full border-2 border-border border-t-foreground motion-safe:animate-spin" data-testid="page-loading-spinner" />
   </div>
 );
 
@@ -64,32 +66,41 @@ class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, RouteErrorBo
       <div
         className={
           this.props.fullPage
-            ? 'flex min-h-screen items-center justify-center bg-base px-4'
-            : 'flex min-h-[60vh] items-center justify-center px-2 py-8'
+            ? 'flex min-h-screen items-start justify-start bg-background px-4 py-8'
+            : 'flex items-start justify-start'
         }
       >
-        <div className="w-full max-w-md rounded-2xl border border-border bg-card/94 p-6 text-center">
-          <h1 className="text-xl font-semibold text-foreground">{this.props.text.title}</h1>
-          <p className="mt-3 text-sm leading-6 text-secondary-text">
+        <section
+          role="alert"
+          data-surface="card"
+          className="w-full max-w-md rounded-[var(--radius)] border border-border bg-card p-4 text-left"
+        >
+          <h1 className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+            <span>{this.props.text.title}</span>
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-secondary-text">
             {this.props.text.description}
           </p>
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <button
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button
               type="button"
-              className="btn-primary"
+              variant="secondary"
+              className="rounded-[var(--radius)]"
               onClick={() => window.location.reload()}
             >
               {this.props.text.reload}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="rounded-xl border border-border/70 bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-hover"
+              variant="secondary"
+              className="rounded-[var(--radius)]"
               onClick={() => window.location.assign('/')}
             >
               {this.props.text.backHome}
-            </button>
+            </Button>
           </div>
-        </div>
+        </section>
       </div>
     );
   }

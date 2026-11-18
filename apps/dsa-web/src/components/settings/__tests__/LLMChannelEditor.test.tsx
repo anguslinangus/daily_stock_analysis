@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LLMChannelEditor } from '../LLMChannelEditor';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 
 const {
   update,
@@ -83,6 +85,37 @@ describe('LLMChannelEditor', () => {
       expect(onSaved).not.toHaveBeenCalled();
     }
     await waitFor(() => expect(onSavingChange).toHaveBeenLastCalledWith(false));
+  });
+
+  it('renders the enabled channel counter from uiText with mono figures', () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    try {
+      render(
+        <UiLanguageProvider>
+          <LLMChannelEditor
+            items={[
+              ...openAiItems.map((item) => (item.key === 'LLM_CHANNELS' ? { ...item, value: 'openai,backup' } : item)),
+              { key: 'LLM_BACKUP_PROTOCOL', value: 'openai' },
+              { key: 'LLM_BACKUP_BASE_URL', value: 'https://backup.example.com/v1' },
+              { key: 'LLM_BACKUP_ENABLED', value: 'false' },
+              { key: 'LLM_BACKUP_MODELS', value: 'gpt-4o' },
+            ]}
+            configVersion="v1"
+            maskToken="******"
+            onSaved={() => {}}
+          />
+        </UiLanguageProvider>,
+      );
+
+      const counter = screen.getByTestId('llm-enabled-count');
+      expect(counter).toHaveTextContent('1/2 已啟用');
+      expect(counter).toHaveClass('text-xs');
+      const figures = counter.querySelectorAll('[data-figure]');
+      expect(Array.from(figures).map((node) => node.textContent)).toEqual(['1', '2']);
+      figures.forEach((node) => expect(node).toHaveClass('font-mono'));
+    } finally {
+      window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
   });
 
   it('reports an empty generation backend draft when channel settings are unchanged', async () => {

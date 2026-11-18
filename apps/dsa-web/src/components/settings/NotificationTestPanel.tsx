@@ -156,7 +156,7 @@ export const NotificationTestPanel: React.FC<NotificationTestPanelProps> = ({
             setIsContentEdited(true);
             setContent(event.target.value);
           }}
-          className="input-surface input-focus min-h-[112px] w-full resize-y rounded-xl border bg-transparent px-4 py-3 text-sm leading-6 text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          className="input-surface input-focus min-h-[112px] w-full resize-y rounded-[var(--radius)] border bg-transparent px-4 py-3 text-sm leading-6 text-foreground disabled:cursor-not-allowed disabled:opacity-50"
         />
       </label>
 
@@ -181,7 +181,7 @@ export const NotificationTestPanel: React.FC<NotificationTestPanelProps> = ({
               {result.attempts.map((attempt, index) => (
                 <div
                   key={`${attempt.channel}-${index}-${attempt.target || 'target'}`}
-                  className="rounded-xl border settings-border bg-background/35 px-4 py-3"
+                  className="rounded-[var(--radius)] border settings-border bg-background px-4 py-3"
                 >
                   <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">

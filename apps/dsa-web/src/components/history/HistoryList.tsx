@@ -159,13 +159,9 @@ export const HistoryList: React.FC<HistoryListProps> = ({
           />
         ) : items.length === 0 ? (
           <DashboardStateBlock
+            align="start"
             title={emptyTitle ?? t('history.defaultEmptyTitle')}
             description={emptyDescription ?? t('history.defaultEmptyDescription')}
-            icon={(
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            )}
           />
         ) : (
           <div className="space-y-2">
@@ -192,7 +188,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
             {!hasMore && items.length > 0 && (
               <div className="text-center py-5">
                 <div className="h-px bg-subtle w-full mb-3" />
-                <span className="text-[10px] text-secondary-text uppercase tracking-[0.2em]">{t('history.bottomReached')}</span>
+                <span className="text-label text-secondary-text">{t('history.bottomReached')}</span>
               </div>
             )}
           </div>

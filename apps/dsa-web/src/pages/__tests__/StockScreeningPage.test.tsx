@@ -1,9 +1,24 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type React from 'react';
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScreeningHotspotDetail } from '../../api/screening';
 import { UiLanguageProvider } from '../../contexts/UiLanguageContext';
 import { UiLanguageToggle } from '../../components/i18n/UiLanguageToggle';
+import { ShellSlotProvider, useShellSlotContent } from '../../components/layout/ShellSlotContext';
 import StockScreeningPage from '../StockScreeningPage';
+
+// The screening status lives in the shell top bar slot; render the slot next to the page.
+const ShellSlotOutlet = () => {
+  const slot = useShellSlotContent();
+  return slot ? <div data-testid="shell-top-bar-slot">{slot}</div> : null;
+};
+const SlotWrapper = ({ children }: { children: React.ReactNode }) => (
+  <ShellSlotProvider>
+    <ShellSlotOutlet />
+    {children}
+  </ShellSlotProvider>
+);
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: SlotWrapper });
 
 const {
   enableScreening,
@@ -241,7 +256,8 @@ describe('StockScreeningPage', () => {
     render(<StockScreeningPage />);
 
     expect(await screen.findByText('选股状态加载失败')).toBeInTheDocument();
-    expect(screen.getByText('选股状态未知')).toBeInTheDocument();
+    // The status text lives in the top bar slot, which updates one commit after the page.
+    expect(await screen.findByText('选股状态未知')).toBeInTheDocument();
     expect(screen.queryByText('选股未开启')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '开启选股' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /运行选股/ })).toBeDisabled();
@@ -274,7 +290,8 @@ describe('StockScreeningPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '开启选股' }));
     expect(await screen.findByText('选股状态加载失败')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '开启选股' })).not.toBeInTheDocument();
-    expect(screen.queryByText('选股未开启')).not.toBeInTheDocument();
+    // The top bar slot status updates one commit after the page.
+    await waitFor(() => expect(screen.queryByText('选股未开启')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: /运行选股/ })).toBeDisabled();
   });
 
@@ -326,8 +343,8 @@ describe('StockScreeningPage', () => {
     await waitFor(() => expect(getHotspotDetail).toHaveBeenCalledWith({ topic: 'AI算力', provider: 'akshare', refresh: false }));
     await waitFor(() => expect(screen.getAllByText('AI算力').length).toBeGreaterThan(0));
     expect(screen.getByText('强势领先')).toBeInTheDocument();
-    // 綠漲紅跌: the leading hotspot tag uses the market-up (green) token.
-    expect(screen.getByText('强势领先')).toHaveClass('text-market-up');
+    // The strength label is a neutral badge: no market color.
+    expect(screen.getByText('强势领先').className).not.toMatch(/market-(up|down)/);
     expect(screen.getAllByText(/中际旭创、工业富联/).length).toBeGreaterThan(0);
     expect(screen.getByText(/覆盖 8 股/)).toBeInTheDocument();
     expect(await screen.findByText('发酵时间线')).toBeInTheDocument();
@@ -2372,6 +2389,263 @@ describe('StockScreeningPage', () => {
     expect(await screen.findByText('暂无带来源的价格、消息或事件证据')).toBeInTheDocument();
     expect(screen.getByText(/来源：screening · 质量：unknown/)).toBeInTheDocument();
     expect(screen.queryByText('涨跌幅：+0.00%')).not.toBeInTheDocument();
+  });
+
+  describe('night desk layout', () => {
+    const originalMatchMedia = window.matchMedia;
+    const mockViewport = (width: number) => {
+      window.matchMedia = vi.fn((query: string) => {
+        const min = /min-width:\s*(\d+)px/.exec(query);
+        const max = /max-width:\s*(\d+)px/.exec(query);
+        const matches = min ? width >= Number(min[1]) : max ? width <= Number(max[1]) : false;
+        return {
+          matches,
+          media: query,
+          onchange: null,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          addListener: () => undefined,
+          removeListener: () => undefined,
+          dispatchEvent: () => false,
+        } as MediaQueryList;
+      });
+    };
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
+    const hotspotFixtures = Array.from({ length: 8 }, (_, index) => ({
+      topic: `题材${index + 1}`,
+      name: `题材${index + 1}`,
+      heatScore: 90 - index,
+      trendScore: 70,
+      persistenceScore: 60,
+      changePct: index === 1 ? -1.5 : 2.25,
+      sampleStockCount: 5,
+      leaders: ['龙头甲'],
+    }));
+
+    const signedCandidates = [
+      { rank: 1, code: '600001', name: '甲股份', industry: '白酒', price: 12.5, changePct: 1.234, score: 88.5, llmScore: 80, riskLevel: 'low', raw: {} },
+      { rank: 2, code: '600002', name: '乙股份', industry: '银行', price: 8, changePct: -0.5, score: 77.25, llmScore: 70, riskLevel: 'medium', raw: {} },
+      { rank: 3, code: '600003', name: '丙股份', industry: '电力', price: 5.1, changePct: 0.004, score: 66, llmScore: 60, riskLevel: 'high', raw: {} },
+      { rank: 4, code: '600004', name: '丁股份', industry: null, price: null, changePct: null, score: null, llmScore: null, raw: {} },
+    ];
+
+    const runScreening = async () => {
+      getScreeningStatus.mockResolvedValueOnce({ enabled: true, available: true });
+      screenStocks.mockResolvedValueOnce({ enabled: true, candidates: signedCandidates, candidateCount: signedCandidates.length });
+      // An earlier test leaves the task poller on a persistent "processing" mock; complete this run explicitly.
+      getScreenTask.mockResolvedValueOnce({
+        taskId: 'screen-task-1',
+        traceId: 'screen-task-1',
+        status: 'completed',
+        progress: 100,
+        message: '任务执行完成',
+        result: { enabled: true, candidates: signedCandidates, candidateCount: signedCandidates.length },
+      });
+      render(<StockScreeningPage />);
+      expect(await screen.findByText('选股已开启')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /运行选股/ }));
+      expect(await screen.findByText('甲股份')).toBeInTheDocument();
+    };
+
+    it('keeps one hidden page heading and places the status in the top bar slot until unmount', async () => {
+      getScreeningStatus.mockResolvedValueOnce({ enabled: true, available: true });
+      const Harness = ({ show }: { show: boolean }) => (
+        <ShellSlotProvider>
+          <ShellSlotOutlet />
+          {show ? <StockScreeningPage /> : null}
+        </ShellSlotProvider>
+      );
+      const { rerender } = rtlRender(<Harness show />);
+      const slot = await screen.findByTestId('shell-top-bar-slot');
+      expect(await within(slot).findByText('选股已开启')).toBeInTheDocument();
+      expect(within(slot).queryByRole('button')).not.toBeInTheDocument();
+      expect(slot.querySelector('.rounded-full.h-1\\.5.w-1\\.5')).not.toBeNull();
+      // 开始选股 stays in the filter panel, not in the slot.
+      expect(screen.getByRole('button', { name: /运行选股/ }).closest('[data-testid="shell-top-bar-slot"]')).toBeNull();
+
+      const headings = screen.getAllByRole('heading', { level: 1 });
+      expect(headings).toHaveLength(1);
+      expect(headings[0]).toHaveClass('sr-only');
+      expect(headings[0]).toHaveTextContent('选股');
+
+      rerender(<Harness show={false} />);
+      expect(screen.queryByTestId('shell-top-bar-slot')).not.toBeInTheDocument();
+    });
+
+    it('lists hotspots as one ranked list of toggle rows without a trend line', async () => {
+      getScreeningStatus.mockResolvedValueOnce({ enabled: true, available: true });
+      getHotspots.mockResolvedValue({ enabled: true, provider: 'akshare', hotspots: hotspotFixtures, hotspotCount: 8 });
+      render(<StockScreeningPage />);
+      expect(await screen.findByText('选股已开启')).toBeInTheDocument();
+      await waitFor(() => expect(getHotspots).toHaveBeenCalled());
+      fireEvent.click(await screen.findByRole('button', { name: /展开热点题材/ }));
+
+      const list = await screen.findByTestId('screening-hotspot-list');
+      expect(list.tagName).toBe('OL');
+      expect(list.querySelector('svg')).toBeNull();
+      const rows = within(list).getAllByRole('button');
+      expect(rows).toHaveLength(8);
+      rows.forEach((row) => expect(row).toHaveAttribute('aria-pressed', 'false'));
+      // The second row's subline: signed, colored change and the heat as a right-aligned figure.
+      expect(within(rows[1]).getByText('−1.50%')).toHaveClass('text-market-down');
+      expect(within(rows[0]).getByText('+2.25%')).toHaveClass('text-market-up');
+      expect(within(rows[1]).getByText('89')).toHaveAttribute('data-figure');
+
+      rows[1].focus();
+      fireEvent.click(rows[1]);
+      await waitFor(() => expect(getHotspotDetail).toHaveBeenCalledWith({ topic: '题材2', provider: 'akshare', refresh: false }));
+      const updatedRows = within(screen.getByTestId('screening-hotspot-list')).getAllByRole('button');
+      updatedRows.forEach((row, index) => {
+        expect(row).toHaveAttribute('aria-pressed', index === 1 ? 'true' : 'false');
+      });
+      expect(updatedRows[1]).toHaveClass('bg-hover');
+      expect(updatedRows[1].className).toContain('inset_1px_0_0_hsl(var(--primary))');
+      expect(updatedRows[1].className).not.toMatch(/bg-primary/);
+
+      // Single-select: pressing the selected row again keeps it selected.
+      fireEvent.click(updatedRows[1]);
+      within(screen.getByTestId('screening-hotspot-list')).getAllByRole('button').forEach((row, index) => {
+        expect(row).toHaveAttribute('aria-pressed', index === 1 ? 'true' : 'false');
+      });
+
+      // Detail chips (quality, fallback) are neutral, not amber.
+      await waitFor(() => expect(screen.getByText(/^质量 /)).toBeInTheDocument());
+      expect(screen.getByText(/^质量 /)).toHaveClass('bg-hover', 'text-secondary-text');
+      expect(Array.from(document.querySelectorAll('span.rounded-full')).filter((chip) => /bg-warning|text-warning/.test(chip.className))).toHaveLength(0);
+    });
+
+    it('shows a desk empty state when there are no hotspots', async () => {
+      getScreeningStatus.mockResolvedValueOnce({ enabled: true, available: true });
+      render(<StockScreeningPage />);
+      expect(await screen.findByText('选股已开启')).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: /展开热点题材/ }));
+      expect(await screen.findByTestId('screening-hotspots-empty')).toHaveAttribute('data-variant', 'desk');
+    });
+
+    it('formats signed change cells and marks numeric cells as figures', async () => {
+      mockViewport(1440);
+      await runScreening();
+      const table = screen.getByRole('table');
+      expect(table.className).not.toMatch(/min-w-/);
+      expect(table.querySelector('thead')?.className ?? '').not.toMatch(/bg-surface/);
+      expect(within(table).getAllByRole('columnheader')).toHaveLength(10);
+      // Fixed layout with set widths: short headers and cells stay on one line, long text truncates.
+      expect(table).toHaveClass('table-fixed');
+      expect(table.querySelectorAll('colgroup > col')).toHaveLength(10);
+      within(table).getAllByRole('columnheader').forEach((header) => expect(header).toHaveClass('whitespace-nowrap'));
+      const wideRow = table.querySelectorAll('tr[data-candidate-row]')[0] as HTMLElement;
+      const wideCells = Array.from(wideRow.querySelectorAll('td'));
+      [0, 1, 4, 5, 6, 7, 8].forEach((index) => expect(wideCells[index]).toHaveClass('whitespace-nowrap'));
+      expect(within(wideCells[3]).getByText('白酒')).toHaveClass('truncate');
+      expect(within(wideCells[2]).getByText('甲股份')).toHaveClass('truncate');
+
+      const changeCells = Array.from(table.querySelectorAll('td[data-change-cell]'));
+      const expected: Array<[string, string]> = [
+        ['+1.23%', 'text-market-up'],
+        ['−0.50%', 'text-market-down'],
+        ['0.00%', 'text-muted-text'],
+        ['—', 'text-muted-text'],
+      ];
+      expect(changeCells).toHaveLength(4);
+      changeCells.forEach((cell, index) => {
+        const [text, tone] = expected[index];
+        expect(cell).toHaveTextContent(text);
+        expect(cell.firstElementChild).toHaveClass(tone);
+        expect(cell).toHaveAttribute('data-figure');
+        expect(cell).toHaveClass('text-right', 'font-mono', 'whitespace-nowrap');
+      });
+      const firstRow = table.querySelectorAll('tr[data-candidate-row]')[0];
+      expect(within(firstRow as HTMLElement).getByText('12.50').closest('td')).toHaveAttribute('data-figure');
+      expect(within(firstRow as HTMLElement).getByText('88.50').closest('td')).toHaveAttribute('data-figure');
+      const lastRow = table.querySelectorAll('tr[data-candidate-row]')[3] as HTMLElement;
+      expect(within(lastRow).getAllByText('—').length).toBeGreaterThanOrEqual(4);
+    });
+
+    it('keeps five data columns at tablet width and moves the rest to the identity subline', async () => {
+      mockViewport(1024);
+      await runScreening();
+      const table = screen.getByRole('table');
+      const headers = within(table).getAllByRole('columnheader').map((cell) => cell.textContent);
+      expect(headers).toEqual(['名称', '价格', '涨跌幅', '评分', '风险']);
+      const firstRow = table.querySelectorAll('tr[data-candidate-row]')[0] as HTMLElement;
+      expect(firstRow.querySelectorAll('td')).toHaveLength(5);
+      // The expand toggle sits in the identity cell with a ≥40px hit area.
+      const toggle = within(firstRow).getByRole('button', { name: '收起' });
+      expect(toggle.closest('td')).toBe(firstRow.querySelector('td'));
+      expect(toggle).toHaveClass('min-h-10', 'min-w-10');
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const detailsId = toggle.getAttribute('aria-controls');
+      expect(detailsId).toBeTruthy();
+      expect(document.getElementById(detailsId as string)).toHaveAttribute('colspan', '5');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle).toHaveTextContent('展开查看');
+      expect(firstRow).toHaveTextContent('600001');
+      expect(firstRow).toHaveTextContent('#1');
+      expect(firstRow).toHaveTextContent('白酒');
+      expect(firstRow).toHaveTextContent('排序依据 80.00');
+    });
+
+    it('renders two-line rows that keep every field below 768px', async () => {
+      mockViewport(390);
+      await runScreening();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      const list = screen.getByRole('list', { name: '选股结果' });
+      const items = within(list).getAllByRole('listitem').filter((item) => item.hasAttribute('data-candidate-row'));
+      expect(items).toHaveLength(4);
+      const first = items[0];
+      for (const value of ['甲股份', '600001', '88.50', '#1', '白酒', '12.50', '+1.23%', '排序依据 80.00', '风险 低']) {
+        expect(first).toHaveTextContent(value);
+      }
+      expect(within(first).getByText('+1.23%')).toHaveClass('text-market-up');
+      expect(items[1]).toHaveTextContent('−0.50%');
+      expect(items[3]).toHaveTextContent('丁股份');
+      // Expanded by default: the first row carries the selection line.
+      expect(first).toHaveClass('bg-hover');
+      expect(first.className).toContain('inset_1px_0_0_hsl(var(--primary))');
+    });
+
+    it('titles the document with the top bar page name', async () => {
+      mockViewport(1440);
+      await runScreening();
+      expect(document.title).toBe('选股 - DSA');
+    });
+
+    it('gives risk badges an opaque card fill so day-theme text stays readable on hovered rows', async () => {
+      mockViewport(1440);
+      await runScreening();
+      const table = screen.getByRole('table');
+      const low = within(table).getByText('低');
+      expect(low).toHaveAttribute('data-risk-level', 'low');
+      expect(low).toHaveClass('bg-card', 'text-success');
+      expect(low.className).not.toMatch(/bg-success\/10/);
+      expect(within(table).getByText('中')).toHaveClass('bg-card', 'text-warning');
+      expect(within(table).getByText('高')).toHaveClass('bg-card', 'text-danger');
+    });
+
+    it('toggles the row details with the keyboard', async () => {
+      mockViewport(1440);
+      await runScreening();
+      const firstToggle = screen.getByRole('button', { name: '收起' });
+      expect(firstToggle).toHaveAttribute('aria-expanded', 'true');
+      const firstRow = firstToggle.closest('tr')!;
+      expect(firstRow).toHaveClass('bg-hover');
+      expect(firstRow.querySelector('td')?.className).toContain('inset_1px_0_0_hsl(var(--primary))');
+
+      firstToggle.focus();
+      fireEvent.keyDown(firstToggle, { key: 'Enter' });
+      fireEvent.click(firstToggle);
+      expect(firstToggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('为什么入选')).not.toBeInTheDocument();
+
+      fireEvent.keyDown(firstToggle, { key: 'Enter' });
+      fireEvent.click(firstToggle);
+      expect(firstToggle).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('为什么入选').closest('[data-surface="card"]')).not.toBeNull();
+    });
   });
 
   describe('zh-TW UI language', () => {

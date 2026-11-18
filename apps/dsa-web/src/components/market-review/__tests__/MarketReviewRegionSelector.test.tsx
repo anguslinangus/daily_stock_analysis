@@ -57,6 +57,32 @@ describe('MarketReviewRegionSelector', () => {
     expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 
+  it('marks selected regions with a check and aria-checked, without accent fills', () => {
+    render(
+      <UiLanguageProvider>
+        <MarketReviewRegionSelector value={['us', 'tw']} onChange={vi.fn()} />
+      </UiLanguageProvider>,
+    );
+
+    const trigger = screen.getByRole('button', { name: '选择大盘复盘市场' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('dialog', { name: '选择大盘复盘市场' });
+    const us = screen.getByRole('checkbox', { name: /美股/ });
+    const cn = screen.getByRole('checkbox', { name: /A 股/ });
+    expect(us).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('checkbox', { name: /台股/ })).toHaveAttribute('aria-checked', 'true');
+    expect(cn).toHaveAttribute('aria-checked', 'false');
+    expect(us.querySelector('svg')).toHaveClass('text-foreground', 'opacity-100');
+    expect(cn.querySelector('svg')).toHaveClass('opacity-0');
+    expect(menu).toHaveClass('bg-card', 'border-border', 'rounded-[var(--radius)]');
+
+    for (const element of [trigger, menu, ...Array.from(menu.querySelectorAll('*'))]) {
+      const className = element.getAttribute('class') ?? '';
+      expect(className).not.toMatch(/\bbg-primary/);
+      expect(className).not.toMatch(/\btext-primary\b/);
+    }
+  });
+
   it('keeps at least one market selected in override mode', () => {
     const onChange = vi.fn();
     render(

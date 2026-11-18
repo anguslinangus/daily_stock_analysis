@@ -1,7 +1,10 @@
 import type React from 'react';
 import { useState } from 'react';
-import { Bell, Trash2 } from 'lucide-react';
-import { Badge, Button, Card, ConfirmDialog, EmptyState, Pagination, Select } from '../common';
+import { Trash2 } from 'lucide-react';
+import { Badge, Button, ConfirmDialog, EmptyState, Pagination, Select } from '../common';
+import { DeskPanel, TemplateFigures } from '../report/DeskPanel';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { cn } from '../../utils/cn';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { formatUiText, type UiLanguage } from '../../i18n/uiText';
 import {
@@ -16,7 +19,20 @@ import {
   ALERT_TYPE_LABELS,
 } from '../../locales/featureText';
 import type { AlertRuleItem, AlertType, MarketRegion } from '../../types/alerts';
-import { formatDateTime } from '../../utils/format';
+import {
+  ALERT_CELL,
+  ALERT_HEAD,
+  ALERT_HEAD_ROW,
+  ALERT_NUM_CELL,
+  ALERT_NUM_HEAD,
+  ALERT_PHONE_ITEM,
+  ALERT_PHONE_LIST,
+  ALERT_PHONE_SUBLINE,
+  ALERT_ROW,
+  ALERT_TABLE,
+  ALERT_TABLET_SUBLINE,
+} from './alertTable';
+import { AlertSubline, AlertTime } from './AlertTableParts';
 
 export type AlertRuleEnabledFilter = 'all' | 'enabled' | 'disabled';
 export type AlertTypeFilter = 'all' | AlertType;
@@ -128,20 +144,210 @@ export const AlertRuleList: React.FC<AlertRuleListProps> = ({
   const text = ALERT_LIST_TEXT[language];
   const [pendingDelete, setPendingDelete] = useState<AlertRuleItem | null>(null);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const isPhone = useMediaQuery('(max-width: 767px)');
+  const isWide = useMediaQuery('(min-width: 1180px)');
   const isRuleBusy = (rule: AlertRuleItem) => busyRule?.id === rule.id;
   const isRuleActionBusy = (rule: AlertRuleItem, action: AlertRuleBusyAction) => (
     busyRule?.id === rule.id && busyRule.action === action
   );
 
+  const severityVariant = (rule: AlertRuleItem) => (
+    rule.severity === 'critical' ? 'danger' : rule.severity === 'warning' ? 'warning' : 'default'
+  );
+  const severityLabel = (rule: AlertRuleItem) => ALERT_SEVERITY_LABELS[language][rule.severity] ?? rule.severity;
+  const scopeLabel = (rule: AlertRuleItem) => ALERT_SCOPE_LABELS[language][rule.targetScope] ?? rule.targetScope;
+  const enabledLabel = (rule: AlertRuleItem) => (rule.enabled ? text.enabled : text.disabled);
+  const cooldownParts = (rule: AlertRuleItem): React.ReactNode[] => [
+    <span key="state" className="inline-flex items-center gap-x-1">
+      <span>{isCoolingDown(rule) ? text.coolingDown : text.notCoolingDown}</span>
+      {rule.cooldownUntil ? <AlertTime value={rule.cooldownUntil} /> : null}
+    </span>,
+    hasChildTargetCooldown(rule) ? <span key="child">{text.childTargetCooldown}</span> : null,
+  ];
+
+  const renderActions = (rule: AlertRuleItem) => {
+    const buttonClass = cn('rounded-[var(--radius)]', isPhone && 'h-11 px-3');
+    return (
+      <div className={cn('flex justify-end', isPhone ? 'flex-nowrap gap-1.5' : isWide ? 'flex-nowrap gap-2' : 'flex-wrap gap-2')}>
+        <Button
+          size="xsm"
+          variant="outline"
+          className={buttonClass}
+          onClick={() => onTest(rule)}
+          isLoading={isRuleActionBusy(rule, 'test')}
+          loadingText={text.testing}
+          disabled={isRuleBusy(rule) && !isRuleActionBusy(rule, 'test')}
+        >
+          {text.test}
+        </Button>
+        <Button
+          size="xsm"
+          variant="secondary"
+          className={buttonClass}
+          aria-pressed={rule.enabled}
+          onClick={() => onToggleEnabled(rule)}
+          isLoading={isRuleActionBusy(rule, 'toggle')}
+          loadingText={rule.enabled ? text.disabling : text.enabling}
+          disabled={isRuleBusy(rule) && !isRuleActionBusy(rule, 'toggle')}
+        >
+          {rule.enabled ? text.disable : text.enable}
+        </Button>
+        <Button
+          size="xsm"
+          variant="danger-subtle"
+          className={cn(buttonClass, isPhone && 'w-11 px-0')}
+          aria-label={formatUiText(text.deleteAria, { name: rule.name })}
+          onClick={() => setPendingDelete(rule)}
+          disabled={isRuleBusy(rule)}
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          {isPhone ? null : text.delete}
+        </Button>
+      </div>
+    );
+  };
+
+  const typeBadges = (rule: AlertRuleItem) => (
+    <div className="flex flex-col items-start gap-1">
+      <Badge variant="info" className="whitespace-nowrap">{ALERT_TYPE_LABELS[language][rule.alertType]}</Badge>
+      <Badge variant={severityVariant(rule)} className="whitespace-nowrap">{severityLabel(rule)}</Badge>
+    </div>
+  );
+  const enabledBadge = (rule: AlertRuleItem) => (
+    <Badge variant={rule.enabled ? 'success' : 'default'} className="whitespace-nowrap">{enabledLabel(rule)}</Badge>
+  );
+
+  const renderRules = () => {
+    if (isPhone) {
+      return (
+        <ul data-testid="alert-rule-list" className={ALERT_PHONE_LIST}>
+          {rules.map((rule) => (
+            <li key={rule.id} data-testid="alert-rule-row" className={ALERT_PHONE_ITEM}>
+              <div data-line="1" className="flex items-start justify-between gap-3">
+                <div className="min-w-0 pt-1">
+                  <div className="font-medium text-foreground [overflow-wrap:anywhere]">{rule.name}</div>
+                  <div className="font-mono text-xs text-secondary-text">{formatTarget(rule, language)}</div>
+                </div>
+                <div className="shrink-0">{renderActions(rule)}</div>
+              </div>
+              <AlertSubline
+                className={ALERT_PHONE_SUBLINE}
+                parts={[
+                  ALERT_TYPE_LABELS[language][rule.alertType],
+                  severityLabel(rule),
+                  scopeLabel(rule),
+                  formatParameters(rule, language),
+                  enabledLabel(rule),
+                  ...cooldownParts(rule),
+                  <AlertTime key="updated" value={rule.updatedAt ?? rule.createdAt} />,
+                  formatUiText(text.source, { source: rule.source }),
+                ]}
+              />
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    if (!isWide) {
+      return (
+        <table className={ALERT_TABLE} data-testid="alert-rule-table" data-layout="tablet">
+          <thead className={ALERT_HEAD_ROW}>
+            <tr>
+              <th className={ALERT_HEAD}>{text.rule}</th>
+              <th className={ALERT_HEAD}>{text.type}</th>
+              <th className={ALERT_HEAD}>{text.target}</th>
+              <th className={ALERT_HEAD}>{text.status}</th>
+              <th className={cn(ALERT_HEAD, 'text-right')}>{text.action}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rules.map((rule) => (
+              <tr key={rule.id} className={ALERT_ROW}>
+                <td className={ALERT_CELL}>
+                  <div className="font-medium text-foreground [overflow-wrap:anywhere]">{rule.name}</div>
+                  <AlertSubline
+                    className={ALERT_TABLET_SUBLINE}
+                    parts={[
+                      formatParameters(rule, language),
+                      ...cooldownParts(rule),
+                      <AlertTime key="updated" value={rule.updatedAt ?? rule.createdAt} />,
+                      formatUiText(text.source, { source: rule.source }),
+                    ]}
+                  />
+                </td>
+                <td className={ALERT_CELL}>{typeBadges(rule)}</td>
+                <td className={cn(ALERT_CELL, 'text-secondary-text')}>
+                  <div className="font-mono">{formatTarget(rule, language)}</div>
+                  <div className="mt-1 text-xs">{scopeLabel(rule)}</div>
+                </td>
+                <td className={ALERT_CELL}>{enabledBadge(rule)}</td>
+                <td className={ALERT_CELL}>{renderActions(rule)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
+
+    return (
+      <table className={ALERT_TABLE} data-testid="alert-rule-table" data-layout="wide">
+        <thead className={ALERT_HEAD_ROW}>
+          <tr>
+            <th className={ALERT_HEAD}>{text.rule}</th>
+            <th className={ALERT_HEAD}>{text.target}</th>
+            <th className={ALERT_HEAD}>{text.type}</th>
+            <th className={ALERT_HEAD}>{text.parameters}</th>
+            <th className={ALERT_HEAD}>{text.status}</th>
+            <th className={ALERT_HEAD}>{text.cooldown}</th>
+            <th className={ALERT_NUM_HEAD}>{text.updatedAt}</th>
+            <th className={cn(ALERT_HEAD, 'text-right')}>{text.action}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rules.map((rule) => (
+            <tr key={rule.id} className={ALERT_ROW}>
+              <td className={ALERT_CELL}>
+                <div className="font-medium text-foreground [overflow-wrap:anywhere]">{rule.name}</div>
+                <div className="mt-1 text-xs text-muted-text">{formatUiText(text.source, { source: rule.source })}</div>
+              </td>
+              <td className={cn(ALERT_CELL, 'text-secondary-text')}>
+                <div className="font-mono">{formatTarget(rule, language)}</div>
+                <div className="mt-1 text-xs">{scopeLabel(rule)}</div>
+              </td>
+              <td className={ALERT_CELL}>{typeBadges(rule)}</td>
+              <td className={cn(ALERT_CELL, 'whitespace-nowrap text-secondary-text')}>{formatParameters(rule, language)}</td>
+              <td className={ALERT_CELL}>{enabledBadge(rule)}</td>
+              <td className={cn(ALERT_CELL, 'text-xs text-secondary-text')}>
+                <div className="whitespace-nowrap">{isCoolingDown(rule) ? text.coolingDown : text.notCoolingDown}</div>
+                <div className="mt-1"><AlertTime value={rule.cooldownUntil} /></div>
+                {hasChildTargetCooldown(rule) ? (
+                  <div className="mt-1 text-muted-text">{text.childTargetCooldown}</div>
+                ) : null}
+              </td>
+              <td className={cn(ALERT_NUM_CELL, 'text-xs text-secondary-text')}>
+                <AlertTime value={rule.updatedAt ?? rule.createdAt} />
+              </td>
+              <td className={ALERT_CELL}>{renderActions(rule)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  };
+
   return (
-    <Card
-      title={text.title}
-      subtitle={formatUiText(text.subtitle, { total })}
-      variant="bordered"
-      padding="md"
+    <DeskPanel
+      title={(
+        <>
+          <span>{text.title}</span>
+          <span aria-hidden="true">・</span>
+          <TemplateFigures template={text.subtitle} params={{ total }} />
+        </>
+      )}
       className={className}
     >
-      <div className="mb-4 grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 px-4 pb-4 md:grid-cols-2 [&_select]:rounded-[var(--radius)]">
         <Select
           label={text.enabledFilter}
           value={enabledFilter}
@@ -161,107 +367,22 @@ export const AlertRuleList: React.FC<AlertRuleListProps> = ({
       </div>
 
       {rules.length === 0 ? (
-        <div className="flex min-h-[220px] flex-1 items-center justify-center">
+        <div className="px-4 pb-4">
           <EmptyState
-            icon={<Bell className="h-6 w-6" />}
+            variant="desk"
             title={isLoading ? text.loadingRules : text.emptyTitle}
             description={text.emptyDescription}
           />
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-x-auto">
-          <table className="w-full min-w-[960px] text-left text-sm">
-            <thead className="border-b border-border/60 text-xs uppercase text-muted-text">
-              <tr>
-                <th className="px-3 py-2 font-medium">{text.rule}</th>
-                <th className="px-3 py-2 font-medium">{text.target}</th>
-                <th className="px-3 py-2 font-medium">{text.type}</th>
-                <th className="px-3 py-2 font-medium">{text.parameters}</th>
-                <th className="px-3 py-2 font-medium">{text.status}</th>
-                <th className="px-3 py-2 font-medium">{text.cooldown}</th>
-                <th className="px-3 py-2 font-medium">{text.updatedAt}</th>
-                <th className="px-3 py-2 text-right font-medium">{text.action}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/40">
-              {rules.map((rule) => (
-                <tr key={rule.id} className="align-top">
-                  <td className="px-3 py-3">
-                    <div className="font-medium text-foreground">{rule.name}</div>
-                    <div className="mt-1 text-xs text-muted-text">{formatUiText(text.source, { source: rule.source })}</div>
-                  </td>
-                  <td className="px-3 py-3 text-secondary-text">
-                    <div className="font-mono">{formatTarget(rule, language)}</div>
-                    <div className="mt-1 text-xs">{ALERT_SCOPE_LABELS[language][rule.targetScope] ?? rule.targetScope}</div>
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="flex flex-col items-start gap-1">
-                      <Badge variant="info">{ALERT_TYPE_LABELS[language][rule.alertType]}</Badge>
-                      <Badge variant={rule.severity === 'critical' ? 'danger' : rule.severity === 'warning' ? 'warning' : 'default'}>
-                        {ALERT_SEVERITY_LABELS[language][rule.severity] ?? rule.severity}
-                      </Badge>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 text-secondary-text">{formatParameters(rule, language)}</td>
-                  <td className="px-3 py-3">
-                    <Badge variant={rule.enabled ? 'success' : 'default'}>
-                      {rule.enabled ? text.enabled : text.disabled}
-                    </Badge>
-                  </td>
-                  <td className="px-3 py-3 text-xs text-secondary-text">
-                    <div>{isCoolingDown(rule) ? text.coolingDown : text.notCoolingDown}</div>
-                    <div className="mt-1">{formatDateTime(rule.cooldownUntil)}</div>
-                    {hasChildTargetCooldown(rule) ? (
-                      <div className="mt-1 text-muted-text">{text.childTargetCooldown}</div>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-3 text-xs text-secondary-text">{formatDateTime(rule.updatedAt ?? rule.createdAt)}</td>
-                  <td className="px-3 py-3">
-                    <div className="flex justify-end gap-2">
-                      <Button
-                        size="xsm"
-                        variant="outline"
-                        onClick={() => onTest(rule)}
-                        isLoading={isRuleActionBusy(rule, 'test')}
-                        loadingText={text.testing}
-                        disabled={isRuleBusy(rule) && !isRuleActionBusy(rule, 'test')}
-                      >
-                        {text.test}
-                      </Button>
-                      <Button
-                        size="xsm"
-                        variant={rule.enabled ? 'secondary' : 'primary'}
-                        onClick={() => onToggleEnabled(rule)}
-                        isLoading={isRuleActionBusy(rule, 'toggle')}
-                        loadingText={rule.enabled ? text.disabling : text.enabling}
-                        disabled={isRuleBusy(rule) && !isRuleActionBusy(rule, 'toggle')}
-                      >
-                        {rule.enabled ? text.disable : text.enable}
-                      </Button>
-                      <Button
-                        size="xsm"
-                        variant="danger-subtle"
-                        aria-label={formatUiText(text.deleteAria, { name: rule.name })}
-                        onClick={() => setPendingDelete(rule)}
-                        disabled={isRuleBusy(rule)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        {text.delete}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <div className="min-h-0 flex-1 border-t border-border">{renderRules()}</div>
       )}
 
       <Pagination
         currentPage={page}
         totalPages={totalPages}
         onPageChange={onPageChange}
-        className="mt-5"
+        className="px-4 py-4 [&_button]:rounded-[var(--radius)]"
       />
 
       <ConfirmDialog
@@ -279,6 +400,6 @@ export const AlertRuleList: React.FC<AlertRuleListProps> = ({
         }}
         onCancel={() => setPendingDelete(null)}
       />
-    </Card>
+    </DeskPanel>
   );
 };

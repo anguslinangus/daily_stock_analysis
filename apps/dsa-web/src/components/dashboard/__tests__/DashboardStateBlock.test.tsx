@@ -45,4 +45,20 @@ describe('DashboardStateBlock', () => {
     expect(document.querySelector('.home-spinner')).not.toBeNull();
     expect(screen.queryByTestId('icon')).not.toBeInTheDocument();
   });
+
+  it('keeps the default centered class list unchanged', () => {
+    const { container } = render(<DashboardStateBlock title="开始分析" />);
+    expect((container.firstElementChild as HTMLElement).className).toBe('flex flex-col items-center justify-center text-center gap-3 py-10');
+  });
+
+  it('renders align="start" left-aligned without the icon circle', () => {
+    const { container } = render(
+      <DashboardStateBlock align="start" title="尚無自選股" description="加入股票" icon={<span data-testid="icon">i</span>} />,
+    );
+    const root = container.firstElementChild as HTMLElement;
+    expect(root).toHaveClass('text-left', 'items-start', 'py-3');
+    expect(root.className).not.toMatch(/text-center|items-center/);
+    expect(screen.queryByTestId('icon')).not.toBeInTheDocument();
+    expect(screen.getByText('加入股票')).not.toHaveClass('mx-auto');
+  });
 });

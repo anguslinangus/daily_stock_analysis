@@ -94,7 +94,7 @@ export function AgentBackendStatusPanel({
   const status = statusResponse;
 
   return (
-    <div data-testid="agent-backend-status-panel" className="space-y-3 rounded-xl border settings-border bg-card/70 p-4">
+    <div data-testid="agent-backend-status-panel" className="space-y-3 rounded-[var(--radius)] border settings-border bg-card p-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
           <p className="text-sm font-semibold text-foreground">{t('settings.agentBackendStatus')}</p>
@@ -136,7 +136,7 @@ export function AgentBackendStatusPanel({
       ) : null}
       {error ? <ApiErrorAlert error={error} /> : null}
       {status ? (
-        <div className="rounded-xl border settings-border bg-background/35 px-4 py-3">
+        <div className="rounded-[var(--radius)] border settings-border bg-background px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <StatusIcon status={status} />
             <span className="text-sm font-semibold text-foreground">
@@ -154,7 +154,7 @@ export function AgentBackendStatusPanel({
               <summary className="cursor-pointer font-medium text-secondary-text">
                 {t('settings.agentBackendTechnicalDetails')}
               </summary>
-              <div className="mt-2 space-y-1 rounded-lg bg-background/50 px-3 py-2 font-mono text-[11px]">
+              <div className="mt-2 space-y-1 rounded-[var(--radius)] bg-background px-3 py-2 font-mono text-[11px]">
                 {status.version ? <p>{t('settings.agentBackendVersion')}: {status.version}</p> : null}
                 {status.errorCode ? <p>{t('settings.agentBackendErrorCode')}: {status.errorCode}</p> : null}
               </div>

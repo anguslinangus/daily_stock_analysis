@@ -19,7 +19,9 @@ describe('UiLanguageToggle', () => {
       </UiLanguageProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '切换界面语言' }));
+    const trigger = screen.getByRole('button', { name: '切换界面语言' });
+    expect(trigger).not.toHaveAttribute('title');
+    fireEvent.click(trigger);
 
     expect(screen.getByRole('menuitemradio', { name: '简体' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('menuitemradio', { name: '繁體' })).toBeInTheDocument();

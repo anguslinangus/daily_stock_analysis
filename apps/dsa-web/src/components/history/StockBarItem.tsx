@@ -1,12 +1,12 @@
 import type React from 'react';
-import { Badge, Button } from '../common';
+import { Badge, Button, Tooltip } from '../common';
 import type { StockBarItem as StockBarItemType } from '../../types/analysis';
 import { getSentimentColor } from '../../types/analysis';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../../utils/decisionAction';
 import { formatDateTime } from '../../utils/format';
 import { getMarketPhaseSummaryValue } from '../../utils/marketPhase';
-import { truncateStockName } from '../../utils/stockName';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { useTextOverflow } from '../../hooks/useTextOverflow';
 
 interface StockBarItemProps {
   item: StockBarItemType;
@@ -38,8 +38,9 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
     actionLabels,
   );
   const phaseLabel = getMarketPhaseSummaryValue(item.marketPhaseSummary, language);
+  const [nameRef, nameTruncated] = useTextOverflow<HTMLSpanElement>(stockName);
 
-  return (
+  const itemButton = (
     <button
       type="button"
       onClick={() => onClick(item.id)}
@@ -62,8 +63,11 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
-              <span className="block w-full truncate text-sm font-semibold text-foreground tracking-tight">
-                {truncateStockName(stockName)}
+              <span
+                ref={nameRef}
+                className="block w-full min-w-0 truncate text-sm font-semibold text-foreground tracking-tight"
+              >
+                {stockName}
               </span>
             </div>
             <div className="flex items-center gap-1 shrink-0" data-testid="history-card-actions">
@@ -71,7 +75,7 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
                 <Badge
                   variant="default"
                   size="sm"
-                  className="shrink-0 shadow-none text-[10px] font-semibold leading-none border-warning/30 bg-warning/10 text-warning"
+                  className="shrink-0 shadow-none text-[11px] font-semibold leading-none border-warning/30 bg-warning/10 text-warning"
                 >
                   {t('stockBar.market')}
                 </Badge>
@@ -118,7 +122,7 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
             {item.analysisCount > 1 && (
               <>
                 <span className="w-1 h-1 rounded-full bg-subtle-hover" />
-                <span className="text-[10px] text-muted-text">
+                <span className="text-label text-muted-text">
                   {t('history.analysisCount', { count: item.analysisCount })}
                 </span>
               </>
@@ -126,7 +130,7 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
             {phaseLabel ? (
               <>
                 <span className="w-1 h-1 rounded-full bg-subtle-hover" />
-                <Badge variant="default" size="sm" className="shrink-0 shadow-none text-[10px] leading-none">
+                <Badge variant="default" size="sm" className="shrink-0 shadow-none text-[11px] leading-none">
                   {phaseLabel}
                 </Badge>
               </>
@@ -135,5 +139,11 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
         </div>
       </div>
     </button>
+  );
+
+  return (
+    <Tooltip content={stockName} disabled={!nameTruncated} className="w-full min-w-0 flex-1">
+      {itemButton}
+    </Tooltip>
   );
 };

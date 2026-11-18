@@ -105,9 +105,9 @@ describe('App routing behavior', () => {
   it('shows loading fallback while auth status is initializing', () => {
     vi.mocked(AuthContext.useAuth).mockReturnValue(makeAuthState({ isLoading: true }));
 
-    const { container } = render(<App />);
+    render(<App />);
 
-    expect(container.querySelector('.border-t-primary')).toBeInTheDocument();
+    expect(screen.getByTestId('page-loading-spinner')).toHaveClass('border-t-foreground');
   });
 
   it('redirects protected routes to login when auth is enabled but user is not logged in', async () => {
@@ -250,8 +250,8 @@ describe('App routing behavior', () => {
       // Rail and phone tab bar are both main navigation; only one is visible per width.
       const rail = screen.getByRole('complementary', { name: '桌面侧边导航' });
       expect(within(rail).getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '重新加载页面' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '返回首页' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '重新加载' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '回首页' })).toBeInTheDocument();
 
       chatPageShouldThrow.value = false;
       fireEvent.click(within(rail).getByRole('link', { name: '持仓' }));

@@ -1,12 +1,12 @@
 import type React from 'react';
-import { Badge } from '../common';
+import { Badge, Tooltip } from '../common';
 import type { HistoryItem } from '../../types/analysis';
 import { getSentimentColor } from '../../types/analysis';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../../utils/decisionAction';
 import { formatDateTime } from '../../utils/format';
 import { getMarketPhaseSummaryValue } from '../../utils/marketPhase';
-import { truncateStockName } from '../../utils/stockName';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { useTextOverflow } from '../../hooks/useTextOverflow';
 
 interface HistoryListItemProps {
   item: HistoryItem;
@@ -37,6 +37,67 @@ export const HistoryListItem: React.FC<HistoryListItemProps> = ({
     actionLabels,
   );
   const phaseLabel = getMarketPhaseSummaryValue(item.marketPhaseSummary, language);
+  const [nameRef, nameTruncated] = useTextOverflow<HTMLSpanElement>(stockName);
+
+  const itemButton = (
+    <button
+      type="button"
+      onClick={() => onClick(item.id)}
+      aria-label={t('history.itemAria', { name: stockName, code: item.stockCode })}
+      className={`home-history-item w-full min-w-0 flex-1 text-left p-2.5 group/item ${
+        isViewing ? 'home-history-item-selected' : ''
+      }`}
+    >
+      <div className="relative z-10 flex items-center gap-2.5">
+        {sentimentColor && (
+          <div
+            className="w-1 h-8 rounded-full flex-shrink-0"
+            style={{ backgroundColor: sentimentColor }}
+          />
+        )}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <span
+                ref={nameRef}
+                className="block w-full min-w-0 truncate text-sm font-semibold text-foreground tracking-tight"
+              >
+                {stockName}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1" data-testid="history-card-actions">
+              {sentimentColor && (
+                <Badge
+                  variant="default"
+                  size="sm"
+                  className="home-history-sentiment-badge shrink-0 shadow-none text-[11px] font-semibold leading-none transition-opacity duration-200"
+                >
+                  {operationLabel} <span className="font-mono" data-figure="">{item.sentimentScore}</span>
+                </Badge>
+              )}
+            </div>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="history-card-meta">
+            <span className="text-[11px] text-secondary-text font-mono">
+              {item.stockCode}
+            </span>
+            <span className="w-1 h-1 rounded-full bg-subtle-hover" />
+            <span className="font-mono text-[11px] text-muted-text" data-figure="">
+              {formatDateTime(item.createdAt)}
+            </span>
+            {phaseLabel ? (
+              <>
+                <span className="w-1 h-1 rounded-full bg-subtle-hover" />
+                <Badge variant="default" size="sm" className="shrink-0 shadow-none text-[11px] leading-none">
+                  {phaseLabel}
+                </Badge>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </button>
+  );
 
   return (
     <div className="flex items-start gap-2 group">
@@ -49,60 +110,9 @@ export const HistoryListItem: React.FC<HistoryListItemProps> = ({
           className="h-3.5 w-3.5 cursor-pointer rounded border-subtle-hover bg-transparent accent-foreground disabled:opacity-50"
         />
       </div>
-      <button
-        type="button"
-        onClick={() => onClick(item.id)}
-        aria-label={t('history.itemAria', { name: stockName, code: item.stockCode })}
-        className={`home-history-item w-full min-w-0 flex-1 text-left p-2.5 group/item ${
-          isViewing ? 'home-history-item-selected' : ''
-        }`}
-      >
-        <div className="relative z-10 flex items-center gap-2.5">
-          {sentimentColor && (
-            <div
-              className="w-1 h-8 rounded-full flex-shrink-0"
-              style={{ backgroundColor: sentimentColor }}
-            />
-          )}
-          <div className="flex-1 min-w-0">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <span className="block w-full truncate text-sm font-semibold text-foreground tracking-tight">
-                  {truncateStockName(stockName)}
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1" data-testid="history-card-actions">
-                {sentimentColor && (
-                  <Badge
-                    variant="default"
-                    size="sm"
-                    className="home-history-sentiment-badge shrink-0 shadow-none text-[11px] font-semibold leading-none transition-opacity duration-200"
-                  >
-                    {operationLabel} <span className="font-mono" data-figure="">{item.sentimentScore}</span>
-                  </Badge>
-                )}
-              </div>
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="history-card-meta">
-              <span className="text-[11px] text-secondary-text font-mono">
-                {item.stockCode}
-              </span>
-              <span className="w-1 h-1 rounded-full bg-subtle-hover" />
-              <span className="font-mono text-[11px] text-muted-text" data-figure="">
-                {formatDateTime(item.createdAt)}
-              </span>
-              {phaseLabel ? (
-                <>
-                  <span className="w-1 h-1 rounded-full bg-subtle-hover" />
-                  <Badge variant="default" size="sm" className="shrink-0 shadow-none text-[10px] leading-none">
-                    {phaseLabel}
-                  </Badge>
-                </>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      </button>
+      <Tooltip content={stockName} disabled={!nameTruncated} className="min-w-0 flex-1">
+        {itemButton}
+      </Tooltip>
     </div>
   );
 };

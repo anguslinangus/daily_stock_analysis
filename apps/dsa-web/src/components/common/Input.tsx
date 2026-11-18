@@ -89,7 +89,7 @@ export const Input = ({
     <button
       type="button"
       className={cn(
-        'inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-all duration-200',
+        'inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius)] border transition-all duration-200',
         isLoginAppearance
           ? visible
             ? 'border-[var(--login-input-toggle-active-border)] bg-[var(--login-input-toggle-active-bg)] text-[var(--login-input-toggle-active-text)]'
@@ -140,7 +140,7 @@ export const Input = ({
           style={inputStyle}
           data-appearance={appearance}
           className={cn(
-            'input-surface input-focus h-11 w-full rounded-xl border bg-transparent px-4 text-sm transition-all',
+            'input-surface input-focus h-11 w-full rounded-[var(--radius)] border bg-transparent px-4 text-sm transition-all',
             isLoginAppearance ? 'input-appearance-login' : '',
             error ? 'border-danger/30' : '',
             leadingIcon ? 'pl-10' : '',

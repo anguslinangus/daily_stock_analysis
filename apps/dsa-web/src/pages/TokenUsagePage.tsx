@@ -1,12 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Clock3, Cpu, Database, Gauge, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { usageApi, type UsageDashboard, type UsageModelBreakdown, type UsagePeriod } from '../api/usage';
 import type { ParsedApiError } from '../api/error';
-import { ApiErrorAlert, AppPage, Card, EmptyState, PageHeader, StatCard } from '../components/common';
+import { AllocationBarList, ApiErrorAlert, AppPage, EmptyState, FigureStrip } from '../components/common';
+import { useShellSlot } from '../components/layout/ShellSlotContext';
+import { DeskPanel } from '../components/report/DeskPanel';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import type { UiLanguage, UiTextKey, UiTextParams } from '../i18n/uiText';
 import { getUiIntlLocale } from '../utils/uiLanguage';
 import { cn } from '../utils/cn';
+import { MissingValue, Subline as SharedSubline } from '../components/common/TableText';
+import { SHELL_SLOT_BUTTON_CLASS } from '../components/layout/shellSlotStyles';
 
 type Translate = (key: UiTextKey, params?: UiTextParams) => string;
 
@@ -32,9 +37,9 @@ function formatNumber(value: number | null | undefined, language: UiLanguage): s
   return new Intl.NumberFormat(getLocale(language)).format(value ?? 0);
 }
 
-function formatDateTime(value: string, language: UiLanguage): string {
+function formatDateTime(value: string, language: UiLanguage): string | null {
   if (!value) {
-    return '-';
+    return null;
   }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
@@ -70,43 +75,137 @@ function buildParsedError(error: unknown, t: Translate): ParsedApiError {
   };
 }
 
-const ModelUsageCard: React.FC<{ model: UsageModelBreakdown; language: UiLanguage; t: Translate }> = ({ model, language, t }) => {
+type RecentCall = UsageDashboard['recentCalls'][number];
+
+
+const Figure: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
+  <span className={cn('whitespace-nowrap font-mono', className)} data-figure="">{children}</span>
+);
+
+const Subline: React.FC<{ parts: React.ReactNode[]; className?: string }> = ({ parts, className }) => (
+  <SharedSubline parts={parts} className={cn('mt-0.5', className)} />
+);
+
+const CalledAt: React.FC<{ value: string; language: UiLanguage }> = ({ value, language }) => {
+  const text = formatDateTime(value, language);
+  return text ? <Figure>{text}</Figure> : <MissingValue />;
+};
+
+const ModelUsageRow: React.FC<{ model: UsageModelBreakdown; language: UiLanguage; t: Translate }> = ({ model, language, t }) => (
+  <li data-model-row="" className="border-t border-border py-2.5 first:border-t-0">
+    <div className="flex min-w-0 items-baseline justify-between gap-3">
+      <span className="min-w-0 truncate text-sm font-medium text-foreground">{model.model}</span>
+      <Figure className="shrink-0 text-sm text-foreground">{formatNumber(model.totalTokens, language)}</Figure>
+    </div>
+    <Subline
+      className="text-xs text-muted-text"
+      parts={[
+        <span key="calls">{t('usage.calls', { count: formatNumber(model.calls, language) })}</span>,
+        <span key="prompt">{t('usage.promptTokens')} <Figure>{formatNumber(model.promptTokens, language)}</Figure></span>,
+        <span key="completion">{t('usage.completionTokens')} <Figure>{formatNumber(model.completionTokens, language)}</Figure></span>,
+        <span key="max">{t('usage.maxSingleCall')} <Figure>{formatNumber(model.maxTotalTokens, language)}</Figure></span>,
+      ]}
+    />
+  </li>
+);
+
+const headCellClass = 'px-4 py-2 text-xs font-medium text-muted-text';
+const numericHeadCellClass = cn(headCellClass, 'text-right');
+const cellClass = 'px-4 py-2.5 align-top';
+const numericCellClass = cn(cellClass, 'whitespace-nowrap text-right');
+
+const RecentCallsTable: React.FC<{ calls: RecentCall[]; language: UiLanguage; t: Translate }> = ({ calls, language, t }) => {
+  const isWide = useMediaQuery('(min-width: 1180px)');
+  const isPhone = useMediaQuery('(max-width: 767px)');
+
+  if (isPhone) {
+    return (
+      <ul role="list" data-recent-calls="" className="px-4 pb-2">
+        {calls.map((item) => (
+          <li key={item.id} className="border-t border-border py-2.5 first:border-t-0">
+            <div className="flex min-w-0 items-baseline justify-between gap-3 text-sm">
+              <span className="text-secondary-text"><CalledAt value={item.calledAt} language={language} /></span>
+              <Figure className="font-medium text-foreground">{formatNumber(item.totalTokens, language)}</Figure>
+            </div>
+            <Subline
+              className="text-[13px] text-muted-text"
+              parts={[
+                <span key="model" className="break-all">{item.model}</span>,
+                <span key="type">{getCallTypeLabel(item.callType, t)}</span>,
+                ...(item.stockCode ? [<span key="stock">{item.stockCode}</span>] : []),
+                <span key="prompt">{t('usage.promptTokens')} <Figure>{formatNumber(item.promptTokens, language)}</Figure></span>,
+                <span key="completion">{t('usage.completionTokens')} <Figure>{formatNumber(item.completionTokens, language)}</Figure></span>,
+              ]}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   return (
-    <Card padding="sm" className="rounded-lg">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="truncate text-base font-semibold text-foreground">{model.model}</h3>
-          <p className="mt-1 text-xs text-secondary-text">{t('usage.calls', { count: formatNumber(model.calls, language) })}</p>
-        </div>
-        <span className="rounded-full border border-border bg-hover px-2 py-1 text-xs text-secondary-text">
-          {formatNumber(model.totalTokens, language)} tokens
-        </span>
-      </div>
-      <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
-        <div>
-          <p className="text-xs text-secondary-text">Prompt</p>
-          <p className="mt-1 font-medium text-foreground">{formatNumber(model.promptTokens, language)}</p>
-        </div>
-        <div>
-          <p className="text-xs text-secondary-text">Completion</p>
-          <p className="mt-1 font-medium text-foreground">{formatNumber(model.completionTokens, language)}</p>
-        </div>
-        <div>
-          <p className="text-xs text-secondary-text">{t('usage.maxSingleCall')}</p>
-          <p className="mt-1 font-medium text-foreground">{formatNumber(model.maxTotalTokens, language)}</p>
-        </div>
-      </div>
-    </Card>
+    <table className="w-full table-fixed text-left text-sm">
+      <thead className="border-b border-border">
+        <tr>
+          <th className={cn(headCellClass, isWide ? 'w-32' : 'w-[34%]')}>{t('usage.table.time')}</th>
+          {isWide ? <th className={cn(headCellClass, 'w-32')}>{t('usage.table.type')}</th> : null}
+          <th className={headCellClass}>{t('usage.table.model')}</th>
+          {!isWide ? <th className={cn(headCellClass, 'w-28')}>{t('usage.table.type')}</th> : null}
+          {isWide ? <th className={cn(numericHeadCellClass, 'w-36')}>{t('usage.promptTokens')}</th> : null}
+          {isWide ? <th className={cn(numericHeadCellClass, 'w-40')}>{t('usage.completionTokens')}</th> : null}
+          <th className={cn(numericHeadCellClass, 'w-32')}>{t('usage.totalTokens')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {calls.map((item) => (
+          <tr key={item.id} className="border-b border-border transition-colors last:border-b-0 hover:bg-hover">
+            <td className={cn(cellClass, 'text-secondary-text')}>
+              <CalledAt value={item.calledAt} language={language} />
+              {!isWide ? (
+                <Subline
+                  className="font-mono text-xs text-muted-text"
+                  parts={[
+                    <span key="prompt">{t('usage.promptTokens')} <Figure>{formatNumber(item.promptTokens, language)}</Figure></span>,
+                    <span key="completion">{t('usage.completionTokens')} <Figure>{formatNumber(item.completionTokens, language)}</Figure></span>,
+                  ]}
+                />
+              ) : null}
+            </td>
+            {isWide ? <td className={cn(cellClass, 'text-foreground')}>{getCallTypeLabel(item.callType, t)}</td> : null}
+            <td className={cellClass}>
+              <div className="truncate font-medium text-foreground">{item.model}</div>
+              {item.stockCode ? <div className="font-mono text-xs text-muted-text">{item.stockCode}</div> : null}
+            </td>
+            {!isWide ? <td className={cn(cellClass, 'text-foreground')}>{getCallTypeLabel(item.callType, t)}</td> : null}
+            {isWide ? (
+              <td className={cn(numericCellClass, 'text-secondary-text')}><Figure>{formatNumber(item.promptTokens, language)}</Figure></td>
+            ) : null}
+            {isWide ? (
+              <td className={cn(numericCellClass, 'text-secondary-text')}><Figure>{formatNumber(item.completionTokens, language)}</Figure></td>
+            ) : null}
+            <td className={cn(numericCellClass, 'font-medium text-foreground')}><Figure>{formatNumber(item.totalTokens, language)}</Figure></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 };
 
+const periodButtonClass =
+  "relative min-h-11 shrink-0 whitespace-nowrap px-3 py-[9px] text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground md:min-h-10 after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-px after:h-px after:content-['']";
+
 const TokenUsagePage: React.FC = () => {
   const { language, t } = useUiLanguage();
+  const { setSlot } = useShellSlot();
   const [period, setPeriod] = useState<UsagePeriod>('month');
   const [dashboard, setDashboard] = useState<UsageDashboard | null>(null);
   const [error, setError] = useState<ParsedApiError | null>(null);
   const [loading, setLoading] = useState(true);
   const requestSeqRef = useRef(0);
+
+  useEffect(() => {
+    document.title = `${t('layout.route.usage.title')} - DSA`;
+  }, [t]);
 
   const loadDashboard = useCallback(async () => {
     const requestSeq = requestSeqRef.current + 1;
@@ -138,158 +237,152 @@ const TokenUsagePage: React.FC = () => {
     };
   }, [loadDashboard]);
 
-  const largestCallTypeTotal = useMemo(() => {
-    return Math.max(...(dashboard?.byCallType.map((item) => item.totalTokens) ?? [0]), 1);
-  }, [dashboard]);
+  useEffect(() => {
+    setSlot(
+      <button
+        type="button"
+        className={SHELL_SLOT_BUTTON_CLASS}
+        onClick={() => void loadDashboard()}
+        disabled={loading}
+        aria-busy={loading || undefined}
+      >
+        <RefreshCw className={cn('h-4 w-4', loading ? 'animate-spin' : '')} strokeWidth={1.5} aria-hidden="true" />
+        {t('usage.refresh')}
+      </button>,
+    );
+  }, [loadDashboard, loading, setSlot, t]);
+  useEffect(() => () => setSlot(null), [setSlot]);
+
+  // True share of all call type tokens, ranked; no minimum width (a zero share draws no bar).
+  const callTypeShares = useMemo(() => {
+    const items = dashboard?.byCallType ?? [];
+    const total = items.reduce((sum, item) => sum + (Number.isFinite(item.totalTokens) ? item.totalTokens : 0), 0);
+    const ranked = [...items].sort((left, right) => right.totalTokens - left.totalTokens);
+    return {
+      total,
+      items: ranked,
+      rows: ranked.map((item) => ({
+        name: getCallTypeLabel(item.callType, t),
+        weightPct: total > 0 ? (item.totalTokens * 100) / total : 0,
+        isOther: false,
+      })),
+    };
+  }, [dashboard, t]);
 
   return (
     <AppPage>
-      <div className="space-y-5">
-        <PageHeader
-          eyebrow={t('usage.eyebrow')}
-          title={t('usage.title')}
-          description={t('usage.description')}
-          actions={(
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-border/70 bg-card/70 p-1">
-                {PERIOD_OPTIONS.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => setPeriod(option)}
-                    className={cn(
-                      'rounded-lg px-3 py-1.5 text-sm transition-colors',
-                      period === option
-                        ? 'bg-primary-subtle text-primary-text'
-                        : 'text-secondary-text hover:bg-hover hover:text-foreground'
-                    )}
-                  >
-                    {t(PERIOD_LABEL_KEYS[option])}
-                  </button>
-                ))}
-              </div>
+      <h1 className="sr-only">{t('layout.route.usage.title')}</h1>
+      <div className="space-y-4">
+        <div role="group" aria-label={t('usage.periodLabel')} className="flex gap-4 border-b border-border">
+          {PERIOD_OPTIONS.map((option) => {
+            const selected = period === option;
+            return (
               <button
+                key={option}
                 type="button"
-                className="btn-secondary inline-flex items-center gap-2"
-                onClick={() => void loadDashboard()}
-                disabled={loading}
+                aria-pressed={selected}
+                data-period={option}
+                onClick={() => setPeriod(option)}
+                className={cn(
+                  periodButtonClass,
+                  selected ? 'text-foreground after:bg-primary' : 'text-secondary-text hover:text-foreground',
+                )}
               >
-                <RefreshCw className={cn('h-4 w-4', loading ? 'animate-spin' : '')} />
-                {t('usage.refresh')}
+                {t(PERIOD_LABEL_KEYS[option])}
               </button>
-            </div>
-          )}
-        />
+            );
+          })}
+        </div>
 
         {error ? <ApiErrorAlert error={error} actionLabel={t('common.retry')} onAction={() => void loadDashboard()} /> : null}
 
         {loading && !dashboard ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="h-28 animate-pulse rounded-2xl border border-border/70 bg-card/60" />
-            ))}
-          </div>
+          <div className="h-24 animate-pulse rounded-[var(--radius)] border border-border bg-card" aria-hidden="true" />
         ) : null}
 
         {dashboard ? (
           <>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <StatCard label={t('usage.totalTokens')} value={formatNumber(dashboard.totalTokens, language)} hint={t('usage.dateRange', { from: dashboard.fromDate, to: dashboard.toDate })} icon={<Database className="h-5 w-5" />} tone="primary" />
-              <StatCard label={t('usage.totalCalls')} value={formatNumber(dashboard.totalCalls, language)} hint={t('usage.totalCallsHint')} icon={<Activity className="h-5 w-5" />} />
-              <StatCard label={t('usage.promptTokens')} value={formatNumber(dashboard.totalPromptTokens, language)} hint={t('usage.promptTokensHint')} icon={<Cpu className="h-5 w-5" />} />
-              <StatCard label={t('usage.completionTokens')} value={formatNumber(dashboard.totalCompletionTokens, language)} hint={t('usage.completionTokensHint')} icon={<Gauge className="h-5 w-5" />} />
-            </div>
+            <FigureStrip
+              ariaLabel={t('usage.summaryLabel')}
+              items={[
+                {
+                  key: 'total',
+                  label: t('usage.totalTokens'),
+                  value: formatNumber(dashboard.totalTokens, language),
+                  hint: t('usage.dateRange', { from: dashboard.fromDate, to: dashboard.toDate }),
+                  lead: true,
+                },
+                { key: 'calls', label: t('usage.totalCalls'), value: formatNumber(dashboard.totalCalls, language), hint: t('usage.totalCallsHint') },
+                { key: 'prompt', label: t('usage.promptTokens'), value: formatNumber(dashboard.totalPromptTokens, language), hint: t('usage.promptTokensHint') },
+                {
+                  key: 'completion',
+                  label: t('usage.completionTokens'),
+                  value: formatNumber(dashboard.totalCompletionTokens, language),
+                  hint: t('usage.completionTokensHint'),
+                },
+              ]}
+            />
 
             {dashboard.totalCalls === 0 ? (
-              <EmptyState title={t('usage.emptyTitle')} description={t('usage.emptyDescription')} />
+              <EmptyState variant="desk" title={t('usage.emptyTitle')} description={t('usage.emptyDescription')} />
             ) : (
-              <div className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.75fr)]">
-                <section className="space-y-4">
-                  <div>
-                    <h2 className="text-lg font-semibold text-foreground">{t('usage.modelUsage')}</h2>
-                    <p className="mt-1 text-sm text-secondary-text">{t('usage.modelUsageDescription')}</p>
-                  </div>
-                  <div className="grid gap-4">
+              <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+                <DeskPanel title={t('usage.modelUsage')}>
+                  <p className="-mt-1 px-4 pb-1 text-[13px] text-secondary-text">{t('usage.modelUsageDescription')}</p>
+                  <ul role="list" className="px-4 pb-2">
                     {dashboard.byModel.map((model) => (
-                      <ModelUsageCard key={model.model} model={model} language={language} t={t} />
+                      <ModelUsageRow key={model.model} model={model} language={language} t={t} />
                     ))}
-                  </div>
-                </section>
+                  </ul>
+                </DeskPanel>
 
-                <section className="space-y-4">
-                  <Card title={t('usage.callTypeTitle')} subtitle={t('usage.breakdown')} className="rounded-lg">
-                    <div className="space-y-4">
-                      {dashboard.byCallType.map((item) => (
-                        <div key={item.callType}>
-                          <div className="flex items-center justify-between gap-3 text-sm">
-                            <span className="font-medium text-foreground">{getCallTypeLabel(item.callType, t)}</span>
-                            <span className="text-secondary-text">{formatNumber(item.totalTokens, language)} tokens</span>
-                          </div>
-                          <div className="mt-2 h-2 overflow-hidden rounded-full bg-border/70">
-                            <div
-                              className="h-full rounded-full bg-primary"
-                              style={{ width: `${Math.max(4, (item.totalTokens / largestCallTypeTotal) * 100)}%` }}
-                            />
-                          </div>
-                          <p className="mt-1 text-xs text-secondary-text">
+                <DeskPanel title={t('usage.callTypeTitle')} data-testid="usage-call-types">
+                  {callTypeShares.total > 0 ? (
+                    <AllocationBarList
+                      className="px-4 pb-4"
+                      ariaLabel={t('usage.callTypeTitle')}
+                      emphasis="none"
+                      barHeight={4}
+                      rows={callTypeShares.rows}
+                      renderValue={(_, index) => (
+                        <Figure className="text-[13px] text-foreground">{formatNumber(callTypeShares.items[index].totalTokens, language)}</Figure>
+                      )}
+                      renderDetail={(_, index) => {
+                        const item = callTypeShares.items[index];
+                        return (
+                          <p className="mt-1 text-xs text-muted-text">
                             {t('usage.callTypeDetail', {
                               calls: formatNumber(item.calls, language),
                               prompt: formatNumber(item.promptTokens, language),
                               completion: formatNumber(item.completionTokens, language),
                             })}
                           </p>
-                        </div>
-                      ))}
+                        );
+                      }}
+                    />
+                  ) : (
+                    <div className="px-4 pb-4">
+                      <EmptyState
+                        variant="desk"
+                        title={t('usage.callTypeEmptyTitle')}
+                        description={t('usage.callTypeEmptyDescription')}
+                      />
                     </div>
-                  </Card>
-                </section>
+                  )}
+                </DeskPanel>
               </div>
             )}
 
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-foreground">{t('usage.recentCalls')}</h2>
-                  <p className="mt-1 text-sm text-secondary-text">{t('usage.recentCallsDescription')}</p>
+            <DeskPanel title={t('usage.recentCalls')}>
+              <p className="-mt-1 px-4 pb-1 text-[13px] text-secondary-text">{t('usage.recentCallsDescription')}</p>
+              {dashboard.recentCalls.length ? (
+                <RecentCallsTable calls={dashboard.recentCalls} language={language} t={t} />
+              ) : (
+                <div className="px-4 pb-4">
+                  <EmptyState variant="desk" title={t('usage.noRecentCalls')} />
                 </div>
-                <Clock3 className="h-5 w-5 text-secondary-text" />
-              </div>
-              <div className="overflow-hidden rounded-2xl border border-border/70 bg-card/75 shadow-soft-card">
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-border/70 text-sm">
-                    <thead className="bg-surface-2/70 text-left text-xs uppercase tracking-[0.16em] text-secondary-text">
-                      <tr>
-                        <th className="px-4 py-3 font-medium">{t('usage.table.time')}</th>
-                        <th className="px-4 py-3 font-medium">{t('usage.table.type')}</th>
-                        <th className="px-4 py-3 font-medium">{t('usage.table.model')}</th>
-                        <th className="px-4 py-3 text-right font-medium">Prompt</th>
-                        <th className="px-4 py-3 text-right font-medium">Completion</th>
-                        <th className="px-4 py-3 text-right font-medium">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/60">
-                      {dashboard.recentCalls.length ? dashboard.recentCalls.map((item) => (
-                        <tr key={item.id} className="hover:bg-hover/60">
-                          <td className="whitespace-nowrap px-4 py-3 text-secondary-text">{formatDateTime(item.calledAt, language)}</td>
-                          <td className="whitespace-nowrap px-4 py-3 text-foreground">{getCallTypeLabel(item.callType, t)}</td>
-                          <td className="min-w-56 px-4 py-3">
-                            <div className="max-w-[18rem] truncate font-medium text-foreground">{item.model}</div>
-                            {item.stockCode ? <div className="text-xs text-secondary-text">{item.stockCode}</div> : null}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right text-secondary-text">{formatNumber(item.promptTokens, language)}</td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right text-secondary-text">{formatNumber(item.completionTokens, language)}</td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right font-medium text-foreground">{formatNumber(item.totalTokens, language)}</td>
-                        </tr>
-                      )) : (
-                        <tr>
-                          <td colSpan={6} className="px-4 py-8 text-center text-secondary-text">{t('usage.noRecentCalls')}</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </section>
+              )}
+            </DeskPanel>
           </>
         ) : null}
       </div>

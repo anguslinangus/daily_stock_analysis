@@ -43,7 +43,7 @@ const BackendStatusRow: React.FC<{ title: string; status: GenerationBackendStatu
   }
 
   return (
-    <div className="rounded-xl border settings-border bg-background/35 px-4 py-3">
+    <div className="rounded-[var(--radius)] border settings-border bg-background px-4 py-3">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -180,7 +180,7 @@ export const GenerationBackendStatusPanel: React.FC<GenerationBackendStatusPanel
   }, [maskToken, requestItems]);
 
   return (
-    <div data-testid="generation-backend-status-panel" className="space-y-3 rounded-xl border settings-border bg-card/70 p-4">
+    <div data-testid="generation-backend-status-panel" className="space-y-3 rounded-[var(--radius)] border settings-border bg-card p-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
           <p className="text-sm font-semibold text-foreground">{t('settings.generationBackendStatus')}</p>

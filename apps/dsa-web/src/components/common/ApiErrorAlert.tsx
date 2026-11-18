@@ -24,7 +24,7 @@ export const ApiErrorAlert: React.FC<ApiErrorAlertProps> = ({
 
   return (
     <div
-      className={`rounded-xl border border-[hsl(var(--color-danger-alert-border)/0.3)] bg-[hsl(var(--color-danger-alert-bg)/0.1)] px-4 py-3 text-[hsl(var(--color-danger-alert-text))] ${className}`}
+      className={`rounded-[var(--radius)] border border-[hsl(var(--color-danger-alert-border)/0.3)] bg-[hsl(var(--color-danger-alert-bg)/0.1)] px-4 py-3 text-[hsl(var(--color-danger-alert-text))] ${className}`}
       role="alert"
     >
       <div className="flex items-start justify-between gap-3">
@@ -43,7 +43,7 @@ export const ApiErrorAlert: React.FC<ApiErrorAlertProps> = ({
         ) : null}
       </div>
       {showDetails ? (
-        <details className="mt-3 rounded-lg border border-subtle bg-surface-2 px-3 py-2">
+        <details className="mt-3 rounded-[var(--radius)] border border-subtle bg-surface-2 px-3 py-2">
           <summary className="cursor-pointer text-xs text-[hsl(var(--color-danger-alert-text))] opacity-90">{t('common.details')}</summary>
           <pre className="mt-2 whitespace-pre-wrap break-words text-[11px] leading-5 text-[hsl(var(--color-danger-alert-text))] opacity-85">
             {error.rawMessage}

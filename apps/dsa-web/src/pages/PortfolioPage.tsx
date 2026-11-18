@@ -55,6 +55,7 @@ import type {
 import { areStockCodesEquivalent, normalizeStockCode } from '../utils/stockCode';
 import { parseDecisionSignalDate } from '../utils/decisionSignalTime';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../utils/decisionAction';
+import { MissingValue } from '../components/common/TableText';
 
 const UNCLASSIFIED_SECTOR = 'UNCLASSIFIED';
 const DEFAULT_PAGE_SIZE = 20;
@@ -440,32 +441,49 @@ function buildPortfolioRiskFlags(
   ];
 }
 
-function riskFlagBadgeVariant(tone: PortfolioRiskFlagTone): 'success' | 'warning' | 'danger' | 'default' {
-  if (tone === 'success') return 'success';
-  if (tone === 'warning') return 'warning';
-  if (tone === 'danger') return 'danger';
-  return 'default';
+const RISK_FLAG_TONE_ORDER: Record<PortfolioRiskFlagTone, number> = { danger: 0, warning: 1, success: 2, neutral: 3 };
+
+/** Active risk first: danger, warning, success, neutral; Array.prototype.sort keeps the original order within a tone. */
+function orderPortfolioRiskFlags(flags: PortfolioRiskFlag[]): PortfolioRiskFlag[] {
+  return [...flags].sort((a, b) => RISK_FLAG_TONE_ORDER[a.tone] - RISK_FLAG_TONE_ORDER[b.tone]);
 }
 
-/** A risk flag as a panel row: status dot and name, the value as a right-aligned figure, a detail subline. */
+/**
+ * A risk flag as a panel row: status dot and name, the value as a right-aligned figure, a detail subline.
+ * Only warning / danger rows add a status word; the dot already carries the tone, so there is no badge.
+ */
 const PortfolioRiskFlagRow: React.FC<{
   flag: PortfolioRiskFlag;
   text: RiskDashboardText;
-}> = ({ flag, text }) => (
-  <li data-risk-flag={flag.key} className="border-t border-border py-2.5 first:border-t-0">
-    <div className="flex min-w-0 items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-2">
-        <StatusDot tone={flag.tone} className="h-1.5 w-1.5" />
-        <span className="truncate text-sm font-medium text-foreground">{flag.label}</span>
-        <Badge variant={riskFlagBadgeVariant(flag.tone)}>
-          {flag.tone === 'success' ? text.stable : flag.tone === 'neutral' ? text.unavailable : text.active}
-        </Badge>
+}> = ({ flag, text }) => {
+  const statusWord = flag.tone === 'danger' ? text.statusAlert : flag.tone === 'warning' ? text.statusWatch : null;
+  const isNeutral = flag.tone === 'neutral';
+  return (
+    <li data-risk-flag={flag.key} data-tone={flag.tone} className="border-t border-border py-2.5 first:border-t-0">
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <StatusDot tone={flag.tone} className="h-1.5 w-1.5" />
+          <span className="truncate text-sm font-medium text-foreground">{flag.label}</span>
+          {statusWord ? (
+            <span
+              data-risk-flag-status=""
+              className={cn('shrink-0 text-xs font-medium', flag.tone === 'danger' ? 'text-destructive' : 'text-warning')}
+            >
+              {statusWord}
+            </span>
+          ) : null}
+        </div>
+        <span
+          className={cn('shrink-0 font-mono text-sm', isNeutral ? 'text-muted-text' : 'text-foreground')}
+          data-figure=""
+        >
+          {isNeutral ? '—' : flag.value}
+        </span>
       </div>
-      <span className="shrink-0 font-mono text-sm text-foreground" data-figure="">{flag.value}</span>
-    </div>
-    <div className="mt-1 truncate pl-3.5 text-xs text-muted-text">{flag.detail}</div>
-  </li>
-);
+      <div className="mt-1 truncate pl-3.5 text-xs text-muted-text">{flag.detail}</div>
+    </li>
+  );
+};
 
 const PortfolioExposureList: React.FC<{
   title: string;
@@ -502,7 +520,6 @@ function pnlToneClass(value: number | null | undefined, available: boolean, deci
   return available ? signedToneClass(value, decimals) : 'text-muted-text';
 }
 
-const MissingFigure: React.FC = () => <span className="text-muted-text">—</span>;
 
 const NUM_HEAD = 'whitespace-nowrap px-2 py-2 text-right font-normal';
 const NUM_CELL = 'whitespace-nowrap px-2 py-2 text-right font-mono';
@@ -515,7 +532,7 @@ const MoneyFigure: React.FC<{ value: number; available: boolean; currency: strin
         {currency ? formatMoney(value, currency) : formatMoney(value, '').trim()}
       </span>
     )
-    : <MissingFigure />
+    : <MissingValue />
 );
 
 const PnlFigure: React.FC<{ value: number; available: boolean; currency: string | null }> = ({ value, available, currency }) => (
@@ -525,13 +542,13 @@ const PnlFigure: React.FC<{ value: number; available: boolean; currency: string 
         {currency ? `${currency} ` : ''}{formatSignedNumber(value, 2)}
       </span>
     )
-    : <MissingFigure />
+    : <MissingValue />
 );
 
 const PctFigure: React.FC<{ value: number | null | undefined; available: boolean }> = ({ value, available }) => (
   available && value !== null && value !== undefined && Number.isFinite(value)
     ? <span className={cn('font-mono', pnlToneClass(value, available))} data-figure="">{formatSignedNumber(value, 2)}%</span>
-    : <MissingFigure />
+    : <MissingValue />
 );
 
 const DECISION_SIGNAL_MARKETS = new Set<DecisionSignalMarket>(['cn', 'hk', 'us', 'jp', 'kr', 'tw']);
@@ -586,10 +603,11 @@ const PortfolioPage: React.FC = () => {
   const riskDashboardText = PORTFOLIO_RISK_DASHBOARD_TEXT[language];
   const decisionActionLabels = useMemo(() => buildDecisionActionLabelMap(t), [t]);
 
-  // Set page title
+  // The document title follows the top bar page name (持股 in zh-TW).
+  const pageTitle = t('layout.route.portfolio.title');
   useEffect(() => {
-    document.title = text.documentTitle;
-  }, [text.documentTitle]);
+    document.title = `${pageTitle} - DSA`;
+  }, [pageTitle]);
 
   const [accounts, setAccounts] = useState<PortfolioAccountItem[]>([]);
   const [selectedAccount, setSelectedAccount] = useState<AccountOption>('all');
@@ -899,7 +917,7 @@ const PortfolioPage: React.FC = () => {
     [snapshot],
   );
   const portfolioRiskFlags = useMemo(
-    () => buildPortfolioRiskFlags(risk, positionRows, snapshot, riskDashboardText),
+    () => orderPortfolioRiskFlags(buildPortfolioRiskFlags(risk, positionRows, snapshot, riskDashboardText)),
     [positionRows, risk, riskDashboardText, snapshot],
   );
   const riskAvailability = useMemo(

@@ -32,4 +32,14 @@ describe('EmptyState', () => {
     expect(screen.getByText('在上方输入股票代码')).toHaveClass('text-[13px]', 'text-secondary-text');
     expect(screen.getByRole('button', { name: '输入代码' }).parentElement).toHaveClass('justify-start');
   });
+
+  it('renders the title as h3 by default and as the requested heading level with titleAs', () => {
+    const { rerender, container } = render(<EmptyState variant="desk" title="找不到這個頁面" />);
+    expect(container.querySelector('h3')).toHaveTextContent('找不到這個頁面');
+    rerender(<EmptyState variant="desk" titleAs="h1" title="找不到這個頁面" />);
+    expect(screen.getByRole('heading', { level: 1, name: '找不到這個頁面' })).toBeInTheDocument();
+    expect(container.querySelector('h3')).toBeNull();
+    rerender(<EmptyState title="暂无" />);
+    expect(container.querySelector('h3')).toHaveTextContent('暂无');
+  });
 });

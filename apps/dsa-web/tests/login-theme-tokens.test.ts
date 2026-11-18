@@ -5,7 +5,6 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const REQUIRED_LOGIN_TOKENS = [
-  '--login-button-text',
   '--login-label-text',
   '--login-hint-text',
   '--login-input-icon',
@@ -15,7 +14,6 @@ const REQUIRED_LOGIN_TOKENS = [
   '--login-input-toggle-border-hover',
   '--login-input-toggle-bg-hover',
   '--login-input-toggle-text-hover',
-  '--login-input-toggle-ring',
   '--login-input-toggle-active-bg',
   '--login-input-toggle-active-border',
   '--login-input-toggle-active-text',

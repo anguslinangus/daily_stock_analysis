@@ -16,6 +16,7 @@ import {
   isKnownProviderTemplate,
 } from './llmProviderTemplates';
 import { SettingsHelpButton } from './SettingsHelpButton';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
 
 const PROTOCOL_OPTIONS: Array<{ value: ChannelProtocol; label: string }> = [
   { value: 'openai', label: 'OpenAI Compatible' },
@@ -457,7 +458,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
       ];
 
   return (
-    <div className="mb-2 overflow-hidden rounded-xl border border-[var(--settings-border)] bg-[var(--settings-surface)] transition-[background-color,border-color,box-shadow] duration-200 hover:border-[var(--settings-border-strong)] hover:bg-[var(--settings-surface-hover)]">
+    <div className="mb-2 overflow-hidden rounded-[var(--radius)] border border-[var(--settings-border)] bg-[var(--settings-surface)] transition-[background-color,border-color] duration-200 hover:border-[var(--settings-border-strong)] hover:bg-[var(--settings-surface-hover)]">
       <div
         className="flex cursor-pointer select-none items-center gap-2.5 px-4 py-3 transition-colors"
         onClick={() => onToggleExpand(index)}
@@ -619,7 +620,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
           </div>
 
           {showProviderTemplateDetails ? (
-            <div className="space-y-2 rounded-xl border border-[var(--settings-border)] bg-[var(--settings-surface-hover)] p-3">
+            <div className="space-y-2 rounded-[var(--radius)] border border-[var(--settings-border)] bg-[var(--settings-surface-hover)] p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-medium text-muted-text">配置参考</span>
                 {providerCapabilities.map((capability) => {
@@ -682,7 +683,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
           />
           </div>
 
-          <div className="space-y-3 rounded-xl border border-[var(--settings-border)] bg-[var(--settings-surface-hover)] p-3">
+          <div className="space-y-3 rounded-[var(--radius)] border border-[var(--settings-border)] bg-[var(--settings-surface-hover)] p-3">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
@@ -719,7 +720,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
                   helpKey="settings.llm_channel.models"
                   examples={['LLM_DEEPSEEK_MODELS=deepseek-v4-flash,deepseek-v4-pro']}
                 />
-                <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-[var(--settings-border)] bg-[var(--settings-surface)] p-3">
+                <div className="max-h-48 space-y-2 overflow-y-auto rounded-[var(--radius)] border border-[var(--settings-border)] bg-[var(--settings-surface)] p-3">
                   {discoveredModels.map((model) => (
                     <label key={model} className="flex items-center gap-2 text-sm text-secondary-text">
                       <input
@@ -808,7 +809,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
             ) : null}
           </div>
 
-          <div className="space-y-3 rounded-xl border border-[var(--settings-border)] bg-[var(--settings-surface-hover)] p-3">
+          <div className="space-y-3 rounded-[var(--radius)] border border-[var(--settings-border)] bg-[var(--settings-surface-hover)] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-1.5">
@@ -840,7 +841,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
             <div className="flex flex-wrap gap-2">
               {runtimeCapabilityOptions.map((option) => (
                 <Tooltip key={option.value} content={option.hint}>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--settings-border)] bg-[var(--settings-surface)] px-2 py-1 text-[11px] text-secondary-text">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--radius)] border border-[var(--settings-border)] bg-[var(--settings-surface)] px-2 py-1 text-[11px] text-secondary-text">
                     <input
                       type="checkbox"
                       checked={selectedCapabilities.includes(option.value)}
@@ -1664,6 +1665,25 @@ function channelsAreEqual(left: ChannelConfig, right: ChannelConfig): boolean {
   );
 }
 
+const ENABLED_TOKEN = '\uE000';
+const TOTAL_TOKEN = '\uE001';
+
+/** Renders the localized "{enabled}/{total} enabled" counter with its numbers as mono figures. */
+const EnabledChannelCount: React.FC<{ text: string; enabled: number; total: number }> = ({ text, enabled, total }) => (
+  <span className="text-xs text-muted-text" data-testid="llm-enabled-count">
+    {text.split(/([\uE000\uE001])/).map((part, index) => {
+      if (part === ENABLED_TOKEN || part === TOTAL_TOKEN) {
+        return (
+          <span key={index} data-figure className="font-mono">
+            {part === ENABLED_TOKEN ? enabled : total}
+          </span>
+        );
+      }
+      return part;
+    })}
+  </span>
+);
+
 export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
   items,
   configVersion,
@@ -1676,6 +1696,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
   draftResetToken = 0,
   disabled = false,
 }) => {
+  const { t } = useUiLanguage();
   const initialItemSourceByKey = useMemo(() => {
     const sourceByKey = new Map<string, boolean>();
     for (const item of items) {
@@ -2383,7 +2404,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
     <div className="space-y-4">
       <button
         type="button"
-        className="flex w-full items-center justify-between rounded-[1.35rem] border border-[var(--settings-border)] bg-[var(--settings-surface)] px-5 py-4 text-left transition-[background-color,border-color,box-shadow] duration-200 hover:border-[var(--settings-border-strong)] hover:bg-[var(--settings-surface-hover)]"
+        className="flex w-full items-center justify-between rounded-[var(--radius)] border border-[var(--settings-border)] bg-[var(--settings-surface)] px-5 py-4 text-left transition-[background-color,border-color] duration-200 hover:border-[var(--settings-border-strong)] hover:bg-[var(--settings-surface-hover)]"
         onClick={() => setIsCollapsed((previous) => !previous)}
       >
         <div className="space-y-1">
@@ -2400,7 +2421,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
 
       {!isCollapsed ? (
         <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
-          <div className="rounded-[1.35rem] border border-[var(--settings-border)] bg-[var(--settings-surface)] p-4">
+          <div className="rounded-[var(--radius)] border border-[var(--settings-border)] bg-[var(--settings-surface)] p-4">
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h4 className="text-sm font-medium text-foreground">快速添加渠道</h4>
@@ -2429,7 +2450,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
                     href={registration.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="settings-button-secondary inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border px-3 text-sm font-medium transition-all duration-200 hover:translate-y-[-1px]"
+                    className="settings-button-secondary inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--radius)] border px-3 text-sm font-medium transition-colors duration-200"
                   >
                     {registration.label}
                   </a>
@@ -2442,12 +2463,16 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-medium uppercase tracking-wider text-muted-text">渠道列表</span>
               {channels.length > 0 ? (
-                <span className="text-[10px] text-muted-text">{channels.filter((c) => c.enabled).length}/{channels.length} 已启用</span>
+                <EnabledChannelCount
+                  text={t('settings.llm.enabledCount', { enabled: ENABLED_TOKEN, total: TOTAL_TOKEN })}
+                  enabled={channels.filter((c) => c.enabled).length}
+                  total={channels.length}
+                />
               ) : null}
             </div>
 
             {channels.length === 0 ? (
-              <div className="settings-surface-overlay-muted rounded-[1.35rem] border border-dashed settings-border-strong px-4 py-10 text-center">
+              <div className="rounded-[var(--radius)] border border-border bg-card px-4 py-4 text-left">
                 <p className="text-sm font-medium text-secondary-text">还没有渠道</p>
                 <p className="mt-1 text-xs text-muted-text">选择服务商预设后点击“添加渠道”即可开始配置。</p>
               </div>
@@ -2476,7 +2501,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
           </div>
 
           {managesRuntimeConfig ? (
-            <div className="rounded-[1.35rem] border border-[var(--settings-border)] bg-[var(--settings-surface)] p-4">
+            <div className="rounded-[var(--radius)] border border-[var(--settings-border)] bg-[var(--settings-surface)] p-4">
               <div className="mb-4 flex items-center justify-between">
                 <div>
                   <span className="settings-accent-text text-xs font-medium uppercase tracking-wider">运行时参数</span>
@@ -2511,7 +2536,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
               </div>
 
               {availableModels.length === 0 ? (
-                <div className="rounded-xl border border-dashed settings-border-strong settings-surface-overlay-soft px-3 py-2 text-xs text-muted-text">
+                <div className="rounded-[var(--radius)] border border-border bg-card px-3 py-2 text-left text-xs text-muted-text">
                   先添加至少一个已启用渠道并填写模型，下面的主模型 / 备选模型 / Vision 选项才会出现。
                 </div>
               ) : (
@@ -2569,7 +2594,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
                       examples={['LITELLM_FALLBACK_MODELS=deepseek/deepseek-v4-pro,gemini/gemini-3.5-flash-lite']}
                       compact
                     />
-                    <div className="space-y-2 rounded-xl border settings-border-strong settings-surface-overlay-soft p-3">
+                    <div className="space-y-2 rounded-[var(--radius)] border settings-border-strong settings-surface-overlay-soft p-3">
                       {availableModels.map((model) => (
                         <label key={model} className="flex items-center gap-2 text-sm text-secondary-text">
                           <input
@@ -2617,7 +2642,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
             <InlineAlert
               variant="warning"
               message="检测到已配置高级模型路由 YAML：此处仅管理渠道条目和基础连接信息。运行时主模型 / 备选模型 / Vision / Temperature 仍由下方通用字段决定；若 YAML 解析成功，则以其中的路由与可用模型声明为准，本配置不会覆盖 YAML 文件本身。"
-              className="rounded-[1.35rem] px-4 py-3 text-xs shadow-none"
+              className="rounded-[var(--radius)] px-4 py-3 text-xs shadow-none"
             />
           )}
 
@@ -2637,7 +2662,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
             <InlineAlert
               variant="success"
               message={saveMessage.text}
-              className="rounded-lg px-3 py-2 text-sm shadow-none"
+              className="rounded-[var(--radius)] px-3 py-2 text-sm shadow-none"
             />
           ) : null}
 
@@ -2652,7 +2677,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
                   ))}
                 </div>
               )}
-              className="rounded-lg px-3 py-2 text-sm shadow-none"
+              className="rounded-[var(--radius)] px-3 py-2 text-sm shadow-none"
             />
           ) : null}
 
@@ -2660,7 +2685,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
             <InlineAlert
               variant="danger"
               message={saveMessage.text}
-              className="rounded-lg px-3 py-2 text-sm shadow-none"
+              className="rounded-[var(--radius)] px-3 py-2 text-sm shadow-none"
             />
           ) : null}
 

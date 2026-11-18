@@ -1,8 +1,9 @@
 import type React from 'react';
+import { useEffect, useRef } from 'react';
 import { Bell, Bot, Database, Layers3, LineChart, Settings2, SlidersHorizontal } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { Badge } from '../common';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { getCategoryDescription, getCategoryTitle } from '../../utils/systemConfigI18n';
 import type { SystemConfigCategory, SystemConfigCategorySchema, SystemConfigItem } from '../../types/systemConfig';
 import { cn } from '../../utils/cn';
@@ -24,6 +25,12 @@ const categoryIconMap: Partial<Record<SystemConfigCategory, LucideIcon>> = {
   backtest: LineChart,
 };
 
+/**
+ * Settings categories. At 1024px and up: a vertical list where the current item gets --hover and a
+ * 1px --primary inset line on its left edge. Below 1024px: one row of underline tabs that scrolls
+ * inside its own row (no visible scrollbar) and keeps the current tab in view. Counts are plain
+ * mono figures, never badges.
+ */
 export const SettingsCategoryNav: React.FC<SettingsCategoryNavProps> = ({
   categories,
   itemsByCategory,
@@ -31,68 +38,98 @@ export const SettingsCategoryNav: React.FC<SettingsCategoryNavProps> = ({
   onSelect,
 }) => {
   const { language, t } = useUiLanguage();
+  const isWide = useMediaQuery('(min-width: 1024px)');
+  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  useEffect(() => {
+    if (isWide) {
+      return;
+    }
+    const node = itemRefs.current[activeCategory];
+    // jsdom and older engines may not implement scrollIntoView.
+    if (node && typeof node.scrollIntoView === 'function') {
+      node.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    }
+  }, [activeCategory, isWide]);
+
+  const entries = categories.map((category) => ({
+    key: category.category,
+    isActive: category.category === activeCategory,
+    count: (itemsByCategory[category.category] || []).length,
+    title: getCategoryTitle(category.category, category.title, language),
+    description: getCategoryDescription(category.category, category.description, language),
+    Icon: categoryIconMap[category.category] ?? Layers3,
+  }));
+
+  if (!isWide) {
+    return (
+      <nav aria-label={t('settings.categoryNavTitle')} data-nav-layout="tabs" className="min-w-0">
+        <div
+          data-settings-category-tabs=""
+          className="flex min-w-0 gap-[22px] overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {entries.map(({ key, isActive, count, title }) => (
+            <button
+              key={key}
+              ref={(node) => {
+                itemRefs.current[key] = node;
+              }}
+              type="button"
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => onSelect(key)}
+              className={cn(
+                'relative inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap py-[9px] text-[13px] transition-colors md:min-h-10',
+                "after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-px after:h-px after:content-['']",
+                isActive ? 'text-foreground after:bg-primary' : 'text-secondary-text hover:text-foreground',
+              )}
+            >
+              <span>{title}</span>
+              <span data-figure="" data-category-count="" className="font-mono text-xs text-muted-text">
+                {count}
+              </span>
+            </button>
+          ))}
+        </div>
+      </nav>
+    );
+  }
 
   return (
     <nav
       data-surface="card"
-      className="h-full rounded-lg border settings-border bg-card p-2"
+      data-nav-layout="list"
+      className="rounded-[var(--radius)] border settings-border bg-card p-1.5"
       aria-label={t('settings.categoryNavTitle')}
     >
-      <div className="hidden px-2 pb-3 pt-2 lg:block">
-        <p className="settings-accent-text text-xs font-semibold uppercase tracking-[0.24em]">{t('settings.categoryNavTitle')}</p>
-        <p className="mt-1 text-[11px] leading-relaxed text-muted-text">{t('settings.categoryNavDescription')}</p>
-      </div>
-
-      <div className="flex gap-2 overflow-x-auto pb-1 lg:block lg:space-y-1.5 lg:overflow-visible lg:pb-0">
-        {categories.map((category) => {
-          const isActive = category.category === activeCategory;
-          const count = (itemsByCategory[category.category] || []).length;
-          const title = getCategoryTitle(category.category, category.title, language);
-          const description = getCategoryDescription(category.category, category.description, language);
-          const Icon = categoryIconMap[category.category] ?? Layers3;
-
-          return (
-            <button
-              key={category.category}
-              type="button"
-              className={cn(
-                'flex min-w-[9rem] items-center gap-2 rounded-md border px-3 py-2.5 text-left transition-[background-color,border-color,box-shadow] duration-200 lg:min-w-0 lg:w-full lg:items-start lg:gap-3 lg:px-3 lg:py-3',
-                isActive
-                  ? 'settings-nav-item-active'
-                  : 'border-transparent bg-transparent hover:border-[var(--settings-border)] hover:bg-[var(--settings-surface-hover)]',
-              )}
-              onClick={() => onSelect(category.category)}
-              aria-current={isActive ? 'page' : undefined}
-            >
-              <Icon
-                className={cn('h-4 w-4 shrink-0 lg:mt-0.5', isActive ? 'text-[hsl(var(--primary))]' : 'text-muted-text')}
-                aria-hidden="true"
-              />
-              <span className="min-w-0 flex-1">
-                <span className={cn('block truncate text-sm font-medium', isActive ? 'text-foreground' : 'text-secondary-text')}>
-                  {title}
-                </span>
-                {description ? (
-                  <span className={cn('mt-1 hidden text-xs leading-5 lg:line-clamp-2', isActive ? 'text-secondary-text' : 'text-muted-text')}>
-                    {description}
-                  </span>
-                ) : null}
+      <div className="space-y-0.5">
+        {entries.map(({ key, isActive, count, title, description, Icon }) => (
+          <button
+            key={key}
+            ref={(node) => {
+              itemRefs.current[key] = node;
+            }}
+            type="button"
+            className={cn(
+              'flex w-full min-w-0 items-start gap-3 rounded-[var(--radius)] px-3 py-2.5 text-left transition-colors duration-200',
+              isActive ? 'bg-hover shadow-[inset_1px_0_0_hsl(var(--primary))]' : 'hover:bg-hover',
+            )}
+            onClick={() => onSelect(key)}
+            aria-current={isActive ? 'page' : undefined}
+          >
+            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-text" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className={cn('block truncate text-sm', isActive ? 'text-foreground' : 'text-secondary-text')}>
+                {title}
               </span>
-              <Badge
-                variant={isActive ? 'info' : 'default'}
-                size="sm"
-                className={cn(
-                  'shrink-0 px-1.5 py-0 text-[11px]',
-                  isActive
-                    ? 'settings-accent-badge border-[hsl(var(--primary)/0.32)]'
-                    : 'border-[var(--settings-border)] bg-[var(--settings-surface)] text-muted-text',
-                )}
-              >
-                {count}
-              </Badge>
-            </button>
-          );
-        })}
+              {description ? (
+                <span className="mt-0.5 line-clamp-2 text-xs leading-5 text-muted-text">{description}</span>
+              ) : null}
+            </span>
+            <span data-figure="" data-category-count="" className="mt-0.5 shrink-0 font-mono text-xs text-muted-text">
+              {count}
+            </span>
+          </button>
+        ))}
       </div>
     </nav>
   );

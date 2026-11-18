@@ -703,8 +703,11 @@ describe('SettingsPage', () => {
   it('renders category navigation and auth settings modules', async () => {
     renderSettingsPage();
 
-    expect(await screen.findByRole('heading', { name: '系统设置' })).toBeInTheDocument();
-    expect(screen.getByText('认证与登录保护')).toBeInTheDocument();
+    expect(await screen.findByText('认证与登录保护')).toBeInTheDocument();
+    const headings = screen.getAllByRole('heading', { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent('设置');
+    expect(headings[0]).toHaveClass('sr-only');
     expect(screen.getByText('修改密码')).toBeInTheDocument();
     expect(load).toHaveBeenCalled();
   });
@@ -2075,16 +2078,16 @@ describe('SettingsPage', () => {
 
     renderSettingsPage();
 
-    const saveButton = screen.getByRole('button', { name: /保存配置/ });
-    expect(saveButton).toBeDisabled();
+    expect(screen.queryByRole('region', { name: '保存变更' })).not.toBeInTheDocument();
 
     const enabledCheckbox = await screen.findByTestId('scheduler-enabled-checkbox');
     expect(enabledCheckbox).toBeChecked();
     fireEvent.click(enabledCheckbox);
 
     await waitFor(() => expect(enabledCheckbox).not.toBeChecked());
+    const saveButton = await screen.findByRole('button', { name: /保存配置/ });
     await waitFor(() => expect(saveButton).toBeEnabled());
-    await waitFor(() => expect(saveButton).toHaveTextContent('保存配置 (1)'));
+    expect(screen.getByRole('region', { name: '保存变更' })).toHaveTextContent('1 项未保存');
 
     fireEvent.click(saveButton);
     await waitFor(() => expect(save).toHaveBeenCalledWith([{ key: 'SCHEDULE_ENABLED', value: 'false' }]));
@@ -2153,16 +2156,16 @@ describe('SettingsPage', () => {
 
     const { router, rerenderSettingsPage } = renderSettingsPage();
 
-    const saveButton = screen.getByRole('button', { name: /保存配置/ });
-    expect(saveButton).toBeDisabled();
+    expect(screen.queryByRole('region', { name: '保存变更' })).not.toBeInTheDocument();
 
     const enabledCheckbox = await screen.findByTestId('scheduler-enabled-checkbox');
     expect(enabledCheckbox).toBeChecked();
     fireEvent.click(enabledCheckbox);
 
     await waitFor(() => expect(enabledCheckbox).not.toBeChecked());
+    const saveButton = await screen.findByRole('button', { name: /保存配置/ });
     await waitFor(() => expect(saveButton).toBeEnabled());
-    await waitFor(() => expect(saveButton).toHaveTextContent('保存配置 (1)'));
+    expect(screen.getByRole('region', { name: '保存变更' })).toHaveTextContent('1 项未保存');
     const schedulerState = useSystemConfigMock.mock.results.at(-1)?.value;
     useSystemConfigMock.mockReturnValue({ ...schedulerState, activeCategory: 'base' });
     rerenderSettingsPage();
@@ -2176,7 +2179,8 @@ describe('SettingsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '取消' }));
     fireEvent.click(screen.getByRole('button', { name: '重置' }));
     await waitFor(() => expect(screen.getByTestId('scheduler-enabled-checkbox')).toBeChecked());
-    expect(saveButton).toBeDisabled();
+    expect(saveButton).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '保存变更' })).not.toBeInTheDocument();
     act(() => { void router.navigate('/chat'); });
     await waitFor(() => expect(router.state.location.pathname).toBe('/chat'));
   });
@@ -2244,16 +2248,16 @@ describe('SettingsPage', () => {
 
     renderSettingsPage();
 
-    const saveButton = screen.getByRole('button', { name: /保存配置/ });
-    expect(saveButton).toBeDisabled();
+    expect(screen.queryByRole('region', { name: '保存变更' })).not.toBeInTheDocument();
 
     const enabledCheckbox = await screen.findByTestId('scheduler-enabled-checkbox');
     expect(enabledCheckbox).not.toBeChecked();
     fireEvent.click(enabledCheckbox);
 
     await waitFor(() => expect(enabledCheckbox).toBeChecked());
+    const saveButton = await screen.findByRole('button', { name: /保存配置/ });
     await waitFor(() => expect(saveButton).toBeEnabled());
-    await waitFor(() => expect(saveButton).toHaveTextContent('保存配置 (1)'));
+    expect(screen.getByRole('region', { name: '保存变更' })).toHaveTextContent('1 项未保存');
 
     fireEvent.click(saveButton);
     await waitFor(() => expect(save).toHaveBeenCalledWith([{ key: 'SCHEDULE_ENABLED', value: 'true' }]));
@@ -2334,7 +2338,7 @@ describe('SettingsPage', () => {
 
     expect(await screen.findByText('未启用')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '保存配置 (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存配置' }));
 
     await waitFor(() => expect(getSchedulerStatus).toHaveBeenCalledTimes(2));
     expect(await screen.findByText('已启用')).toBeInTheDocument();
@@ -3003,8 +3007,9 @@ describe('SettingsPage', () => {
       expect(importEnv).not.toHaveBeenCalled();
 
       act(() => { void page.router.navigate('/chat'); });
-      expect(await screen.findByText('配置正在保存。已发出的保存请求不会被取消，请等待保存完成后再离开。')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '保存中...' })).toBeDisabled();
+      const pendingLeaveMessage = await screen.findByText('配置正在保存。已发出的保存请求不会被取消，请等待保存完成后再离开。');
+      // The save bar's settings button also reads 保存中... while the AI channel saves; query the dialog's own button.
+      expect(within(pendingLeaveMessage.parentElement as HTMLElement).getByRole('button', { name: '保存中...' })).toBeDisabled();
       expect(screen.queryByRole('button', { name: '放弃并离开' })).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: '取消' }));
       expect(page.router.state.location.pathname).toBe('/settings');
@@ -3023,11 +3028,13 @@ describe('SettingsPage', () => {
       expect(screen.getByRole('button', { name: '导入 .env' })).toBeDisabled();
       expect(beforeUnloadListeners).toHaveLength(1);
       act(() => { void page.router.navigate('/chat'); });
-      expect(await screen.findByRole('button', { name: '保存中...' })).toBeDisabled();
+      const pendingLeaveMessageAgain = await screen.findByText('配置正在保存。已发出的保存请求不会被取消，请等待保存完成后再离开。');
+      expect(within(pendingLeaveMessageAgain.parentElement as HTMLElement).getByRole('button', { name: '保存中...' })).toBeDisabled();
 
       await act(async () => pendingRefresh.resolve());
       expect(await screen.findByText('配置已保存，可以继续离开此页面。')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '重置' })).toBeEnabled();
+      // Nothing is left to reset once the AI channel save finished, so the save bar is gone.
+      expect(screen.queryByRole('region', { name: '保存变更' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: '导入 .env' })).toBeEnabled();
       expect(beforeUnloadListeners).toHaveLength(0);
       expect(screen.queryByText('当前没有未保存的改动')).not.toBeInTheDocument();
@@ -3113,7 +3120,7 @@ describe('SettingsPage', () => {
           await waitFor(() => expect(resetDraft).toHaveBeenCalledTimes(1));
           await waitFor(() => expect(beforeUnloadListeners).toHaveLength(0));
           expect(screen.getByTestId('scheduler-enabled-checkbox')).toBeChecked();
-          expect(screen.getByRole('button', { name: /保存配置/ })).toBeDisabled();
+          expect(screen.queryByRole('region', { name: '保存变更' })).not.toBeInTheDocument();
           if (outcome === 'reload-failed') {
             expect(screen.getByText('配置已导入但刷新失败')).toBeInTheDocument();
           }
@@ -3385,6 +3392,246 @@ describe('SettingsPage', () => {
         expect(router.state.location.pathname).toBe('/chat');
       });
       expect(screen.queryByText('当前页面还有未保存的修改。刷新页面、关闭标签页或离开该页面会丢弃这些本地草稿。要继续吗？')).not.toBeInTheDocument();
+    });
+  });
+  describe('save bar', () => {
+    const changedStockList = [{ key: 'STOCK_LIST', value: 'SH600519,SZ000001' }];
+    const dirtyState = (overrides: Record<string, unknown> = {}) => buildSystemConfigState({
+      activeCategory: 'base',
+      hasDirty: true,
+      dirtyCount: 2,
+      getChangedItems: () => changedStockList,
+      ...overrides,
+    } as ConfigOverride);
+    const queryBar = () => screen.queryByRole('region', { name: '保存变更' });
+    // The polite live region is mounted with the page (outside the conditionally rendered bar) so the
+    // first status change is announced; the bar's visible status is aria-hidden to avoid a double read.
+    const liveStatus = () => document.querySelector('[data-sticky-action-live]') as HTMLElement;
+
+    async function refresh(router: ReturnType<typeof renderSettingsPage>['router']) {
+      await act(async () => {
+        await router.revalidate();
+      });
+    }
+
+    it('is not rendered without drafts, saves, errors or a recent save', async () => {
+      renderSettingsPage();
+      expect(await screen.findByText('认证与登录保护')).toBeInTheDocument();
+      expect(queryBar()).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /保存配置/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '重置' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the polite live region mounted before the bar appears and announces the first dirty count', async () => {
+      const { router } = renderSettingsPage();
+      expect(await screen.findByText('认证与登录保护')).toBeInTheDocument();
+      const live = liveStatus();
+      expect(live).toBeInTheDocument();
+      expect(live).toHaveAttribute('aria-live', 'polite');
+      expect(live).toHaveClass('sr-only');
+      expect(live).toHaveTextContent('');
+      expect(queryBar()).not.toBeInTheDocument();
+
+      useSystemConfigMock.mockReturnValue(dirtyState({ dirtyCount: 1 }));
+      await refresh(router);
+      const bar = screen.getByRole('region', { name: '保存变更' });
+      // Same node, text swapped in: this is what makes the first 「1 项未保存」 announce.
+      expect(liveStatus()).toBe(live);
+      expect(live).toHaveTextContent('1 项未保存');
+      expect(bar.contains(live)).toBe(false);
+      expect(bar.querySelector('[aria-live]')).toBeNull();
+      expect(within(bar).getByText('1').closest('[aria-hidden="true"]')).not.toBeNull();
+    });
+
+    it('keeps the save bar at least 8px above the mobile bottom nav below 768px', async () => {
+      useSystemConfigMock.mockReturnValue(dirtyState());
+      renderSettingsPage();
+      const bar = await screen.findByRole('region', { name: '保存变更' });
+      // MobileTabBar (<768px) is fixed to the viewport bottom: h-16 tabs (4rem = 64px) plus
+      // pb-[env(safe-area-inset-bottom)], so its top edge sits at 4rem + safe-area from the bottom.
+      // The bar's sticky bottom is 4rem + safe-area + 0.75rem, i.e. a 0.75rem = 12px gap (>= 8px).
+      // From md (768px) the tab bar is hidden and the bar uses md:bottom-4.
+      expect(bar).toHaveClass('sticky', 'bottom-[calc(4rem+env(safe-area-inset-bottom)+0.75rem)]', 'md:bottom-4');
+      const gapRem = Number(/\+([\d.]+)rem\)\]$/.exec(
+        bar.className.split(' ').find((token) => token.startsWith('bottom-[calc(4rem+')) ?? '',
+      )?.[1]);
+      expect(gapRem * 16).toBeGreaterThanOrEqual(8);
+    });
+
+    it('offsets the sticky category nav below the 52px sticky top bar (52px + 16px gap)', async () => {
+      renderSettingsPage();
+      // SettingsCategoryNav is mocked here (its own test covers the nav); the sticky offset lives on the page's aside.
+      const nav = await screen.findByRole('navigation');
+      const aside = nav.closest('aside') as HTMLElement;
+      // ShellHeader is `sticky top-0` and md:h-[52px]; at lg the nav must stick 16px below it.
+      expect(aside).toHaveClass('lg:sticky', 'lg:top-[68px]', 'lg:self-start');
+      expect(aside).not.toHaveClass('lg:top-4');
+    });
+
+    it('uses the top-bar page name in document.title', async () => {
+      renderSettingsPage();
+      expect(await screen.findByText('认证与登录保护')).toBeInTheDocument();
+      expect(document.title).toBe('设置 - DSA');
+    });
+
+    it('shows the dirty count and saves exactly the changed items through the existing handler', async () => {
+      save.mockResolvedValue({ success: true });
+      useSystemConfigMock.mockReturnValue(dirtyState());
+      renderSettingsPage();
+
+      const bar = await screen.findByRole('region', { name: '保存变更' });
+      expect(bar).toHaveAttribute('data-state', 'dirty');
+      expect(bar).toHaveTextContent('2 项未保存');
+      expect(within(bar).getByText('2')).toHaveAttribute('data-figure');
+      expect(liveStatus()).toHaveTextContent('2 项未保存');
+      const saveButton = within(bar).getByRole('button', { name: '保存配置' });
+      expect(saveButton).toBeEnabled();
+      expect(saveButton).not.toHaveAttribute('aria-describedby');
+      expect(within(bar).getByRole('button', { name: '重置' })).toBeEnabled();
+
+      fireEvent.click(saveButton);
+      await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+      expect(save.mock.calls[0]).toStrictEqual([[{ key: 'STOCK_LIST', value: 'SH600519,SZ000001' }]]);
+      expect(updateSystemConfig).not.toHaveBeenCalled();
+    });
+
+    it('reset runs the existing reset flow, calls no save API and hides the bar', async () => {
+      useSystemConfigMock.mockReturnValue(dirtyState());
+      resetDraft.mockImplementation(() => {
+        useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base' }));
+      });
+      const { router } = renderSettingsPage();
+
+      const bar = await screen.findByRole('region', { name: '保存变更' });
+      fireEvent.click(within(bar).getByRole('button', { name: '重置' }));
+      expect(resetDraft).toHaveBeenCalledTimes(1);
+      await refresh(router);
+
+      expect(queryBar()).not.toBeInTheDocument();
+      expect(save).not.toHaveBeenCalled();
+      expect(updateSystemConfig).not.toHaveBeenCalled();
+      expect(importEnv).not.toHaveBeenCalled();
+    });
+
+    it('disables 保存配置 and explains the AI channel save when only the channel editor is dirty', async () => {
+      useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'ai_model' }));
+      renderSettingsPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'edit incomplete llm draft' }));
+      const bar = await screen.findByRole('region', { name: '保存变更' });
+      expect(bar).toHaveAttribute('data-state', 'dirty');
+      const saveButton = within(bar).getByRole('button', { name: '保存配置' });
+      expect(saveButton).toBeDisabled();
+      const statusId = saveButton.getAttribute('aria-describedby');
+      expect(statusId).toBeTruthy();
+      const status = document.getElementById(statusId as string);
+      expect(status).toHaveTextContent('AI 通道有未保存的变更，请在 AI 通道区块保存');
+      expect(status).toHaveAttribute('aria-live', 'polite');
+
+      fireEvent.click(saveButton);
+      expect(save).not.toHaveBeenCalled();
+      expect(updateSystemConfig).not.toHaveBeenCalled();
+    });
+
+    it('shows 保存中… with both actions disabled while a settings save runs', async () => {
+      useSystemConfigMock.mockReturnValue(dirtyState({ isSaving: true }));
+      renderSettingsPage();
+
+      const bar = await screen.findByRole('region', { name: '保存变更' });
+      expect(bar).toHaveAttribute('data-state', 'saving');
+      expect(liveStatus()).toHaveTextContent('保存中…');
+      expect(within(bar).getByRole('button', { name: '重置' })).toBeDisabled();
+      const saveButton = within(bar).getByRole('button', { name: '保存中...' });
+      expect(saveButton).toBeDisabled();
+      expect(saveButton).toHaveAttribute('aria-busy', 'true');
+    });
+
+    it('puts the save error and 重试保存 inside the bar and keeps both actions enabled', async () => {
+      const retry = vi.fn();
+      useSystemConfigMock.mockReturnValue(dirtyState({
+        saveError: {
+          title: '配置校验未通过',
+          message: '请先修正表单错误后再保存。',
+          rawMessage: '配置校验未通过，请先修正表单错误。',
+          category: 'http_error',
+        },
+        retryAction: 'save',
+        retry,
+      }));
+      renderSettingsPage();
+
+      const bar = await screen.findByRole('region', { name: '保存变更' });
+      expect(bar).toHaveAttribute('data-state', 'error');
+      expect(bar).toHaveTextContent('配置校验未通过');
+      expect(liveStatus()).toHaveTextContent('2 项未保存');
+      expect(within(bar).getByRole('button', { name: '保存配置' })).toBeEnabled();
+      expect(within(bar).getByRole('button', { name: '重置' })).toBeEnabled();
+
+      fireEvent.click(within(bar).getByRole('button', { name: '重试保存' }));
+      expect(retry).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows 已保存 for 3 seconds after a successful save, then disappears', async () => {
+      useSystemConfigMock.mockReturnValue(dirtyState({ isSaving: true }));
+      const { router } = renderSettingsPage();
+      expect(await screen.findByRole('region', { name: '保存变更' })).toHaveAttribute('data-state', 'saving');
+
+      vi.useFakeTimers();
+      try {
+        useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base' }));
+        await refresh(router);
+
+        const bar = screen.getByRole('region', { name: '保存变更' });
+        expect(bar).toHaveAttribute('data-state', 'saved');
+        expect(bar).toHaveTextContent('已保存');
+        expect(within(bar).queryByRole('button')).not.toBeInTheDocument();
+
+        act(() => {
+          vi.advanceTimersByTime(1000);
+        });
+        expect(screen.getByRole('region', { name: '保存变更' })).toHaveAttribute('data-state', 'saved');
+
+        act(() => {
+          vi.advanceTimersByTime(3000);
+        });
+        expect(queryBar()).not.toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('returns to dirty at once when the user edits during the 已保存 window', async () => {
+      useSystemConfigMock.mockReturnValue(dirtyState({ isSaving: true }));
+      const { router } = renderSettingsPage();
+      expect(await screen.findByRole('region', { name: '保存变更' })).toHaveAttribute('data-state', 'saving');
+
+      useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base' }));
+      await refresh(router);
+      expect(screen.getByRole('region', { name: '保存变更' })).toHaveAttribute('data-state', 'saved');
+
+      useSystemConfigMock.mockReturnValue(dirtyState({ dirtyCount: 1 }));
+      await refresh(router);
+      const bar = screen.getByRole('region', { name: '保存变更' });
+      expect(bar).toHaveAttribute('data-state', 'dirty');
+      expect(bar).toHaveTextContent('1 项未保存');
+
+      // Discarding that edit does not bring 已保存 back.
+      useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base' }));
+      await refresh(router);
+      expect(queryBar()).not.toBeInTheDocument();
+    });
+
+    it('does not show 已保存 when the save ended with an error', async () => {
+      useSystemConfigMock.mockReturnValue(dirtyState({ isSaving: true }));
+      const { router } = renderSettingsPage();
+      expect(await screen.findByRole('region', { name: '保存变更' })).toHaveAttribute('data-state', 'saving');
+
+      useSystemConfigMock.mockReturnValue(dirtyState({
+        saveError: { title: '保存失败', message: 'boom', rawMessage: 'boom', category: 'http_error' },
+        retryAction: 'save',
+      }));
+      await refresh(router);
+      expect(screen.getByRole('region', { name: '保存变更' })).toHaveAttribute('data-state', 'error');
     });
   });
 });

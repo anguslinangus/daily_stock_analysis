@@ -8,6 +8,12 @@ interface TooltipProps {
   children: React.ReactNode;
   side?: 'top' | 'bottom';
   focusable?: boolean;
+  /**
+   * Keeps the trigger wrapper but never shows the tooltip. Use it instead of dropping the
+   * Tooltip when the content is only conditionally needed (e.g. a name that is not truncated
+   * right now), so the DOM does not swap between wrapped and unwrapped and focus is not lost.
+   */
+  disabled?: boolean;
   className?: string;
   contentClassName?: string;
 }
@@ -22,13 +28,15 @@ export const Tooltip: React.FC<TooltipProps> = ({
   children,
   side = 'top',
   focusable = false,
+  disabled = false,
   className = '',
   contentClassName = '',
 }) => {
   const triggerRef = useRef<HTMLSpanElement | null>(null);
   const tooltipRef = useRef<HTMLSpanElement | null>(null);
   const tooltipId = useId();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpen] = useState(false);
+  const open = openState && !disabled;
   const [resolvedSide, setResolvedSide] = useState<'top' | 'bottom'>(side);
   const [style, setStyle] = useState<TooltipStyle>({ top: 0, left: 0 });
 
@@ -143,7 +151,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
                 left: style.left,
               }}
               className={cn(
-                'pointer-events-none z-[120] min-w-max max-w-[18rem] rounded-xl border border-border bg-popover px-3 py-1.5 text-xs leading-5 text-popover-foreground shadow-[0_12px_28px_rgba(0,0,0,0.24)]',
+                'pointer-events-none z-[120] min-w-max max-w-[18rem] rounded-[var(--radius)] border border-border bg-popover px-3 py-1.5 text-xs leading-5 text-popover-foreground shadow-[0_12px_28px_rgba(0,0,0,0.24)]',
                 resolvedSide === 'top' ? 'origin-bottom' : 'origin-top',
                 contentClassName,
               )}

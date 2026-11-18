@@ -1,30 +1,37 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Database, RefreshCw, Settings2, TriangleAlert } from 'lucide-react';
+import { RefreshCw, Settings2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { dataCapabilityApi } from '../api/dataCapability';
-import { AppPage, Badge, Button, Card, EmptyState, InlineAlert, Loading, PageHeader } from '../components/common';
+import { AppPage, Button, EmptyState, FigureStrip, InlineAlert, Loading, StatusDot } from '../components/common';
+import { useShellSlot } from '../components/layout/ShellSlotContext';
+import { DeskPanel } from '../components/report/DeskPanel';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import type { DataCapabilityOverview, DatasetQualityStatus, ProviderCapabilityStatus } from '../types/dataCapability';
+import { cn } from '../utils/cn';
 import { formatDateTime } from '../utils/format';
+import { MissingValue, Subline as SharedSubline } from '../components/common/TableText';
+import { SHELL_SLOT_BUTTON_CLASS } from '../components/layout/shellSlotStyles';
 
 type Status = DatasetQualityStatus | ProviderCapabilityStatus;
+type Dataset = DataCapabilityOverview['datasets'][number];
 
-function statusVariant(status: Status): 'success' | 'warning' | 'danger' | 'default' {
+function statusTone(status: Status): 'success' | 'warning' | 'danger' | 'neutral' {
   if (status === 'ok') return 'success';
   if (status === 'partial' || status === 'degraded' || status === 'stale' || status === 'unknown') return 'warning';
   if (status === 'unavailable') return 'danger';
-  return 'default';
+  return 'neutral';
 }
 
 function formatDatasetMarkets(datasetMarkets: Record<string, string[]>): string {
   return Object.entries(datasetMarkets)
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([dataset, markets]) => `${dataset} [${markets.join(', ') || '--'}]`)
+    .map(([dataset, markets]) => `${dataset} [${markets.join(', ') || '—'}]`)
     .join(' · ');
 }
 
-function formatDatasetSources(dataset: DataCapabilityOverview['datasets'][number]): string {
+function formatDatasetSources(dataset: Dataset): string | null {
   const markets = dataset.coverage?.markets;
   if (markets && typeof markets === 'object' && !Array.isArray(markets)) {
     const sources = Object.entries(markets)
@@ -36,28 +43,121 @@ function formatDatasetSources(dataset: DataCapabilityOverview['datasets'][number
       });
     if (sources.length) return sources.join(' / ');
   }
-  return dataset.source || '--';
+  return dataset.source || null;
 }
 
-function SummaryTile({ label, value, note }: { label: string; value: number; note: string }) {
-  return (
-    <div className="rounded-xl border border-border/75 bg-card/85 px-4 py-3">
-      <div className="text-xs text-secondary-text">{label}</div>
-      <div className="mt-2 text-2xl font-semibold text-foreground">{value}</div>
-      <div className="mt-1 text-xs text-muted-text">{note}</div>
-    </div>
-  );
+function formatDatasetNotes(dataset: Dataset): string | null {
+  return [dataset.lastError, ...dataset.warnings].filter(Boolean).join(' · ') || null;
 }
+
+
+const StatusLabel: React.FC<{ status: Status }> = ({ status }) => (
+  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-foreground">
+    <StatusDot tone={statusTone(status)} className="h-1.5 w-1.5" />
+    {status}
+  </span>
+);
+
+const LastSuccess: React.FC<{ value?: string | null }> = ({ value }) => (
+  value ? <span className="whitespace-nowrap font-mono" data-figure="">{formatDateTime(value)}</span> : <MissingValue />
+);
+
+const Subline: React.FC<{ parts: React.ReactNode[]; className?: string }> = ({ parts, className }) => (
+  <SharedSubline parts={parts} className={cn('mt-0.5', className)} />
+);
+
+const settingsLinkClass =
+  'inline-flex h-11 items-center justify-center gap-2 rounded-[var(--radius)] border border-border px-3 text-sm text-secondary-text transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground md:h-9';
+
+const headCellClass = 'px-4 py-2 text-xs font-medium text-muted-text';
+
+const DatasetTable: React.FC<{ datasets: Dataset[] }> = ({ datasets }) => {
+  const { t } = useUiLanguage();
+  const isWide = useMediaQuery('(min-width: 1180px)');
+  const isPhone = useMediaQuery('(max-width: 767px)');
+
+  if (isPhone) {
+    return (
+      <ul role="list" data-dataset-list="" className="px-4 pb-2">
+        {datasets.map((dataset) => {
+          const source = formatDatasetSources(dataset);
+          const notes = formatDatasetNotes(dataset);
+          return (
+            <li key={dataset.dataset} className="border-t border-border py-2.5 first:border-t-0">
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                <span className="min-w-0 truncate font-mono text-sm text-foreground">{dataset.dataset}</span>
+                <StatusLabel status={dataset.status} />
+              </div>
+              <Subline
+                className="text-[13px] text-muted-text"
+                parts={[
+                  source ? <span key="source">{source}</span> : <MissingValue key="source" />,
+                  <LastSuccess key="lastSuccess" value={dataset.lastSuccess} />,
+                  ...(notes ? [<span key="notes">{notes}</span>] : []),
+                ]}
+              />
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  return (
+    <table className="w-full table-fixed text-left text-sm">
+      <thead className="border-b border-border">
+        <tr>
+          <th className={cn(headCellClass, isWide ? 'w-[22%]' : 'w-[50%]')}>{t('dataCenter.dataset')}</th>
+          <th className={cn(headCellClass, 'w-32')}>{t('dataCenter.status')}</th>
+          {isWide ? <th className={headCellClass}>{t('dataCenter.source')}</th> : null}
+          <th className={cn(headCellClass, 'w-40 text-right')}>{t('dataCenter.lastSuccess')}</th>
+          {isWide ? <th className={headCellClass}>{t('dataCenter.notes')}</th> : null}
+        </tr>
+      </thead>
+      <tbody>
+        {datasets.map((dataset) => {
+          const source = formatDatasetSources(dataset);
+          const notes = formatDatasetNotes(dataset);
+          return (
+            <tr key={dataset.dataset} className="border-b border-border last:border-b-0">
+              <td className="px-4 py-2.5 align-top">
+                <div className="truncate font-mono text-foreground">{dataset.dataset}</div>
+                {!isWide ? (
+                  <Subline
+                    className="font-mono text-xs text-muted-text"
+                    parts={[
+                      source ? <span key="source">{source}</span> : <MissingValue key="source" />,
+                      ...(notes ? [<span key="notes">{notes}</span>] : []),
+                    ]}
+                  />
+                ) : null}
+              </td>
+              <td className="px-4 py-2.5 align-top"><StatusLabel status={dataset.status} /></td>
+              {isWide ? (
+                <td className="break-words px-4 py-2.5 align-top text-secondary-text">{source ?? <MissingValue />}</td>
+              ) : null}
+              <td className="px-4 py-2.5 text-right align-top text-secondary-text"><LastSuccess value={dataset.lastSuccess} /></td>
+              {isWide ? (
+                <td className="break-words px-4 py-2.5 align-top text-secondary-text">{notes ?? <MissingValue />}</td>
+              ) : null}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+};
 
 const DataCenterPage: React.FC = () => {
   const { t } = useUiLanguage();
+  const { setSlot } = useShellSlot();
   const [overview, setOverview] = useState<DataCapabilityOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const requestGeneration = useRef(0);
 
   useEffect(() => {
-    document.title = `${t('dataCenter.title')} - DSA`;
+    document.title = `${t('layout.route.dataCenter.title')} - DSA`;
   }, [t]);
 
   const load = useCallback(async () => {
@@ -84,6 +184,22 @@ const DataCenterPage: React.FC = () => {
     };
   }, [load]);
 
+  useEffect(() => {
+    setSlot(
+      <button
+        type="button"
+        className={SHELL_SLOT_BUTTON_CLASS}
+        onClick={() => void load()}
+        disabled={loading}
+        aria-busy={loading || undefined}
+      >
+        <RefreshCw className={cn('h-4 w-4', loading ? 'animate-spin' : '')} strokeWidth={1.5} aria-hidden="true" />
+        {t('dataCenter.refresh')}
+      </button>,
+    );
+  }, [load, loading, setSlot, t]);
+  useEffect(() => () => setSlot(null), [setSlot]);
+
   const summary = useMemo(() => {
     const providers = overview?.providers ?? [];
     const datasets = overview?.datasets ?? [];
@@ -94,21 +210,16 @@ const DataCenterPage: React.FC = () => {
     };
   }, [overview]);
 
-  return (
-    <AppPage className="space-y-5">
-      <PageHeader eyebrow="Data Center" title={t('dataCenter.title')} description={t('dataCenter.description')} />
+  const settingsLink = (
+    <Link to="/settings" className={settingsLinkClass}>
+      <Settings2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+      {t('dataCenter.openSettings')}
+    </Link>
+  );
 
-      <div className="flex justify-end gap-2">
-        <Link
-          to="/settings"
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-transparent px-3 text-sm font-medium text-secondary-text transition-all hover:bg-hover hover:text-foreground"
-        >
-          <Settings2 className="h-4 w-4" />{t('dataCenter.openSettings')}
-        </Link>
-        <Button size="sm" variant="secondary" isLoading={loading} loadingText={t('dataCenter.refreshing')} onClick={() => void load()}>
-          <RefreshCw className="h-4 w-4" />{t('dataCenter.refresh')}
-        </Button>
-      </div>
+  return (
+    <AppPage className="space-y-4">
+      <h1 className="sr-only">{t('layout.route.dataCenter.title')}</h1>
 
       {error ? (
         <InlineAlert
@@ -122,7 +233,12 @@ const DataCenterPage: React.FC = () => {
       {loading && !overview ? <Loading label={t('dataCenter.loading')} /> : null}
 
       {!loading && !error && overview && overview.providers.length === 0 && overview.datasets.length === 0 ? (
-        <EmptyState icon={<Database className="h-6 w-6" />} title={t('dataCenter.emptyTitle')} description={t('dataCenter.emptyDescription')} />
+        <EmptyState
+          variant="desk"
+          title={t('dataCenter.emptyTitle')}
+          description={t('dataCenter.emptyDescription')}
+          action={settingsLink}
+        />
       ) : null}
 
       {overview ? (
@@ -131,79 +247,105 @@ const DataCenterPage: React.FC = () => {
             <InlineAlert variant="warning" title={t('dataCenter.partialTitle')} message={overview.warnings.join(' · ')} />
           ) : null}
 
-          <div className="grid gap-3 md:grid-cols-3">
-            <SummaryTile label={t('dataCenter.configuredProviders')} value={summary.configured} note={`${overview.providers.length} ${t('dataCenter.totalProviders')}`} />
-            <SummaryTile label={t('dataCenter.healthyDatasets')} value={summary.healthy} note={`${overview.datasets.length} ${t('dataCenter.totalDatasets')}`} />
-            <SummaryTile label={t('dataCenter.attentionDatasets')} value={summary.attention} note={t('dataCenter.attentionNote')} />
-          </div>
+          <FigureStrip
+            ariaLabel={t('dataCenter.summaryLabel')}
+            items={[
+              {
+                key: 'configured',
+                label: t('dataCenter.configuredProviders'),
+                value: summary.configured,
+                hint: `${overview.providers.length} ${t('dataCenter.totalProviders')}`,
+              },
+              {
+                key: 'healthy',
+                label: t('dataCenter.healthyDatasets'),
+                value: summary.healthy,
+                hint: `${overview.datasets.length} ${t('dataCenter.totalDatasets')}`,
+              },
+              {
+                key: 'attention',
+                label: t('dataCenter.attentionDatasets'),
+                value: summary.attention,
+                hint: t('dataCenter.attentionNote'),
+              },
+            ]}
+          />
 
-          <Card title={t('dataCenter.providers')} subtitle={formatDateTime(overview.asOf)} variant="bordered" padding="md">
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {overview.providers.map((provider) => (
-                <div key={provider.name} className="rounded-xl border border-border/70 bg-surface/60 p-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="truncate font-semibold text-foreground">{provider.label || provider.name}</div>
-                      <div className="mt-1 font-mono text-xs text-muted-text">{provider.name}</div>
+          {overview.providers.length > 0 ? (
+            <DeskPanel
+              title={(
+                <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span>{t('dataCenter.providers')}</span>
+                  <span className="font-mono" data-figure="">{formatDateTime(overview.asOf)}</span>
+                </span>
+              )}
+            >
+              <ul role="list" data-provider-list="" className="px-4 pb-2">
+                {overview.providers.map((provider) => (
+                  <li key={provider.name} className="border-t border-border py-2.5 first:border-t-0">
+                    <div className="flex min-w-0 items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-baseline gap-2">
+                        <span className="truncate text-sm font-medium text-foreground">{provider.label || provider.name}</span>
+                        <span className="shrink-0 font-mono text-xs text-muted-text">{provider.name}</span>
+                      </div>
+                      <StatusLabel status={provider.status} />
                     </div>
-                    <Badge variant={statusVariant(provider.status)}>{provider.status}</Badge>
-                  </div>
-                  <div className="mt-3 text-xs leading-5 text-secondary-text">
-                    <div>{t('dataCenter.markets')}: {provider.markets.join(', ') || '--'}</div>
-                    <div>{t('dataCenter.datasets')}: {formatDatasetMarkets(provider.datasetMarkets) || '--'}</div>
-                  </div>
-                  {provider.warnings.length > 0 ? <div className="mt-2 text-xs text-warning">{provider.warnings.join(' · ')}</div> : null}
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          <Card title={t('dataCenter.datasetQuality')} subtitle="Quality" variant="bordered" padding="md">
-            {overview.datasets.length === 0 ? (
-              <EmptyState title={t('dataCenter.noDatasetQuality')} />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] text-left text-sm">
-                  <thead className="border-b border-border/60 text-xs uppercase text-muted-text">
-                    <tr>
-                      <th className="px-3 py-2 font-medium">{t('dataCenter.dataset')}</th>
-                      <th className="px-3 py-2 font-medium">{t('dataCenter.status')}</th>
-                      <th className="px-3 py-2 font-medium">{t('dataCenter.source')}</th>
-                      <th className="px-3 py-2 font-medium">{t('dataCenter.lastSuccess')}</th>
-                      <th className="px-3 py-2 font-medium">{t('dataCenter.notes')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/40">
-                    {overview.datasets.map((dataset) => (
-                      <tr key={dataset.dataset}>
-                        <td className="px-3 py-3 font-mono text-foreground">{dataset.dataset}</td>
-                        <td className="px-3 py-3"><Badge variant={statusVariant(dataset.status)}>{dataset.status}</Badge></td>
-                        <td className="px-3 py-3 text-secondary-text">{formatDatasetSources(dataset)}</td>
-                        <td className="px-3 py-3 text-secondary-text">{dataset.lastSuccess ? formatDateTime(dataset.lastSuccess) : '--'}</td>
-                        <td className="px-3 py-3 text-secondary-text">{[dataset.lastError, ...dataset.warnings].filter(Boolean).join(' · ') || '--'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-
-          <Card title={t('dataCenter.priorities')} subtitle="Routing" variant="bordered" padding="md">
-            {overview.priorities.length === 0 ? (
-              <EmptyState icon={<TriangleAlert className="h-6 w-6" />} title={t('dataCenter.noPriorities')} />
-            ) : (
-              <div className="grid gap-3 md:grid-cols-2">
-                {overview.priorities.map((priority) => (
-                  <div key={priority.scenario} className="rounded-xl border border-border/70 bg-surface/60 p-3">
-                    <div className="font-mono text-sm font-semibold text-foreground">{priority.scenario}</div>
-                    <div className="mt-2 text-sm text-secondary-text">{priority.providers.join(' → ') || '--'}</div>
-                    <div className="mt-1 text-xs text-muted-text">{priority.source}</div>
-                  </div>
+                    <Subline
+                      className="text-[13px] text-muted-text"
+                      parts={[
+                        <span key="markets">{t('dataCenter.markets')}: {provider.markets.join(', ') || '—'}</span>,
+                        <span key="datasets">{t('dataCenter.datasets')}: {formatDatasetMarkets(provider.datasetMarkets) || '—'}</span>,
+                      ]}
+                    />
+                    {provider.warnings.length > 0 ? (
+                      <div className="mt-0.5 text-xs text-warning">{provider.warnings.join(' · ')}</div>
+                    ) : null}
+                  </li>
                 ))}
+              </ul>
+            </DeskPanel>
+          ) : null}
+
+          <DeskPanel title={t('dataCenter.datasetQuality')}>
+            {overview.datasets.length === 0 ? (
+              <div className="px-4 pb-4">
+                <EmptyState
+                  variant="desk"
+                  title={t('dataCenter.noDatasetQuality')}
+                  description={t('dataCenter.noDatasetQualityDescription')}
+                />
               </div>
+            ) : (
+              <DatasetTable datasets={overview.datasets} />
             )}
-          </Card>
+          </DeskPanel>
+
+          <DeskPanel title={t('dataCenter.priorities')}>
+            {overview.priorities.length === 0 ? (
+              <div className="px-4 pb-4">
+                <EmptyState
+                  variant="desk"
+                  title={t('dataCenter.noPriorities')}
+                  description={t('dataCenter.noPrioritiesDescription')}
+                  action={settingsLink}
+                />
+              </div>
+            ) : (
+              <ul role="list" data-priority-list="" className="px-4 pb-2">
+                {overview.priorities.map((priority) => (
+                  <li key={priority.scenario} className="border-t border-border py-2.5 first:border-t-0">
+                    <div className="flex min-w-0 items-baseline justify-between gap-3">
+                      <span className="min-w-0 truncate font-mono text-sm font-medium text-foreground">{priority.scenario}</span>
+                      <span className="min-w-0 max-w-[60%] break-all text-right text-xs text-muted-text">{priority.source}</span>
+                    </div>
+                    <div className="mt-0.5 break-words text-[13px] text-secondary-text">
+                      {priority.providers.join(' → ') || '—'}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DeskPanel>
         </>
       ) : null}
     </AppPage>

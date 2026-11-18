@@ -132,7 +132,7 @@ export const MarketReviewRegionSelector: React.FC<MarketReviewRegionSelectorProp
               close(true);
             }
           }}
-          className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-[var(--radius)] border border-border bg-popover p-2"
+          className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-[var(--radius)] border border-border bg-card p-2 shadow-[0_12px_28px_rgba(0,0,0,0.24)]"
         >
           <div className="border-b border-subtle px-2.5 py-2">
             <p className="text-sm font-semibold text-foreground">{t('home.marketRegionTitle')}</p>
@@ -147,8 +147,8 @@ export const MarketReviewRegionSelector: React.FC<MarketReviewRegionSelectorProp
               aria-pressed={value === undefined}
               onClick={() => onChange(undefined)}
               className={cn(
-                'flex min-h-10 w-full items-center gap-3 rounded-[var(--radius)] px-2.5 py-2 text-left text-sm transition-colors',
-                value === undefined ? 'bg-hover text-foreground' : 'text-secondary-text hover:bg-hover hover:text-foreground',
+                'flex min-h-10 w-full items-center gap-3 rounded-[var(--radius)] px-2.5 py-2 text-left text-sm transition-colors hover:bg-hover hover:text-foreground',
+                value === undefined ? 'text-foreground' : 'text-secondary-text',
               )}
             >
               <RotateCcw className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
@@ -158,7 +158,7 @@ export const MarketReviewRegionSelector: React.FC<MarketReviewRegionSelectorProp
                   {t('home.marketRegionDefaultUnavailable')}
                 </span>
               </span>
-              <Check className={cn('h-4 w-4', value === undefined ? 'opacity-100' : 'opacity-0')} aria-hidden="true" />
+              <Check className={cn('h-4 w-4 text-foreground', value === undefined ? 'opacity-100' : 'opacity-0')} aria-hidden="true" />
             </button>
 
             <button
@@ -181,20 +181,26 @@ export const MarketReviewRegionSelector: React.FC<MarketReviewRegionSelectorProp
               {MARKET_REVIEW_REGION_ORDER.map((region) => {
                 const checked = displayedRegions.includes(region);
                 return (
-                  <label
+                  <button
                     key={region}
-                    className="flex min-h-10 cursor-pointer items-center gap-3 rounded-[var(--radius)] px-2.5 py-2 text-sm text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
+                    type="button"
+                    role="checkbox"
+                    aria-checked={checked}
+                    disabled={disabled}
+                    onClick={() => toggleRegion(region)}
+                    className={cn(
+                      'flex min-h-10 w-full items-center gap-3 rounded-[var(--radius)] px-2.5 py-2 text-left text-sm transition-colors hover:bg-hover hover:text-foreground',
+                      'disabled:cursor-not-allowed disabled:opacity-50',
+                      checked ? 'text-foreground' : 'text-secondary-text',
+                    )}
                   >
-                    <input
-                      type="checkbox"
-                      disabled={disabled}
-                      checked={checked}
-                      onChange={() => toggleRegion(region)}
-                      className="h-4 w-4 rounded border-border accent-foreground"
+                    <Check
+                      className={cn('h-4 w-4 flex-shrink-0 text-foreground', checked ? 'opacity-100' : 'opacity-0')}
+                      aria-hidden="true"
                     />
                     <span>{regionLabels[region]}</span>
-                    <span className="ml-auto text-[11px] uppercase text-muted-text">{region}</span>
-                  </label>
+                    <span className="ml-auto text-[11px] uppercase text-muted-text" aria-hidden="true">{region}</span>
+                  </button>
                 );
               })}
             </div>

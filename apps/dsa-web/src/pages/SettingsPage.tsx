@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronDown, CircleAlert, CircleDashed, Clock, Play, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useBlocker, useLocation } from 'react-router-dom';
 import type { Location } from 'react-router-dom';
@@ -9,7 +9,8 @@ import { createParsedApiError, getParsedApiError, type ParsedApiError } from '..
 import { analysisApi } from '../api/analysis';
 import { screeningApi, notifyScreeningConfigChanged, notifySystemConfigChanged } from '../api/screening';
 import { systemConfigApi } from '../api/systemConfig';
-import { ApiErrorAlert, Button, ConfirmDialog, EmptyState } from '../components/common';
+import { ApiErrorAlert, Button, ConfirmDialog, EmptyState, StickyActionBar, StickyActionBarLiveStatus } from '../components/common';
+import { TemplateFigures } from '../components/report/DeskPanel';
 import {
   AgentBackendStatusPanel,
   AuthSettingsCard,
@@ -246,7 +247,7 @@ const FirstRunSetupCard: React.FC<FirstRunSetupCardProps> = ({
 
   if (isHidden) {
     return (
-      <div className="rounded-2xl border settings-border bg-card/90 px-4 py-3 shadow-soft-card">
+      <div className="rounded-[var(--radius)] border settings-border bg-card px-4 py-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-foreground">{t('settings.setupGuideHiddenTitle')}</p>
@@ -266,7 +267,7 @@ const FirstRunSetupCard: React.FC<FirstRunSetupCardProps> = ({
       description={t('settings.setupGuideDescription')}
     >
       <div data-testid="first-run-setup-card" className="space-y-4">
-        <div className="flex flex-col gap-3 rounded-2xl border settings-border bg-background/35 px-4 py-4 md:flex-row md:items-start md:justify-between">
+        <div className="flex flex-col gap-3 rounded-[var(--radius)] border settings-border bg-card px-4 py-4 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-foreground">
               {summaryTitle}
@@ -305,14 +306,14 @@ const FirstRunSetupCard: React.FC<FirstRunSetupCardProps> = ({
             {status.checks.map((check) => (
               <div
                 key={check.key}
-                className="rounded-2xl border settings-border bg-card/65 px-4 py-3"
+                className="rounded-[var(--radius)] border settings-border bg-card px-4 py-3"
               >
                 <div className="flex items-start gap-3">
                   {getSetupCheckIcon(check)}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-foreground">{check.title}</p>
-                      <span className="rounded-full border settings-border bg-background/60 px-2 py-0.5 text-[11px] font-medium text-muted-text">
+                      <span className="rounded-full border settings-border bg-card px-2 py-0.5 text-[11px] font-medium text-muted-text">
                         {getSetupCheckStatusLabel(check, t)}
                       </span>
                     </div>
@@ -525,7 +526,7 @@ const SchedulerSettingsCard: React.FC<SchedulerSettingsCardProps> = ({
     >
       <div data-testid="scheduler-settings-card" className="space-y-4">
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
-          <div className="space-y-4 rounded-2xl border settings-border bg-background/35 px-4 py-4">
+          <div className="space-y-4 rounded-[var(--radius)] border settings-border bg-card px-4 py-4">
                 <label className="flex items-start gap-3">
                   <input
                     type="checkbox"
@@ -554,14 +555,14 @@ const SchedulerSettingsCard: React.FC<SchedulerSettingsCardProps> = ({
                 {scheduleTimes.map((time, index) => (
                   <div
                     key={index}
-                    className="inline-flex h-11 shrink-0 items-center gap-1 rounded-xl border settings-border bg-card/90 p-1 shadow-inner"
+                    className="flex h-11 w-full min-w-0 items-center gap-1 rounded-[var(--radius)] border settings-border bg-card p-1 md:inline-flex md:w-auto md:shrink-0"
                   >
                     <input
                       data-testid={`scheduler-time-input-${index}`}
                       type="time"
                       value={SCHEDULE_TIME_PATTERN.test(time) ? time : ''}
                       aria-label={t('settings.schedulerTimeInputAria', { index: index + 1 })}
-                      className="h-9 w-[8.75rem] rounded-lg border-none bg-transparent px-2 text-sm font-medium text-foreground transition focus:bg-background/60"
+                      className="h-9 min-w-0 flex-1 rounded-[var(--radius)] border-none bg-transparent px-2 text-sm font-medium text-foreground transition focus:bg-hover md:w-[8.75rem] md:flex-none"
                       disabled={disabled}
                       onChange={(event) => {
                         const nextTimes = scheduleTimes.map((currentTime, currentIndex) => (
@@ -575,7 +576,7 @@ const SchedulerSettingsCard: React.FC<SchedulerSettingsCardProps> = ({
                         type="button"
                         variant="settings-secondary"
                         size="sm"
-                        className="h-8 w-8 rounded-lg px-0"
+                        className="h-8 w-8 shrink-0 rounded-[var(--radius)] px-0"
                         aria-label={t('settings.schedulerRemoveTime')}
                         title={t('settings.schedulerRemoveTime')}
                         disabled={disabled}
@@ -604,7 +605,7 @@ const SchedulerSettingsCard: React.FC<SchedulerSettingsCardProps> = ({
             </div>
           </div>
 
-          <div className="space-y-3 rounded-2xl border settings-border bg-background/35 px-4 py-4">
+          <div className="space-y-3 rounded-[var(--radius)] border settings-border bg-card px-4 py-4">
             <div>
               <p className="text-sm font-semibold text-foreground">{t('settings.schedulerStatus')}</p>
               <p className="mt-1 text-xs leading-6 text-muted-text">
@@ -616,24 +617,24 @@ const SchedulerSettingsCard: React.FC<SchedulerSettingsCardProps> = ({
               </p>
             </div>
             <dl className="grid grid-cols-1 gap-2 text-xs">
-              <div className="rounded-xl border settings-border bg-card/60 px-3 py-2">
+              <div className="rounded-[var(--radius)] border settings-border bg-card px-3 py-2">
                 <dt className="text-muted-text">{t('settings.schedulerEffectiveTimes')}</dt>
                 <dd className="mt-1 font-medium text-foreground">{effectiveStatusTimes.join(', ') || '-'}</dd>
               </div>
-              <div className="rounded-xl border settings-border bg-card/60 px-3 py-2">
+              <div className="rounded-[var(--radius)] border settings-border bg-card px-3 py-2">
                 <dt className="text-muted-text">{t('settings.schedulerNextRun')}</dt>
                 <dd className="mt-1 font-medium text-foreground">
                   {formatSchedulerTimestamp(status?.nextRunAt, language)}
                 </dd>
               </div>
-              <div className="rounded-xl border settings-border bg-card/60 px-3 py-2">
+              <div className="rounded-[var(--radius)] border settings-border bg-card px-3 py-2">
                 <dt className="text-muted-text">{t('settings.schedulerLastSuccess')}</dt>
                 <dd data-testid="scheduler-last-success" className="mt-1 font-medium text-foreground">
                   {formatSchedulerTimestamp(status?.lastSuccessAt, language)}
                 </dd>
               </div>
               {status?.lastError ? (
-                <div className="rounded-xl border border-danger/40 bg-danger/10 px-3 py-2">
+                <div className="rounded-[var(--radius)] border border-danger/40 bg-card px-3 py-2">
                   <dt className="text-danger">{t('settings.schedulerLastError')}</dt>
                   <dd data-testid="scheduler-last-error" className="mt-1 break-words text-danger">{status.lastError}</dd>
                 </div>
@@ -883,6 +884,53 @@ const SettingsPage: React.FC = () => {
     }
   };
   const effectiveDirtyCount = dirtyCount + (hasRuntimeSchedulerMismatchInDraft ? 1 : 0);
+
+  // Save bar "saved" state: a settings save (including a retry) that ended without an error shows
+  // 已儲存 for 3 seconds; any new edit drops it at once. Derived during render from the isSaving edge,
+  // so the save handlers themselves stay untouched.
+  const saveBarStatusId = useId();
+  const [previousIsSaving, setPreviousIsSaving] = useState(isSaving);
+  const [showSavedNotice, setShowSavedNotice] = useState(false);
+  if (previousIsSaving !== isSaving) {
+    setPreviousIsSaving(isSaving);
+    if (isSaving) {
+      setShowSavedNotice(false);
+    } else if (!saveError) {
+      setShowSavedNotice(true);
+    }
+  }
+  if (showSavedNotice && hasUnsavedEdits) {
+    setShowSavedNotice(false);
+  }
+  useEffect(() => {
+    if (!showSavedNotice) {
+      return;
+    }
+    const timer = window.setTimeout(() => setShowSavedNotice(false), 3000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [showSavedNotice]);
+  const onlyLlmChannelDirty = !effectiveHasDirty && llmChannelHasDirty;
+  const saveBarState: 'saving' | 'error' | 'dirty' | 'saved' | null = hasPendingSave
+    ? 'saving'
+    : saveError
+      ? 'error'
+      : effectiveHasDirty || llmChannelHasDirty
+        ? 'dirty'
+        : showSavedNotice
+          ? 'saved'
+          : null;
+  // Plain-text twin of the visible status for the always-mounted live region (announced once per change).
+  const saveBarStatusText = saveBarState === 'saving'
+    ? t('settings.saveBar.saving')
+    : saveBarState === 'saved'
+      ? t('settings.saveBar.saved')
+      : saveBarState === null
+        ? ''
+        : onlyLlmChannelDirty
+          ? t('settings.saveBar.llmPending')
+          : t('settings.saveBar.dirty', { count: effectiveDirtyCount });
 
   // Guard every draft owner, including editor-local changes that are not yet
   // serializable as valid configuration update items.
@@ -1231,7 +1279,7 @@ const SettingsPage: React.FC = () => {
       description={activeCategoryDescription || t('settings.activePanelDescription')}
     >
       {visibleActiveItems.length ? (
-        <div className="divide-y divide-[var(--settings-border-soft)] overflow-hidden rounded-lg border border-[var(--settings-border)] bg-[var(--settings-surface)]">
+        <div className="divide-y divide-[var(--settings-border-soft)] overflow-hidden rounded-[var(--radius)] border border-[var(--settings-border)] bg-[var(--settings-surface)]">
           {visibleActiveItems.map((item) => {
             const fieldIssues = issueByKey[item.key] || [];
             return (
@@ -1248,7 +1296,7 @@ const SettingsPage: React.FC = () => {
         </div>
       ) : null}
       {promptCacheAdvancedItems.length ? (
-        <details className="group/prompt-cache overflow-hidden rounded-lg border border-[var(--settings-border)] bg-[var(--settings-surface)] transition-colors duration-200 hover:bg-[var(--settings-surface-hover)]">
+        <details className="group/prompt-cache overflow-hidden rounded-[var(--radius)] border border-[var(--settings-border)] bg-[var(--settings-surface)] transition-colors duration-200 hover:bg-[var(--settings-surface-hover)]">
           <summary className="flex cursor-pointer list-none items-start justify-between gap-3 px-4 py-4 [&::-webkit-details-marker]:hidden">
             <div className="min-w-0 space-y-1">
               <p className="text-sm font-semibold text-foreground">
@@ -1277,65 +1325,16 @@ const SettingsPage: React.FC = () => {
     </SettingsSectionCard>
   ) : (
     <EmptyState
+      variant="desk"
       title={t('settings.currentCategoryEmptyTitle')}
       description={t('settings.currentCategoryEmptyDescription')}
-      className="settings-surface-panel settings-border-strong border-none bg-transparent shadow-none"
     />
   );
 
   return (
     <div className="settings-page min-h-full px-4 pb-6 pt-4 md:px-6">
-      <div data-surface="card"
-        className="mb-4 rounded-lg border settings-border bg-card px-4 py-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">{t('settings.pageTitle')}</h1>
-            <p className="max-w-3xl text-xs leading-5 text-muted-text sm:text-sm sm:leading-6">
-              {t('settings.pageDescription')}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="settings-secondary"
-              size="sm"
-              className="px-2.5"
-              onClick={resetAllDrafts}
-              disabled={isLoading || hasPendingSave}
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              {t('settings.reset')}
-            </Button>
-            <Button
-              type="button"
-              variant="settings-primary"
-              size="sm"
-              className="px-2.5"
-              onClick={() => void handleSaveConfig()}
-              disabled={!effectiveHasDirty || isSaving || isLoading || isImportingEnv}
-              isLoading={isSaving}
-              loadingText={t('settings.saving')}
-            >
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              {isSaving
-                ? t('settings.saving')
-                : effectiveDirtyCount
-                  ? t('settings.saveConfigWithCount', { count: effectiveDirtyCount })
-                  : t('settings.saveConfig')}
-            </Button>
-          </div>
-        </div>
-
-        {saveError ? (
-          <ApiErrorAlert
-            className="mt-3"
-            error={saveError}
-            actionLabel={retryAction === 'save' ? t('settings.saveRetry') : undefined}
-            onAction={retryAction === 'save' ? () => void retry() : undefined}
-          />
-        ) : null}
-      </div>
+      <h1 className="sr-only">{t('layout.route.settings.title')}</h1>
+      <StickyActionBarLiveStatus id={saveBarStatusId}>{saveBarStatusText}</StickyActionBarLiveStatus>
 
       {loadError ? (
         <ApiErrorAlert
@@ -1350,7 +1349,7 @@ const SettingsPage: React.FC = () => {
         <SettingsLoading />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-          <aside className="lg:sticky lg:top-4 lg:self-start">
+          <aside className="min-w-0 lg:sticky lg:top-[68px] lg:self-start">
             <SettingsCategoryNav
               categories={categories}
               itemsByCategory={itemsByCategory}
@@ -1359,7 +1358,7 @@ const SettingsPage: React.FC = () => {
             />
           </aside>
 
-          <section className="space-y-4">
+          <section className={saveBarState ? 'min-w-0 space-y-4 pb-4' : 'min-w-0 space-y-4'}>
             {shouldShowFirstRunSetup ? (
               <FirstRunSetupCard
                 status={setupStatus}
@@ -1383,7 +1382,7 @@ const SettingsPage: React.FC = () => {
                 title={t('settings.screening')}
                 description={t('settings.screeningDescription')}
               >
-                <div className="flex flex-col gap-4 rounded-2xl border settings-border bg-background/35 px-4 py-4 md:flex-row md:items-center md:justify-between">
+                <div className="flex flex-col gap-4 rounded-[var(--radius)] border settings-border bg-card px-4 py-4 md:flex-row md:items-center md:justify-between">
                   <div>
                     <p className="text-sm font-semibold text-foreground">
                       {screeningEnabled ? t('settings.screeningEnabled') : t('settings.screeningDisabled')}
@@ -1445,24 +1444,24 @@ const SettingsPage: React.FC = () => {
                 <div
                   className={`grid grid-cols-1 gap-3 ${shouldShowDesktopVersionCard ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}
                 >
-                  <div className="rounded-2xl border settings-border bg-background/40 px-4 py-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-text">
+                  <div className="rounded-[var(--radius)] border settings-border bg-card px-4 py-3">
+                    <p className="text-xs font-medium text-muted-text">
                       {t('settings.versionWebui')}
                     </p>
                     <p className="mt-2 break-all font-mono text-sm text-foreground">
                       {WEB_BUILD_INFO.version}
                     </p>
                   </div>
-                  <div className="rounded-2xl border settings-border bg-background/40 px-4 py-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-text">
+                  <div className="rounded-[var(--radius)] border settings-border bg-card px-4 py-3">
+                    <p className="text-xs font-medium text-muted-text">
                       {t('settings.versionRevision')}
                     </p>
                     <p className="mt-2 break-all font-mono text-sm text-foreground">
                       {WEB_BUILD_INFO.revision}
                     </p>
                   </div>
-                  <div className="rounded-2xl border settings-border bg-background/40 px-4 py-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-text">
+                  <div className="rounded-[var(--radius)] border settings-border bg-card px-4 py-3">
+                    <p className="text-xs font-medium text-muted-text">
                       {t('settings.versionBuildTime')}
                     </p>
                     <p className="mt-2 break-all font-mono text-sm text-foreground">
@@ -1470,8 +1469,8 @@ const SettingsPage: React.FC = () => {
                     </p>
                   </div>
                   {shouldShowDesktopVersionCard ? (
-                    <div className="rounded-2xl border settings-border bg-background/40 px-4 py-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-text">
+                    <div className="rounded-[var(--radius)] border settings-border bg-card px-4 py-3">
+                      <p className="text-xs font-medium text-muted-text">
                         {t('settings.versionDesktop')}
                       </p>
                       <p className="mt-2 break-all font-mono text-sm text-foreground">
@@ -1484,7 +1483,7 @@ const SettingsPage: React.FC = () => {
                   {t('settings.updateBuildDescription')}
                 </p>
                 {canCheckDesktopUpdate ? (
-                  <div className="mt-4 space-y-3 rounded-2xl border settings-border bg-background/30 px-4 py-4">
+                  <div className="mt-4 space-y-3 rounded-[var(--radius)] border settings-border bg-card px-4 py-4">
                     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                       <div>
                         <p className="text-sm font-medium text-foreground">{t('settings.desktopUpdate')}</p>
@@ -1687,6 +1686,62 @@ const SettingsPage: React.FC = () => {
                 {activeConfigPanel}
               </SettingsPanelErrorBoundary>
             ) : activeConfigPanel}
+            {saveBarState ? (
+              <StickyActionBar
+                ariaLabel={t('settings.saveBar.label')}
+                data-state={saveBarState}
+                liveStatus={false}
+                status={saveBarState === 'saving' ? (
+                  t('settings.saveBar.saving')
+                ) : saveBarState === 'saved' ? (
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
+                    {t('settings.saveBar.saved')}
+                  </span>
+                ) : onlyLlmChannelDirty ? (
+                  t('settings.saveBar.llmPending')
+                ) : (
+                  <TemplateFigures template={t('settings.saveBar.dirty')} params={{ count: effectiveDirtyCount }} />
+                )}
+                error={saveBarState === 'error' && saveError ? (
+                  <ApiErrorAlert
+                    error={saveError}
+                    actionLabel={retryAction === 'save' ? t('settings.saveRetry') : undefined}
+                    onAction={retryAction === 'save' ? () => void retry() : undefined}
+                  />
+                ) : undefined}
+              >
+                {saveBarState !== 'saved' ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="settings-secondary"
+                      size="sm"
+                      className="h-11 rounded-[var(--radius)] px-3 md:h-9"
+                      onClick={resetAllDrafts}
+                      disabled={isLoading || hasPendingSave}
+                    >
+                      <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                      {t('settings.reset')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="settings-primary"
+                      size="sm"
+                      className="h-11 rounded-[var(--radius)] px-3 md:h-9"
+                      onClick={() => void handleSaveConfig()}
+                      disabled={!effectiveHasDirty || hasPendingSave || isLoading}
+                      aria-describedby={onlyLlmChannelDirty ? saveBarStatusId : undefined}
+                      isLoading={hasPendingSave}
+                      loadingText={t('settings.saving')}
+                    >
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                      {t('settings.saveConfig')}
+                    </Button>
+                  </>
+                ) : null}
+              </StickyActionBar>
+            ) : null}
           </section>
         </div>
       )}

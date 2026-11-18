@@ -794,3 +794,117 @@ tests:
   - apps/dsa-web/src/components/chat/__tests__/ChatStrategyPicker.test.tsx
   - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
 -->
+
+---
+### Requirement: Minimum readable text size
+
+No visible text in the web workbench SHALL render smaller than 11px in either theme. The Tailwind configuration SHALL NOT define a font size below 11px, application sources SHALL NOT use arbitrary font size utilities below 11px, and `index.css` SHALL NOT set a `font-size` below 11px.
+
+#### Scenario: No text below 11px
+
+- **WHEN** any route of the workbench is rendered at 1440×900 and 390×844 in the night and day themes
+- **THEN** every element with visible text has a computed `font-size` of at least 11px
+
+<!-- @trace
+source: night-desk-pages-tools
+updated: 2026-11-18
+code:
+  - apps/dsa-web/src/components/alerts/AlertTableParts.tsx
+  - apps/dsa-web/src/components/common/ApiErrorAlert.tsx
+  - apps/dsa-web/src/components/settings/SettingsSectionCard.tsx
+  - apps/dsa-web/src/components/layout/RouteBoundary.tsx
+  - apps/dsa-web/src/components/settings/AgentBackendStatusPanel.tsx
+  - apps/dsa-web/src/components/run-flow/RunFlowGraph.tsx
+  - apps/dsa-web/src/pages/BacktestPage.tsx
+  - apps/dsa-web/src/components/common/Pagination.tsx
+  - apps/dsa-web/src/components/history/StockBar.tsx
+  - apps/dsa-web/src/components/common/FigureStrip.tsx
+  - apps/dsa-web/src/components/dashboard/DashboardStateBlock.tsx
+  - apps/dsa-web/src/components/common/Tooltip.tsx
+  - apps/dsa-web/src/components/alerts/AlertRuleForm.tsx
+  - apps/dsa-web/tailwind.config.js
+  - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
+  - apps/dsa-web/src/utils/stockName.ts
+  - apps/dsa-web/src/components/common/AllocationBarList.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/hooks/useTextOverflow.ts
+  - apps/dsa-web/src/components/layout/DesktopUpdateIndicator.tsx
+  - apps/dsa-web/src/pages/LoginPage.tsx
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/i18n/zhTwOverrides.ts
+  - apps/dsa-web/src/components/settings/SettingsField.tsx
+  - apps/dsa-web/src/components/run-flow/RunFlowPanel.tsx
+  - apps/dsa-web/src/components/common/StickyActionBar.tsx
+  - apps/dsa-web/src/components/common/TableText.tsx
+  - apps/dsa-web/src/components/settings/IntelligentImport.tsx
+  - apps/dsa-web/src/components/settings/LLMChannelEditor.tsx
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/common/Select.tsx
+  - apps/dsa-web/src/components/settings/SettingsHelpButton.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/pages/PortfolioPage.tsx
+  - apps/dsa-web/src/components/alerts/alertTable.ts
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/common/Input.tsx
+  - apps/dsa-web/src/components/report/ReportMarkdownBody.tsx
+  - apps/dsa-web/src/pages/SettingsPage.tsx
+  - apps/dsa-web/src/components/settings/AuthSettingsCard.tsx
+  - apps/dsa-web/src/locales/featureText.ts
+  - apps/dsa-web/src/pages/NotFoundPage.tsx
+  - apps/dsa-web/src/components/settings/GenerationBackendStatusPanel.tsx
+  - apps/dsa-web/src/components/common/EmptyState.tsx
+  - apps/dsa-web/src/pages/TokenUsagePage.tsx
+  - apps/dsa-web/src/components/history/HistoryList.tsx
+  - apps/dsa-web/src/components/settings/SettingsCategoryNav.tsx
+  - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
+  - apps/dsa-web/src/components/common/ConfirmDialog.tsx
+  - apps/dsa-web/src/pages/DataCenterPage.tsx
+  - apps/dsa-web/src/components/alerts/AlertTriggerHistory.tsx
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - apps/dsa-web/src/components/common/Button.tsx
+  - apps/dsa-web/src/pages/StockScreeningPage.tsx
+  - apps/dsa-web/src/components/layout/shellSlotStyles.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/components/alerts/AlertRuleList.tsx
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/pages/AlertsPage.tsx
+  - apps/dsa-web/src/components/settings/NotificationTestPanel.tsx
+  - apps/dsa-web/src/components/alerts/AlertNotificationHistory.tsx
+  - apps/dsa-web/src/components/settings/SettingsLoading.tsx
+tests:
+  - apps/dsa-web/src/components/common/__tests__/StickyActionBar.test.tsx
+  - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/utils/__tests__/stockName.test.ts
+  - apps/dsa-web/src/pages/__tests__/TokenUsagePage.test.tsx
+  - apps/dsa-web/src/pages/__tests__/LoginPage.test.tsx
+  - apps/dsa-web/src/pages/__tests__/DataCenterPage.test.tsx
+  - apps/dsa-web/src/components/run-flow/__tests__/RunFlowPanel.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/FigureStrip.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/RouteBoundary.test.tsx
+  - apps/dsa-web/src/pages/__tests__/SettingsPageSavePayload.test.tsx
+  - apps/dsa-web/src/components/market-review/__tests__/MarketReviewRegionSelector.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/pages/__tests__/BacktestPage.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/pages/__tests__/NotFoundPage.test.tsx
+  - apps/dsa-web/src/pages/__tests__/SettingsPage.test.tsx
+  - apps/dsa-web/src/components/dashboard/__tests__/DashboardStateBlock.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportMarkdownBody.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/src/App.test.tsx
+  - apps/dsa-web/tests/tools-pages-styles.test.ts
+  - apps/dsa-web/src/components/common/__tests__/EmptyState.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/DesktopUpdateIndicator.test.tsx
+  - apps/dsa-web/tests/login-theme-tokens.test.ts
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/components/i18n/__tests__/UiLanguageToggle.test.tsx
+  - apps/dsa-web/src/pages/__tests__/StockScreeningPage.test.tsx
+  - apps/dsa-web/src/components/run-flow/__tests__/RunFlowGraph.test.tsx
+  - apps/dsa-web/src/components/settings/__tests__/LLMChannelEditor.test.tsx
+  - apps/dsa-web/src/components/settings/__tests__/SettingsCategoryNav.test.tsx
+  - apps/dsa-web/src/pages/__tests__/AlertsPage.test.tsx
+-->

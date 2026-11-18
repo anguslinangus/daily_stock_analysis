@@ -29,7 +29,8 @@ import {
   ALERT_THRESHOLD_DIRECTION_OPTIONS,
 } from '../../locales/featureText';
 import { validateStockCode } from '../../utils/validation';
-import { Button, Card, Checkbox, Input, Select } from '../common';
+import { Button, Checkbox, Input, Select } from '../common';
+import { DeskPanel } from '../report/DeskPanel';
 
 const SYMBOL_ALERT_TYPE_OPTIONS = [
   { value: 'price_cross', label: '价格突破' },
@@ -469,8 +470,10 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
   };
 
   return (
-    <Card title={text.cardTitle} subtitle={text.cardSubtitle} variant="bordered" padding="md">
-      <form className="space-y-4" noValidate onSubmit={(event) => void handleSubmit(event)}>
+    <DeskPanel title={text.cardTitle}>
+      <form
+        className="space-y-4 px-4 pb-4 [&_input]:rounded-[var(--radius)] [&_select]:rounded-[var(--radius)]"
+        noValidate onSubmit={(event) => void handleSubmit(event)}>
         <div className="grid gap-4 md:grid-cols-2">
           <Input
             label={text.ruleName}
@@ -776,12 +779,12 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
             onChange={(event) => setEnabled(event.target.checked)}
             disabled={isSubmitting}
           />
-          <Button type="submit" isLoading={isSubmitting} loadingText={text.creating}>
+          <Button type="submit" className="rounded-[var(--radius)]" isLoading={isSubmitting} loadingText={text.creating}>
             {text.create}
           </Button>
         </div>
         {formError ? <p role="alert" className="text-sm text-danger">{formError}</p> : null}
       </form>
-    </Card>
+    </DeskPanel>
   );
 };

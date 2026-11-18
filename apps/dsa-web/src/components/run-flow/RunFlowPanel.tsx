@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
-import { AlertCircle, RefreshCw, Workflow } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { Button, EmptyState, InlineAlert } from '../common';
 import { useRunFlowSnapshot } from '../../hooks/useRunFlowSnapshot';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
@@ -119,8 +119,7 @@ export const RunFlowPanel: React.FC<RunFlowPanelProps> = ({ source, title }) => 
       <EmptyState
         title={t('runFlow.emptyTitle')}
         description={t('runFlow.emptyDescription')}
-        icon={<Workflow className="h-6 w-6" aria-hidden="true" />}
-        className="border-dashed"
+        variant="desk"
       />
     );
   }
@@ -155,8 +154,7 @@ export const RunFlowPanel: React.FC<RunFlowPanelProps> = ({ source, title }) => 
         <EmptyState
           title={t('runFlow.emptySnapshotTitle')}
           description={t('runFlow.emptySnapshotDescription')}
-          icon={<AlertCircle className="h-6 w-6" aria-hidden="true" />}
-          className="border-dashed"
+          variant="desk"
         />
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_19.25rem]" data-testid="run-flow-layout">

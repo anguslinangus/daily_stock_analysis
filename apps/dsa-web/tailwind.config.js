@@ -116,7 +116,6 @@ export default {
         mono: ['var(--font-mono-stack)'],
       },
       fontSize: {
-        xxs: '10px',
         label: '11px',
       },
       spacing: {

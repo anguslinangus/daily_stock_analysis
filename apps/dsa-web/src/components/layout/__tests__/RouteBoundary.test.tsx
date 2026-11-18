@@ -3,7 +3,7 @@ import { lazy } from 'react';
 import type React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { RouteOutletBoundary } from '../RouteBoundary';
+import { PageLoadingFallback, RouteOutletBoundary } from '../RouteBoundary';
 import { Shell } from '../Shell';
 
 vi.mock('../../../contexts/AuthContext', () => ({
@@ -52,8 +52,8 @@ describe('RouteOutletBoundary', () => {
       const rail = screen.getByRole('complementary', { name: '桌面侧边导航' });
       expect(within(rail).getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
       expect(await screen.findByRole('heading', { name: '页面加载失败' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '重新加载页面' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '返回首页' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '重新加载' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '回首页' })).toBeInTheDocument();
 
       fireEvent.click(within(rail).getByRole('link', { name: '持仓' }));
 
@@ -62,5 +62,14 @@ describe('RouteOutletBoundary', () => {
     } finally {
       consoleError.mockRestore();
     }
+  });
+
+  it('uses a neutral spinner that only spins when motion is allowed', () => {
+    render(<PageLoadingFallback fullPage={false} />);
+    const spinner = screen.getByTestId('page-loading-spinner');
+    expect(spinner.className).not.toContain('border-t-primary');
+    expect(spinner.className).toContain('border-t-foreground');
+    expect(spinner.className).toContain('motion-safe:animate-spin');
+    expect(spinner.className.split(/\s+/)).not.toContain('animate-spin');
   });
 });

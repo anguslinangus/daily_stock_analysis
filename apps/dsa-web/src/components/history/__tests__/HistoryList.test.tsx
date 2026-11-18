@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HistoryList } from '../HistoryList';
 import type { HistoryItem } from '../../../types/analysis';
 
@@ -10,6 +10,16 @@ const badgeText = (text: string) => (_content: string, element: Element | null) 
   && ![...element.children].some((child) => child.textContent === text)
 );
 
+
+// jsdom has no layout: make every element report overflow (or not) for the CSS truncation check.
+const mockTextOverflow = (overflowing: boolean) => {
+  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(overflowing ? 240 : 120);
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(120);
+};
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const baseProps = {
   isLoading: false,
@@ -58,6 +68,10 @@ describe('HistoryList', () => {
     expect(screen.getByText('完成首次分析后，这里会保留最近结果。')).toBeInTheDocument();
     expect(screen.getByText('历史分析')).toBeInTheDocument();
     expect(container.querySelector('.glass-card')).toBeTruthy();
+    // Left-aligned, no icon circle.
+    const emptyBlock = screen.getByText('暂无历史分析记录').closest('div.flex-col');
+    expect(emptyBlock).toHaveClass('text-left', 'items-start');
+    expect(container.querySelector('.home-state-icon-muted')).toBeNull();
   });
 
   it('renders selected count and forwards item interactions', () => {
@@ -283,7 +297,8 @@ describe('HistoryList', () => {
     expect(screen.getByRole('button', { name: '删除' })).toBeDisabled();
   });
 
-  it('truncates long stock names with trailing dot', () => {
+  it('renders the full stock name and leaves truncation to CSS', () => {
+    mockTextOverflow(false);
     render(
       <HistoryList
         {...baseProps}
@@ -291,19 +306,67 @@ describe('HistoryList', () => {
       />,
     );
 
-    // '贵州茅台股票股份有限公司' (12 Chinese chars) should be truncated to '贵州茅台股票股份.' (8 chars + dot)
-    expect(screen.getByText('贵州茅台股票股份.')).toBeInTheDocument();
-    expect(screen.queryByText('贵州茅台股票股份有限公司')).not.toBeInTheDocument();
+    const name = screen.getByText('贵州茅台股票股份有限公司');
+    expect(name).toHaveClass('min-w-0', 'truncate');
+    expect(screen.queryByText('贵州茅台股票股份.')).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', {
         name: /^贵州茅台股票股份有限公司 600519 历史记录$/,
       }),
     ).toBeInTheDocument();
 
+    // Fits: no tooltip on hover, but the Tooltip wrapper stays so a later truncation (resize)
+    // does not re-parent the focused button.
+    fireEvent.mouseEnter(name);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    const fitButton = screen.getByRole('button', { name: /^贵州茅台股票股份有限公司 600519 历史记录$/ });
+    expect(fitButton.parentElement?.tagName).toBe('SPAN');
+    expect(fitButton.parentElement).toHaveClass('inline-flex', 'min-w-0', 'flex-1');
+    fireEvent.mouseEnter(fitButton.parentElement as HTMLElement);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
     const actions = screen.getByTestId('history-card-actions');
     const meta = screen.getByTestId('history-card-meta');
     expect(within(actions).queryByText('CN · 非交易日')).not.toBeInTheDocument();
     expect(within(meta).getByText('CN · 非交易日')).toBeVisible();
+    expect(within(meta).getByText('CN · 非交易日')).toHaveClass('text-[11px]');
+  });
+
+  it('shows the full name in a tooltip on hover and keyboard focus when the name is cut off', () => {
+    mockTextOverflow(true);
+    render(<HistoryList {...baseProps} items={[longChineseNameItem]} />);
+
+    const button = screen.getByRole('button', { name: /^贵州茅台股票股份有限公司 600519 历史记录$/ });
+    expect(button).not.toHaveAttribute('title');
+    expect(button.parentElement).toHaveClass('inline-flex', 'min-w-0', 'flex-1');
+
+    fireEvent.mouseEnter(button.parentElement as HTMLElement);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('贵州茅台股票股份有限公司');
+    fireEvent.mouseLeave(button.parentElement as HTMLElement);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Keyboard focus (`:focus-visible`) on the row button opens it too.
+    vi.spyOn(button, 'matches').mockReturnValue(true);
+    fireEvent.focus(button);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('贵州茅台股票股份有限公司');
+    fireEvent.blur(button);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('falls back to the stock code when the name is empty', () => {
+    render(<HistoryList {...baseProps} items={[{ ...items[0], stockName: '' }]} />);
+
+    const button = screen.getByRole('button', { name: /600519 600519 历史记录/ });
+    expect(within(button).getAllByText('600519').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('shows the end-of-list note at 11px without uppercase letter spacing', () => {
+    render(<HistoryList {...baseProps} items={items} hasMore={false} />);
+
+    const note = screen.getByText('已到底部');
+    expect(note).toHaveClass('text-label');
+    expect(note).not.toHaveClass('uppercase');
+    expect(note.className).not.toMatch(/tracking-/);
   });
 
   it('generates unique select-all ids across multiple instances', () => {

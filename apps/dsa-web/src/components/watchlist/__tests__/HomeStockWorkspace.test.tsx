@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
 import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 import { HomeStockWorkspace } from '../HomeStockWorkspace';
@@ -60,6 +60,10 @@ function renderWorkspace({
     rerenderWatchlistRows: (rows: HomeWatchlistRow[]) => view.rerender(renderView(rows)),
   };
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('HomeStockWorkspace', () => {
   it('switches 历史／自选／今日 with underline tabs instead of filled pills', () => {
@@ -613,5 +617,82 @@ describe('HomeStockWorkspace', () => {
     // swallowed by the stock row (which HAS a detail).
     expect(await screen.findByRole('alert')).toHaveTextContent('暂无分析详情，可先分析。');
     expect(onHistoryItemClick).not.toHaveBeenCalled();
+  });
+
+  it('left-aligns the empty watchlist without an icon circle', () => {
+    renderWorkspace({ watchlistRows: [] });
+
+    const block = screen.getByText('暂无自选股').closest('div.flex-col');
+    expect(block).toHaveClass('text-left', 'items-start');
+    expect(block).not.toHaveClass('text-center');
+    expect(document.querySelector('.home-state-icon-muted')).toBeNull();
+  });
+
+  it('left-aligns the empty today list', () => {
+    renderWorkspace({ watchlistRows: [], activeTab: 'today' });
+
+    expect(screen.getByText('今天还没有分析结果').closest('div.flex-col')).toHaveClass('text-left', 'items-start');
+  });
+
+  it('renders full watchlist names, falls back to the code, and shows a tooltip only when cut off', () => {
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(240);
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(120);
+    renderWorkspace({
+      watchlistRows: [
+        {
+          code: '2317',
+          analyzedToday: false,
+          latestItem: {
+            id: 31,
+            stockCode: '2317',
+            stockName: '鴻海精密工業股份有限公司',
+            analysisCount: 1,
+          },
+        },
+        { code: '600000', analyzedToday: false },
+      ],
+    });
+
+    const name = screen.getByText('鴻海精密工業股份有限公司');
+    expect(name).toHaveClass('min-w-0', 'truncate');
+    // Empty name: the code is the name.
+    expect(within(screen.getByTestId('watchlist-row-600000')).getAllByText('600000').length).toBeGreaterThanOrEqual(2);
+
+    const rowButton = screen.getByRole('button', { name: '打开 2317 最新分析详情' });
+    expect(rowButton).not.toHaveAttribute('title');
+    fireEvent.mouseEnter(rowButton.parentElement as HTMLElement);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('鴻海精密工業股份有限公司');
+  });
+
+  it('keeps the name Tooltip wrapper when the watchlist name fits, without showing a tooltip', () => {
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(100);
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(120);
+    renderWorkspace({
+      watchlistRows: [
+        {
+          code: '2317',
+          analyzedToday: false,
+          latestItem: { id: 31, stockCode: '2317', stockName: '鴻海', analysisCount: 1 },
+        },
+      ],
+    });
+
+    const rowButton = screen.getByRole('button', { name: '打开 2317 最新分析详情' });
+    const wrapper = rowButton.parentElement as HTMLElement;
+    expect(wrapper.tagName).toBe('SPAN');
+    expect(wrapper).toHaveClass('inline-flex', 'min-w-0');
+    fireEvent.mouseEnter(wrapper);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('labels watchlist signal cells at 11px', () => {
+    renderWorkspace({
+      watchlistRows: [{ code: '600519', analyzedToday: false }],
+    });
+
+    const row = screen.getByTestId('watchlist-row-600519');
+    const smallLabels = row.querySelectorAll('.text-\\[10px\\]');
+    expect(smallLabels).toHaveLength(0);
+    expect(row.querySelectorAll('span.text-label').length).toBeGreaterThan(0);
   });
 });

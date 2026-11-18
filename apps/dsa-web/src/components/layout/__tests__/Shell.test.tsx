@@ -198,6 +198,29 @@ describe('Shell', () => {
     }
   });
 
+  it('names /alerts 警示 in the rail and the top bar in zh-TW', () => {
+    localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    try {
+      render(
+        <MemoryRouter initialEntries={['/alerts']}>
+          <UiLanguageProvider>
+            <ThemeProvider>
+              <Shell>
+                <div>page content</div>
+              </Shell>
+            </ThemeProvider>
+          </UiLanguageProvider>
+        </MemoryRouter>
+      );
+
+      expect(within(screen.getByTestId('shell-top-bar')).getByText('警示')).toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: '警示' }).length).toBeGreaterThan(0);
+      expect(screen.queryByText('告警')).not.toBeInTheDocument();
+    } finally {
+      localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+    }
+  });
+
   it('renders page controls placed through the shell slot', () => {
     const PageWithSlot = () => {
       const { setSlot } = useShellSlot();

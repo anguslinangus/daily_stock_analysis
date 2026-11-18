@@ -293,7 +293,7 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="settings-surface-panel settings-border-strong rounded-xl border p-4">
+      <div className="settings-surface-panel settings-border-strong rounded-[var(--radius)] border p-4">
         <p className="text-sm font-medium text-foreground">{t('settings.intelligentImportSupportedInputs')}</p>
         <p className="mt-1 text-xs leading-5 text-secondary-text">
           {t('settings.intelligentImportHint')}
@@ -304,7 +304,7 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
         onDrop={onDrop}
         onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
         onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
-        className={`flex min-h-[96px] flex-col gap-4 rounded-xl border border-dashed  p-4 transition-colors ${
+        className={`flex min-h-[96px] flex-col gap-4 rounded-[var(--radius)] border border-dashed p-4 transition-colors ${
           isDragging ? 'settings-drag-active' : 'settings-border-strong settings-surface-overlay-soft'
         } ${disabled || isLoading ? 'cursor-not-allowed opacity-60' : ''}`}
       >
@@ -345,7 +345,7 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
         <div className="flex flex-col gap-2 sm:flex-row">
           <textarea
             placeholder={t('settings.intelligentImportPastePlaceholder')}
-            className="input-surface settings-surface-strong settings-border-strong min-h-[72px] w-full rounded-xl border px-3 py-2 text-sm text-foreground shadow-none transition-colors placeholder:text-muted-text"
+            className="input-surface settings-surface-strong settings-border-strong min-h-[72px] w-full rounded-[var(--radius)] border px-3 py-2 text-sm text-foreground shadow-none transition-colors placeholder:text-muted-text"
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
             disabled={disabled || isLoading}
@@ -367,7 +367,7 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
         <InlineAlert
           variant="danger"
           message={error}
-          className="rounded-xl px-3 py-2 text-sm shadow-none"
+          className="rounded-[var(--radius)] px-3 py-2 text-sm shadow-none"
         />
       )}
 
@@ -376,7 +376,7 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
           <InlineAlert
             variant="warning"
             message={t('settings.intelligentImportReviewWarning')}
-            className="rounded-xl px-3 py-2 text-xs shadow-none"
+            className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
           />
           <div className="flex items-center justify-between">
             <span className="text-xs text-secondary-text">
@@ -394,7 +394,7 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
               </button>
             </div>
           </div>
-          <div className="max-h-[220px] space-y-1 overflow-y-auto rounded-xl border settings-border-strong settings-surface-overlay-soft p-2">
+          <div className="max-h-[220px] space-y-1 overflow-y-auto rounded-[var(--radius)] border settings-border-strong settings-surface-overlay-soft p-2">
             {items.map((it) => {
               const confidence = normalizeConfidence(it.confidence);
               const confidenceMeta = getConfidenceMeta(confidence, language);
@@ -402,8 +402,8 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
               return (
                 <div
                   key={it.id}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${
-                    it.code ? 'settings-border bg-[var(--settings-surface-strong)]' : 'border-danger/25 bg-danger/10'
+                  className={`flex items-center gap-2 rounded-[var(--radius)] border px-3 py-2 text-sm ${
+                    it.code ? 'settings-border bg-[var(--settings-surface-strong)]' : 'border-danger bg-[var(--settings-surface-strong)]'
                   }`}
                 >
                   <input

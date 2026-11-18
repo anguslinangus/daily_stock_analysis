@@ -498,7 +498,10 @@ describe('RunFlowGraph', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '展开 新闻舆情 运行尝试' }));
+    const toggle = screen.getByRole('button', { name: '展开 新闻舆情 运行尝试' });
+    expect(toggle).toHaveClass('bg-card', 'shadow-none', 'hover:border-input');
+    expect(toggle.className).not.toMatch(/shadow-sm|bg-base\/|hover:border-primary/);
+    fireEvent.click(toggle);
 
     expect(screen.getByTestId('run-flow-node-topology_data_news_search')).toHaveClass('pb-8');
     expect(onToggleExpanded).toHaveBeenCalledWith('topology_data_news_search');
@@ -714,7 +717,7 @@ describe('RunFlowGraph', () => {
     expect(nodeStyleFor('run-flow-node-provider_realtime_tushare_1').width).toBe('244px');
     expect(nodeStyleFor('run-flow-node-provider_realtime_tushare_1').height).toBe('96px');
     const toggle = screen.getByTestId('run-flow-node-topology_data_realtime_quote-toggle');
-    expect(toggle).toHaveClass('h-[18px]', 'gap-0.5', 'px-1', 'text-[9px]', 'leading-none');
+    expect(toggle).toHaveClass('h-5', 'gap-0.5', 'px-1', 'text-[11px]', 'leading-none');
     expect(toggle.querySelector('svg')).toHaveClass('h-2', 'w-2');
   });
 

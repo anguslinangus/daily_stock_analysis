@@ -263,6 +263,12 @@ describe('RunFlowPanel', () => {
     expect(screen.getByRole('button', { name: '重新加载' })).toBeInTheDocument();
   });
 
+  it('renders the desk empty state when there is no run-flow source', () => {
+    render(<RunFlowPanel source={null} />);
+
+    expect(screen.getByText('暂无运行流').closest('[data-variant]')).toHaveAttribute('data-variant', 'desk');
+  });
+
   it('renders an empty snapshot state when there are no nodes or events', async () => {
     vi.mocked(historyApi.getRecordFlow).mockResolvedValue({
       ...snapshot,
@@ -274,7 +280,10 @@ describe('RunFlowPanel', () => {
 
     render(<RunFlowPanel source={{ type: 'history', recordId: 1 }} />);
 
-    expect(await screen.findByText('暂无运行流细节')).toBeInTheDocument();
+    const emptyTitle = await screen.findByText('暂无运行流细节');
+    expect(emptyTitle).toBeInTheDocument();
+    expect(emptyTitle.closest('[data-variant]')).toHaveAttribute('data-variant', 'desk');
+    expect(document.querySelector('[data-variant="default"]')).toBeNull();
     expect(historyApi.getRecordFlow).toHaveBeenCalledWith(1);
   });
 

@@ -2,6 +2,16 @@ import type React from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+// The page owns the only h1 (report title or a sr-only page heading), so a `#` line in the
+// markdown renders as an h2 that keeps the h1 look.
+const markdownComponents = {
+  h1: ({ className, children, id }: React.ComponentProps<'h1'>) => (
+    <h2 data-markdown-h1="" id={id} className={['text-xl', className].filter(Boolean).join(' ')}>
+      {children}
+    </h2>
+  ),
+};
+
 interface ReportMarkdownBodyProps {
   content: string;
   className?: string;
@@ -33,7 +43,7 @@ export const ReportMarkdownBody: React.FC<ReportMarkdownBodyProps> = ({
       ${className}
     `}
   >
-    <Markdown remarkPlugins={[remarkGfm]}>
+    <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
       {content}
     </Markdown>
   </div>

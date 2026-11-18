@@ -217,37 +217,12 @@
   --chat-bubble-ai-border: hsl(var(--border));
 
   /* Backtest专用 */
-  --backtest-border-dim: hsl(var(--foreground) / 0.05);
-  --backtest-border-subtle: hsl(var(--foreground) / 0.06);
-  --backtest-border-light: hsl(var(--foreground) / 0.10);
-  --backtest-border-cyan-soft: hsl(var(--primary));
-  --backtest-bg-cyan-subtle: hsl(var(--primary-subtle));
   --backtest-spinner-track: hsl(var(--border));
-  --backtest-spinner-head: hsl(var(--primary));
-  --backtest-table-bg: hsl(var(--card) / 0.72);
 
   /* Login Page Tokens (Light) */
-  --login-bg-main: hsl(var(--background));
-  --login-bg-card: hsl(var(--card));
-  --login-border-card: hsl(var(--border));
-  --login-border-input: hsl(var(--input));
-  --login-border-focus: hsl(var(--ring));
   --login-error-text: hsl(var(--destructive));
   --login-error-bg: hsl(var(--destructive) / 0.1);
   --login-error-border: hsl(var(--destructive) / 0.2);
-  --login-text-primary: hsl(var(--foreground));
-  --login-text-secondary: hsl(var(--secondary-text));
-  --login-text-muted: hsl(var(--muted-text));
-  --login-accent-soft: hsl(var(--primary-subtle));
-  --login-accent-border: hsl(var(--border));
-  --login-accent-text: hsl(var(--foreground));
-  --login-brand-start: hsl(var(--foreground));
-  --login-brand-end: hsl(var(--foreground));
-  --login-brand-button-start: hsl(var(--primary));
-  --login-brand-button-end: hsl(var(--primary));
-  --login-brand-button-start-hover: hsl(var(--primary-hover));
-  --login-brand-button-end-hover: hsl(var(--primary-hover));
-  --login-button-text: hsl(var(--primary-foreground));
   --login-label-text: hsl(var(--foreground));
   --login-hint-text: hsl(var(--muted-text));
   --login-input-icon: hsl(var(--muted-text));
@@ -257,12 +232,9 @@
   --login-input-toggle-border-hover: hsl(var(--secondary-text));
   --login-input-toggle-bg-hover: hsl(var(--hover));
   --login-input-toggle-text-hover: hsl(var(--foreground));
-  --login-input-toggle-ring: hsl(var(--ring));
   --login-input-toggle-active-bg: hsl(var(--primary-subtle));
   --login-input-toggle-active-border: hsl(var(--primary));
   --login-input-toggle-active-text: hsl(var(--primary-text));
-  --login-grid-line: hsl(var(--muted-text) / 0.08);
-  --login-grid-mask: radial-gradient(ellipse 80% 50% at 50% 50%, #000 70%, transparent 100%);
 }
 
 .dark {
@@ -410,28 +382,28 @@
   /* Shadows (Dark theme) */
   --shadow-soft-card: 0 18px 48px hsl(0 0% 0% / 0.4);
   --shadow-soft-card-strong: 0 24px 56px hsl(0 0% 0% / 0.5);
-  --settings-surface: hsl(0 0% 100% / 0.02);
-  --settings-surface-hover: hsl(0 0% 100% / 0.05);
-  --settings-surface-strong: hsl(var(--card) / 0.92);
-  --settings-surface-panel: hsl(var(--elevated) / 0.62);
-  --settings-surface-overlay: hsl(var(--background) / 0.22);
-  --settings-surface-overlay-soft: hsl(var(--background) / 0.15);
-  --settings-surface-overlay-muted: hsl(var(--background) / 0.12);
-  --settings-border: hsl(0 0% 100% / 0.1);
-  --settings-border-soft: hsl(0 0% 100% / 0.08);
-  --settings-border-strong: hsl(0 0% 100% / 0.2);
-  --settings-border-overlay: hsl(0 0% 100% / 0.45);
+  --settings-surface: hsl(var(--card));
+  --settings-surface-hover: hsl(var(--hover));
+  --settings-surface-strong: hsl(var(--card));
+  --settings-surface-panel: hsl(var(--background));
+  --settings-surface-overlay: hsl(var(--secondary));
+  --settings-surface-overlay-soft: hsl(var(--secondary));
+  --settings-surface-overlay-muted: hsl(var(--hover));
+  --settings-border: hsl(var(--border));
+  --settings-border-soft: hsl(var(--border));
+  --settings-border-strong: hsl(var(--input));
+  --settings-border-overlay: hsl(var(--input));
   --settings-accent-shadow: transparent;
   --settings-primary-border: hsl(var(--primary));
   --settings-primary-text: hsl(var(--primary-foreground));
   --settings-primary-shadow: transparent;
   --settings-primary-shadow-hover: transparent;
-  --settings-secondary-border: hsl(0 0% 100% / 0.08);
-  --settings-secondary-bg: hsl(0 0% 100% / 0.03);
+  --settings-secondary-border: hsl(var(--border));
+  --settings-secondary-bg: hsl(var(--card));
   --settings-secondary-border-hover: hsl(var(--input));
   --settings-secondary-bg-hover: hsl(var(--hover));
-  --settings-skeleton-strong: hsl(0 0% 100% / 0.1);
-  --settings-skeleton-soft: hsl(0 0% 100% / 0.06);
+  --settings-skeleton-strong: hsl(var(--border));
+  --settings-skeleton-soft: hsl(var(--secondary));
   --input-surface-bg: var(--bg-card);
   --input-surface-border: hsl(var(--input));
   --input-surface-border-hover: hsl(var(--secondary-text));
@@ -451,37 +423,12 @@
   --chat-bubble-ai-border: hsl(var(--border)); /* Semi-transparent border for dark mode */
 
   /* Backtest专用 */
-  --backtest-border-dim: hsl(var(--foreground) / 0.06);
-  --backtest-border-subtle: hsl(var(--foreground) / 0.08);
-  --backtest-border-light: hsl(var(--foreground) / 0.12);
-  --backtest-border-cyan-soft: hsl(var(--primary));
-  --backtest-bg-cyan-subtle: hsl(var(--primary-subtle));
   --backtest-spinner-track: hsl(var(--border));
-  --backtest-spinner-head: hsl(var(--primary));
-  --backtest-table-bg: hsl(var(--card) / 0.82);
 
   /* Login Page Tokens (Dark - Preserved Cyber Style) */
-  --login-bg-main: hsl(var(--background));
-  --login-bg-card: hsl(var(--card));
-  --login-border-card: hsl(var(--border));
-  --login-border-input: hsl(var(--input));
-  --login-border-focus: hsl(var(--ring));
   --login-error-text: hsl(var(--destructive));
   --login-error-bg: hsl(var(--destructive) / 0.1);
   --login-error-border: hsl(var(--destructive) / 0.2);
-  --login-text-primary: hsl(var(--foreground));
-  --login-text-secondary: hsl(var(--secondary-text));
-  --login-text-muted: hsl(var(--muted-text));
-  --login-accent-soft: hsl(var(--primary-subtle));
-  --login-accent-border: hsl(var(--border));
-  --login-accent-text: hsl(var(--foreground));
-  --login-brand-start: hsl(var(--foreground));
-  --login-brand-end: hsl(var(--foreground));
-  --login-brand-button-start: hsl(var(--primary));
-  --login-brand-button-end: hsl(var(--primary));
-  --login-brand-button-start-hover: hsl(var(--primary-hover));
-  --login-brand-button-end-hover: hsl(var(--primary-hover));
-  --login-button-text: hsl(var(--primary-foreground));
   --login-label-text: hsl(var(--foreground));
   --login-hint-text: hsl(var(--muted-text));
   --login-input-icon: hsl(var(--muted-text));
@@ -491,12 +438,9 @@
   --login-input-toggle-border-hover: hsl(var(--secondary-text));
   --login-input-toggle-bg-hover: hsl(var(--hover));
   --login-input-toggle-text-hover: hsl(var(--foreground));
-  --login-input-toggle-ring: hsl(var(--ring));
   --login-input-toggle-active-bg: hsl(var(--primary-subtle));
   --login-input-toggle-active-border: hsl(var(--primary));
   --login-input-toggle-active-text: hsl(var(--primary-text));
-  --login-grid-line: hsl(0 0% 50% / 0.04);
-  --login-grid-mask: radial-gradient(ellipse 80% 50% at 50% 50%, #000 70%, transparent 100%);
 }
 
 /* =========================================
@@ -655,7 +599,8 @@
   --input-surface-placeholder: var(--login-input-placeholder);
   --input-surface-caret: var(--login-input-caret);
   --input-surface-fill: var(--login-input-fill);
-  --input-surface-shadow: var(--login-input-shadow, var(--shadow-soft-card));
+  /* Night desk: no resting shadow on the login fields in either theme; focus keeps the global outline. */
+  --input-surface-shadow: none;
 }
 
 /* ============ Badge Styles ============ */
@@ -1099,9 +1044,9 @@ a {
 }
 
 .history-batch-delete-button {
-  height: 22px;
+  height: 24px;
   padding: 0 6px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1;
 }
 
@@ -1489,7 +1434,7 @@ a {
   box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.06);
 }
 
-.home-markdown-prose :where(h1) {
+.home-markdown-prose :where(h1, [data-markdown-h1]) {
   border-bottom: 1px solid var(--home-prose-border);
   padding-bottom: 0.5rem;
 }
@@ -1561,7 +1506,7 @@ a {
   justify-content: center;
   cursor: pointer;
   gap: 0.5rem;
-  border-radius: 0.9rem;
+  border-radius: var(--radius);
   padding: 0.7rem 1.1rem;
   font-weight: 600;
   transition:
@@ -1732,19 +1677,19 @@ a {
 
 .settings-accent-badge {
   border-color: hsl(var(--border));
-  background: hsl(var(--primary-subtle));
-  color: hsl(var(--primary-text));
+  background: hsl(var(--secondary));
+  color: hsl(var(--secondary-text));
 }
 
 .settings-accent-badge-soft {
   border-color: hsl(var(--border));
-  background: hsl(var(--primary-subtle));
-  color: hsl(var(--primary-text));
+  background: hsl(var(--secondary));
+  color: hsl(var(--secondary-text));
 }
 
 .settings-drag-active {
   border-color: hsl(var(--primary));
-  background: hsl(var(--primary-subtle));
+  background: hsl(var(--hover));
 }
 
 .settings-input-checkbox {
@@ -2147,119 +2092,59 @@ a {
    Backtest Workspace Styles
    ========================================= */
 
-.backtest-metric-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--backtest-border-dim);
-}
-.backtest-metric-row:last-child {
-  border-bottom: none;
-}
-.backtest-metric-row .label {
-  font-size: 0.75rem;
-  color: var(--text-secondary-text);
-}
-.backtest-metric-row .value {
-  font-size: 0.875rem;
-  font-family: var(--font-mono-stack);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: hsl(var(--foreground));
-}
-.backtest-metric-row .value.accent {
-  color: hsl(var(--primary));
-}
-
-.backtest-metric-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 0.5rem;
-  margin-top: 0.5rem;
-  border-top: 1px solid hsl(var(--border) / 0.40);
-}
-
-.backtest-summary {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--backtest-border-dim);
-  background: hsl(var(--elevated));
-  font-size: 0.75rem;
-  font-family: var(--font-mono-stack);
-  font-variant-numeric: tabular-nums;
-}
-.backtest-summary .label {
-  color: var(--text-secondary-text);
-}
-.backtest-summary .label.message {
-  flex-basis: 100%;
-  line-height: 1.4;
-  white-space: normal;
-}
-.backtest-summary .value {
-  color: hsl(var(--foreground));
-}
-.backtest-summary .value.primary {
-  color: hsl(var(--primary));
-}
-.backtest-summary .value.success {
-  color: hsl(var(--color-success));
-}
-.backtest-summary .value.warning {
-  color: hsl(var(--color-warning));
-}
-.backtest-summary .value.danger {
-  color: hsl(var(--color-danger));
-}
-
 .backtest-force-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.5rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: var(--radius);
   font-size: 0.75rem;
   font-weight: 500;
-  transition: all 0.2s ease;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   cursor: pointer;
-  border: 1px solid var(--backtest-border-light);
+  border: 1px solid hsl(var(--border));
   background: transparent;
-  color: var(--text-muted-text);
-}
-.backtest-force-btn:hover:not(:disabled) {
-  border-color: hsl(var(--foreground) / 0.20);
   color: var(--text-secondary-text);
 }
+.backtest-force-btn:hover:not(:disabled) {
+  background: hsl(var(--hover));
+  color: hsl(var(--foreground));
+}
+.backtest-force-btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
 .backtest-force-btn.active {
-  border-color: hsl(var(--primary));
-  background: hsl(var(--primary-subtle));
-  color: hsl(var(--primary-text));
+  border-color: hsl(var(--input));
+  background: hsl(var(--hover));
+  color: hsl(var(--foreground));
 }
 .backtest-force-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 .backtest-force-btn .dot {
-  width: 0.375rem;
-  height: 0.375rem;
+  width: 6px;
+  height: 6px;
   border-radius: 9999px;
-  background: hsl(var(--border));
-  transition: background 0.2s ease, box-shadow 0.2s ease;
+  background: var(--text-muted-text);
+  transition: background-color 0.15s ease;
 }
 .backtest-force-btn.active .dot {
   background: hsl(var(--foreground));
+}
+@media (max-width: 767px) {
+  .backtest-force-btn {
+    height: 2.75rem;
+  }
 }
 
 .backtest-spinner {
   border-radius: 9999px;
   border: 2px solid var(--backtest-spinner-track);
-  border-top-color: var(--backtest-spinner-head);
+  border-top-color: hsl(var(--foreground));
   animation: spin 1s linear infinite;
 }
 .backtest-spinner.sm {
@@ -2269,173 +2154,4 @@ a {
 .backtest-spinner.md {
   width: 2.5rem;
   height: 2.5rem;
-}
-
-.backtest-table-wrapper {
-  overflow-x: auto;
-  border-radius: 0.75rem;
-  border: 1px solid var(--backtest-border-subtle);
-  background: var(--backtest-table-bg);
-  box-shadow: 0 18px 46px hsl(var(--background) / 0.18);
-  scrollbar-gutter: stable both-edges;
-}
-
-.backtest-table-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.backtest-table-toolbar-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.backtest-table-scroll-hint {
-  font-size: 0.6875rem;
-  color: var(--text-muted-text);
-  text-align: right;
-}
-
-.backtest-table {
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.backtest-table-head {
-  background: hsl(var(--elevated) / 0.92);
-  box-shadow: inset 0 -1px 0 var(--backtest-border-dim);
-}
-
-.backtest-table-head-cell {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 0.75rem 0.75rem;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-secondary-text);
-  background: hsl(var(--elevated));
-  box-shadow: inset 0 -1px 0 var(--backtest-border-dim);
-}
-
-.backtest-table-cell {
-  padding: 0.625rem 0.75rem;
-  font-size: 0.75rem;
-  vertical-align: middle;
-}
-
-.backtest-table-head-cell:first-child,
-.backtest-table-cell:first-child {
-  padding-left: 1rem;
-}
-
-.backtest-table-head-cell:last-child,
-.backtest-table-cell:last-child {
-  padding-right: 1rem;
-}
-
-.backtest-table-code {
-  font-family: var(--font-mono-stack);
-  font-variant-numeric: tabular-nums;
-  color: hsl(var(--primary));
-}
-
-.backtest-table-return {
-  font-family: var(--font-mono-stack);
-  font-variant-numeric: tabular-nums;
-}
-
-.backtest-table-row {
-  border-top: 1px solid var(--backtest-border-dim);
-  transition: background-color 0.15s ease;
-}
-.backtest-table-row:nth-child(even) {
-  background: hsl(var(--foreground) / 0.026);
-}
-.backtest-table-row:hover {
-  background: hsl(var(--hover) / 0.9);
-}
-
-.backtest-status-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  min-width: 3rem;
-  height: 1.75rem;
-  padding: 0 0.5rem;
-  border-radius: 9999px;
-  border: 1px solid var(--backtest-border-subtle);
-  background: hsl(var(--elevated) / 0.7);
-}
-
-.backtest-status-chip-success {
-  border-color: hsl(var(--success) / 0.2);
-  background: hsl(var(--success) / 0.1);
-  color: hsl(var(--success));
-}
-
-.backtest-status-chip-danger {
-  border-color: hsl(var(--destructive) / 0.2);
-  background: hsl(var(--destructive) / 0.1);
-  color: hsl(var(--destructive));
-}
-
-.backtest-status-chip-neutral {
-  border-color: hsl(var(--border) / 0.5);
-  background: hsl(var(--elevated) / 0.7);
-  color: var(--text-muted-text);
-}
-
-.backtest-status-chip-dot {
-  height: 0.4rem;
-  width: 0.4rem;
-  box-shadow: none;
-}
-
-.backtest-empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 16rem;
-  text-align: center;
-}
-.backtest-empty-state .icon-wrap {
-  width: 3rem;
-  height: 3rem;
-  margin-bottom: 0.75rem;
-  border-radius: 0.75rem;
-  background: hsl(var(--elevated));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.backtest-empty-state .title {
-  font-size: 1rem;
-  font-weight: 500;
-  color: hsl(var(--foreground));
-  margin-bottom: 0.375rem;
-}
-.backtest-empty-state .desc {
-  font-size: 0.75rem;
-  color: var(--text-muted-text);
-  max-width: 20rem;
-}
-
-@media (max-width: 640px) {
-  .backtest-table-toolbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .backtest-table-scroll-hint {
-    text-align: left;
-  }
 }

@@ -12,6 +12,8 @@ interface DashboardStateBlockProps {
   compact?: boolean;
   loading?: boolean;
   titleAs?: 'p' | 'h2' | 'h3' | 'h4' | 'span';
+  /** `center` (default) keeps the centered block; `start` is left-aligned with no icon circle. */
+  align?: 'center' | 'start';
 }
 
 export const DashboardStateBlock: React.FC<DashboardStateBlockProps> = ({
@@ -25,8 +27,28 @@ export const DashboardStateBlock: React.FC<DashboardStateBlockProps> = ({
   compact = false,
   loading = false,
   titleAs = 'p',
+  align = 'center',
 }) => {
   const TitleTag = titleAs;
+
+  if (align === 'start') {
+    return (
+      <div className={cn('flex flex-col items-start gap-2 py-3 text-left', className)}>
+        {loading ? <div className="home-spinner h-5 w-5 animate-spin border-2" aria-hidden="true" /> : null}
+        <div className="space-y-1">
+          <TitleTag className={cn('text-secondary-text', compact ? 'text-xs' : 'text-sm', titleClassName)}>
+            {title}
+          </TitleTag>
+          {description ? (
+            <p className={cn('text-secondary-text', compact ? 'text-label' : 'text-xs', descriptionClassName)}>
+              {description}
+            </p>
+          ) : null}
+        </div>
+        {action ? <div className="flex items-center justify-start">{action}</div> : null}
+      </div>
+    );
+  }
 
   return (
     <div

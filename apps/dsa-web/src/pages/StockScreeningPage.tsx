@@ -1,30 +1,15 @@
 import type React from 'react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
   Bookmark,
-  Building2,
   CheckCircle2,
   ChevronDown,
   CircleAlert,
   Clock3,
-  Droplet,
-  Factory,
-  Flame,
-  Gem,
-  Landmark,
-  Pickaxe,
-  Plane,
   Play,
-  PlusCircle,
   RefreshCw,
   Search,
-  Shield,
   SlidersHorizontal,
-  Stethoscope,
-  Trees,
-  Utensils,
-  Wrench,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -44,8 +29,14 @@ import { useUiLanguage } from '../contexts/UiLanguageContext';
 import type { UiLanguage } from '../i18n/uiText';
 import { pickText } from '../i18n/pickText';
 import { SCREENING_TEXT, screeningText, type ScreeningTextKey } from '../locales/screening';
-import { AppPage, Button, InlineAlert, Select } from '../components/common';
+import { AppPage, Badge, Button, EmptyState, InlineAlert, Select, Tooltip } from '../components/common';
+import { DeskPanel, TemplateFigures } from '../components/report/DeskPanel';
+import { useShellSlot } from '../components/layout/ShellSlotContext';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { cn } from '../utils/cn';
+import { formatSignedNumber, signedToneClass } from '../utils/signedNumber';
 import { getUiIntlLocale } from '../utils/uiLanguage';
+import { MissingValue, Subline } from '../components/common/TableText';
 
 const MARKET_IDS = ['cn'];
 const SCREEN_TASK_STORAGE_KEY = 'dsa.screening.activeScreenTask.v1';
@@ -158,13 +149,6 @@ const formatRecoverableScreenTaskPollingError = (language: UiLanguage, error: Pa
   return formatScreeningApiError(language, error, SCREENING_TEXT[language].pollRetry);
 };
 
-const formatScore = (score: ScreeningCandidate['score']) => {
-  if (score == null || Number.isNaN(Number(score))) {
-    return '-';
-  }
-  return Number(score).toFixed(2);
-};
-
 const formatNumber = (value: unknown, digits = 2) => {
   if (value == null || value === '' || Number.isNaN(Number(value))) {
     return '-';
@@ -199,6 +183,44 @@ const formatPercent = (value: unknown) => {
   }
   return `${(Number(value) * 100).toFixed(0)}%`;
 };
+
+/** A finite number, or null for a missing or non-finite value (rendered as a muted —). */
+const toFiniteNumber = (value: unknown): number | null => {
+  if (value == null || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+/** Copy such as "· 持续" carries its own separator; the ranked list joins items with ・ instead. */
+const stripLeadingSeparator = (value: string) => value.replace(/^[\s·・]+/, '').trim();
+
+
+/** Fixed-decimal figure, or a muted — when the value is missing. */
+const Figure: React.FC<{ value: unknown; digits?: number }> = ({ value, digits = 2 }) => {
+  const parsed = toFiniteNumber(value);
+  return parsed == null ? <MissingValue /> : <>{parsed.toFixed(digits)}</>;
+};
+
+/** Signed percent change: +1.23% in --market-up, −0.50% in --market-down, 0.00% and — in --muted-text. */
+const SignedPercent: React.FC<{ value: unknown }> = ({ value }) => {
+  const parsed = toFiniteNumber(value);
+  if (parsed == null) return <MissingValue />;
+  return <span className={signedToneClass(parsed, 2)}>{formatSignedNumber(parsed, 2)}%</span>;
+};
+
+const TABLE_HEAD = 'px-4 py-2 text-xs font-medium text-muted-text';
+const TABLE_CELL = 'px-4 py-2.5';
+const TABLE_FIGURE = 'whitespace-nowrap text-right font-mono';
+/** ≥1180px fixed-layout table: tighter gutters and one-line cells so short labels never stack. */
+const WIDE_HEAD = 'overflow-hidden text-ellipsis whitespace-nowrap px-3 py-2 text-xs font-medium text-muted-text';
+const WIDE_CELL = 'overflow-hidden text-ellipsis whitespace-nowrap px-3 py-2.5';
+
+/** One-line text truncated with an ellipsis; the full value is offered in a hover Tooltip (screen readers read the full text). */
+const TruncatedText: React.FC<{ text: string; className?: string }> = ({ text, className }) => (
+  <Tooltip content={text} className="flex min-w-0 max-w-full">
+    <span className={cn('block min-w-0 truncate', className)}>{text}</span>
+  </Tooltip>
+);
 
 const FACTOR_LABELS: Record<string, ScreeningTextKey> = {
   value: 'valuation',
@@ -318,9 +340,9 @@ const ExplanationItems = ({ items, emptyText }: { items?: ScreeningExplanationIt
   const { language } = useUiLanguage();
   if (!items?.length) return <p className="mt-1 text-sm leading-6 text-foreground">{emptyText}</p>;
   return (
-    <ul className="mt-2 space-y-2">
+    <ul className="mt-1">
       {items.map((item, index) => (
-        <li key={`${item.code}-${item.source}-${index}`} className="rounded-lg border border-border/50 bg-background/30 p-2">
+        <li key={`${item.code}-${item.source}-${index}`} className="border-t border-border py-2 first:border-t-0">
           <p className="text-sm leading-6 text-foreground">{item.text}</p>
           <p className="mt-1 text-xs text-secondary-text">
             {SCREENING_TEXT[language].sourceLabel}{item.source || 'unknown'} {SCREENING_TEXT[language].qualityLabel}{item.quality || 'unknown'}
@@ -533,17 +555,11 @@ const hasLlmInsight = (item: ScreeningCandidate) =>
       item.llmCatalysts?.length,
   );
 
-const getRiskClassName = (riskLevel: string | undefined) => {
-  if (riskLevel === 'high') {
-    return 'bg-danger/10 text-danger';
-  }
-  if (riskLevel === 'medium') {
-    return 'bg-warning/10 text-warning';
-  }
-  if (riskLevel === 'low') {
-    return 'bg-success/10 text-success';
-  }
-  return 'bg-surface text-secondary-text';
+const getRiskBadgeVariant = (riskLevel: string | undefined): 'danger' | 'warning' | 'success' | 'default' => {
+  if (riskLevel === 'high') return 'danger';
+  if (riskLevel === 'medium') return 'warning';
+  if (riskLevel === 'low') return 'success';
+  return 'default';
 };
 
 const getRiskLabel = (language: UiLanguage, riskLevel: string | undefined) => {
@@ -552,6 +568,16 @@ const getRiskLabel = (language: UiLanguage, riskLevel: string | undefined) => {
   if (riskLevel === 'low') return SCREENING_TEXT[language].lowRisk;
   return SCREENING_TEXT[language].riskUnknown;
 };
+
+/**
+ * Risk level badge. The opaque --card fill keeps the semantic text ≥4.5:1 in the day theme even on a
+ * --hover (hovered or expanded) row, where the default translucent tint drops 低 to 4.2:1.
+ */
+const RiskBadge: React.FC<{ language: UiLanguage; riskLevel: string | undefined }> = ({ language, riskLevel }) => (
+  <Badge variant={getRiskBadgeVariant(riskLevel)} className="whitespace-nowrap bg-card" data-risk-level={riskLevel || 'unknown'}>
+    {getRiskLabel(language, riskLevel)}
+  </Badge>
+);
 
 const getRouteTimeLabel = (language: UiLanguage, item: ScreeningHotspotDetail['route'][number]) => {
   const rawTime = item.publishedAt || item.date || item.time || '';
@@ -808,54 +834,18 @@ const formatHotspotUpdatedAt = (language: UiLanguage, value: string | null) => {
   });
 };
 
+/** Strength label of a hotspot, shown as a neutral badge (no market color). */
 const getHotspotStrength = (language: UiLanguage, item: ScreeningHotspot, index: number) => {
   const heat = Number(item.heatScore ?? 0);
   const changePct = Number(item.changePct ?? 0);
   if (index === 0 || heat >= 90 || changePct >= 8) {
-    return { label: SCREENING_TEXT[language].leadingStrength, className: 'bg-market-up/10 text-market-up' };
+    return SCREENING_TEXT[language].leadingStrength;
   }
   if (heat >= 80 || changePct >= 5) {
-    return { label: SCREENING_TEXT[language].strong, className: 'bg-hover text-secondary-text' };
+    return SCREENING_TEXT[language].strong;
   }
-  return { label: SCREENING_TEXT[language].moderateStrength, className: 'bg-hover text-secondary-text' };
+  return SCREENING_TEXT[language].moderateStrength;
 };
-
-const HOTSPOT_ICON_RULES: Array<{
-  pattern: RegExp;
-  icon: React.ComponentType<{ className?: string }>;
-  className: string;
-}> = [
-  { pattern: /金|银|铜|铝|铅|锌|钼|钴|镍|贵金属|矿|有色/, icon: Pickaxe, className: 'bg-hover text-secondary-text' },
-  { pattern: /黄金|珠宝/, icon: Gem, className: 'bg-hover text-secondary-text' },
-  { pattern: /油|气|能源|煤/, icon: Droplet, className: 'bg-hover text-secondary-text' },
-  { pattern: /金融|券商|银行|保险|资本/, icon: Landmark, className: 'bg-hover text-secondary-text' },
-  { pattern: /航空|机场|航天|运输/, icon: Plane, className: 'bg-hover text-secondary-text' },
-  { pattern: /林业|农业|种植/, icon: Trees, className: 'bg-hover text-secondary-text' },
-  { pattern: /医疗|诊断|卫生|医药/, icon: Stethoscope, className: 'bg-hover text-secondary-text' },
-  { pattern: /食品|餐饮|酒/, icon: Utensils, className: 'bg-hover text-secondary-text' },
-  { pattern: /工业|制造|修理|机械|设备/, icon: Wrench, className: 'bg-hover text-secondary-text' },
-  { pattern: /租赁|地产|建筑/, icon: Building2, className: 'bg-hover text-secondary-text' },
-  { pattern: /电|芯片|算力|AI|机器人/, icon: Factory, className: 'bg-hover text-secondary-text' },
-  { pattern: /保险|安全/, icon: Shield, className: 'bg-hover text-secondary-text' },
-];
-
-const getHotspotIcon = (topic: string) => {
-  const match = HOTSPOT_ICON_RULES.find((rule) => rule.pattern.test(topic));
-  return match || { icon: Activity, className: 'bg-hover text-secondary-text' };
-};
-
-const MiniSparkline: React.FC<{ score?: number | null; selected?: boolean }> = ({ score, selected }) => {
-  const normalizedScore = Number.isFinite(Number(score)) ? Math.max(0, Math.min(100, Number(score))) : 65;
-  const lift = Math.max(0, Math.min(16, normalizedScore / 7));
-  const path = `M2 35 C12 ${32 - lift / 4}, 16 ${34 - lift / 2}, 24 ${28 - lift / 3} S38 ${29 - lift}, 46 ${23 - lift / 2} S62 ${24 - lift}, 72 ${16 - lift / 3} S86 ${15 - lift}, 94 ${7}`;
-  return (
-    <svg className="h-8 w-20" viewBox="0 0 96 40" aria-hidden="true">
-      <path d={`${path} L94 40 L2 40 Z`} fill={selected ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--muted-text) / 0.12)'} />
-      <path d={path} fill="none" stroke={selected ? 'hsl(var(--primary))' : 'hsl(var(--muted-text))'} strokeLinecap="round" strokeWidth="2" />
-    </svg>
-  );
-};
-
 
 // Store message renderers rather than translated strings. Async callbacks remain
 // independent of UI language, so toggling it never restarts requests or polling.
@@ -914,8 +904,13 @@ const formatScreenTaskMessage = (language: UiLanguage, message: string | null | 
 };
 
 const StockScreeningPage: React.FC = () => {
-  const { language } = useUiLanguage();
+  const { language, t } = useUiLanguage();
   const navigate = useNavigate();
+  const pageTitle = t('layout.route.screening.title');
+
+  useEffect(() => {
+    document.title = `${pageTitle} - DSA`;
+  }, [pageTitle]);
   const [restoredTask] = useState<PersistedScreenTask | null>(() => readPersistedScreenTask());
   const [statusState, setStatusState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [statusError, setStatusError] = useScreeningMessage(language);
@@ -1533,21 +1528,203 @@ const StockScreeningPage: React.FC = () => {
     }
   };
 
-  return (
-    <AppPage className="min-w-0 max-w-6xl space-y-6 pb-12 pt-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-center gap-3">
-          <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-primary text-primary">
-            <PlusCircle className="h-4 w-4" />
-          </span>
-          <h1 className="text-2xl font-bold tracking-normal text-foreground">{copy.title}</h1>
-        </div>
+  const isWide = useMediaQuery('(min-width: 1180px)');
+  const isPhone = useMediaQuery('(max-width: 767px)');
 
-        <div className="inline-flex w-fit items-center gap-2 rounded-2xl border border-border/70 bg-card/80 px-4 py-2 text-sm shadow-soft-card">
-          <span className={`h-2.5 w-2.5 rounded-full ${isScreeningEnabled ? 'bg-success' : 'bg-warning'}`} />
-          <span className="font-medium text-secondary-text">{statusText}</span>
+  const renderRankingBasis = (item: ScreeningCandidate) => (
+    factorRanking ? <span>{copy.factorRanking}</span> : <span className="font-mono" data-figure=""><Figure value={item.llmScore} /></span>
+  );
+
+  /** Fields that leave the columns below 1180px (rank, industry, ranking basis; plus price, change and risk on phones). */
+  const renderCandidateSubline = (item: ScreeningCandidate, phone: boolean): React.ReactNode[] => [
+    <span key="rank">#<span className="font-mono" data-figure="">{item.rank}</span></span>,
+    <span key="industry">{item.industry || <MissingValue />}</span>,
+    ...(phone
+      ? [
+        <span key="price">{copy.price} <span className="font-mono" data-figure=""><Figure value={item.price} /></span></span>,
+        <span key="change">{copy.change} <span className="font-mono" data-figure="" data-change-cell=""><SignedPercent value={item.changePct} /></span></span>,
+      ]
+      : []),
+    <span key="basis">{copy.rankingBasis} {renderRankingBasis(item)}</span>,
+    ...(phone ? [<span key="risk">{copy.risk} {getRiskLabel(language, item.riskLevel)}</span>] : []),
+  ];
+
+  const renderExpandButton = (item: ScreeningCandidate, expanded: boolean, detailsId: string, className: string) => (
+    <button
+      className={cn('inline-flex items-center text-sm font-medium text-primary-text transition-colors hover:text-foreground', className)}
+      type="button"
+      aria-expanded={expanded}
+      aria-controls={expanded ? detailsId : undefined}
+      onClick={() => setExpandedCode(expanded ? null : item.code)}
+    >
+      {expanded ? copy.collapse : copy.expand}
+    </button>
+  );
+
+  const renderCandidateDetails = (item: ScreeningCandidate) => {
+    const factors = getFactorEntries(item);
+    const selectionExplanations = getSelectionExplanations(language, item);
+    const selectionQuality = item.whySelected?.length
+      ? item.explanationQuality?.whySelected || 'unknown'
+      : 'unknown';
+    const llmInsightAvailable = hasLlmInsight(item);
+    const dsaWarnings = item.dsaContext?.warnings || [];
+    const dsaNews = item.dsaNews || [];
+    const dsaEvents = item.dsaEvents || [];
+    return (
+      <div className={cn('grid gap-4', isWide && 'grid-cols-[1.1fr_1fr]')}>
+        <div className="min-w-0 space-y-3">
+          <div className={cn('grid gap-3', !isPhone && 'grid-cols-2')}>
+            <DeskPanel title={copy.whySelected}>
+              <div className="px-4 pb-3">
+                <ExplanationItems items={selectionExplanations} emptyText={copy.noSelectionEvidence} />
+                {selectionExplanations.length > 0 ? (
+                  <p className="border-t border-border pt-2 text-xs text-secondary-text">{copy.overallQuality}{selectionQuality}</p>
+                ) : null}
+              </div>
+            </DeskPanel>
+            <DeskPanel title={copy.whyNow}>
+              <div className="px-4 pb-3">
+                <ExplanationItems items={item.whyNow} emptyText={copy.noTimingEvidence} />
+                {item.whyNow?.length ? (
+                  <p className="border-t border-border pt-2 text-xs text-secondary-text">{copy.overallQuality}{item.explanationQuality?.whyNow || 'unknown'}</p>
+                ) : null}
+              </div>
+            </DeskPanel>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-secondary-text">{copy.summary}</p>
+            <p className="mt-1 text-sm leading-6 text-foreground">{getCandidateReason(language, item)}</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-secondary-text">{copy.signal}</p>
+            <p className="mt-1 text-sm text-foreground">{getSignal(language, item)}</p>
+            <button
+              className="mt-2 inline-flex min-h-9 items-center rounded-[var(--radius)] border border-border px-3 text-xs font-semibold text-foreground transition-colors hover:bg-hover"
+              type="button"
+              onClick={() => handleAnalyzeCandidate(item)}
+            >
+              {copy.deepAnalysis}
+            </button>
+          </div>
+          {item.dsaAnalysisSummary ? (
+            <div>
+              <p className="text-xs font-semibold text-secondary-text">{copy.enrichedSummary}</p>
+              <p className="mt-1 text-sm leading-6 text-foreground">
+                {formatEnrichmentSummary(language, item.dsaAnalysisSummary)}
+              </p>
+            </div>
+          ) : null}
+          {llmInsightAvailable ? (
+            <div>
+              <p className="text-xs font-semibold text-secondary-text">{copy.llmInsights}</p>
+              <p className="mt-1 text-sm leading-6 text-foreground">{item.llmThesis || item.reason}</p>
+              <p className="mt-1 text-xs text-secondary-text">
+                {copy.sector} {item.llmSector || '-'} {copy.themeLabel} {item.llmTheme || '-'} {copy.confidenceLabel} {formatPercent(item.llmConfidence)}
+              </p>
+            </div>
+          ) : null}
+          <div>
+            <p className="text-xs font-semibold text-secondary-text">{copy.riskFlags}</p>
+            <p className="mt-1 text-sm text-foreground">
+              {[...(item.riskFlags || []), ...(item.llmRisks || [])].length
+                ? [...(item.riskFlags || []), ...(item.llmRisks || [])].join(language === 'en' ? ', ' : '，')
+                : copy.none}
+            </p>
+          </div>
+          {item.riskSummary ? (
+            <div>
+              <p className="text-xs font-semibold text-secondary-text">{copy.riskSummary}</p>
+              <p className="mt-1 text-sm text-foreground">{item.riskSummary}</p>
+            </div>
+          ) : null}
+        </div>
+        <div className="min-w-0 space-y-3">
+          <DeskPanel title={copy.factors}>
+            {factors.length > 0 ? (
+              <dl className="border-t border-border">
+                {factors.map(([key, value]) => (
+                  <div key={key} className="flex items-baseline justify-between gap-3 border-b border-border px-4 py-2 last:border-b-0">
+                    <dt className="min-w-0 text-xs text-secondary-text">{copy[FACTOR_LABELS[key]] || key}</dt>
+                    <dd className="whitespace-nowrap text-right font-mono text-sm text-foreground" data-figure=""><Figure value={value} /></dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="px-4 pb-3 text-sm text-secondary-text">{copy.noFactors}</p>
+            )}
+          </DeskPanel>
+          <div>
+            <p className="text-xs font-semibold text-secondary-text">{copy.amount}</p>
+            <p className="mt-1 text-sm text-foreground">{formatAmount(language, item.amount)}</p>
+          </div>
+          {item.llmWatchItems?.length ? (
+            <div>
+              <p className="text-xs font-semibold text-secondary-text">{copy.watchItems}</p>
+              <p className="mt-1 text-sm text-foreground">{item.llmWatchItems.join(language === 'en' ? ', ' : '，')}</p>
+            </div>
+          ) : null}
+          {item.llmCatalysts?.length ? (
+            <div>
+              <p className="text-xs font-semibold text-secondary-text">{copy.catalysts}</p>
+              <p className="mt-1 text-sm text-foreground">{item.llmCatalysts.join(language === 'en' ? ', ' : '，')}</p>
+            </div>
+          ) : null}
+          <div>
+            <p className="text-xs font-semibold text-secondary-text">{copy.relatedNews}</p>
+            {dsaNews.length > 0 ? (
+              <ul className="mt-1 space-y-1 text-sm text-foreground">
+                {dsaNews.slice(0, 3).map((newsItem, newsIndex) => (
+                  <li key={`${item.code}-dsa-news-${newsIndex}`}>
+                    {newsItem.title || newsItem.snippet || '-'}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-sm text-secondary-text">{copy.none}</p>
+            )}
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-secondary-text">{copy.events}</p>
+            {dsaEvents.length > 0 ? (
+              <ul className="mt-1 space-y-1 text-sm text-foreground">
+                {dsaEvents.slice(0, 3).map((eventItem, eventIndex) => (
+                  <li key={`${item.code}-dsa-event-${eventIndex}`}>
+                    {eventItem.title || eventItem.snippet || '-'}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-sm text-secondary-text">{copy.none}</p>
+            )}
+          </div>
+          {dsaWarnings.length > 0 ? (
+            <div>
+              <p className="text-xs font-semibold text-secondary-text">{copy.enrichmentNotices}</p>
+              <p className="mt-1 text-sm text-secondary-text">{dsaWarnings.join(language === 'en' ? ', ' : '，')}</p>
+            </div>
+          ) : null}
         </div>
       </div>
+    );
+  };
+
+  // The screening status (a 6px dot and the status text) lives in the shell top bar slot; it is a
+  // status, not a button. 开始选股 stays in the filter panel.
+  const { setSlot } = useShellSlot();
+  useEffect(() => {
+    setSlot(
+      <span role="status" data-screening-status="" className="inline-flex items-center gap-2 text-sm text-secondary-text">
+        <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0 rounded-full', isScreeningEnabled ? 'bg-success' : 'bg-warning')} />
+        {statusText}
+      </span>,
+    );
+  }, [isScreeningEnabled, setSlot, statusText]);
+  useEffect(() => () => setSlot(null), [setSlot]);
+
+  return (
+    <AppPage className="min-w-0 max-w-6xl space-y-6 pb-12 pt-6">
+      <h1 className="sr-only">{copy.title}</h1>
 
       {statusState === 'loading' ? (
         <InlineAlert variant="info" message={copy.loadingConfig} />
@@ -1593,113 +1770,99 @@ const StockScreeningPage: React.FC = () => {
 
       {error ? <InlineAlert variant="danger" title={copy.requestFailed} message={error} /> : null}
 
-      <section className="rounded-2xl border border-border/80 bg-card/95 p-4 shadow-soft-card">
-        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div className="flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-hover text-secondary-text">
-              <Flame className="h-5 w-5" />
-            </span>
-            <h2 className="text-lg font-bold tracking-normal text-foreground">{copy.hotspots}</h2>
-          </div>
-          <div className="flex flex-col items-start gap-2 lg:items-end">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!isScreeningEnabled}
-                onClick={toggleHotspotsExpanded}
-              >
-                <Bookmark className="h-4 w-4" />
-                {hotspotsExpanded ? copy.collapseHotspots : screeningText(language, 'expandHotspots', { count: hotspots.length ? (language === 'en' ? ` (${hotspots.length})` : `（${hotspots.length}）`) : '' })}
-                <ChevronDown className={`h-4 w-4 transition-transform ${hotspotsExpanded ? 'rotate-180' : ''}`} />
-              </Button>
-              {hotspotsExpanded ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                isLoading={loadingHotspots}
-                loadingText={copy.refreshing}
-                disabled={!isScreeningEnabled || loadingHotspots}
-                onClick={() => void loadHotspots(true)}
-              >
-                <RefreshCw className="h-4 w-4" />
-                {copy.refreshHotspots}
-              </Button>
-              ) : null}
-            </div>
-            {hotspotsUpdatedAt ? (
-              <p className="text-xs text-secondary-text">{copy.updatedAt} {formatHotspotUpdatedAt(language, hotspotsUpdatedAt)}</p>
+      <DeskPanel title={copy.hotspots} data-testid="screening-hotspots">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
+          {hotspotsUpdatedAt ? (
+            <p className="text-xs text-muted-text">
+              {copy.updatedAt} <span className="font-mono" data-figure="">{formatHotspotUpdatedAt(language, hotspotsUpdatedAt)}</span>
+            </p>
+          ) : <span />}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!isScreeningEnabled}
+              aria-expanded={hotspotsExpanded}
+              onClick={toggleHotspotsExpanded}
+            >
+              <Bookmark className="h-4 w-4" />
+              {hotspotsExpanded ? copy.collapseHotspots : screeningText(language, 'expandHotspots', { count: hotspots.length ? (language === 'en' ? ` (${hotspots.length})` : `（${hotspots.length}）`) : '' })}
+              <ChevronDown className={`h-4 w-4 transition-transform ${hotspotsExpanded ? 'rotate-180' : ''}`} />
+            </Button>
+            {hotspotsExpanded ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              isLoading={loadingHotspots}
+              loadingText={copy.refreshing}
+              disabled={!isScreeningEnabled || loadingHotspots}
+              onClick={() => void loadHotspots(true)}
+            >
+              <RefreshCw className="h-4 w-4" />
+              {copy.refreshHotspots}
+            </Button>
             ) : null}
           </div>
         </div>
 
         {hotspotsExpanded && hotspotError ? (
-          <p className="mb-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+          <p className="mx-4 mb-3 rounded-[var(--radius)] border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
             {hotspotError}
           </p>
         ) : null}
 
         {!hotspotsExpanded ? null : hotspots.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-surface/70 px-4 py-6 text-sm text-secondary-text">
-            {copy.emptyHotspots}
+          <div className="px-4 pb-4">
+            <EmptyState variant="desk" title={copy.emptyHotspots} data-testid="screening-hotspots-empty" />
           </div>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <ol className="border-t border-border" aria-label={copy.hotspots} data-testid="screening-hotspot-list">
             {hotspots.map((item, index) => {
               const selected = selectedHotspotTopic === item.topic;
-              const strength = getHotspotStrength(language, item, index);
-              const iconMeta = getHotspotIcon(item.name || item.topic);
-              const Icon = iconMeta.icon;
+              const heat = toFiniteNumber(item.heatScore);
+              const subline = [
+                <>{copy.change} <SignedPercent value={item.changePct} /></>,
+                <>{copy.trend} <span className="font-mono" data-figure="">{formatHotspotMetric(language, item.trendScore)}</span></>,
+                <>{stripLeadingSeparator(copy.persistenceLabel)} <span className="font-mono" data-figure="">{formatHotspotMetric(language, item.persistenceScore)}</span></>,
+                <>{getHotspotSampleText(language, item)}</>,
+                <>{stripLeadingSeparator(copy.leaderLabel)} {getHotspotLeadersText(language, item)}</>,
+              ];
               return (
-              <button
-                key={`${item.topic}-${item.rank ?? ''}`}
-                className={`group relative min-h-[116px] overflow-hidden rounded-xl border px-3 py-3 text-left transition-all ${
-                  selected
-                    ? 'border-primary bg-card'
-                    : 'border-border/80 bg-card hover:-translate-y-0.5 hover:border-input'
-                }`}
-                type="button"
-                onClick={() => handleHotspotSelect(item.topic)}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span
-                      className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
-                        index < 3 ? 'bg-foreground text-background' : 'bg-surface text-secondary-text'
-                      }`}
-                    >
-                      {index + 1}
-                    </span>
-                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${iconMeta.className}`}>
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-foreground">{item.name || item.topic}</p>
-                      <span className={`mt-1 inline-flex rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${strength.className}`}>
-                        {strength.label}
+                <li key={`${item.topic}-${item.rank ?? ''}`} className="border-b border-border last:border-b-0">
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    className={cn(
+                      'block w-full min-w-0 px-4 py-2.5 text-left transition-colors hover:bg-hover',
+                      selected && 'bg-hover shadow-[inset_1px_0_0_hsl(var(--primary))]',
+                    )}
+                    onClick={() => handleHotspotSelect(item.topic)}
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="w-6 shrink-0 text-right font-mono text-xs text-muted-text" data-figure="">{index + 1}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{item.name || item.topic}</span>
+                      <Badge className="shrink-0">{getHotspotStrength(language, item, index)}</Badge>
+                      <span className="shrink-0 whitespace-nowrap text-right font-mono text-base text-foreground" data-figure="">
+                        {heat == null ? <MissingValue /> : heat.toFixed(0)}
                       </span>
-                    </div>
-                  </div>
-                  <span className="shrink-0 text-2xl font-black leading-none text-foreground">
-                    {formatNumber(item.heatScore, 0)}
-                  </span>
-                </div>
-                <div className="mt-4 grid max-w-[72%] gap-1 text-[11px] text-secondary-text">
-                  <span>{copy.change} <strong className="font-semibold text-foreground">{formatHotspotMetric(language, item.changePct)}%</strong></span>
-                  <span>{copy.trend} <strong className="font-semibold text-foreground">{formatHotspotMetric(language, item.trendScore)}</strong> {copy.persistenceLabel} <strong className="font-semibold text-foreground">{formatHotspotMetric(language, item.persistenceScore)}</strong></span>
-                  <span>{getHotspotSampleText(language, item)} {copy.leaderLabel} {getHotspotLeadersText(language, item)}</span>
-                </div>
-                <div className="absolute bottom-3 right-3 opacity-95 transition-transform group-hover:scale-105">
-                  <MiniSparkline score={item.heatScore} selected={selected} />
-                </div>
-              </button>
+                    </span>
+                    <span className="mt-1 flex flex-wrap pl-9 text-xs text-muted-text">
+                      {subline.map((part, partIndex) => (
+                        <span key={partIndex} className="whitespace-nowrap">
+                          {partIndex > 0 ? '・' : null}
+                          {part}
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ol>
         )}
 
         {hotspotsExpanded && selectedHotspotTopic ? (
-          <div className="mt-4 rounded-xl border border-border/80 bg-surface/80 p-4">
+          <div className="mx-4 mb-4 mt-3 rounded-[var(--radius)] border border-border p-4">
             <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-foreground">
@@ -1734,12 +1897,12 @@ const StockScreeningPage: React.FC = () => {
                   </span>
                 ) : null}
                 {hotspotDetail?.qualityStatus ? (
-                  <span className="w-fit rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">
+                  <span className="w-fit rounded-full bg-hover px-3 py-1 text-xs font-semibold text-secondary-text">
                     {copy.quality} {getHotspotQualityLabel(language, hotspotDetail.qualityStatus)}
                   </span>
                 ) : null}
                 {hotspotDetail?.fallbackUsed || hotspotDetail?.stale ? (
-                  <span className="w-fit rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">
+                  <span className="w-fit rounded-full bg-hover px-3 py-1 text-xs font-semibold text-secondary-text">
                     {getHotspotFallbackLabel(language, hotspotDetail)}
                   </span>
                 ) : null}
@@ -1752,13 +1915,13 @@ const StockScreeningPage: React.FC = () => {
             </div>
 
             {hotspotDetailError ? (
-              <p className="mb-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+              <p className="mb-3 rounded-[var(--radius)] border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
                 {hotspotDetailError}
               </p>
             ) : null}
 
             {hotspotDetail && hasHotspotDetailDegradation(hotspotDetail) ? (
-              <details className="mb-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+              <details className="mb-3 rounded-[var(--radius)] border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
                 <summary className="cursor-pointer font-semibold">{copy.degradedDetails}</summary>
                 <div className="mt-2 space-y-1 leading-5">
                   {(hotspotDetail.missingFields || []).length > 0 ? (
@@ -1782,7 +1945,7 @@ const StockScreeningPage: React.FC = () => {
                     {getHotspotRouteItems(hotspotDetail).map((item, index) => (
                       <div key={`${item.title}-${index}`} className="relative pb-4 last:pb-0">
                         <span className="absolute -left-4 top-1 h-2.5 w-2.5 rounded-full border border-input bg-card" />
-                        <div className="rounded-lg border border-border/70 bg-card/80 p-3">
+                        <div className="rounded-[var(--radius)] border border-border bg-card p-3">
                           <p className="text-[11px] font-semibold text-secondary-text">{getRouteTimeLabel(language, item)}</p>
                           <p className="mt-1 text-xs font-semibold text-foreground">{formatHotspotRouteTitle(language, item.title)}</p>
                           <p className="mt-1 text-xs leading-5 text-secondary-text">{formatHotspotRouteDescription(language, item.description)}</p>
@@ -1805,7 +1968,7 @@ const StockScreeningPage: React.FC = () => {
                   <p className="mb-2 text-xs font-semibold text-secondary-text">{copy.themeStocks}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {(hotspotDetail.stocks || []).slice(0, 10).map((stock) => (
-                      <div key={`${stock.code || stock.name}`} className="rounded-lg border border-border/70 bg-card/80 p-3">
+                      <div key={`${stock.code || stock.name}`} className="rounded-[var(--radius)] border border-border bg-card p-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="truncate text-xs font-semibold text-foreground">{stock.name || stock.code || '-'}</p>
@@ -1839,9 +2002,9 @@ const StockScreeningPage: React.FC = () => {
             ) : null}
           </div>
         ) : null}
-      </section>
+      </DeskPanel>
 
-      <section className="rounded-2xl border border-border bg-card p-4">
+      <section className="rounded-[var(--radius)] border border-border bg-card p-4">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <SlidersHorizontal className="h-4 w-4 text-secondary-text" />
@@ -1855,7 +2018,7 @@ const StockScreeningPage: React.FC = () => {
         <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr_180px_auto] lg:items-end">
           <label className="space-y-2 text-xs font-medium text-secondary-text">
             {copy.market}<select
-              className="h-11 w-full rounded-xl border border-input bg-surface px-3 text-sm text-foreground transition-colors"
+              className="h-11 w-full rounded-[var(--radius)] border border-input bg-surface px-3 text-sm text-foreground transition-colors"
               value={market}
               disabled={loading}
               onChange={(event) => handleMarketChange(event.target.value)}
@@ -1894,7 +2057,7 @@ const StockScreeningPage: React.FC = () => {
             <label className="space-y-2 text-xs font-medium text-secondary-text lg:col-start-2">
               {copy.customStrategyId}<input
                 aria-label={copy.customStrategyId}
-                className="h-11 w-full rounded-xl border border-input bg-surface px-3 text-sm text-foreground transition-colors"
+                className="h-11 w-full rounded-[var(--radius)] border border-input bg-surface px-3 text-sm text-foreground transition-colors"
                 value={strategy}
                 disabled={loading}
                 placeholder={copy.strategyPlaceholder}
@@ -1905,7 +2068,7 @@ const StockScreeningPage: React.FC = () => {
 
           <label className="space-y-2 text-xs font-medium text-secondary-text">
             {copy.resultLimit}<input
-              className="h-11 w-full rounded-xl border border-input bg-surface px-3 text-sm text-foreground transition-colors"
+              className="h-11 w-full rounded-[var(--radius)] border border-input bg-surface px-3 text-sm text-foreground transition-colors"
               type="number"
               min={1}
               max={100}
@@ -1927,7 +2090,7 @@ const StockScreeningPage: React.FC = () => {
           </Button>
         </div>
 
-        <div className="mt-3 rounded-xl border border-border/75 bg-surface/55 px-3 py-2 text-xs leading-5 text-secondary-text">
+        <div className="mt-3 rounded-[var(--radius)] border border-border px-3 py-2 text-xs leading-5 text-secondary-text">
           {strategyLoadError
             ? strategyLoadError
             : selectedStrategy?.description || copy.strategyHint}
@@ -1935,7 +2098,7 @@ const StockScreeningPage: React.FC = () => {
       </section>
 
       {loading || screenMeta ? (
-        <section className="rounded-2xl border border-border bg-card/95 p-4 shadow-soft-card">
+        <section className="rounded-[var(--radius)] border border-border bg-card p-4">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-3">
               <span className={`grid h-7 w-7 place-items-center rounded-full ${loading ? 'text-primary' : 'text-success'}`}>
@@ -1990,209 +2153,134 @@ const StockScreeningPage: React.FC = () => {
       ) : null}
 
       {screenMeta ? (
-        <section className="rounded-2xl border border-border bg-card/95 p-4 shadow-soft-card">
-          <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <h2 className="text-base font-semibold text-foreground">{copy.results}</h2>
-          <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 text-xs text-secondary-text">
-            <Search className="h-4 w-4 text-secondary-text" />
-            {screeningText(language, 'candidateCount', { count: candidates.length })}</div>
-          </div>
-
-        {candidates.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-surface/70 px-5 py-10 text-center">
-            <p className="text-sm font-medium text-foreground">{copy.emptyCandidates}</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[860px] border-collapse text-sm">
-              <thead className="bg-surface text-left text-xs text-secondary-text">
+        <DeskPanel title={copy.results} data-testid="screening-results">
+          <p className="px-4 pb-3 text-xs text-muted-text">
+            <TemplateFigures template={copy.candidateCount} params={{ count: candidates.length }} />
+          </p>
+          {candidates.length === 0 ? (
+            <div className="px-4 pb-4">
+              <EmptyState variant="desk" title={copy.emptyCandidates} data-testid="screening-results-empty" />
+            </div>
+          ) : isPhone ? (
+            <ul className="border-t border-border" aria-label={copy.results}>
+              {candidates.map((item) => {
+                const expanded = expandedCode === item.code;
+                const detailsId = `screening-candidate-${item.rank}-${item.code}`;
+                return (
+                  <li
+                    key={`${item.rank}-${item.code}`}
+                    data-candidate-row=""
+                    className={cn('border-b border-border px-4 py-2.5 last:border-b-0', expanded && 'bg-hover shadow-[inset_1px_0_0_hsl(var(--primary))]')}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-foreground">{item.name || item.code}</span>
+                        <span className="block font-mono text-xs text-muted-text" data-figure="">{item.code}</span>
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap text-right font-mono text-base text-foreground" data-figure="">
+                        <Figure value={item.score} />
+                      </span>
+                      {renderExpandButton(item, expanded, detailsId, 'min-h-11 shrink-0 px-1')}
+                    </div>
+                    <Subline as="p" nowrapItems className="mt-1 text-[13px] text-muted-text" parts={renderCandidateSubline(item, true)} />
+                    {expanded ? <div id={detailsId} className="mt-3">{renderCandidateDetails(item)}</div> : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <table className={cn('w-full border-collapse text-sm', isWide && 'table-fixed')}>
+              {isWide ? (
+                // Fixed widths for the short columns; the name takes what is left (≈240px at 1180, ≈300px at 1440).
+                <colgroup>
+                  <col className="w-11" />
+                  <col className="w-[84px]" />
+                  <col />
+                  <col className="w-28" />
+                  <col className="w-[88px]" />
+                  <col className="w-[92px]" />
+                  <col className="w-[72px]" />
+                  <col className="w-[120px]" />
+                  <col className="w-[88px]" />
+                  <col className="w-[88px]" />
+                </colgroup>
+              ) : null}
+              <thead className="border-y border-border text-left">
                 <tr>
-                  <th className="w-14 px-4 py-3 font-semibold">#</th>
-                  <th className="px-4 py-3 font-semibold">{copy.code}</th>
-                  <th className="px-4 py-3 font-semibold">{copy.name}</th>
-                  <th className="px-4 py-3 font-semibold">{copy.industry}</th>
-                  <th className="px-4 py-3 font-semibold">{copy.price}</th>
-                  <th className="px-4 py-3 font-semibold">{copy.change}</th>
-                  <th className="px-4 py-3 font-semibold">{copy.score}</th>
-                  <th className="px-4 py-3 font-semibold">{copy.rankingBasis}</th>
-                  <th className="px-4 py-3 font-semibold">{copy.risk}</th>
-                  <th className="px-4 py-3 font-semibold">{copy.details}</th>
+                  {isWide ? <th scope="col" className={cn(WIDE_HEAD, 'text-right')}>#</th> : null}
+                  {isWide ? <th scope="col" className={WIDE_HEAD}>{copy.code}</th> : null}
+                  <th scope="col" className={isWide ? WIDE_HEAD : TABLE_HEAD}>{copy.name}</th>
+                  {isWide ? <th scope="col" className={WIDE_HEAD}>{copy.industry}</th> : null}
+                  <th scope="col" className={cn(isWide ? WIDE_HEAD : TABLE_HEAD, 'whitespace-nowrap text-right')}>{copy.price}</th>
+                  <th scope="col" className={cn(isWide ? WIDE_HEAD : TABLE_HEAD, 'whitespace-nowrap text-right')}>{copy.change}</th>
+                  <th scope="col" className={cn(isWide ? WIDE_HEAD : TABLE_HEAD, 'whitespace-nowrap text-right')}>{copy.score}</th>
+                  {isWide ? <th scope="col" className={WIDE_HEAD}>{copy.rankingBasis}</th> : null}
+                  <th scope="col" className={cn(isWide ? WIDE_HEAD : TABLE_HEAD, 'whitespace-nowrap')}>{copy.risk}</th>
+                  {isWide ? <th scope="col" className={WIDE_HEAD}>{copy.details}</th> : null}
                 </tr>
               </thead>
               <tbody>
                 {candidates.map((item) => {
                   const expanded = expandedCode === item.code;
-                  const factors = getFactorEntries(item);
-                  const selectionExplanations = getSelectionExplanations(language, item);
-                  const selectionQuality = item.whySelected?.length
-                    ? item.explanationQuality?.whySelected || 'unknown'
-                    : 'unknown';
-                  const llmInsightAvailable = hasLlmInsight(item);
-                  const dsaWarnings = item.dsaContext?.warnings || [];
-                  const dsaNews = item.dsaNews || [];
-                  const dsaEvents = item.dsaEvents || [];
+                  const detailsId = `screening-candidate-${item.rank}-${item.code}`;
+                  const edge = expanded ? 'shadow-[inset_1px_0_0_hsl(var(--primary))]' : undefined;
                   return (
                     <Fragment key={`${item.rank}-${item.code}`}>
-                      <tr className="border-t border-border align-top transition-colors hover:bg-hover/50">
-                        <td className="px-4 py-3 text-secondary-text">{item.rank}</td>
-                        <td className="px-4 py-3 font-mono font-semibold text-foreground">{item.code}</td>
-                        <td className="px-4 py-3 font-semibold text-foreground">{item.name || '-'}</td>
-                        <td className="px-4 py-3 text-secondary-text">{item.industry || '-'}</td>
-                        <td className="px-4 py-3 text-secondary-text">{formatNumber(item.price)}</td>
-                        <td className="px-4 py-3 text-secondary-text">{formatNumber(item.changePct)}%</td>
-                        <td className="px-4 py-3 font-bold text-foreground">{formatScore(item.score)}</td>
-                        <td className="px-4 py-3 text-secondary-text">{factorRanking ? copy.factorRanking : formatScore(item.llmScore)}</td>
-                        <td className="px-4 py-3">
-                          <span className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${getRiskClassName(item.riskLevel)}`}>
-                            {getRiskLabel(language, item.riskLevel)}
-                          </span>
+                      <tr
+                        data-candidate-row=""
+                        className={cn('border-b border-border align-top transition-colors', expanded ? 'bg-hover' : 'hover:bg-hover')}
+                      >
+                        {isWide ? (
+                          <td className={cn(WIDE_CELL, 'text-right font-mono text-muted-text', edge)} data-figure="">{item.rank}</td>
+                        ) : null}
+                        {isWide ? (
+                          <td className={cn(WIDE_CELL, 'font-mono text-foreground')} data-figure="">{item.code}</td>
+                        ) : null}
+                        {isWide ? (
+                          <td className={cn(TABLE_CELL, 'min-w-0 px-3')}>
+                            <TruncatedText text={item.name || item.code} className="font-medium text-foreground" />
+                          </td>
+                        ) : (
+                          <td className={cn(TABLE_CELL, 'w-full max-w-0 py-1.5 pr-2', edge)}>
+                            {/* 768–1179px: the expand toggle lives in the identity cell so the table keeps five columns. */}
+                            <div className="flex min-w-0 items-center gap-2">
+                              <div className="min-w-0 flex-1">
+                                <span className="block truncate font-medium text-foreground">{item.name || item.code}</span>
+                                <Subline
+                                  as="span"
+                                  nowrapItems
+                                  className="mt-0.5 font-mono text-xs text-muted-text"
+                                  parts={[<span key="code" data-figure="">{item.code}</span>, ...renderCandidateSubline(item, false)]}
+                                />
+                              </div>
+                              {renderExpandButton(item, expanded, detailsId, 'min-h-10 min-w-10 shrink-0 justify-center whitespace-nowrap px-2')}
+                            </div>
+                          </td>
+                        )}
+                        {isWide ? (
+                          <td className={cn(TABLE_CELL, 'min-w-0 px-3 text-secondary-text')}>
+                            {item.industry ? <TruncatedText text={item.industry} /> : <MissingValue />}
+                          </td>
+                        ) : null}
+                        <td className={cn(isWide ? WIDE_CELL : TABLE_CELL, TABLE_FIGURE, 'text-secondary-text')} data-figure=""><Figure value={item.price} /></td>
+                        <td className={cn(isWide ? WIDE_CELL : TABLE_CELL, TABLE_FIGURE)} data-figure="" data-change-cell=""><SignedPercent value={item.changePct} /></td>
+                        <td className={cn(isWide ? WIDE_CELL : TABLE_CELL, TABLE_FIGURE, 'font-semibold text-foreground')} data-figure=""><Figure value={item.score} /></td>
+                        {isWide ? (
+                          <td className={cn(WIDE_CELL, 'text-secondary-text')}>{renderRankingBasis(item)}</td>
+                        ) : null}
+                        <td className={cn(isWide ? WIDE_CELL : TABLE_CELL, 'whitespace-nowrap')}>
+                          <RiskBadge language={language} riskLevel={item.riskLevel} />
                         </td>
-                        <td className="px-4 py-3">
-                          <button
-                            className="text-sm font-semibold text-primary-text transition-colors hover:text-foreground"
-                            type="button"
-                            onClick={() => setExpandedCode(expanded ? null : item.code)}
-                          >
-                            {expanded ? copy.collapse : copy.expand}
-                          </button>
-                        </td>
+                        {isWide ? (
+                          <td className={WIDE_CELL}>
+                            {renderExpandButton(item, expanded, detailsId, 'min-h-8')}
+                          </td>
+                        ) : null}
                       </tr>
                       {expanded ? (
-                        <tr className="border-t border-border bg-surface/45">
-                          <td colSpan={10} className="px-4 py-4">
-                            <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-                              <div className="space-y-3">
-                                <div className="grid gap-3 md:grid-cols-2">
-                                  <div className="rounded-xl border border-border bg-secondary px-3 py-2.5">
-                                    <p className="text-xs font-semibold text-foreground">{copy.whySelected}</p>
-                                    <ExplanationItems items={selectionExplanations} emptyText={copy.noSelectionEvidence} />
-                                    {selectionExplanations.length > 0 ? (
-                                      <p className="mt-2 text-xs text-secondary-text">{copy.overallQuality}{selectionQuality}</p>
-                                    ) : null}
-                                  </div>
-                                  <div className="rounded-xl border border-border bg-secondary px-3 py-2.5">
-                                    <p className="text-xs font-semibold text-foreground">{copy.whyNow}</p>
-                                    <ExplanationItems items={item.whyNow} emptyText={copy.noTimingEvidence} />
-                                    {item.whyNow?.length ? (
-                                      <p className="mt-2 text-xs text-secondary-text">{copy.overallQuality}{item.explanationQuality?.whyNow || 'unknown'}</p>
-                                    ) : null}
-                                  </div>
-                                </div>
-                                <div>
-                                  <p className="text-xs font-semibold text-secondary-text">{copy.summary}</p>
-                                  <p className="mt-1 text-sm leading-6 text-foreground">{getCandidateReason(language, item)}</p>
-                                </div>
-                                <div>
-                                  <p className="text-xs font-semibold text-secondary-text">{copy.signal}</p>
-                                  <p className="mt-1 text-sm text-foreground">{getSignal(language, item)}</p>
-                                  <button
-                                    className="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-hover"
-                                    type="button"
-                                    onClick={() => handleAnalyzeCandidate(item)}
-                                  >
-                                    {copy.deepAnalysis}
-                                  </button>
-                                </div>
-                                {item.dsaAnalysisSummary ? (
-                                  <div>
-                                    <p className="text-xs font-semibold text-secondary-text">{copy.enrichedSummary}</p>
-                                    <p className="mt-1 text-sm leading-6 text-foreground">
-                                      {formatEnrichmentSummary(language, item.dsaAnalysisSummary)}
-                                    </p>
-                                  </div>
-                                ) : null}
-                                {llmInsightAvailable ? (
-                                  <div>
-                                    <p className="text-xs font-semibold text-secondary-text">{copy.llmInsights}</p>
-                                    <p className="mt-1 text-sm leading-6 text-foreground">{item.llmThesis || item.reason}</p>
-                                    <p className="mt-1 text-xs text-secondary-text">
-                                      {copy.sector} {item.llmSector || '-'} {copy.themeLabel} {item.llmTheme || '-'} {copy.confidenceLabel} {formatPercent(item.llmConfidence)}
-                                    </p>
-                                  </div>
-                                ) : null}
-                                <div>
-                                  <p className="text-xs font-semibold text-secondary-text">{copy.riskFlags}</p>
-                                  <p className="mt-1 text-sm text-foreground">
-                                    {[...(item.riskFlags || []), ...(item.llmRisks || [])].length
-                                      ? [...(item.riskFlags || []), ...(item.llmRisks || [])].join(language === 'en' ? ', ' : '，')
-                                      : copy.none}
-                                  </p>
-                                </div>
-                                {item.riskSummary ? (
-                                  <div>
-                                    <p className="text-xs font-semibold text-secondary-text">{copy.riskSummary}</p>
-                                    <p className="mt-1 text-sm text-foreground">{item.riskSummary}</p>
-                                  </div>
-                                ) : null}
-                              </div>
-                              <div className="space-y-3">
-                                <div>
-                                  <p className="text-xs font-semibold text-secondary-text">{copy.factors}</p>
-                                  <div className="mt-2 grid grid-cols-2 gap-2">
-                                    {factors.length > 0 ? (
-                                      factors.map(([key, value]) => (
-                                        <div key={key} className="rounded-lg border border-border bg-card px-3 py-2">
-                                          <span className="block text-xs text-secondary-text">{copy[FACTOR_LABELS[key]] || key}</span>
-                                          <span className="text-sm font-semibold text-foreground">{formatNumber(value)}</span>
-                                        </div>
-                                      ))
-                                    ) : (
-                                      <span className="text-sm text-secondary-text">{copy.noFactors}</span>
-                                    )}
-                                  </div>
-                                </div>
-                                <div>
-                                  <p className="text-xs font-semibold text-secondary-text">{copy.amount}</p>
-                                  <p className="mt-1 text-sm text-foreground">{formatAmount(language, item.amount)}</p>
-                                </div>
-                                {item.llmWatchItems?.length ? (
-                                  <div>
-                                    <p className="text-xs font-semibold text-secondary-text">{copy.watchItems}</p>
-                                    <p className="mt-1 text-sm text-foreground">{item.llmWatchItems.join(language === 'en' ? ', ' : '，')}</p>
-                                  </div>
-                                ) : null}
-                                {item.llmCatalysts?.length ? (
-                                  <div>
-                                    <p className="text-xs font-semibold text-secondary-text">{copy.catalysts}</p>
-                                    <p className="mt-1 text-sm text-foreground">{item.llmCatalysts.join(language === 'en' ? ', ' : '，')}</p>
-                                  </div>
-                                ) : null}
-                                <div>
-                                  <p className="text-xs font-semibold text-secondary-text">{copy.relatedNews}</p>
-                                  {dsaNews.length > 0 ? (
-                                    <ul className="mt-1 space-y-1 text-sm text-foreground">
-                                      {dsaNews.slice(0, 3).map((newsItem, newsIndex) => (
-                                        <li key={`${item.code}-dsa-news-${newsIndex}`}>
-                                          {newsItem.title || newsItem.snippet || '-'}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  ) : (
-                                    <p className="mt-1 text-sm text-secondary-text">{copy.none}</p>
-                                  )}
-                                </div>
-                                <div>
-                                  <p className="text-xs font-semibold text-secondary-text">{copy.events}</p>
-                                  {dsaEvents.length > 0 ? (
-                                    <ul className="mt-1 space-y-1 text-sm text-foreground">
-                                      {dsaEvents.slice(0, 3).map((eventItem, eventIndex) => (
-                                        <li key={`${item.code}-dsa-event-${eventIndex}`}>
-                                          {eventItem.title || eventItem.snippet || '-'}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  ) : (
-                                    <p className="mt-1 text-sm text-secondary-text">{copy.none}</p>
-                                  )}
-                                </div>
-                                {dsaWarnings.length > 0 ? (
-                                  <div>
-                                    <p className="text-xs font-semibold text-secondary-text">{copy.enrichmentNotices}</p>
-                                    <p className="mt-1 text-sm text-secondary-text">{dsaWarnings.join(language === 'en' ? ', ' : '，')}</p>
-                                  </div>
-                                ) : null}
-                              </div>
-                            </div>
+                        <tr className="border-b border-border">
+                          <td id={detailsId} colSpan={isWide ? 10 : 5} className={cn('px-4 py-4', edge)}>
+                            {renderCandidateDetails(item)}
                           </td>
                         </tr>
                       ) : null}
@@ -2201,12 +2289,11 @@ const StockScreeningPage: React.FC = () => {
                 })}
               </tbody>
             </table>
-          </div>
-        )}
-        </section>
+          )}
+        </DeskPanel>
       ) : null}
 
-      <section className="rounded-2xl border border-border/80 bg-card/95 p-4 shadow-soft-card">
+      <section className="rounded-[var(--radius)] border border-border bg-card p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Clock3 className="h-4 w-4 text-secondary-text" />

@@ -54,6 +54,9 @@ export const ZH_TW_UI_TEXT_KEY_OVERRIDES: Readonly<Record<string, string>> = {
   'language.option.zh': '简体',
   'language.option.zhTW': '繁體',
   'language.option.en': 'EN',
+  // 設定儲存列：規格寫「重設」「儲存設定」，OpenCC twp 會轉成「重置」「儲存配置」
+  'settings.reset': '重設',
+  'settings.saveConfig': '儲存設定',
   // 頂欄市場時鐘：規格寫「台北」，OpenCC twp 會轉成「臺北」
   'layout.marketClock.taipei': '台北',
   // 報告分頁：規格與稿子寫「消息」，OpenCC twp 會轉成「訊息」
@@ -62,4 +65,8 @@ export const ZH_TW_UI_TEXT_KEY_OVERRIDES: Readonly<Record<string, string>> = {
   'home.viewAllHistory': '查看全部',
   // 作戰計畫分頁：台灣慣用「計畫」，OpenCC twp 會轉成「計劃」
   'report.plan.entryPlan': '進場計畫',
+  // 台灣用語：告警 → 警示（只限導覽、頂欄與決策訊號來源；runFlow 的「告警」是嚴重度，不改）
+  'layout.nav.alerts': '警示',
+  'layout.route.alerts.title': '警示',
+  'decisionSignals.sourceType.alert': '警示',
 };

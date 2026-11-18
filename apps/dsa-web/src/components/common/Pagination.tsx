@@ -22,7 +22,7 @@ const PageButton: React.FC<PageButtonProps> = ({ page, isActive, disabled, onCli
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'inline-flex h-10 min-w-[2.5rem] items-center justify-center rounded-xl border px-3 text-sm font-medium transition-all duration-200',
+        'inline-flex h-10 min-w-[2.5rem] items-center justify-center rounded-[var(--radius)] border px-3 text-sm font-medium transition-all duration-200',
         isActive
           ? 'border-primary bg-transparent text-foreground'
           : 'border-border/60 bg-elevated text-secondary-text hover:bg-hover hover:text-foreground',

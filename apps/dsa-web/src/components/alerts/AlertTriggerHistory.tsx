@@ -1,8 +1,23 @@
 import type React from 'react';
-import { Activity } from 'lucide-react';
-import { Badge, Card, EmptyState, Loading } from '../common';
+import { Badge, EmptyState } from '../common';
+import { DeskPanel } from '../report/DeskPanel';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { cn } from '../../utils/cn';
+import {
+  ALERT_CELL,
+  ALERT_HEAD,
+  ALERT_HEAD_ROW,
+  ALERT_NUM_CELL,
+  ALERT_NUM_HEAD,
+  ALERT_PHONE_ITEM,
+  ALERT_PHONE_LIST,
+  ALERT_PHONE_SUBLINE,
+  ALERT_ROW,
+  ALERT_TABLE,
+  ALERT_TABLET_SUBLINE,
+} from './alertTable';
+import { AlertFigure, AlertSubline, AlertTime, MissingValue } from './AlertTableParts';
 import type { AlertTriggerItem } from '../../types/alerts';
-import { formatDateTime } from '../../utils/format';
 import { getMarketPhaseSummaryLabel } from '../../utils/marketPhase';
 
 const statusLabel: Record<string, string> = {
@@ -19,27 +34,42 @@ function statusVariant(status: string): 'success' | 'warning' | 'danger' | 'defa
   return 'default';
 }
 
-function formatNullable(value?: string | number | null): string {
-  if (value === null || value === undefined || value === '') return '--';
-  return String(value);
-}
-
-function renderPhaseQuality(trigger: AlertTriggerItem): React.ReactNode {
+function phaseQuality(trigger: AlertTriggerItem): { phase: string; quality: string; limitations: string } {
   const phase = getMarketPhaseSummaryLabel(trigger.marketPhaseSummary, 'zh');
   const quality = trigger.analysisContextPackOverview?.dataQuality?.level;
   const limitations = trigger.analysisContextPackOverview?.dataQuality?.limitations?.slice(0, 2) ?? [];
-  if (!phase && !quality && limitations.length === 0) {
-    return <span className="text-xs text-muted-text">--</span>;
+  return {
+    phase: phase ? phase.replace('市场阶段: ', '').replace('市场阶段：', '') : '',
+    quality: quality ? `质量：${quality}` : '',
+    limitations: limitations.join('；'),
+  };
+}
+
+function phaseQualityParts(trigger: AlertTriggerItem): string[] {
+  const { phase, quality, limitations } = phaseQuality(trigger);
+  return [phase, quality, limitations].filter(Boolean);
+}
+
+function renderPhaseQuality(trigger: AlertTriggerItem): React.ReactNode {
+  const { phase, quality, limitations } = phaseQuality(trigger);
+  if (!phase && !quality && !limitations) {
+    return <MissingValue />;
   }
   return (
     <div className="space-y-1">
-      {phase ? <Badge variant="default">{phase.replace('市场阶段: ', '').replace('市场阶段：', '')}</Badge> : null}
-      {quality ? <div className="text-xs text-secondary-text">质量：{quality}</div> : null}
-      {limitations.length ? (
-        <div className="max-w-[180px] text-xs text-muted-text">{limitations.join('；')}</div>
-      ) : null}
+      {phase ? <Badge variant="default" className="whitespace-nowrap">{phase}</Badge> : null}
+      {quality ? <div className="text-xs text-secondary-text">{quality}</div> : null}
+      {limitations ? <div className="max-w-[180px] text-xs text-muted-text">{limitations}</div> : null}
     </div>
   );
+}
+
+function triggerReason(trigger: AlertTriggerItem): string {
+  return trigger.reason || trigger.diagnostics || '';
+}
+
+function triggerTime(trigger: AlertTriggerItem): string | null | undefined {
+  return trigger.dataTimestamp ?? trigger.triggeredAt;
 }
 
 interface AlertTriggerHistoryProps {
@@ -48,56 +78,120 @@ interface AlertTriggerHistoryProps {
 }
 
 export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ triggers, isLoading = false }) => {
-  return (
-    <Card title="触发历史" subtitle="评估记录" variant="bordered" padding="md">
-      {isLoading ? <Loading label="正在加载触发历史" /> : null}
-      {!isLoading && triggers.length === 0 ? (
-        <EmptyState
-          icon={<Activity className="h-6 w-6" />}
-          title="暂无触发历史"
-          description="后台评估会记录 triggered、skipped、degraded 和 failed 状态；正常未触发不会写入历史。"
-        />
-      ) : null}
-      {!isLoading && triggers.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-left text-sm">
-            <thead className="border-b border-border/60 text-xs uppercase text-muted-text">
-              <tr>
-                <th className="px-3 py-2 font-medium">状态</th>
-                <th className="px-3 py-2 font-medium">阶段 / 质量</th>
-                <th className="px-3 py-2 font-medium">目标</th>
-                <th className="px-3 py-2 font-medium">观察值</th>
-                <th className="px-3 py-2 font-medium">阈值</th>
-                <th className="px-3 py-2 font-medium">数据源</th>
-                <th className="px-3 py-2 font-medium">数据时间</th>
-                <th className="px-3 py-2 font-medium">原因</th>
+  const isPhone = useMediaQuery('(max-width: 767px)');
+  const isWide = useMediaQuery('(min-width: 1180px)');
+
+  const statusBadge = (trigger: AlertTriggerItem) => (
+    <Badge variant={statusVariant(trigger.status)} className="whitespace-nowrap">
+      {statusLabel[trigger.status] ?? trigger.status}
+    </Badge>
+  );
+
+  const renderRows = () => {
+    if (isPhone) {
+      return (
+        <ul data-testid="alert-trigger-list" className={ALERT_PHONE_LIST}>
+          {triggers.map((trigger) => (
+            <li key={trigger.id} data-testid="alert-trigger-row" className={ALERT_PHONE_ITEM}>
+              <div data-line="1" className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 font-mono text-sm font-medium text-foreground [overflow-wrap:anywhere]">{trigger.target}</span>
+                <AlertTime value={triggerTime(trigger)} className="shrink-0 text-sm text-secondary-text" />
+              </div>
+              <AlertSubline
+                className={ALERT_PHONE_SUBLINE}
+                parts={[
+                  statusLabel[trigger.status] ?? trigger.status,
+                  <span key="observed" className="inline-flex items-center gap-x-1">观察值 <AlertFigure value={trigger.observedValue} /></span>,
+                  <span key="threshold" className="inline-flex items-center gap-x-1">阈值 <AlertFigure value={trigger.threshold} /></span>,
+                  ...phaseQualityParts(trigger),
+                  trigger.dataSource ?? '',
+                  triggerReason(trigger),
+                ]}
+              />
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    if (!isWide) {
+      return (
+        <table className={ALERT_TABLE} data-testid="alert-trigger-table" data-layout="tablet">
+          <thead className={ALERT_HEAD_ROW}>
+            <tr>
+              <th className={ALERT_HEAD}>目标</th>
+              <th className={ALERT_HEAD}>状态</th>
+              <th className={ALERT_NUM_HEAD}>观察值</th>
+              <th className={ALERT_NUM_HEAD}>阈值</th>
+              <th className={ALERT_NUM_HEAD}>数据时间</th>
+            </tr>
+          </thead>
+          <tbody>
+            {triggers.map((trigger) => (
+              <tr key={trigger.id} className={ALERT_ROW}>
+                <td className={ALERT_CELL}>
+                  <div className="font-mono text-foreground [overflow-wrap:anywhere]">{trigger.target}</div>
+                  <AlertSubline
+                    className={ALERT_TABLET_SUBLINE}
+                    parts={[...phaseQualityParts(trigger), trigger.dataSource ?? '', triggerReason(trigger)]}
+                  />
+                </td>
+                <td className={ALERT_CELL}>{statusBadge(trigger)}</td>
+                <td className={cn(ALERT_NUM_CELL, 'text-secondary-text')}><AlertFigure value={trigger.observedValue} /></td>
+                <td className={cn(ALERT_NUM_CELL, 'text-secondary-text')}><AlertFigure value={trigger.threshold} /></td>
+                <td className={cn(ALERT_NUM_CELL, 'text-xs text-secondary-text')}><AlertTime value={triggerTime(trigger)} /></td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-border/40">
-              {triggers.map((trigger) => (
-                <tr key={trigger.id} className="align-top">
-                  <td className="px-3 py-3">
-                    <Badge variant={statusVariant(trigger.status)}>
-                      {statusLabel[trigger.status] ?? trigger.status}
-                    </Badge>
-                  </td>
-                  <td className="px-3 py-3">{renderPhaseQuality(trigger)}</td>
-                  <td className="px-3 py-3 font-mono text-secondary-text">{trigger.target}</td>
-                  <td className="px-3 py-3 text-secondary-text">{formatNullable(trigger.observedValue)}</td>
-                  <td className="px-3 py-3 text-secondary-text">{formatNullable(trigger.threshold)}</td>
-                  <td className="px-3 py-3 text-secondary-text">{formatNullable(trigger.dataSource)}</td>
-                  <td className="px-3 py-3 text-xs text-secondary-text">
-                    {formatDateTime(trigger.dataTimestamp ?? trigger.triggeredAt)}
-                  </td>
-                  <td className="px-3 py-3 text-secondary-text">
-                    {trigger.reason || trigger.diagnostics || '--'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
+
+    return (
+      <table className={ALERT_TABLE} data-testid="alert-trigger-table" data-layout="wide">
+        <thead className={ALERT_HEAD_ROW}>
+          <tr>
+            <th className={ALERT_HEAD}>状态</th>
+            <th className={ALERT_HEAD}>阶段 / 质量</th>
+            <th className={ALERT_HEAD}>目标</th>
+            <th className={ALERT_NUM_HEAD}>观察值</th>
+            <th className={ALERT_NUM_HEAD}>阈值</th>
+            <th className={ALERT_HEAD}>数据源</th>
+            <th className={ALERT_NUM_HEAD}>数据时间</th>
+            <th className={ALERT_HEAD}>原因</th>
+          </tr>
+        </thead>
+        <tbody>
+          {triggers.map((trigger) => (
+            <tr key={trigger.id} className={ALERT_ROW}>
+              <td className={ALERT_CELL}>{statusBadge(trigger)}</td>
+              <td className={ALERT_CELL}>{renderPhaseQuality(trigger)}</td>
+              <td className={cn(ALERT_CELL, 'font-mono text-secondary-text')}>{trigger.target}</td>
+              <td className={cn(ALERT_NUM_CELL, 'text-secondary-text')}><AlertFigure value={trigger.observedValue} /></td>
+              <td className={cn(ALERT_NUM_CELL, 'text-secondary-text')}><AlertFigure value={trigger.threshold} /></td>
+              <td className={cn(ALERT_CELL, 'text-secondary-text')}>{trigger.dataSource || <MissingValue />}</td>
+              <td className={cn(ALERT_NUM_CELL, 'text-xs text-secondary-text')}><AlertTime value={triggerTime(trigger)} /></td>
+              <td className={cn(ALERT_CELL, 'text-secondary-text [overflow-wrap:anywhere]')}>{triggerReason(trigger) || <MissingValue />}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  };
+
+  return (
+    <DeskPanel title="触发历史">
+      {isLoading ? <p role="status" className="px-4 pb-4 text-sm text-muted-text">正在加载触发历史</p> : null}
+      {!isLoading && triggers.length === 0 ? (
+        <div className="px-4 pb-4">
+          <EmptyState
+            variant="desk"
+            title="暂无触发历史"
+            description="后台评估记录的 triggered、skipped、degraded 和 failed 结果会列在这里；正常未触发不会写入历史。"
+          />
         </div>
       ) : null}
-    </Card>
+      {!isLoading && triggers.length > 0 ? <div className="border-t border-border">{renderRows()}</div> : null}
+    </DeskPanel>
   );
 };

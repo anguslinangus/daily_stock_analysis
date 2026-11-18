@@ -1418,6 +1418,9 @@ const HomePage: React.FC = () => {
   const { setSlot } = useShellSlot();
   const isWideDesk = useMediaQuery('(min-width: 1180px)');
   const isPhone = useMediaQuery('(max-width: 767px)');
+  // 1024–1179px: the left column folds into a drawer and the right column is a single 300px stack,
+  // so the risk panel moves to the end of the center column to keep the right column shorter.
+  const isTabletDesk = useMediaQuery('(min-width: 1024px)') && !isWideDesk;
   const openHistoryDrawer = useCallback(() => setSidebarOpen(true), []);
   const closeHistoryDrawer = useCallback(() => setSidebarOpen(false), []);
   const hasDeskRightColumn = Boolean(selectedReport && !isMarketReviewHistoryReport && !marketReviewReport && !isLoadingReport);
@@ -1502,9 +1505,16 @@ const HomePage: React.FC = () => {
     () => selectDashboard(isDeskStockReport ? selectedReport : null),
     [isDeskStockReport, selectedReport],
   );
-  const riskCatalystPanel = isDeskStockReport ? (
+  // Hidden while a new report loads (like the right-column panels) so the left column and the
+  // 1024–1179px center column never show the previous report's risks under the loading state.
+  const riskCatalystPanel = isDeskStockReport && !isLoadingReport ? (
     <RiskCatalystPanel risks={deskDashboard.riskAlerts} catalysts={deskDashboard.positiveCatalysts} />
   ) : null;
+  // ReportQuoteHeader carries the page h1 only while a stock report is shown with its quote panel;
+  // every other state (no report, loading, market review, history trend open) gets a visually hidden h1.
+  const showsPageHeadingFallback = !(
+    isDeskStockReport && !isLoadingReport && !isHistoryTrendOpen
+  );
   const deskRight: [React.ReactNode, React.ReactNode] | null = hasDeskRightColumn && selectedReport ? [
     <>
       <ScoreSegmentBar
@@ -1524,7 +1534,7 @@ const HomePage: React.FC = () => {
     </>,
     <>
       <EntryChecklistPanel items={deskDashboard.actionChecklist} nextCheckTime={deskDashboard.nextCheckTime} />
-      {isWideDesk ? null : riskCatalystPanel}
+      {isWideDesk || isTabletDesk ? null : riskCatalystPanel}
     </>,
   ] : null;
 
@@ -1761,7 +1771,13 @@ const HomePage: React.FC = () => {
             {riskCatalystPanel ? <div className="max-h-[40%] shrink-0 overflow-y-auto">{riskCatalystPanel}</div> : null}
           </>
         )}
-        center={centerContent}
+        center={(
+          <>
+            {showsPageHeadingFallback ? <h1 className="sr-only">{t('layout.route.home.title')}</h1> : null}
+            {centerContent}
+            {isTabletDesk ? riskCatalystPanel : null}
+          </>
+        )}
         right={deskRight}
         footer={isPhone ? (
           <CompactHistoryList

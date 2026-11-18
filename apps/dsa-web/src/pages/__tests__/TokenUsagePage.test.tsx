@@ -1,5 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ShellSlotProvider, useShellSlotContent } from '../../components/layout/ShellSlotContext';
 import { UiLanguageProvider } from '../../contexts/UiLanguageContext';
 import TokenUsagePage from '../TokenUsagePage';
 
@@ -84,13 +86,23 @@ function createDeferred<T>() {
   return { promise, resolve, reject };
 }
 
+const ShellSlotOutlet = () => {
+  const slot = useShellSlotContent();
+  return slot ? <div data-testid="shell-top-bar-slot">{slot}</div> : null;
+};
+
 function renderPage() {
   return render(
     <UiLanguageProvider>
-      <TokenUsagePage />
+      <ShellSlotProvider>
+        <ShellSlotOutlet />
+        <TokenUsagePage />
+      </ShellSlotProvider>
     </UiLanguageProvider>
   );
 }
+
+const figureStrip = () => document.querySelector('[data-figure-strip]') as HTMLElement;
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -103,8 +115,9 @@ describe('TokenUsagePage', () => {
   it('renders token summary, model breakdowns, and recent calls from the dashboard API shape', async () => {
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'Token 用量监控' })).toBeInTheDocument();
-    expect(await screen.findByText('400')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: '用量' })).toHaveClass('sr-only');
+    await waitFor(() => expect(figureStrip()).toBeInTheDocument());
+    expect(within(figureStrip()).getByText('400')).toBeInTheDocument();
     expect(screen.getAllByText('openai/gpt-test')).toHaveLength(2);
     expect(screen.getAllByText('个股分析')).toHaveLength(2);
     expect(screen.getByText(/600519/)).toBeInTheDocument();
@@ -118,7 +131,7 @@ describe('TokenUsagePage', () => {
 
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'Token usage' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Usage' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Today' })).toBeInTheDocument();
     expect(screen.getAllByText('Stock analysis')).toHaveLength(2);
     expect(screen.getByText('Latest 50 LLM token audit records.')).toBeInTheDocument();
@@ -189,14 +202,15 @@ describe('TokenUsagePage', () => {
       todayRequest.resolve({ data: todayResponse });
     });
 
-    expect(await screen.findByText('900')).toBeInTheDocument();
+    await waitFor(() => expect(figureStrip()).toBeInTheDocument());
+    expect(within(figureStrip()).getByText('900')).toBeInTheDocument();
 
     await act(async () => {
       monthRequest.resolve({ data: dashboardResponse });
     });
 
     await waitFor(() => {
-      expect(screen.getByText('900')).toBeInTheDocument();
+      expect(within(figureStrip()).getByText('900')).toBeInTheDocument();
     });
     expect(screen.queryByText('400')).not.toBeInTheDocument();
   });
@@ -204,7 +218,7 @@ describe('TokenUsagePage', () => {
   it('reloads dashboard when period changes', async () => {
     renderPage();
 
-    await screen.findByRole('heading', { name: 'Token 用量监控' });
+    await screen.findByRole('heading', { level: 1, name: '用量' });
     fireEvent.click(screen.getByRole('button', { name: '今日' }));
 
     await waitFor(() => {
@@ -212,5 +226,114 @@ describe('TokenUsagePage', () => {
         params: { period: 'today', limit: 50 },
       });
     });
+  });
+
+  it('puts 重新整理 in the top bar slot, re-requests on click and clears the slot on leaving', async () => {
+    const Harness = () => {
+      const [shown, setShown] = useState(true);
+      return (
+        <UiLanguageProvider>
+          <ShellSlotProvider>
+            <ShellSlotOutlet />
+            <button type="button" onClick={() => setShown(false)}>leave</button>
+            {shown ? <TokenUsagePage /> : null}
+          </ShellSlotProvider>
+        </UiLanguageProvider>
+      );
+    };
+    render(<Harness />);
+
+    const slot = await screen.findByTestId('shell-top-bar-slot');
+    const refresh = within(slot).getByRole('button', { name: '刷新' });
+    await waitFor(() => expect(refresh).not.toBeDisabled());
+    expect(get).toHaveBeenCalledTimes(1);
+    fireEvent.click(refresh);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    expect(get).toHaveBeenLastCalledWith('/api/v1/usage/dashboard', { params: { period: 'month', limit: 50 } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'leave' }));
+    expect(screen.queryByTestId('shell-top-bar-slot')).not.toBeInTheDocument();
+  });
+
+  it('renders exactly one sr-only h1 and the totals as one figure strip led by total tokens', async () => {
+    renderPage();
+
+    await waitFor(() => expect(figureStrip()).toBeInTheDocument());
+    const headings = document.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveClass('sr-only');
+    expect(headings[0]).toHaveTextContent('用量');
+    expect(document.querySelectorAll('[data-figure-strip]')).toHaveLength(1);
+    const lead = figureStrip().querySelector('[data-lead="true"]');
+    expect(lead).toHaveTextContent('总 tokens');
+    expect(lead).toHaveTextContent('400');
+  });
+
+  it('draws call type bars at their true share with no minimum width and no primary fill', async () => {
+    get.mockResolvedValue({
+      data: makeDashboardResponse({
+        total_tokens: 1000,
+        by_call_type: [
+          { call_type: 'agent', calls: 1, prompt_tokens: 50, completion_tokens: 40, total_tokens: 90 },
+          { call_type: 'analysis', calls: 5, prompt_tokens: 500, completion_tokens: 400, total_tokens: 900 },
+          { call_type: 'market_review', calls: 1, prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 },
+        ],
+      }),
+    });
+    renderPage();
+
+    const panel = await screen.findByTestId('usage-call-types');
+    await waitFor(() => expect(panel.querySelectorAll('[data-bar]')).toHaveLength(3));
+    const bars = Array.from(panel.querySelectorAll<HTMLElement>('[data-bar]'));
+    expect(bars.map((bar) => bar.style.width)).toEqual(['90%', '9%', '1%']);
+    bars.forEach((bar) => {
+      expect(bar.className).not.toMatch(/\bbg-primary\b/);
+      expect(bar).not.toHaveAttribute('data-emphasis');
+    });
+    const rows = within(panel).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('个股分析');
+    expect(within(rows[0]).getByText('900')).toHaveAttribute('data-figure');
+    expect(within(rows[0]).getByText('90.0%')).toHaveAttribute('data-figure');
+    expect(within(rows[2]).getByText('1.0%')).toBeInTheDocument();
+  });
+
+  it('shows a desk empty state and no track when the call type total is zero', async () => {
+    get.mockResolvedValue({
+      data: makeDashboardResponse({
+        by_call_type: [
+          { call_type: 'analysis', calls: 3, prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+        ],
+      }),
+    });
+    renderPage();
+
+    const panel = await screen.findByTestId('usage-call-types');
+    expect(within(panel).getByText('暂无调用类型占比').closest('[data-variant]')).toHaveAttribute('data-variant', 'desk');
+    expect(panel.querySelector('[data-bar]')).toBeNull();
+    expect(panel.querySelector('[data-allocation-row]')).toBeNull();
+  });
+
+  it('marks the selected period with an underline and no accent fill', async () => {
+    renderPage();
+
+    const month = await screen.findByRole('button', { name: '本月' });
+    expect(month).toHaveAttribute('aria-pressed', 'true');
+    expect(month).toHaveClass('after:bg-primary');
+    expect(month.className).not.toMatch(/bg-primary-subtle/);
+    fireEvent.click(screen.getByRole('button', { name: '今日' }));
+    const today = screen.getByRole('button', { name: '今日' });
+    expect(today).toHaveAttribute('aria-pressed', 'true');
+    expect(today.className).not.toMatch(/bg-primary-subtle/);
+    expect(screen.getByRole('button', { name: '本月' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('uses desk empty states when there are no calls', async () => {
+    get.mockResolvedValue({
+      data: makeDashboardResponse({ total_calls: 0, total_tokens: 0, by_call_type: [], by_model: [], recent_calls: [] }),
+    });
+    renderPage();
+
+    expect((await screen.findByText('暂无 Token 用量记录')).closest('[data-variant]')).toHaveAttribute('data-variant', 'desk');
+    expect(document.querySelector('[data-variant="default"]')).toBeNull();
   });
 });

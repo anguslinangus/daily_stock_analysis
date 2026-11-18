@@ -1,6 +1,8 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AlertsPage from '../AlertsPage';
+import { UiLanguageProvider } from '../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../utils/uiLanguage';
 
 const {
   listRules,
@@ -71,6 +73,28 @@ function createDeferred<T>() {
   return { promise, resolve };
 }
 
+// Width-driven matchMedia stub (the alert tables switch layout at 768px and 1180px).
+function stubViewport(width: number) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => {
+      const min = /min-width:\s*(\d+)px/.exec(query);
+      const max = /max-width:\s*(\d+)px/.exec(query);
+      const matches = min ? width >= Number(min[1]) : max ? width <= Number(max[1]) : false;
+      return {
+        matches, media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn(),
+        addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+      };
+    }),
+  });
+}
+
+afterEach(() => {
+  delete (window as { matchMedia?: unknown }).matchMedia;
+  window.localStorage.clear();
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   listRules.mockResolvedValue({ items: [rule], total: 1, page: 1, pageSize: 20 });
@@ -108,6 +132,141 @@ beforeEach(() => {
 });
 
 describe('AlertsPage', () => {
+  it('names the page 警示 in zh-TW with one hidden h1 and the document title', async () => {
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
+    render(<UiLanguageProvider><AlertsPage /></UiLanguageProvider>);
+
+    await screen.findByText('茅台价格突破');
+    const headings = document.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveClass('sr-only');
+    expect(headings[0]).toHaveTextContent(/^警示$/);
+    expect(document.title.startsWith('警示')).toBe(true);
+  });
+
+  it('shows desk empty states when there are no rules, triggers, or notifications', async () => {
+    listRules.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+    listTriggers.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+    render(<AlertsPage />);
+
+    const rulesEmpty = (await screen.findByText('暂无告警规则')).closest('[data-variant]');
+    expect(rulesEmpty).toHaveAttribute('data-variant', 'desk');
+    expect(rulesEmpty).toHaveTextContent('已创建的告警规则会列在这里');
+    expect((await screen.findByText('暂无触发历史')).closest('[data-variant]')).toHaveAttribute('data-variant', 'desk');
+    expect((await screen.findByText('暂无通知尝试记录')).closest('[data-variant]')).toHaveAttribute('data-variant', 'desk');
+    expect(document.querySelector('[data-variant="default"]')).toBeNull();
+  });
+
+  it('renders the rule list as two-line rows below 768px and keeps the enable switch working', async () => {
+    stubViewport(390);
+    render(<AlertsPage />);
+
+    await screen.findByText('茅台价格突破');
+    expect(screen.queryByTestId('alert-rule-table')).not.toBeInTheDocument();
+    const rows = within(screen.getByTestId('alert-rule-list')).getAllByTestId('alert-rule-row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].children).toHaveLength(2);
+    expect(within(rows[0]).getByText('上破 1800')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('已启用')).toBeInTheDocument();
+
+    const toggle = within(rows[0]).getByRole('button', { name: '停用' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(disableRule).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(listRules).toHaveBeenCalledTimes(2));
+    // Trigger history is also a list of two-line rows on a phone.
+    expect(within(await screen.findByTestId('alert-trigger-list')).getAllByTestId('alert-trigger-row')).toHaveLength(1);
+  });
+
+  it('shows every rule column at 1180px and above with figures in mono', async () => {
+    stubViewport(1440);
+    render(<AlertsPage />);
+
+    await screen.findByText('茅台价格突破');
+    const table = screen.getByTestId('alert-rule-table');
+    expect(table).toHaveAttribute('data-layout', 'wide');
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(8);
+    expect(table.className).not.toMatch(/min-w-/);
+    const figures = table.querySelectorAll('[data-figure]');
+    expect(figures.length).toBeGreaterThan(0);
+    figures.forEach((figure) => expect(figure).toHaveClass('font-mono'));
+    expect(await screen.findByTestId('alert-trigger-table')).toHaveAttribute('data-layout', 'wide');
+  });
+
+  it.each([
+    [1180, 'stacked', 'wide'],
+    [1280, 'stacked', 'wide'],
+    [1440, 'stacked', 'wide'],
+    [1600, 'side-by-side', 'wide'],
+  ])('at %ipx lays the create form %s and keeps rule headers and pills on one line', async (width, layout, tableLayout) => {
+    stubViewport(width);
+    listRules.mockResolvedValue({
+      items: [rule, { ...rule, id: 2, name: '已停用规则', enabled: false }],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    });
+    render(<AlertsPage />);
+
+    await screen.findByText('茅台价格突破');
+    const container = screen.getByTestId('alert-rules-layout');
+    expect(container).toHaveAttribute('data-layout', layout);
+    if (layout === 'stacked') {
+      expect(container).toHaveClass('grid-cols-1');
+      expect(container.className).not.toMatch(/grid-cols-\[380px/);
+    } else {
+      expect(container).toHaveClass('grid-cols-[380px_minmax(0,1fr)]');
+    }
+    expect(container.firstElementChild).toHaveTextContent('创建告警规则');
+
+    const table = screen.getByTestId('alert-rule-table');
+    expect(table).toHaveAttribute('data-layout', tableLayout);
+    within(table).getAllByRole('columnheader').forEach((header) => expect(header).toHaveClass('whitespace-nowrap'));
+    ['价格突破', '警告', '已启用', '已停用'].forEach((label) => {
+      within(table).getAllByText(label).forEach((pill) => expect(pill).toHaveClass('whitespace-nowrap'));
+    });
+  });
+
+  it('shows the enable action of a disabled rule as a secondary button', async () => {
+    stubViewport(1440);
+    listRules.mockResolvedValue({ items: [{ ...rule, enabled: false }], total: 1, page: 1, pageSize: 20 });
+    render(<AlertsPage />);
+
+    await screen.findByText('茅台价格突破');
+    const enable = within(screen.getByTestId('alert-rule-table')).getByRole('button', { name: '启用' });
+    expect(enable).toHaveAttribute('aria-pressed', 'false');
+    expect(enable).toHaveClass('bg-transparent', 'border-input');
+    expect(enable.className).not.toMatch(/\bbg-foreground\b|\bbg-primary\b/);
+  });
+
+  it('keeps at most five rule columns between 768px and 1179px', async () => {
+    stubViewport(1024);
+    render(<AlertsPage />);
+
+    await screen.findByText('茅台价格突破');
+    const table = screen.getByTestId('alert-rule-table');
+    expect(table).toHaveAttribute('data-layout', 'tablet');
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(5);
+    // Moved fields stay in the identity subline.
+    expect(within(table).getByText('上破 1800')).toBeInTheDocument();
+    expect(within(table).getByText('来源：api')).toBeInTheDocument();
+  });
+
+  it('pages the rule list through pagination', async () => {
+    const page2Rule = { ...rule, id: 2, name: '第二页规则', target: 'AAPL' };
+    listRules.mockImplementation(async (query: { page?: number }) => (
+      query.page === 2
+        ? { items: [page2Rule], total: 21, page: 2, pageSize: 20 }
+        : { items: [rule], total: 21, page: 1, pageSize: 20 }
+    ));
+    render(<AlertsPage />);
+
+    expect(await screen.findByText('茅台价格突破')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    expect(await screen.findByText('第二页规则')).toBeInTheDocument();
+    expect(listRules).toHaveBeenLastCalledWith({ enabled: undefined, alertType: undefined, page: 2, pageSize: 20 });
+  });
+
   it('discloses environment rules even when the database rule list is empty', async () => {
     listRules.mockResolvedValue({
       items: [], total: 0, page: 1, pageSize: 20,
@@ -142,7 +301,8 @@ describe('AlertsPage', () => {
   it('loads rules, trigger history, and notification empty state', async () => {
     render(<AlertsPage />);
 
-    expect(screen.getByText('管理事件告警、日线技术指标、自选股、持仓/账户联动和大盘红绿灯规则，执行一次性测试，并查看后台评估任务记录的触发历史。')).toBeInTheDocument();
+    expect(screen.queryByText('管理事件告警、日线技术指标、自选股、持仓/账户联动和大盘红绿灯规则，执行一次性测试，并查看后台评估任务记录的触发历史。')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alert Center')).not.toBeInTheDocument();
     expect(await screen.findByText('茅台价格突破')).toBeInTheDocument();
     expect(await screen.findByText('600519 price above 1800')).toBeInTheDocument();
     expect(await screen.findByText('暂无通知尝试记录')).toBeInTheDocument();

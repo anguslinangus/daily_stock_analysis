@@ -1,11 +1,13 @@
 import type React from 'react';
 import { useState, useEffect, useCallback } from 'react';
-import { Check, Minus, X } from 'lucide-react';
 import { backtestApi } from '../api/backtest';
 import type { ParsedApiError } from '../api/error';
 import { getParsedApiError } from '../api/error';
-import { ApiErrorAlert, Card, Badge, EmptyState, Pagination, StatusDot, Tooltip } from '../components/common';
+import { ApiErrorAlert, EmptyState, FigureStrip, Pagination, StatusDot, Tooltip } from '../components/common';
+import type { FigureStripColumns, FigureStripItem } from '../components/common';
+import { DeskPanel, TemplateFigures } from '../components/report/DeskPanel';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { formatUiText, type UiLanguage } from '../i18n/uiText';
 import {
   BACKTEST_DIRECTION_EXPECTED_LABELS,
@@ -24,26 +26,53 @@ import type {
 } from '../types/backtest';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../utils/decisionAction';
 import { getMarketPhaseSummaryValue } from '../utils/marketPhase';
+import { cn } from '../utils/cn';
+import { formatSignedNumber, signedToneClass } from '../utils/signedNumber';
+import { MissingValue } from '../components/common/TableText';
 
 const BACKTEST_INPUT_CLASS =
-  'input-surface input-focus h-11 w-full rounded-xl border bg-transparent px-4 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60';
+  'input-surface input-focus h-11 w-full rounded-[var(--radius)] border bg-transparent px-4 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60';
 const BACKTEST_COMPACT_INPUT_CLASS =
-  'input-surface input-focus h-10 rounded-xl border bg-transparent px-3 py-2 text-xs transition-all disabled:cursor-not-allowed disabled:opacity-60';
+  'input-surface input-focus h-10 rounded-[var(--radius)] border bg-transparent px-3 py-2 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60';
+const HEAD_CELL = 'px-3 py-2 text-xs font-normal text-muted-text first:pl-4 last:pr-4';
+const NUM_HEAD = cn(HEAD_CELL, 'text-right');
+const CELL = 'px-3 py-2.5 align-middle first:pl-4 last:pr-4';
+const NUM_CELL = cn(CELL, 'text-right whitespace-nowrap');
 type BacktestText = (typeof BACKTEST_TEXT)[UiLanguage];
 
 // ============ Helpers ============
 
-function pct(value?: number | null): string {
-  if (value == null) return '--';
-  return `${value.toFixed(1)}%`;
+const MISSING = '—';
+const DECIMALS = 1;
+
+/** A grey em dash for a missing or non-finite value. */
+
+function isFiniteNumber(value?: number | null): value is number {
+  return value != null && Number.isFinite(value);
 }
 
-function phaseLabel(row: BacktestResultItem, language: UiLanguage): string {
+/** An unsigned percentage figure (rates); missing values become a grey —. */
+function pctFigure(value?: number | null): React.ReactNode {
+  if (!isFiniteNumber(value)) return <MissingValue />;
+  return `${value.toFixed(DECIMALS)}%`;
+}
+
+/** A signed, market-colored return figure; missing values become a grey —. */
+const SignedPct: React.FC<{ value?: number | null; className?: string }> = ({ value, className }) => {
+  if (!isFiniteNumber(value)) return <MissingValue />;
+  return (
+    <span className={cn('font-mono', signedToneClass(value, DECIMALS), className)} data-figure="">
+      {formatSignedNumber(value, DECIMALS)}%
+    </span>
+  );
+};
+
+function phaseLabel(row: BacktestResultItem, language: UiLanguage): string | null {
   const label = getMarketPhaseSummaryValue(row.marketPhaseSummary, language);
   if (label) {
     return label;
   }
-  return (row.marketPhase ? BACKTEST_PHASE_LABELS[language][row.marketPhase] : undefined) || row.marketPhase || '--';
+  return (row.marketPhase ? BACKTEST_PHASE_LABELS[language][row.marketPhase] : undefined) || row.marketPhase || null;
 }
 
 function normalizeBacktestCode(value: string): string | undefined {
@@ -67,97 +96,87 @@ function parseEvalWindowDays(value: string): number | undefined {
 }
 
 function labelFromMap(value: string | null | undefined, labels: Record<string, string>): string {
-  if (!value) return '--';
+  if (!value) return '';
   return labels[value] ?? value;
 }
 
-function outcomeBadge(outcome: string | undefined, language: UiLanguage) {
+/** Outcome as a status-colored word (no pill): the word carries the meaning, the color only reinforces it. */
+function outcomeLabel(outcome: string | undefined, language: UiLanguage) {
   const labels = BACKTEST_OUTCOME_LABELS[language];
-  if (!outcome) return <Badge variant="default">--</Badge>;
-  switch (outcome) {
-    case 'win':
-      return <Badge variant="success">{labels.win}</Badge>;
-    case 'loss':
-      return <Badge variant="danger">{labels.loss}</Badge>;
-    case 'neutral':
-      return <Badge variant="warning">{labels.neutral}</Badge>;
-    default:
-      return <Badge variant="default">{outcome}</Badge>;
-  }
-}
-
-function statusBadge(status: string, language: UiLanguage) {
-  const labels = BACKTEST_STATUS_LABELS[language];
-  switch (status) {
-    case 'completed':
-      return <Badge variant="success">{labels.completed}</Badge>;
-    case 'insufficient':
-    case 'insufficient_data':
-      return <Badge variant="warning">{labels.insufficient}</Badge>;
-    case 'error':
-      return <Badge variant="danger">{labels.error}</Badge>;
-    default:
-      return <Badge variant="default">{status}</Badge>;
-  }
-}
-
-function actualMovementBadge(movement: string | null | undefined, language: UiLanguage) {
-  const labels = BACKTEST_MOVEMENT_LABELS[language];
-  switch (movement) {
-    case 'up':
-      return <Badge variant="success">{labels.up}</Badge>;
-    case 'down':
-      return <Badge variant="danger">{labels.down}</Badge>;
-    case 'flat':
-      return <Badge variant="warning">{labels.flat}</Badge>;
-    default:
-      return <Badge variant="default">--</Badge>;
-  }
-}
-
-function boolIcon(value: boolean | null | undefined, text: BacktestText) {
-  if (value === true) {
-    return (
-      <span
-        className="backtest-status-chip backtest-status-chip-success"
-        aria-label={text.yes}
-      >
-        <StatusDot tone="success" className="backtest-status-chip-dot" />
-        <Check className="h-3.5 w-3.5" />
-      </span>
-    );
-  }
-
-  if (value === false) {
-    return (
-      <span
-        className="backtest-status-chip backtest-status-chip-danger"
-        aria-label={text.no}
-      >
-        <StatusDot tone="danger" className="backtest-status-chip-dot" />
-        <X className="h-3.5 w-3.5" />
-      </span>
-    );
-  }
-
+  if (!outcome) return <MissingValue />;
+  const known: Record<string, { label: string; textClass: string }> = {
+    win: { label: labels.win, textClass: 'text-success' },
+    loss: { label: labels.loss, textClass: 'text-danger' },
+    neutral: { label: labels.neutral, textClass: 'text-warning' },
+  };
+  const entry = known[outcome];
   return (
-    <span
-      className="backtest-status-chip backtest-status-chip-neutral"
-      aria-label={text.unknown}
-    >
-      <StatusDot tone="neutral" className="backtest-status-chip-dot" />
-      <Minus className="h-3.5 w-3.5" />
+    <span data-outcome={outcome} className={cn('whitespace-nowrap font-medium', entry ? entry.textClass : 'text-secondary-text')}>
+      {entry ? entry.label : outcome}
     </span>
   );
 }
 
-// ============ Metric Row ============
+type StatusTone = 'success' | 'warning' | 'danger' | 'neutral';
 
-const MetricRow: React.FC<{ label: string; value: string; accent?: boolean }> = ({ label, value, accent }) => (
-  <div className="backtest-metric-row">
-    <span className="label">{label}</span>
-    <span className={`value ${accent ? 'accent' : ''}`}>{value}</span>
-  </div>
+function statusTone(status: string): StatusTone {
+  switch (status) {
+    case 'completed':
+      return 'success';
+    case 'insufficient':
+    case 'insufficient_data':
+      return 'warning';
+    case 'error':
+      return 'danger';
+    default:
+      return 'neutral';
+  }
+}
+
+function statusText(status: string, language: UiLanguage): string {
+  const labels = BACKTEST_STATUS_LABELS[language];
+  return labels[status] ?? status;
+}
+
+/** Evaluation status as a 6px status dot and its text label (never color alone). */
+const StatusLabel: React.FC<{ status: string; language: UiLanguage }> = ({ status, language }) => (
+  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+    <StatusDot tone={statusTone(status)} className="h-1.5 w-1.5" />
+    <span>{statusText(status, language)}</span>
+  </span>
+);
+
+/** Actual movement as a plain word; the signed return next to it carries the up/down color. */
+function actualMovementLabel(movement: string | null | undefined, language: UiLanguage) {
+  const labels = BACKTEST_MOVEMENT_LABELS[language];
+  const label = movement === 'up' || movement === 'down' || movement === 'flat' ? labels[movement] : null;
+  return label ? <span className="text-secondary-text">{label}</span> : null;
+}
+
+/** Whether the direction was right: a 6px status dot and a text label (是／否／未知). */
+const DirectionLabel: React.FC<{ row: BacktestResultItem; text: BacktestText; language: UiLanguage }> = ({ row, text, language }) => {
+  const tone: StatusTone = row.directionCorrect === true ? 'success' : row.directionCorrect === false ? 'danger' : 'neutral';
+  const label = row.directionCorrect === true ? text.yes : row.directionCorrect === false ? text.no : text.unknown;
+  const expected = labelFromMap(row.directionExpected, BACKTEST_DIRECTION_EXPECTED_LABELS[language]);
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <StatusDot tone={tone} className="h-1.5 w-1.5" />
+      <span>{label}</span>
+      {expected ? <span className="text-muted-text">{expected}</span> : null}
+    </span>
+  );
+};
+
+/** Joins inline fields with ・ separators. */
+const Joined: React.FC<{ parts: React.ReactNode[] }> = ({ parts }) => (
+  <>
+    {parts.map((part, index) => (
+      <span key={index} className="inline-flex items-center gap-1">
+        {index > 0 ? <span aria-hidden="true">・</span> : null}
+        {part}
+      </span>
+    ))}
+  </>
 );
 
 function phaseBreakdownText(metrics: PerformanceMetrics, language: UiLanguage): string | null {
@@ -176,45 +195,68 @@ function phaseBreakdownText(metrics: PerformanceMetrics, language: UiLanguage): 
   return parts;
 }
 
-// ============ Performance Card ============
+// ============ Performance Strip ============
 
-const PerformanceCard: React.FC<{ metrics: PerformanceMetrics; title: string; language: UiLanguage }> = ({ metrics, title, language }) => {
+/** 勝／敗／平 counts: each keeps its status color with a 6px dot and its text label. */
+const OutcomeCounts: React.FC<{ metrics: PerformanceMetrics; language: UiLanguage }> = ({ metrics, language }) => {
+  const labels = BACKTEST_OUTCOME_LABELS[language];
+  const counts: Array<{ key: string; tone: StatusTone; label: string; value: number; textClass: string }> = [
+    { key: 'win', tone: 'success', label: labels.win, value: metrics.winCount, textClass: 'text-success' },
+    { key: 'loss', tone: 'danger', label: labels.loss, value: metrics.lossCount, textClass: 'text-danger' },
+    { key: 'neutral', tone: 'warning', label: labels.neutral, value: metrics.neutralCount, textClass: 'text-warning' },
+  ];
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {counts.map((count) => (
+        <span key={count.key} className="inline-flex items-center gap-1">
+          <StatusDot tone={count.tone} className="h-1.5 w-1.5" />
+          <span>{count.label}</span>
+          {isFiniteNumber(count.value)
+            ? <span className={cn('font-mono', count.textClass)} data-figure="">{count.value}</span>
+            : <MissingValue />}
+        </span>
+      ))}
+    </span>
+  );
+};
+
+/** One performance scope (overall or one stock) as a figure strip led by the win rate. */
+const PerformanceStrip: React.FC<{ metrics: PerformanceMetrics; title: string; language: UiLanguage; stripColumns?: FigureStripColumns }> = ({
+  metrics,
+  title,
+  language,
+  stripColumns,
+}) => {
   const text = BACKTEST_TEXT[language];
   const phaseText = phaseBreakdownText(metrics, language);
+  const items: FigureStripItem[] = [
+    { key: 'winRate', label: text.winRate, value: pctFigure(metrics.winRatePct), hint: <OutcomeCounts metrics={metrics} language={language} />, lead: true },
+    { key: 'directionAccuracy', label: text.directionAccuracy, value: pctFigure(metrics.directionAccuracyPct) },
+    { key: 'avgSimulatedReturn', label: text.avgSimulatedReturn, value: <SignedPct value={metrics.avgSimulatedReturnPct} /> },
+    { key: 'avgStockReturn', label: text.avgStockReturn, value: <SignedPct value={metrics.avgStockReturnPct} /> },
+    { key: 'stopLossTriggerRate', label: text.stopLossTriggerRate, value: pctFigure(metrics.stopLossTriggerRate) },
+    { key: 'takeProfitTriggerRate', label: text.takeProfitTriggerRate, value: pctFigure(metrics.takeProfitTriggerRate) },
+    {
+      key: 'avgDaysToFirstHit',
+      label: text.avgDaysToFirstHit,
+      value: isFiniteNumber(metrics.avgDaysToFirstHit) ? metrics.avgDaysToFirstHit.toFixed(1) : <MissingValue />,
+    },
+    {
+      key: 'evaluationCount',
+      label: text.evaluationCount,
+      value: `${Number(metrics.completedCount)} / ${Number(metrics.totalEvaluations)}`,
+    },
+  ];
   return (
-    <Card variant="default" padding="md" className="animate-fade-in">
-      <div className="mb-3">
-        <span className="label-uppercase">{title}</span>
-      </div>
-      <MetricRow label={text.directionAccuracy} value={pct(metrics.directionAccuracyPct)} accent />
-      <MetricRow label={text.winRate} value={pct(metrics.winRatePct)} accent />
-      <MetricRow label={text.avgSimulatedReturn} value={pct(metrics.avgSimulatedReturnPct)} />
-      <MetricRow label={text.avgStockReturn} value={pct(metrics.avgStockReturnPct)} />
-      <MetricRow label={text.stopLossTriggerRate} value={pct(metrics.stopLossTriggerRate)} />
-      <MetricRow label={text.takeProfitTriggerRate} value={pct(metrics.takeProfitTriggerRate)} />
-      <MetricRow label={text.avgDaysToFirstHit} value={metrics.avgDaysToFirstHit != null ? metrics.avgDaysToFirstHit.toFixed(1) : '--'} />
-      <div className="backtest-metric-footer">
-        <span className="text-xs text-muted-text">{text.evaluationCount}</span>
-        <span className="text-xs text-secondary-text font-mono">
-          {Number(metrics.completedCount)} / {Number(metrics.totalEvaluations)}
-        </span>
-      </div>
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-muted-text">{text.outcomeSummary}</span>
-        <span className="text-xs font-mono">
-          <span className="text-success">{metrics.winCount}</span>
-          {' / '}
-          <span className="text-danger">{metrics.lossCount}</span>
-          {' / '}
-          <span className="text-warning">{metrics.neutralCount}</span>
-        </span>
-      </div>
+    <section aria-label={title} className="min-w-0">
+      <h2 className="mb-2 text-xs font-medium text-muted-text">{title}</h2>
+      <FigureStrip items={items} ariaLabel={title} columns={stripColumns} />
       {phaseText ? (
-        <div className="mt-3 border-t border-white/10 pt-2 text-xs text-muted-text">
+        <p className="mt-2 text-[13px] text-muted-text">
           {formatUiText(text.phaseDistribution, { text: phaseText })}
-        </div>
+        </p>
       ) : null}
-    </Card>
+    </section>
   );
 };
 
@@ -222,19 +264,20 @@ const PerformanceCard: React.FC<{ metrics: PerformanceMetrics; title: string; la
 
 const RunSummary: React.FC<{ data: BacktestRunResponse; language: UiLanguage }> = ({ data, language }) => {
   const text = BACKTEST_TEXT[language];
+  const figure = 'font-mono text-foreground';
   return (
-  <div className="backtest-summary animate-fade-in">
-    <span className="label">{text.processed} <span className="value">{data.processed}</span></span>
-    <span className="label">{text.saved} <span className="value primary">{data.saved}</span></span>
-    <span className="label">{text.completed} <span className="value success">{data.completed}</span></span>
-    <span className="label">{text.insufficient} <span className="value warning">{data.insufficient}</span></span>
-    {data.errors > 0 && (
-      <span className="label">{text.errors} <span className="value danger">{data.errors}</span></span>
-    )}
-    {data.message && (
-      <span className="label message">{data.message}</span>
-    )}
-  </div>
+    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[13px] text-secondary-text">
+      <span>{text.processed} <span className={figure} data-figure="">{data.processed}</span></span>
+      <span>{text.saved} <span className={figure} data-figure="">{data.saved}</span></span>
+      <span>{text.completed} <span className={cn(figure, 'text-success')} data-figure="">{data.completed}</span></span>
+      <span>{text.insufficient} <span className={cn(figure, 'text-warning')} data-figure="">{data.insufficient}</span></span>
+      {data.errors > 0 && (
+        <span>{text.errors} <span className={cn(figure, 'text-danger')} data-figure="">{data.errors}</span></span>
+      )}
+      {data.message && (
+        <span className="basis-full leading-5">{data.message}</span>
+      )}
+    </div>
   );
 };
 
@@ -243,13 +286,16 @@ const RunSummary: React.FC<{ data: BacktestRunResponse; language: UiLanguage }> 
 const BacktestPage: React.FC = () => {
   const { language, t } = useUiLanguage();
   const text = BACKTEST_TEXT[language];
+  const pageTitle = t('layout.route.backtest.title');
   const phaseFilterOptions = BACKTEST_PHASE_FILTER_OPTIONS[language];
   const actionLabels = buildDecisionActionLabelMap(t);
+  const isPhone = useMediaQuery('(max-width: 767px)');
+  const isWide = useMediaQuery('(min-width: 1180px)');
 
   // Set page title
   useEffect(() => {
-    document.title = text.documentTitle;
-  }, [text.documentTitle]);
+    document.title = `${pageTitle} - DSA`;
+  }, [pageTitle]);
 
   // Input state
   const [codeFilter, setCodeFilter] = useState('');
@@ -431,11 +477,142 @@ const BacktestPage: React.FC = () => {
     fetchResults(page, normalizeBacktestCode(codeFilter), windowDays, analysisDateFrom, analysisDateTo, phaseFilter);
   };
 
+  const filterSummary = [
+    codeFilter.trim() ? formatUiText(text.filteredStock, { code: codeFilter.trim() }) : text.allStocks,
+    evalDays ? formatUiText(text.dayWindow, { days: evalDays }) : null,
+    phaseFilter !== 'all' ? phaseFilterOptions.find((item) => item.value === phaseFilter)?.label ?? phaseFilter : null,
+    analysisDateFrom ? formatUiText(text.fromDate, { date: analysisDateFrom }) : null,
+    analysisDateTo ? formatUiText(text.toDate, { date: analysisDateTo }) : null,
+  ].filter((part): part is string => Boolean(part)).join(' · ');
+  const returnHeader = showNextDayActualColumns ? text.actualPerformance : text.windowReturn;
+  const directionHeader = showNextDayActualColumns ? text.accuracy : text.directionMatch;
+  // 768–1179px: eight cells cannot fit one row (a 30px lead "100.0%" alone needs ~108px of an ~80px cell
+  // at 768), so the strip wraps into two rows of four; ≥1180px it is one equal-width row.
+  const stripColumns = !isPhone && !isWide ? 4 : undefined;
+
+  const renderPrediction = (row: BacktestResultItem) => {
+    const actionLabel = getDecisionActionLabel(row.action, row.actionLabel, null, null, actionLabels);
+    const predictionParts = [actionLabel, row.trendPrediction, row.operationAdvice]
+      .filter((part): part is string => Boolean(part));
+    return { actionLabel, predictionParts };
+  };
+
+  const renderReturn = (row: BacktestResultItem) => (
+    <span className="inline-flex items-center justify-end gap-2 whitespace-nowrap">
+      {actualMovementLabel(row.actualMovement, language)}
+      <SignedPct value={row.actualReturnPct} />
+    </span>
+  );
+
+  const renderResults = () => {
+    if (isPhone) {
+      return (
+        <ul data-layout="list" className="border-t border-border">
+          {results.map((row) => {
+            const { predictionParts } = renderPrediction(row);
+            const phase = phaseLabel(row, language);
+            return (
+              <li key={row.analysisHistoryId} className="border-b border-border px-4 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="shrink-0 font-mono text-sm font-medium text-foreground" data-figure="">{row.code}</span>
+                    <span className="min-w-0 truncate text-sm text-secondary-text">{row.stockName || MISSING}</span>
+                  </span>
+                  <span className="shrink-0">{outcomeLabel(row.outcome, language)}</span>
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[13px] text-muted-text">
+                  <Joined
+                    parts={[
+                      row.analysisDate ? <span className="font-mono" data-figure="">{row.analysisDate}</span> : <MissingValue />,
+                      phase ?? <MissingValue />,
+                      predictionParts.length ? <span className="break-words">{predictionParts.join(' / ')}</span> : <MissingValue />,
+                      <span className="inline-flex items-center gap-1">{returnHeader} {renderReturn(row)}</span>,
+                      <span className="inline-flex items-center gap-1">{directionHeader} <DirectionLabel row={row} text={text} language={language} /></span>,
+                      <StatusLabel status={row.evalStatus} language={language} />,
+                    ]}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      );
+    }
+
+    return (
+      <table data-layout={isWide ? 'wide' : 'tablet'} className="w-full table-fixed border-collapse text-sm">
+        <thead>
+          <tr className="border-b border-border text-left">
+            <th scope="col" className={cn(HEAD_CELL, isWide ? 'w-[14%]' : 'w-[34%]')}>{text.stock}</th>
+            <th scope="col" className={cn(NUM_HEAD, isWide ? 'w-[11%]' : 'w-[16%]')}>{text.analysisDate}</th>
+            {isWide ? <th scope="col" className={cn(HEAD_CELL, 'w-[9%]')}>{text.phase}</th> : null}
+            <th scope="col" className={HEAD_CELL}>{text.aiPrediction}</th>
+            <th scope="col" className={cn(NUM_HEAD, isWide ? 'w-[14%]' : 'w-[18%]')}>{returnHeader}</th>
+            {isWide ? <th scope="col" className={cn(HEAD_CELL, 'w-[12%]')}>{directionHeader}</th> : null}
+            <th scope="col" className={cn(HEAD_CELL, isWide ? 'w-[9%]' : 'w-[12%]')}>{text.result}</th>
+            {isWide ? <th scope="col" className={cn(HEAD_CELL, 'w-[10%]')}>{text.status}</th> : null}
+          </tr>
+        </thead>
+        <tbody>
+          {results.map((row) => {
+            const { actionLabel, predictionParts } = renderPrediction(row);
+            const phase = phaseLabel(row, language);
+            return (
+              <tr key={row.analysisHistoryId} className="border-b border-border transition-colors hover:bg-hover">
+                <td className={cn(CELL, 'min-w-0')}>
+                  <span className="block truncate font-mono font-medium text-foreground" data-figure="">{row.code}</span>
+                  <span className="block truncate text-xs text-muted-text">{row.stockName || MISSING}</span>
+                  {!isWide ? (
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-1 font-mono text-xs text-muted-text">
+                      <Joined
+                        parts={[
+                          phase ?? <MissingValue />,
+                          <span className="inline-flex items-center gap-1"><span>{directionHeader}</span> <DirectionLabel row={row} text={text} language={language} /></span>,
+                          <StatusLabel status={row.evalStatus} language={language} />,
+                        ]}
+                      />
+                    </span>
+                  ) : null}
+                </td>
+                <td className={cn(NUM_CELL, 'text-secondary-text')}>
+                  {row.analysisDate ? <span className="font-mono" data-figure="">{row.analysisDate}</span> : <MissingValue />}
+                </td>
+                {isWide ? <td className={cn(CELL, 'text-secondary-text')}>{phase ?? <MissingValue />}</td> : null}
+                <td className={cn(CELL, 'min-w-0 text-foreground')}>
+                  {predictionParts.length ? (
+                    <Tooltip content={predictionParts.join(' / ')} focusable>
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <span className="block truncate">{actionLabel || row.trendPrediction}</span>
+                        {actionLabel && row.trendPrediction && (
+                          <span className="block truncate text-xs text-secondary-text">{row.trendPrediction}</span>
+                        )}
+                        {row.operationAdvice && (
+                          <span className="block truncate text-xs text-secondary-text">{row.operationAdvice}</span>
+                        )}
+                      </div>
+                    </Tooltip>
+                  ) : (
+                    <MissingValue />
+                  )}
+                </td>
+                <td className={NUM_CELL}>{renderReturn(row)}</td>
+                {isWide ? <td className={cn(CELL, 'text-secondary-text')}><DirectionLabel row={row} text={text} language={language} /></td> : null}
+                <td className={CELL}>{outcomeLabel(row.outcome, language)}</td>
+                {isWide ? <td className={cn(CELL, 'text-secondary-text')}><StatusLabel status={row.evalStatus} language={language} /></td> : null}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    );
+  };
+
   return (
-    <div className="min-h-full flex flex-col rounded-[1.5rem] bg-transparent">
-      {/* Header */}
-      <header className="flex-shrink-0 border-b border-white/5 px-3 py-3 sm:px-4">
-        <div className="flex max-w-5xl flex-wrap items-center gap-2">
+    <div className="flex min-h-full min-w-0 flex-col gap-3 p-3 md:p-4">
+      <h1 className="sr-only">{t('layout.route.backtest.title')}</h1>
+
+      <DeskPanel title={text.parameters}>
+        <div className="flex flex-wrap items-center gap-2 px-4">
           <div className="relative min-w-0 flex-[1_1_220px]">
             <input
               type="text"
@@ -455,7 +632,7 @@ const BacktestPage: React.FC = () => {
           >
             {text.filter}
           </button>
-          <div className="flex items-center gap-2 whitespace-nowrap lg:w-40 lg:justify-between">
+          <div className="flex items-center gap-2 whitespace-nowrap">
             <span className="text-xs text-muted-text">{text.evalWindow}</span>
             <input
               type="number"
@@ -465,7 +642,7 @@ const BacktestPage: React.FC = () => {
               onChange={(e) => setEvalDays(e.target.value)}
               placeholder="10"
               disabled={isRunning}
-              className={`${BACKTEST_COMPACT_INPUT_CLASS} w-24 text-center tabular-nums`}
+              className={`${BACKTEST_COMPACT_INPUT_CLASS} w-24 text-center font-mono tabular-nums`}
             />
           </div>
           <div className="flex items-center gap-2 whitespace-nowrap">
@@ -490,7 +667,7 @@ const BacktestPage: React.FC = () => {
               onChange={(e) => setAnalysisDateFrom(e.target.value)}
               onKeyDown={handleKeyDown}
               disabled={isRunning}
-              className={`${BACKTEST_COMPACT_INPUT_CLASS} w-40 text-center tabular-nums`}
+              className={`${BACKTEST_COMPACT_INPUT_CLASS} w-40 text-center font-mono tabular-nums`}
             />
           </div>
           <div className="flex items-center gap-2 whitespace-nowrap">
@@ -502,25 +679,27 @@ const BacktestPage: React.FC = () => {
               onChange={(e) => setAnalysisDateTo(e.target.value)}
               onKeyDown={handleKeyDown}
               disabled={isRunning}
-              className={`${BACKTEST_COMPACT_INPUT_CLASS} w-40 text-center tabular-nums`}
+              className={`${BACKTEST_COMPACT_INPUT_CLASS} w-40 text-center font-mono tabular-nums`}
             />
           </div>
           <button
             type="button"
             onClick={handleShowNextDay}
             disabled={isLoadingResults || isLoadingPerf}
+            aria-pressed={isNextDayValidation}
             className={`backtest-force-btn ${isNextDayValidation ? 'active' : ''}`}
           >
-            <span className="dot" />
+            <span className="dot" aria-hidden="true" />
             {text.oneDayValidation}
           </button>
           <button
             type="button"
             onClick={() => setForceRerun(!forceRerun)}
             disabled={isRunning}
+            aria-pressed={forceRerun}
             className={`backtest-force-btn ${forceRerun ? 'active' : ''}`}
           >
-            <span className="dot" />
+            <span className="dot" aria-hidden="true" />
             {text.forceRerun}
           </button>
           <button
@@ -531,7 +710,7 @@ const BacktestPage: React.FC = () => {
           >
             {isRunning ? (
               <>
-                <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                 </svg>
@@ -542,182 +721,69 @@ const BacktestPage: React.FC = () => {
             )}
           </button>
         </div>
-        {runResult && (
-          <div className="mt-2 max-w-4xl">
-            <RunSummary data={runResult} language={language} />
-          </div>
-        )}
-        {runError && (
-          <ApiErrorAlert error={runError} className="mt-2 max-w-4xl" />
-        )}
-        <p className="mt-2 text-xs text-muted-text">
-          {isNextDayValidation
-            ? text.oneDayModeDescription
-            : text.windowModeDescription}
-        </p>
-      </header>
-
-      {/* Main content */}
-      <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3 lg:flex-row">
-        {/* Left sidebar - Performance */}
-        <div className="flex max-h-[38vh] flex-col gap-3 overflow-y-auto lg:max-h-none lg:w-60 lg:flex-shrink-0">
-          {isLoadingPerf ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="backtest-spinner sm" />
-            </div>
-          ) : overallPerf ? (
-            <PerformanceCard metrics={overallPerf} title={text.overallPerformance} language={language} />
-          ) : (
-            <EmptyState
-              title={text.noMetricsTitle}
-              description={text.noMetricsDescription}
-              className="h-full min-h-[12rem] border-dashed bg-card/45 shadow-none"
-            />
-          )}
-
-          {stockPerf && (
-            <PerformanceCard metrics={stockPerf} title={`${stockPerf.code || codeFilter}`} language={language} />
-          )}
+        <div className="space-y-2 px-4 pt-3 pb-4">
+          {runResult && <RunSummary data={runResult} language={language} />}
+          {runError && <ApiErrorAlert error={runError} />}
+          <p className="text-[13px] text-secondary-text">
+            {isNextDayValidation
+              ? text.oneDayModeDescription
+              : text.windowModeDescription}
+          </p>
         </div>
+      </DeskPanel>
 
-        {/* Right content - Results table */}
-        <section className="min-h-0 flex-1 overflow-y-auto">
-          {pageError ? (
-            <ApiErrorAlert error={pageError} className="mb-3" />
-          ) : null}
-          {isLoadingResults ? (
-            <div className="flex flex-col items-center justify-center h-64">
-              <div className="backtest-spinner md" />
-              <p className="mt-3 text-secondary-text text-sm">{text.loadingResults}</p>
-            </div>
-          ) : results.length === 0 ? (
-            <EmptyState
-              title={text.noResultsTitle}
-              description={text.noResultsDescription}
-              className="backtest-empty-state border-dashed"
-              icon={(
-                <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                </svg>
-              )}
+      {/* Performance */}
+      {isLoadingPerf ? (
+        <div className="flex items-center justify-center py-8">
+          <div className="backtest-spinner sm" />
+        </div>
+      ) : overallPerf ? (
+        <PerformanceStrip metrics={overallPerf} title={text.overallPerformance} language={language} stripColumns={stripColumns} />
+      ) : (
+        <EmptyState
+          variant="desk"
+          title={text.noMetricsTitle}
+          description={text.noMetricsDescription}
+        />
+      )}
+      {!isLoadingPerf && stockPerf ? (
+        <PerformanceStrip metrics={stockPerf} title={`${stockPerf.code || codeFilter}`} language={language} stripColumns={stripColumns} />
+      ) : null}
+
+      {/* Results */}
+      {pageError ? <ApiErrorAlert error={pageError} /> : null}
+      {isLoadingResults ? (
+        <div className="flex h-64 flex-col items-center justify-center">
+          <div className="backtest-spinner md" />
+          <p className="mt-3 text-sm text-secondary-text">{text.loadingResults}</p>
+        </div>
+      ) : results.length === 0 ? (
+        <EmptyState
+          variant="desk"
+          title={text.noResultsTitle}
+          description={text.noResultsNextStep}
+        >
+          <p className="mt-1 text-[13px] leading-5 text-muted-text">{text.noResultsDescription}</p>
+        </EmptyState>
+      ) : (
+        <DeskPanel title={isNextDayValidation ? text.nextDayValidation : text.resultSet} className="animate-fade-in">
+          <p className="px-4 pb-2 text-[13px] text-secondary-text">{filterSummary}</p>
+          {renderResults()}
+          <div className="px-4 py-3">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={handlePageChange}
             />
-          ) : (
-            <div className="animate-fade-in">
-              <div className="backtest-table-toolbar">
-                <div className="backtest-table-toolbar-meta">
-                  <span className="label-uppercase">{isNextDayValidation ? text.nextDayValidation : text.resultSet}</span>
-                  <span className="text-xs text-secondary-text">
-                    {codeFilter.trim() ? formatUiText(text.filteredStock, { code: codeFilter.trim() }) : text.allStocks}
-                    {evalDays ? ` · ${formatUiText(text.dayWindow, { days: evalDays })}` : ''}
-                    {phaseFilter !== 'all' ? ` · ${phaseFilterOptions.find((item) => item.value === phaseFilter)?.label ?? phaseFilter}` : ''}
-                    {analysisDateFrom ? ` · ${formatUiText(text.fromDate, { date: analysisDateFrom })}` : ''}
-                    {analysisDateTo ? ` · ${formatUiText(text.toDate, { date: analysisDateTo })}` : ''}
-                  </span>
-                </div>
-                <span className="backtest-table-scroll-hint">{text.scrollHint}</span>
-              </div>
-              <div className="backtest-table-wrapper">
-                <table className="backtest-table min-w-[900px] w-full text-sm">
-                  <thead className="backtest-table-head">
-                    <tr className="text-left">
-                      <th className="backtest-table-head-cell">{text.stock}</th>
-                      <th className="backtest-table-head-cell">{text.analysisDate}</th>
-                      <th className="backtest-table-head-cell">{text.phase}</th>
-                      <th className="backtest-table-head-cell">{text.aiPrediction}</th>
-                      <th className="backtest-table-head-cell">
-                        {showNextDayActualColumns ? text.actualPerformance : text.windowReturn}
-                      </th>
-                      <th className="backtest-table-head-cell">
-                        {showNextDayActualColumns ? text.accuracy : text.directionMatch}
-                      </th>
-                      <th className="backtest-table-head-cell">{text.result}</th>
-                      <th className="backtest-table-head-cell">{text.status}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {results.map((row) => {
-                      const actionLabel = getDecisionActionLabel(row.action, row.actionLabel, null, null, actionLabels);
-                      const predictionParts = [actionLabel, row.trendPrediction, row.operationAdvice]
-                        .filter((part): part is string => Boolean(part));
-
-                      return (
-                        <tr
-                          key={row.analysisHistoryId}
-                          className="backtest-table-row"
-                        >
-                          <td className="backtest-table-cell backtest-table-code">
-                            <div className="flex flex-col">
-                              <span>{row.code}</span>
-                              <span className="text-xs text-muted-text">{row.stockName || '--'}</span>
-                            </div>
-                          </td>
-                          <td className="backtest-table-cell text-secondary-text">{row.analysisDate || '--'}</td>
-                          <td className="backtest-table-cell text-secondary-text">{phaseLabel(row, language)}</td>
-                          <td className="backtest-table-cell max-w-[220px] text-foreground">
-                            {predictionParts.length ? (
-                              <Tooltip
-                                content={predictionParts.join(' / ')}
-                                focusable
-                              >
-                                <div className="flex flex-col gap-1">
-                                  <span className="block truncate">{actionLabel || row.trendPrediction || '--'}</span>
-                                  {actionLabel && row.trendPrediction && (
-                                    <span className="block truncate text-xs text-secondary-text">{row.trendPrediction}</span>
-                                  )}
-                                  {row.operationAdvice && (
-                                    <span className="block truncate text-xs text-secondary-text">{row.operationAdvice}</span>
-                                  )}
-                                </div>
-                              </Tooltip>
-                            ) : (
-                              '--'
-                            )}
-                          </td>
-                          <td className="backtest-table-cell">
-                            <div className="flex items-center gap-2">
-                              {actualMovementBadge(row.actualMovement, language)}
-                              <span className={
-                                row.actualReturnPct != null
-                                  ? row.actualReturnPct > 0 ? 'text-market-up' : row.actualReturnPct < 0 ? 'text-market-down' : 'text-secondary-text'
-                                  : 'text-muted-text'
-                              }>
-                                {pct(row.actualReturnPct)}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="backtest-table-cell">
-                            <span className="flex items-center gap-2">
-                              {boolIcon(row.directionCorrect, text)}
-                              <span className="text-muted-text">
-                                {row.directionExpected ? labelFromMap(row.directionExpected, BACKTEST_DIRECTION_EXPECTED_LABELS[language]) : ''}
-                              </span>
-                            </span>
-                          </td>
-                          <td className="backtest-table-cell">{outcomeBadge(row.outcome, language)}</td>
-                          <td className="backtest-table-cell">{statusBadge(row.evalStatus, language)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Pagination */}
-              <div className="mt-4">
-                <Pagination
-                  currentPage={currentPage}
-                  totalPages={totalPages}
-                  onPageChange={handlePageChange}
-                />
-              </div>
-
-              <p className="text-xs text-muted-text text-center mt-2">
-                {formatUiText(text.totalPage, { total: totalResults, page: currentPage, pages: Math.max(totalPages, 1) })}
-              </p>
-            </div>
-          )}
-        </section>
-      </main>
+            <p className="mt-2 text-center text-xs text-muted-text">
+              <TemplateFigures
+                template={text.totalPage}
+                params={{ total: totalResults, page: currentPage, pages: Math.max(totalPages, 1) }}
+              />
+            </p>
+          </div>
+        </DeskPanel>
+      )}
     </div>
   );
 };
