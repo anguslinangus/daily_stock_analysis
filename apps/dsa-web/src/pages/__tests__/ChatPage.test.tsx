@@ -895,6 +895,23 @@ describe('ChatPage', () => {
     expect(mockFormatSessionAsMarkdown).not.toHaveBeenCalled();
   });
 
+  it('renders assistant emoji as status marks and drops decorative emoji (spec: Chat answer with emoji)', async () => {
+    mockStoreState.messages = [
+      { id: 'assistant-1', role: 'assistant', content: '✅ 支撐有效 🚀', skillName: '趋势分析' },
+    ];
+
+    render(
+      <MemoryRouter initialEntries={['/chat']}>
+        <ChatPage />
+      </MemoryRouter>
+    );
+
+    const answer = await screen.findByText(/支撐有效/);
+    const paragraph = answer.closest('p') as HTMLElement;
+    expect(paragraph.querySelector('[data-status="pass"]')).not.toBeNull();
+    expect(paragraph.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
   it('renders the assistant strategy as muted role-line text', async () => {
     mockStoreState.messages = [
       { id: 'assistant-1', role: 'assistant', content: '趋势偏强', skillName: '趋势分析' },

@@ -18,6 +18,7 @@ export * from './JsonViewer';
 export * from './Select';
 export * from './Badge';
 export * from './StatusDot';
+export * from './StatusMark';
 export * from './Tooltip';
 export * from './UnderlineTabs';
 export * from './Pagination';

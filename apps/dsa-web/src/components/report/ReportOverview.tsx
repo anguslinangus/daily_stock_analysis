@@ -5,6 +5,8 @@ import type {
   ReportSummary as ReportSummaryType,
 } from '../../types/analysis';
 import { Badge, Card } from '../common';
+import { cn } from '../../utils/cn';
+import { getDecisionActionTone, type DecisionActionTone } from '../../utils/decisionAction';
 import { getReportText, normalizeReportLanguage, resolveReportTextLanguage } from '../../utils/reportLanguage';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { formatSignedFigure } from '../../utils/signedNumber';
@@ -16,6 +18,14 @@ interface ReportOverviewProps {
 }
 
 type BoardStatus = 'leading' | 'lagging';
+
+// Color goes on the action word only; the trend and the labels stay neutral.
+const ACTION_TONE_CLASS: Record<DecisionActionTone, string> = {
+  success: 'text-success',
+  warning: 'text-warning',
+  danger: 'text-danger',
+  default: 'text-foreground',
+};
 
 type BoardSignal = {
   status: BoardStatus;
@@ -231,57 +241,49 @@ export const ReportOverview: React.FC<ReportOverviewProps> = ({
     </div>
   );
 
+  const operationAdvice = summary.operationAdvice?.trim() || '';
+  const actionWord = summary.actionLabel?.trim() || operationAdvice;
+  const adviceDetail = operationAdvice && operationAdvice !== actionWord ? operationAdvice : '';
+  const actionTone = getDecisionActionTone(summary.action, summary.actionLabel, summary.operationAdvice);
+  const trendPrediction = summary.trendPrediction?.trim() || '';
+
   const insightBlocks = (
     <>
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-      {/* 操作建议 */}
-      <Card
-        padding="sm"
-        hoverable
-        className="home-panel-card home-insight-card"
-      >
-        <div className="flex items-start gap-3">
-          <div className="home-insight-icon w-8 h-8 rounded-[var(--radius)] bg-success/10 flex items-center justify-center flex-shrink-0">
-            <svg className="w-4 h-4 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-            </svg>
-          </div>
-          <div className="space-y-1.5">
-            <h4 className="home-insight-title text-[11px] font-medium uppercase tracking-[0.16em]">{text.actionAdvice}</h4>
-            <p className="home-insight-body text-sm leading-6">
-              {summary.operationAdvice || text.noAdvice}
-            </p>
-          </div>
+    <section
+      aria-label={`${text.actionAdvice} / ${text.trendPrediction}`}
+      data-testid="report-verdict-cells"
+      className="rounded-[var(--radius)] border border-border bg-card"
+    >
+      <dl className="grid grid-cols-1 md:grid-cols-2">
+        <div className="min-w-0 px-4 py-3">
+          <dt className="text-xs text-secondary-text">{text.actionAdvice}</dt>
+          {actionWord ? (
+            <dd data-verdict="action" className={cn('mt-1 text-base font-semibold leading-6', ACTION_TONE_CLASS[actionTone])}>
+              {actionWord}
+            </dd>
+          ) : (
+            <dd className="mt-1 text-sm leading-6 text-muted-text">{text.noAdvice}</dd>
+          )}
+          {adviceDetail ? (
+            <dd className="mt-0.5 text-sm leading-6 text-secondary-text">{adviceDetail}</dd>
+          ) : null}
         </div>
-      </Card>
-
-      {/* 趋势预测 */}
-      <Card
-        padding="sm"
-        hoverable
-        className="home-panel-card home-insight-card"
-      >
-        <div className="flex items-start gap-3">
-          <div className="home-insight-icon w-8 h-8 rounded-[var(--radius)] bg-warning/10 flex items-center justify-center flex-shrink-0">
-            <svg className="w-4 h-4 text-warning" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-            </svg>
-          </div>
-          <div className="space-y-1.5">
-            <h4 className="home-insight-title text-[11px] font-medium uppercase tracking-[0.16em]">{text.trendPrediction}</h4>
-            <p className="home-insight-body text-sm leading-6">
-              {summary.trendPrediction || text.noPrediction}
-            </p>
-          </div>
+        <div className="min-w-0 border-t border-border px-4 py-3 md:border-l md:border-t-0">
+          <dt className="text-xs text-secondary-text">{text.trendPrediction}</dt>
+          {trendPrediction ? (
+            <dd data-verdict="trend" className="mt-1 text-base font-semibold leading-6 text-foreground">{trendPrediction}</dd>
+          ) : (
+            <dd className="mt-1 text-sm leading-6 text-muted-text">{text.noPrediction}</dd>
+          )}
         </div>
-      </Card>
-    </div>
+      </dl>
+    </section>
 
     {preparedRelatedBoards.length > 0 && (
       <Card padding="sm" className="home-panel-card min-w-0 max-w-full text-left">
         <section aria-label={text.relatedBoards} className="min-w-0 max-w-full">
           <div className="mb-3 flex min-w-0 items-baseline gap-2">
-            <span className="label-uppercase">{text.boardLinkage}</span>
+            <span className="text-xs text-secondary-text">{text.boardLinkage}</span>
             <h3 className="mt-0.5 text-base font-semibold text-foreground">{text.relatedBoards}</h3>
           </div>
 

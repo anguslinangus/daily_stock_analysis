@@ -204,3 +204,133 @@ tests:
   - apps/dsa-web/src/i18n/__tests__/pickText.test.ts
   - apps/dsa-web/src/utils/__tests__/reportLanguage.test.ts
 -->
+
+---
+### Requirement: Web report Markdown carries no decorative emoji
+
+The single-stock Markdown that `HistoryService.get_markdown_report` builds for the web report view and the share image SHALL contain no character matching `\p{Extended_Pictographic}` that the generator itself writes: headings, labels, table cells, the signal line, the bias and chip health cells, and the signal attribution lines SHALL use words only (for example `是`／`否` for the bullish alignment cell and the localized health word without a prefix symbol). Text copied verbatim from the stored LLM result (for example risk alert items) is outside this rule and is handled by the web renderer. Because this Markdown is rebuilt from the stored `raw_result` on every request, historical records SHALL also be served without generator emoji. Push notification output (`src/notification.py`, `templates/*.j2`) and the stored market review Markdown SHALL keep their current content.
+
+#### Scenario: Rebuilt historical report
+
+- **WHEN** `get_markdown_report` is called for a stored stock analysis record whose result has a reduce signal, intelligence with earnings outlook, risk alerts, catalysts, and latest news, and a full battle plan
+- **THEN** the returned Markdown contains the headings 業績預期, 風險警報, 利多催化, 最新動態, and 核心結論 (in the record's report language) with no emoji before them, and the signal line reads 減碼 | 看空 without a colored circle
+
+#### Scenario: Push notification unchanged
+
+- **WHEN** the same reduce-signal result is rendered by `NotificationService` for a push notification
+- **THEN** the notification text still contains the `🟠` signal emoji before the 減碼 signal text, exactly as before this change
+
+
+<!-- @trace
+source: report-native-marks
+updated: 2026-11-19
+code:
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/utils/remarkReportMarks.ts
+  - apps/dsa-web/src/utils/reportMarks.ts
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - src/services/history_service.py
+  - apps/dsa-web/src/components/report/ReportMarkdownBody.tsx
+  - docs/CHANGELOG.md
+  - src/agent/agents/decision_agent.py
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - src/agent/executor.py
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/common/StatusMark.tsx
+  - apps/dsa-web/src/components/common/Input.tsx
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/pages/ChatPage.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - docs/web-design-system.md
+  - src/analyzer.py
+  - apps/dsa-web/src/components/settings/LLMChannelEditor.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/utils/reportLanguage.ts
+tests:
+  - apps/dsa-web/src/utils/__tests__/remarkReportMarks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/ReportMarkdownBody.test.tsx
+  - apps/dsa-web/src/components/settings/__tests__/LLMChannelEditor.test.tsx
+  - tests/test_analysis_history.py
+  - tests/test_analyzer_prompt_plain_text.py
+  - apps/dsa-web/src/components/report/__tests__/ReportPlanPanel.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportMarkdownPanel.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/pages/__tests__/SettingsPage.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportMarks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/pages/__tests__/ChatPage.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/StatusMark.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - tests/test_notification_output_unchanged.py
+  - apps/dsa-web/src/components/report/__tests__/ReportMarkdownDrawer.test.tsx
+-->
+
+---
+### Requirement: Prompt keeps free text plain
+
+The decision dashboard system prompts (`SYSTEM_PROMPT`, `LEGACY_DEFAULT_SYSTEM_PROMPT`, `SYSTEM_PROMPT_EN`, `LEGACY_DEFAULT_SYSTEM_PROMPT_EN` in `src/analyzer.py`) SHALL keep the `✅/⚠️/❌` prefix format for `battle_plan.action_checklist` items, because the web checklist parser and the push renderer read the state from it. Every prompt SHALL also instruct the model that all other free-text fields (for example `risk_alerts`, `positive_catalysts`, `latest_news`, `sentiment_summary`, `one_sentence`) SHALL state importance in words and SHALL NOT start with or contain emoji or decorative symbols. The instruction that risks be "醒目標出" SHALL be expressed as ordering by importance rather than visual marking.
+
+#### Scenario: Prompt text
+
+- **WHEN** the Chinese and English decision dashboard prompts are formatted for a US stock
+- **THEN** each still contains the checklist example `✅/⚠️/❌ 检查项1` (or its English equivalent) and contains the plain-text rule for the other free-text fields
+
+<!-- @trace
+source: report-native-marks
+updated: 2026-11-19
+code:
+  - apps/dsa-web/src/components/report/EntryChecklistPanel.tsx
+  - apps/dsa-web/src/utils/remarkReportMarks.ts
+  - apps/dsa-web/src/utils/reportMarks.ts
+  - apps/dsa-web/src/components/report/ReportMarkdownDrawer.tsx
+  - src/services/history_service.py
+  - apps/dsa-web/src/components/report/ReportMarkdownBody.tsx
+  - docs/CHANGELOG.md
+  - src/agent/agents/decision_agent.py
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/report/ReportOverview.tsx
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - src/agent/executor.py
+  - apps/dsa-web/src/components/report/ReportMarkdownPanel.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/components/common/StatusMark.tsx
+  - apps/dsa-web/src/components/common/Input.tsx
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
+  - apps/dsa-web/src/pages/ChatPage.tsx
+  - apps/dsa-web/src/utils/reportDesk.ts
+  - docs/web-design-system.md
+  - src/analyzer.py
+  - apps/dsa-web/src/components/settings/LLMChannelEditor.tsx
+  - apps/dsa-web/src/components/report/ReportPlanPanel.tsx
+  - apps/dsa-web/src/utils/reportLanguage.ts
+tests:
+  - apps/dsa-web/src/utils/__tests__/remarkReportMarks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/ReportMarkdownBody.test.tsx
+  - apps/dsa-web/src/components/settings/__tests__/LLMChannelEditor.test.tsx
+  - tests/test_analysis_history.py
+  - tests/test_analyzer_prompt_plain_text.py
+  - apps/dsa-web/src/components/report/__tests__/ReportPlanPanel.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportMarkdownPanel.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ReportOverview.test.tsx
+  - apps/dsa-web/src/pages/__tests__/SettingsPage.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
+  - apps/dsa-web/src/utils/__tests__/reportMarks.test.ts
+  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
+  - apps/dsa-web/src/pages/__tests__/ChatPage.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/StatusMark.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - tests/test_notification_output_unchanged.py
+  - apps/dsa-web/src/components/report/__tests__/ReportMarkdownDrawer.test.tsx
+-->

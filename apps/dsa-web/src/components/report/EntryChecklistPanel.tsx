@@ -1,7 +1,8 @@
 import type React from 'react';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
-import type { UiTextKey } from '../../i18n/uiText';
-import { parseChecklistItem, type ChecklistState } from '../../utils/reportDesk';
+import { cn } from '../../utils/cn';
+import { checklistMarkState, parseChecklistItem, type ChecklistItem } from '../../utils/reportMarks';
+import { StatusMark } from '../common/StatusMark';
 import { DeskPanel, TemplateFigures } from './DeskPanel';
 
 type EntryChecklistPanelProps = {
@@ -9,12 +10,27 @@ type EntryChecklistPanelProps = {
   nextCheckTime?: string | null;
 };
 
-const STATE_STYLE: Record<ChecklistState, { labelKey: UiTextKey | null; className: string }> = {
-  pass: { labelKey: 'report.checklist.pass', className: 'text-[hsl(var(--market-up))]' },
-  check: { labelKey: 'report.checklist.check', className: 'text-[hsl(var(--color-warning))]' },
-  fail: { labelKey: 'report.checklist.fail', className: 'text-[hsl(var(--market-down))]' },
-  unknown: { labelKey: null, className: 'text-muted-text' },
-};
+/**
+ * Checklist rows: a labelled status mark, then the item text without its emoji and 檢查項N： prefix.
+ * `framed` rows carry the panel's top rule and padding; the plan tab's section already provides both.
+ */
+export const ChecklistRows: React.FC<{ items: ChecklistItem[]; framed?: boolean }> = ({ items, framed = true }) => (
+  <ul className={framed ? undefined : 'space-y-1'}>
+    {items.map((item, index) => (
+      <li
+        key={`${index}-${item.text}`}
+        data-check={item.state}
+        className={cn(
+          'grid grid-cols-[3.25rem_minmax(0,1fr)] items-baseline gap-2 leading-relaxed text-secondary-text',
+          framed ? 'border-t border-border px-4 py-[7px] text-[12.5px]' : '',
+        )}
+      >
+        <StatusMark state={checklistMarkState(item.state)} showLabel />
+        <span className="min-w-0 break-words">{item.text}</span>
+      </li>
+    ))}
+  </ul>
+);
 
 /** The report's action checklist as 通過／待查／不符 rows, with the next check time below. */
 export const EntryChecklistPanel: React.FC<EntryChecklistPanelProps> = ({ items, nextCheckTime }) => {
@@ -28,23 +44,7 @@ export const EntryChecklistPanel: React.FC<EntryChecklistPanelProps> = ({ items,
   return (
     <DeskPanel title={title} data-testid="entry-checklist-panel">
       {parsed.length > 0 ? (
-        <ul>
-          {parsed.map((item, index) => {
-            const style = STATE_STYLE[item.state];
-            return (
-              <li
-                key={`${index}-${item.text}`}
-                data-check={item.state}
-                className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 border-t border-border px-4 py-[7px] text-[12.5px] leading-relaxed text-secondary-text"
-              >
-                <span className={`min-w-[30px] text-xs font-medium ${style.className}`}>
-                  {style.labelKey ? t(style.labelKey) : '—'}
-                </span>
-                <span className="min-w-0 break-words">{item.text}</span>
-              </li>
-            );
-          })}
-        </ul>
+        <ChecklistRows items={parsed} />
       ) : (
         <p className="border-t border-border px-4 py-3 text-xs text-muted-text">{t('report.checklist.empty')}</p>
       )}

@@ -1013,24 +1013,6 @@ a {
   background: hsl(var(--card));
 }
 
-.home-insight-card {
-  --home-insight-tone: hsl(var(--foreground));
-  --home-insight-surface: hsl(var(--card));
-  background: var(--home-insight-surface);
-}
-
-.home-insight-card .home-insight-icon {
-  box-shadow: none;
-}
-
-.home-insight-card .home-insight-title {
-  color: var(--home-insight-tone);
-}
-
-.home-insight-card .home-insight-body {
-  color: hsl(var(--secondary-text));
-}
-
 .home-board-status-badge {
   font-size: 11px;
   line-height: 1;
@@ -1064,11 +1046,6 @@ a {
 .dark .home-report-hero {
   --terminal-card-border: var(--home-panel-border);
   background: hsl(var(--card));
-}
-
-.dark .home-insight-card {
-  --home-insight-surface: hsl(var(--card));
-  background: var(--home-insight-surface);
 }
 
 .dark .home-news-item {

@@ -510,4 +510,28 @@ describe('MarketReviewReportView', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toContain('大盘复盘');
     expect(screen.getByRole('heading', { name: '概览' })).toBeInTheDocument();
   });
+
+  it('shows a Markdown load failure as a danger alert without an icon tile', async () => {
+    const { historyApi } = await import('../../../api/history');
+    vi.mocked(historyApi.getMarkdown).mockRejectedValueOnce(new Error('加载报告失败'));
+    render(<MarketReviewReportView recordId={9} reportLanguage="zh" />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('加载报告失败');
+    expect(alert.querySelector('svg')).toBeNull();
+    expect(document.body.innerHTML).not.toContain('bg-danger/10');
+  });
+
+  it('renders market review Markdown without emoji', () => {
+    render(
+      <MarketReviewReportView
+        payload={{ ...noBreadthMarketReviewPayload, language: 'zh', sections: [{ title: '一、盤面總覽 📊', markdown: '🔴 上證 -1.2% 📉\n\n✅ 量能回升' }] }}
+        reportLanguage="zh"
+      />,
+    );
+    const report = screen.getByTestId('market-review-report');
+    expect(report.textContent).toContain('上證 -1.2%');
+    expect(screen.getByRole('heading', { name: '一、盤面總覽' })).toBeInTheDocument();
+    expect(report.querySelector('[data-status="pass"]')).not.toBeNull();
+    expect(report.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
 });

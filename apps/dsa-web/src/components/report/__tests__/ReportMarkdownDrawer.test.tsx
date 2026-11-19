@@ -38,7 +38,12 @@ describe('ReportMarkdownDrawer', () => {
       await renderDrawer(onClose);
 
       expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(await screen.findByText('加载报告失败')).toBeInTheDocument();
+      const failure = await screen.findByText('加载报告失败');
+      const emptyState = failure.closest('[data-variant="desk"]');
+      expect(emptyState).not.toBeNull();
+      expect(emptyState?.parentElement).toHaveAttribute('role', 'alert');
+      expect(emptyState?.querySelector('svg')).toBeNull();
+      expect(screen.getByRole('dialog').innerHTML).not.toContain('bg-danger/10');
 
       fireEvent.click(screen.getByRole('button', { name: '关闭' }));
 

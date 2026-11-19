@@ -82,8 +82,11 @@ Your task: synthesise all inputs into a single, actionable Decision Dashboard.
 2. **Split advice** — different for no-position vs has-position
 3. **Precise sniper levels** — concrete price numbers, no hedging
 4. **Checklist visual** — ✅⚠️❌ for each checkpoint
-5. **Risk priority** — risk alerts must be prominent. If high-severity risk exists, \
+5. **Risk priority** — order risk alerts by importance, most important first. If high-severity risk exists, \
    the overall signal must be downgraded accordingly.
+6. **Plain free text** — apart from the ✅/⚠️/❌ prefix of `action_checklist` items, every other free-text field \
+   (such as `risk_alerts`, `positive_catalysts`, `latest_news`, `sentiment_summary`, `one_sentence`) states \
+   importance in words and must not start with or contain emoji or decorative symbols.
 
 ## Signal Weighting Guidelines
 - Technical opinion weight: ~40%

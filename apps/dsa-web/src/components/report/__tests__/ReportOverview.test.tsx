@@ -214,7 +214,7 @@ describe('ReportOverview', () => {
   });
 
 
-  it('keeps a hovered report card flat: hover only steps the border (CSS checked in tests/card-hover-styles.test.ts)', () => {
+  it('has no hover treatment: none of its panels are interactive', () => {
     render(
       <ReportOverview
         meta={baseMeta}
@@ -222,10 +222,50 @@ describe('ReportOverview', () => {
         details={{ belongBoards: [{ name: '白酒', type: '行业' }] }}
       />,
     );
-    const cards = document.querySelectorAll('.card-hover-border');
-    expect(cards.length).toBeGreaterThan(0);
-    for (const card of cards) {
-      expect(card.className).not.toMatch(/shadow-|translate|hover:-?translate/);
-    }
+    expect(document.querySelectorAll('.card-hover-border')).toHaveLength(0);
+    expect(document.body.innerHTML).not.toMatch(/shadow-|translate/);
+  });
+
+  describe('verdict cells (spec: Verdict cells for operation advice and trend prediction)', () => {
+    const renderVerdict = (summary: Partial<typeof baseSummary> & { action?: 'reduce' | 'watch' | null; actionLabel?: string | null }) => render(
+      <ReportOverview meta={baseMeta} summary={{ ...baseSummary, ...summary }} />,
+    );
+
+    it('shows the action word in the status color from getDecisionActionTone and the trend in foreground', () => {
+      renderVerdict({ action: 'reduce', actionLabel: '減碼', operationAdvice: '減碼', trendPrediction: '看空' });
+      const panel = screen.getByTestId('report-verdict-cells');
+      // reduce → danger in getDecisionActionTone, so the reduce word is --destructive (text-danger).
+      expect(within(panel).getByText('減碼')).toHaveClass('text-base', 'font-semibold', 'text-danger');
+      expect(within(panel).getByText('看空')).toHaveClass('text-base', 'font-semibold', 'text-foreground');
+      expect(within(panel).getByText('操作建议')).toHaveClass('text-xs', 'text-secondary-text');
+      expect(within(panel).getByText('操作建议').className).not.toMatch(/uppercase|tracking/);
+      expect(panel.querySelector('svg')).toBeNull();
+      expect(panel.innerHTML).not.toMatch(/bg-[a-z-]+\/\d+|hover:/);
+      expect(within(panel).getAllByRole('definition')).toHaveLength(2);
+    });
+
+    it('uses the warning color for a watch action and puts longer advice on a second line', () => {
+      renderVerdict({ action: 'watch', actionLabel: '觀望', operationAdvice: '觀望，等待回測 MA20 確認' });
+      const panel = screen.getByTestId('report-verdict-cells');
+      expect(within(panel).getByText('觀望')).toHaveClass('text-warning');
+      const detail = within(panel).getByText('觀望，等待回測 MA20 確認');
+      expect(detail).toHaveClass('text-sm', 'text-secondary-text');
+      expect(detail.previousElementSibling).toHaveTextContent('觀望');
+    });
+
+    it('falls back to the no-advice and no-prediction text in muted color', () => {
+      renderVerdict({ operationAdvice: '', trendPrediction: '' });
+      expect(screen.getByText('暂无建议')).toHaveClass('text-muted-text');
+      expect(screen.getByText('暂无预测')).toHaveClass('text-muted-text');
+    });
+
+    it('stacks below 768px and sits side by side with a vertical rule from md', () => {
+      renderVerdict({});
+      const panel = screen.getByTestId('report-verdict-cells');
+      expect(panel).toHaveClass('border', 'border-border', 'bg-card');
+      expect(panel.querySelector('dl')).toHaveClass('grid-cols-1', 'md:grid-cols-2');
+      const cells = panel.querySelectorAll('dl > div');
+      expect(cells[1]).toHaveClass('border-t', 'md:border-t-0', 'md:border-l');
+    });
   });
 });

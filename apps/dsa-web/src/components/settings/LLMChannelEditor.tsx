@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
+import { ChevronRight, X } from 'lucide-react';
 import type { ParsedApiError } from '../../api/error';
 import { getParsedApiError, localizeParsedApiError } from '../../api/error';
 import { systemConfigApi } from '../../api/systemConfig';
@@ -482,7 +483,10 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
         role="button"
         tabIndex={0}
       >
-        <span className={`w-4 shrink-0 text-[11px] text-muted-text transition-transform ${expanded ? 'rotate-90' : ''}`}>▶</span>
+        <ChevronRight
+          aria-hidden="true"
+          className={`h-4 w-4 shrink-0 text-muted-text transition-transform ${expanded ? 'rotate-90' : ''}`}
+        />
 
         <input
           type="checkbox"
@@ -547,12 +551,13 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
               size="sm"
               className="h-8 shrink-0 px-2 text-xs text-muted-text hover:text-danger"
               disabled={busy}
+              aria-label={t('settings.llm.removeChannelNamed', { name: displayName })}
               onClick={(e) => {
                 e.stopPropagation();
                 onRemove(index);
               }}
             >
-              ✕
+              <X aria-hidden="true" className="h-4 w-4" />
             </Button>
           </span>
         </Tooltip>

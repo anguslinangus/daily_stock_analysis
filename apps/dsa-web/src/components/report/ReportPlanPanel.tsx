@@ -1,6 +1,8 @@
 import type React from 'react';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { DeskDashboard } from '../../utils/reportDesk';
+import { parseChecklistItem } from '../../utils/reportMarks';
+import { ChecklistRows } from './EntryChecklistPanel';
 
 type ReportPlanPanelProps = {
   dashboard: DeskDashboard;
@@ -13,7 +15,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
   </section>
 );
 
-/** 作戰計畫 tab: position strategy, the full checklist text, watch conditions and the next check time. */
+/** 作戰計畫 tab: position strategy, the checklist as status-mark rows, watch conditions and the next check time. */
 export const ReportPlanPanel: React.FC<ReportPlanPanelProps> = ({ dashboard }) => {
   const { t } = useUiLanguage();
   const { positionStrategy, actionChecklist, watchConditions, nextCheckTime } = dashboard;
@@ -43,11 +45,7 @@ export const ReportPlanPanel: React.FC<ReportPlanPanelProps> = ({ dashboard }) =
       ) : null}
       {actionChecklist.length > 0 ? (
         <Section title={t('report.plan.checklist')}>
-          <ul className="space-y-1">
-            {actionChecklist.map((item, index) => (
-              <li key={`${index}-${item}`} className="break-words">{item}</li>
-            ))}
-          </ul>
+          <ChecklistRows items={actionChecklist.map(parseChecklistItem)} framed={false} />
         </Section>
       ) : null}
       {watchConditions.length > 0 ? (

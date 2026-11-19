@@ -65,6 +65,20 @@
 - 清單列（首頁左欄的歷史、自選、今日）是純列：兩欄 grid、1px `--border` 上緣分隔、1px 透明左緣；互動列加 `selectable-row`，滑過只畫 1px `--input` 外框、選取（`selectable-row-selected`）時左緣變 `--primary`、底 `--hover`（見第 9 節）；列內不放色條、徽章、膠囊或圓點分隔，其他資訊以「・」串在 12px 次行。
 - 空、無結果、未設定、失敗狀態一律用 `EmptyState`（只有一種樣式：靠左、1px 實線 `--border` 框、`--card` 底、無圖示），說明這裡會出現什麼，並在有下一步時給動作按鈕。`EmptyState` 不接受 `variant` 或 `icon`。
 - 不用原生 `title` 屬性；截斷文字用 `Tooltip`＋`useTextOverflow`（只在真的截斷時出現）。
+- `StatusMark` 與 `EmptyState` 分工：`StatusMark` 標一列資料的檢查結果（通過／待查／不符），放在列首；整個區塊沒有資料、載入失敗或尚未設定時用 `EmptyState`，失敗訊息當標題、關閉／重試當動作，外層 `role="alert"`，不在區塊中央放圖示；沒有可用動作的失敗（例：大盤復盤載入失敗）用 `danger` 的 `InlineAlert`。
+
+## 6.1 狀態記號與 emoji
+
+報告、問股與設定畫面不顯示 emoji，也不用字元（▶、✕、✓）當圖示；狀態用 `components/common/StatusMark.tsx`，圖示用 lucide。推播通知（`src/notification.py`、`templates/*.j2`）是純文字媒介，不在此範圍。
+
+| 規則 | 寫法 | 守門測試 |
+| --- | --- | --- |
+| 狀態記號 | `StatusMark` 以 CSS 畫 6px 形狀、直角、無陰影與底色方塊：`pass` 實心方塊 `--success`、`check` 1px `--warning` 空心方塊、`fail` 旋轉 45° 的實心方塊 `--destructive`、`none` 為 `--muted-text` 的 em dash。三種形狀在灰階下可分辨。根元素帶 `data-status`；面板列傳 `showLabel`，顯示 12px 500 同色標籤（通過／待查／不符），形狀 `aria-hidden`；Markdown 中畫面只有形狀，狀態字改為 `sr-only` 給螢幕閱讀器。每列一個記號，`flex-none whitespace-nowrap`。 | `StatusMark.test.tsx`「labelled %s mark: shape, label color and accessible text」「check is an unfilled outline, pass and fail are filled; only fail is rotated」 |
+| 檢查清單 | 進場檢查與作戰計畫共用 `ChecklistRows`：`parseChecklistItem` 把開頭的 ✅ ✓ → 通過、⚠️ → 待查、❌ ✗ 🚨 ❗ → 不符，容許前面有 `- ` 或 `**`，並剝掉 `檢查項N：`／`检查项N：`／`Check N:` 前綴。狀態只用狀態色，不用漲跌色。 | `DeskPanels.test.tsx`「maps ✅／⚠️／❌ to 通過／待查／不符」；`ReportPlanPanel.test.tsx` |
+| 判讀格 | 不可點的結論（操作建議、趨勢預測）寫成一個面板內的「標籤＋值」：12px 句首大寫 `--secondary-text` 標籤（無字距、不轉大寫）在上，16px 600 值在下；只有動作字依 `getDecisionActionTone` 上狀態色，其餘中性。沒有圖示、彩色底、側邊色條或 hover。 | `ReportOverview.test.tsx`「verdict cells」 |
+| Markdown 清理 | 報告 Markdown（`ReportMarkdownBody`）與問股回答都套 `REPORT_REMARK_PLUGINS`（`utils/remarkReportMarks.ts`）：✅ ✔️ ☑️ ✓ → `pass`、❌ ✖️ ✗ → `fail`、⚠️ ⚠ → `check`；🚨 ❗（清單外屬裝飾，例「🚨 風險警報」）、🟢🟡🟠🔴⚪ 與 📈📉（不同來源代表訊號或漲跌，意義不一）、國旗與其他 emoji 連同後隨空白移除；1️⃣ 這類鍵帽留下數字；`code`／`inlineCode` 原樣保留；只剩 emoji 的連結以原字元作 `aria-label`。「複製 Markdown」與下載仍給原文。 | `remarkReportMarks.test.ts`「%s → %s」「keeps emoji inside inline code and code blocks」；`ReportMarkdownBody.test.tsx`「renders the historical report body without emoji」 |
+| 比對碼 | 需要辨認後端／LLM 文字中 emoji 的程式，一律以 `\u{…}` 跳脫寫在 `utils/reportMarks.ts`（`STATUS_EMOJI`、`EMOJI_PATTERN`）；字元集為 `\p{Extended_Pictographic}` 加 Dingbats U+2700–U+27BF 與國旗，保留當文字用的符號（©®™、箭頭區、①–➓、U+2794–U+27BF、‼ ℹ ⌚ ▶ ⬅ 〰 ㊗ 等），其後的 U+FE0F 一併去掉。守門測試直接引用同一個 `EMOJI_PATTERN`。 | `reportMarks.test.ts`「keeps ©, ®, ™ and arrows as text」 |
+| 全站禁令 | `src` 下非測試的 `.ts`／`.tsx`（含 `uiText.ts`、`locales/*.ts`、`*.generated.ts`）與 `index.css` 不得出現 emoji 字面值，`utils/reportMarks.ts` 以外也不得出現 emoji 跳脫碼；不得出現圖示方塊：同一個 `className={…}`／`cn(…)`（可跨行）組出固定正方尺寸（`h-N w-N` 同值、含任意值，或 `size-N`）＋置中（`items-center justify-center` 或 `place-items-center`）＋無前綴的狀態／選取色半透明底（`bg-success/10`、`bg-danger/[0.12]`、`bg-[hsl(var(--success)/.1)]` 等）。`hover:`／`active:` 前綴屬互動回饋，不在此規則內（但互動回饋本身仍用第 9 節的中性 `--hover`）。不設例外清單。 | `ui_governance.test.ts`「finds no emoji literal in any application source」「finds no icon tile in any application source」及故意違規案例 |
 
 ## 7. 導覽與頁名
 

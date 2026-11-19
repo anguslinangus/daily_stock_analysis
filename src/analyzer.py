@@ -2156,7 +2156,8 @@ class GeminiAnalyzer:
 2. **分持仓建议**：空仓者和持仓者给不同建议
 3. **精确狙击点**：必须给出具体价格，不说模糊的话
 4. **检查清单可视化**：用 ✅⚠️❌ 明确显示每项检查结果
-5. **风险优先级**：舆情中的风险点要醒目标出
+5. **风险优先级**：舆情中的风险点按重要性从高到低排序，最重要的放在最前
+6. **自由文本不加装饰**：除 `action_checklist` 条目的 ✅/⚠️/❌ 前缀外，其余自由文本字段（如 `risk_alerts`、`positive_catalysts`、`latest_news`、`sentiment_summary`、`one_sentence`）用文字说明重要程度，不得以 emoji 或装饰符号开头，也不得在文中夹带 emoji 或装饰符号
 
 ## 可操作性与稳定性约束
 
@@ -2342,7 +2343,8 @@ class GeminiAnalyzer:
 2. **分持仓建议**：空仓者和持仓者给不同建议
 3. **精确狙击点**：必须给出具体价格，不说模糊的话
 4. **检查清单可视化**：用 ✅⚠️❌ 明确显示每项检查结果
-5. **风险优先级**：舆情中的风险点要醒目标出
+5. **风险优先级**：舆情中的风险点按重要性从高到低排序，最重要的放在最前
+6. **自由文本不加装饰**：除 `action_checklist` 条目的 ✅/⚠️/❌ 前缀外，其余自由文本字段（如 `risk_alerts`、`positive_catalysts`、`latest_news`、`sentiment_summary`、`one_sentence`）用文字说明重要程度，不得以 emoji 或装饰符号开头，也不得在文中夹带 emoji 或装饰符号
 
 ## 可操作性与稳定性约束
 
@@ -2478,7 +2480,8 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 2. **Position-specific advice**: give different advice to those without a position and to holders
 3. **Precise sniper levels**: always give concrete prices, never vague wording
 4. **Visual checklist**: use ✅⚠️❌ to show the result of each check
-5. **Risk priority**: highlight risk points from the news clearly
+5. **Risk priority**: order risk points from the news by importance, most important first
+6. **Plain free text**: apart from the ✅/⚠️/❌ prefix of `action_checklist` items, every other free-text field (such as `risk_alerts`, `positive_catalysts`, `latest_news`, `sentiment_summary`, `one_sentence`) states importance in words and must not start with or contain emoji or decorative symbols
 
 ## Actionability and Stability Constraints
 

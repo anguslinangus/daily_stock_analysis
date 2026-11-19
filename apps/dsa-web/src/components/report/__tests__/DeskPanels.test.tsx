@@ -119,6 +119,14 @@ describe('EntryChecklistPanel', () => {
     expect(screen.getByRole('heading')).toHaveTextContent('進場檢查 1 / 3 通過');
     const items = screen.getAllByRole('listitem');
     expect(items.map((item) => item.textContent)).toEqual(['待查多头排列', '通過乖离率合理', '不符无重大利空']);
+    const marks = items.map((item) => item.querySelector('[data-status]') as HTMLElement);
+    expect(marks.map((mark) => mark.getAttribute('data-status'))).toEqual(['check', 'pass', 'fail']);
+    expect(marks[1]).toHaveClass('text-success');
+    expect(marks[2]).toHaveClass('text-danger');
+    items.forEach((item) => {
+      expect(item.innerHTML).not.toMatch(/market-up|market-down/);
+      expect(item.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
+    });
     expect(screen.getByText('2026-11-16 09:45 EST')).toHaveAttribute('data-figure');
   });
 

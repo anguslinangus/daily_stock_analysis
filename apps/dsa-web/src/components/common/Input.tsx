@@ -95,8 +95,8 @@ export const Input = ({
             ? 'border-[var(--login-input-toggle-active-border)] bg-[var(--login-input-toggle-active-bg)] text-[var(--login-input-toggle-active-text)]'
             : 'border-[var(--login-input-toggle-border)] bg-[var(--login-input-toggle-bg)] text-[var(--login-input-toggle-text)] hover:border-[var(--login-input-toggle-border-hover)] hover:bg-[var(--login-input-toggle-bg-hover)] hover:text-[var(--login-input-toggle-text-hover)]'
           : visible
-            ? 'border-warning/40 bg-warning/15 text-warning'
-            : 'border-border/40 bg-muted/20 text-muted-text hover:border-warning/40 hover:text-warning'
+            ? 'border-input bg-hover text-foreground'
+            : 'border-border/40 bg-muted/20 text-muted-text hover:border-input hover:bg-hover hover:text-foreground'
       )}
       onClick={() => {
         const nextVisible = !visible;

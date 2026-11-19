@@ -1,6 +1,25 @@
 import type React from 'react';
 import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import type { StatusMarkState } from '../../utils/reportMarks';
+import { REPORT_REMARK_PLUGINS, STATUS_MARK_ATTRIBUTE } from '../../utils/remarkReportMarks';
+import { StatusMark } from '../common/StatusMark';
+
+const MARK_STATES = new Set<StatusMarkState>(['pass', 'check', 'fail']);
+
+/**
+ * `span` renderer shared by report and chat Markdown: spans produced by `remarkReportMarks` become an
+ * unlabelled `StatusMark`; any other span renders unchanged.
+ */
+export const MarkdownSpan: React.FC<React.ComponentProps<'span'> & { node?: unknown }> = (props) => {
+  const state = (props as Record<string, unknown>)[STATUS_MARK_ATTRIBUTE];
+  if (typeof state === 'string' && MARK_STATES.has(state as StatusMarkState)) {
+    return <StatusMark state={state as StatusMarkState} className="mr-1.5 align-middle" />;
+  }
+  // react-markdown passes its hast `node`; it is not a DOM attribute.
+  const spanProps: React.ComponentProps<'span'> & { node?: unknown } = { ...props };
+  delete spanProps.node;
+  return <span {...spanProps} />;
+};
 
 // The page owns the only h1 (report title or a sr-only page heading), so a `#` line in the
 // markdown renders as an h2 that keeps the h1 look.
@@ -10,6 +29,7 @@ const markdownComponents = {
       {children}
     </h2>
   ),
+  span: MarkdownSpan,
 };
 
 interface ReportMarkdownBodyProps {
@@ -43,7 +63,7 @@ export const ReportMarkdownBody: React.FC<ReportMarkdownBodyProps> = ({
       ${className}
     `}
   >
-    <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+    <Markdown remarkPlugins={REPORT_REMARK_PLUGINS} components={markdownComponents}>
       {content}
     </Markdown>
   </div>

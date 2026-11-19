@@ -111,33 +111,8 @@ export function buildKeyLevels(strategy: ReportStrategy | undefined, currentPric
 // Entry checklist
 // ---------------------------------------------------------------------------
 
-export type ChecklistState = 'pass' | 'check' | 'fail' | 'unknown';
-export type ChecklistItem = { state: ChecklistState; text: string };
-
-const CHECKLIST_PREFIX_PATTERN = /^(?:检查项|檢查項)\s*\d+\s*[：:]\s*/;
-
-/** ✅ → pass, ⚠️ (with or without U+FE0F) → check, ❌ → fail; the emoji and 檢查項N： prefix are removed. */
-export function parseChecklistItem(text: string): ChecklistItem {
-  const trimmed = text.trim();
-  let state: ChecklistState = 'unknown';
-  let rest = trimmed;
-  if (trimmed.startsWith('✅')) {
-    state = 'pass';
-    rest = trimmed.slice('✅'.length);
-  } else if (trimmed.startsWith('⚠')) {
-    state = 'check';
-    rest = trimmed.slice('⚠'.length).replace(/^️/, '');
-  } else if (trimmed.startsWith('❌')) {
-    state = 'fail';
-    rest = trimmed.slice('❌'.length);
-  }
-  return { state, text: rest.trim().replace(CHECKLIST_PREFIX_PATTERN, '').trim() };
-}
-
-// Leading status emoji on risk / catalyst lines; the panel draws its own − / + sign.
-const LEADING_EMOJI_PATTERN = /^(?:\p{Extended_Pictographic}\uFE0F?\s*)+/u;
-
-export const stripLeadingEmoji = (text: string): string => text.replace(LEADING_EMOJI_PATTERN, '').trim();
+// Checklist parsing and emoji matching live in reportMarks.ts, the one module allowed to name emoji.
+export { parseChecklistItem, stripLeadingEmoji, type ChecklistItem, type ChecklistState } from './reportMarks';
 
 // ---------------------------------------------------------------------------
 // Dashboard selection

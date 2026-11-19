@@ -69,7 +69,11 @@ describe('HomeReportCenter', () => {
     });
     const panel = screen.getByTestId('report-conclusion-panel');
     expect(within(panel).getByText('均線結構尚未完整多頭排列')).toBeInTheDocument();
-    expect(within(panel).getByRole('note')).toHaveTextContent('未配置搜索渠道');
+    const note = within(panel).getByRole('note');
+    expect(note).toHaveTextContent('未配置搜索渠道');
+    expect(note.firstElementChild).toHaveAttribute('data-status', 'check');
+    expect(note.textContent?.startsWith('⚠')).toBe(false);
+    expect(note.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
     const actions = within(panel).getByRole('group', { name: '報告操作' });
     expect(within(actions).getAllByRole('button').map((button) => button.textContent)).toEqual([
       '重新分析', '追問 AI', '歷史趨勢', '完整分析報告',

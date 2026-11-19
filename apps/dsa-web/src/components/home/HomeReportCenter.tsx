@@ -32,6 +32,8 @@ import { ReportPlanPanel } from '../report/ReportPlanPanel';
 import { ReportQuoteHeader, type QuoteOhlc } from '../report/ReportQuoteHeader';
 import { ReportTabs, type ReportTabKey } from '../report/ReportTabs';
 import { ShareImageButton } from '../report/ShareImageButton';
+import { StatusMark } from '../common/StatusMark';
+import { stripLeadingEmoji } from '../../utils/reportMarks';
 
 type WatchlistControls = {
   isInWatchlist: (code: string) => boolean;
@@ -262,7 +264,10 @@ export const HomeReportCenter: React.FC<HomeReportCenterProps> = ({
           {summary.analysisSummary || text.noAnalysisSummary}
         </p>
         {details?.emptyNewsDisclosure ? (
-          <p role="note" className="mt-2 text-sm leading-6 text-secondary-text">{details.emptyNewsDisclosure}</p>
+          <p role="note" className="mt-2 flex items-baseline gap-2 text-sm leading-6 text-secondary-text">
+            <StatusMark state="check" className="relative -top-px" />
+            <span className="min-w-0">{stripLeadingEmoji(details.emptyNewsDisclosure)}</span>
+          </p>
         ) : null}
         {details?.analysisContextPackOverview?.blocks?.length ? (
           <div className="mt-3 border-t border-border pt-3">

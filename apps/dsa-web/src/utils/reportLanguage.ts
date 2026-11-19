@@ -125,7 +125,7 @@ const REPORT_TEXT = {
     shareImageReady: 'Ready',
     shareImageFailed: 'Retry',
     analysisModel: 'Model',
-    boardLinkage: 'BOARD LINKAGE',
+    boardLinkage: 'Board linkage',
     relatedBoards: 'Related Boards',
     leadingBoard: 'Leading',
     laggingBoard: 'Lagging',

@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { Check, Download, History, Send, SquarePen } from 'lucide-react';
 import { ChatStrategyPicker } from '../components/chat/ChatStrategyPicker';
 import { cn } from '../utils/cn';
@@ -10,6 +9,8 @@ import { systemConfigApi } from '../api/systemConfig';
 import { ApiErrorAlert, Badge, Button, ConfirmDialog, Drawer, EmptyState, InlineAlert, ScrollArea, Tooltip } from '../components/common';
 import { useShellSlot } from '../components/layout/ShellSlotContext';
 import { DeskPanel, TemplateFigures } from '../components/report/DeskPanel';
+import { MarkdownSpan } from '../components/report/ReportMarkdownBody';
+import { REPORT_REMARK_PLUGINS } from '../utils/remarkReportMarks';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { createParsedApiError, getParsedApiError, localizeParsedApiError, type ParsedApiError } from '../api/error';
 import type { AgentStatusResponse, SkillInfo } from '../api/agent';
@@ -64,6 +65,7 @@ const getQuickQuestions = (language: UiLanguage): QuickQuestion[] => QUICK_QUEST
 });
 
 const MAX_SELECTED_SKILLS = 3;
+const CHAT_MARKDOWN_COMPONENTS = { span: MarkdownSpan };
 // Top bar slot controls: 34px on desktop, 44px touch targets below 768px.
 const SLOT_BUTTON = cn(
   'inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-input bg-transparent px-3 text-sm text-secondary-text transition-colors md:h-[34px] md:min-w-[34px]',
@@ -1082,7 +1084,7 @@ const ChatPage: React.FC = () => {
                           </button>
                         </div>
                         <div className="chat-prose pr-20 sm:pr-24">
-                          <Markdown remarkPlugins={[remarkGfm]}>
+                          <Markdown remarkPlugins={REPORT_REMARK_PLUGINS} components={CHAT_MARKDOWN_COMPONENTS}>
                             {msg.content}
                           </Markdown>
                         </div>

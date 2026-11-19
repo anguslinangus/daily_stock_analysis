@@ -14,7 +14,7 @@ import json
 import logging
 import re
 from datetime import date, datetime, timedelta
-from typing import Optional, Dict, Any, List, Tuple, TYPE_CHECKING
+from typing import Optional, Dict, Any, List, TYPE_CHECKING
 
 from src.config import get_config, resolve_news_window_days
 from src.formatters import markdown_to_plain_text
@@ -22,11 +22,9 @@ from src.data.stock_index_loader import resolve_index_stock_code
 from src.services.stock_code_utils import resolve_daily_stock_identity
 from src.report_language import (
     REPORT_SCRIPT_HANT_TW,
-    get_bias_status_emoji,
     get_report_script,
     get_localized_stock_name,
     get_report_labels,
-    get_signal_level,
     get_chip_unavailable_reason,
     is_chip_structure_unavailable,
     localize_bias_status,
@@ -58,7 +56,6 @@ from src.market_phase_summary import (
 )
 from src.schemas.decision_action import (
     display_action_fields,
-    display_action_fields_for_result,
     display_operation_advice_for_result,
 )
 from src.schemas.decision_scale import extract_decision_guardrail_reason
@@ -75,6 +72,16 @@ if TYPE_CHECKING:
     from src.analyzer import AnalysisResult
 
 logger = logging.getLogger(__name__)
+
+# Leading pictographic marks (emoji, dingbats, U+FE0F) plus trailing spaces.
+_LEADING_PICTOGRAPHS_RE = re.compile(
+    r"^(?:[\u2600-\u27BF\U0001F000-\U0001FAFF\u2B00-\u2BFF\uFE0F\u200D]\s*)+"
+)
+
+
+def _strip_leading_pictographs(text: str) -> str:
+    """Drop the emoji prefix a shared push-channel string starts with."""
+    return _LEADING_PICTOGRAPHS_RE.sub("", text)
 
 
 class MarkdownReportGenerationError(Exception):
@@ -1195,12 +1202,12 @@ class HistoryService:
             get_localized_stock_name(result.name, result.code, report_language)
         ) or result.code
 
-        # Get signal level
-        signal_text, signal_emoji, signal_tag = self._get_signal_level(result)
+        # Signal line states the action in words only
+        signal_text = self._get_display_operation_advice(result, report_language)
         dashboard = result.dashboard if hasattr(result, 'dashboard') and result.dashboard else {}
 
         report_lines = [
-            f"# 📊 {name_escaped} ({result.code}) {labels['report_title']}",
+            f"# {name_escaped} ({result.code}) {labels['report_title']}",
             "",
             f"> {analysis_date_label}: **{report_date}** | {report_time_label}: {report_time}",
             "",
@@ -1210,39 +1217,41 @@ class HistoryService:
 
         news_disclosure = empty_news_disclosure(result, report_language)
         if news_disclosure:
-            report_lines.extend([news_disclosure, ""])
+            # The shared disclosure text keeps its push-channel prefix; the web
+            # report states it in words only.
+            report_lines.extend([_strip_leading_pictographs(news_disclosure), ""])
 
         # ========== 舆情与基本面概览（放在最前面）==========
         intel = dashboard.get('intelligence', {}) if dashboard else {}
         if intel:
             report_lines.extend([
-                f"### 📰 {labels['info_heading']}",
+                f"### {labels['info_heading']}",
                 "",
             ])
             # 舆情情绪总结
             if intel.get('sentiment_summary'):
-                report_lines.append(f"**💭 {labels['sentiment_summary_label']}**: {intel['sentiment_summary']}")
+                report_lines.append(f"**{labels['sentiment_summary_label']}**: {intel['sentiment_summary']}")
             # 业绩预期
             if intel.get('earnings_outlook'):
-                report_lines.append(f"**📊 {labels['earnings_outlook_label']}**: {intel['earnings_outlook']}")
+                report_lines.append(f"**{labels['earnings_outlook_label']}**: {intel['earnings_outlook']}")
             # 风险警报（醒目显示）
             risk_alerts = intel.get('risk_alerts', [])
             if risk_alerts:
                 report_lines.append("")
-                report_lines.append(f"**🚨 {labels['risk_alerts_label']}**:")
+                report_lines.append(f"**{labels['risk_alerts_label']}**:")
                 for alert in risk_alerts:
                     report_lines.append(f"- {alert}")
             # 利好催化
             catalysts = intel.get('positive_catalysts', [])
             if catalysts:
                 report_lines.append("")
-                report_lines.append(f"**✨ {labels['positive_catalysts_label']}**:")
+                report_lines.append(f"**{labels['positive_catalysts_label']}**:")
                 for cat in catalysts:
                     report_lines.append(f"- {cat}")
             # 最新消息
             if intel.get('latest_news'):
                 report_lines.append("")
-                report_lines.append(f"**📢 {labels['latest_news_label']}**: {intel['latest_news']}")
+                report_lines.append(f"**{labels['latest_news_label']}**: {intel['latest_news']}")
             report_lines.append("")
 
         # ========== 核心结论 ==========
@@ -1252,13 +1261,13 @@ class HistoryService:
         pos_advice = core.get('position_advice', {})
 
         report_lines.extend([
-            f"### 📌 {labels['core_conclusion_heading']}",
+            f"### {labels['core_conclusion_heading']}",
             "",
-            f"**{signal_emoji} {signal_text}** | {localize_trend_prediction(result.trend_prediction, report_language)}",
+            f"**{signal_text}** | {localize_trend_prediction(result.trend_prediction, report_language)}",
             "",
             f"> **{labels['one_sentence_label']}**: {one_sentence}",
             "",
-            f"⏰ **{labels['time_sensitivity_label']}**: {time_sense}",
+            f"**{labels['time_sensitivity_label']}**: {time_sense}",
             "",
         ])
         # 持仓分类建议
@@ -1266,8 +1275,8 @@ class HistoryService:
             report_lines.extend([
                 f"| {labels['position_status_label']} | {labels['action_advice_label']} |",
                 "|---------|---------|",
-                f"| 🆕 **{labels['no_position_label']}** | {pos_advice.get('no_position', self._get_display_operation_advice(result, report_language))} |",
-                f"| 💼 **{labels['has_position_label']}** | {pos_advice.get('has_position', labels['continue_holding'])} |",
+                f"| **{labels['no_position_label']}** | {pos_advice.get('no_position', self._get_display_operation_advice(result, report_language))} |",
+                f"| **{labels['has_position_label']}** | {pos_advice.get('has_position', labels['continue_holding'])} |",
                 "",
             ])
 
@@ -1283,15 +1292,15 @@ class HistoryService:
             chip_data = data_persp.get('chip_structure', {})
 
             report_lines.extend([
-                f"### 📊 {labels['data_perspective_heading']}",
+                f"### {labels['data_perspective_heading']}",
                 "",
             ])
             # 趋势状态
             if trend_data:
                 is_bullish = (
-                    f"✅ {labels['yes_label']}"
+                    labels['yes_label']
                     if trend_data.get('is_bullish', False)
-                    else f"❌ {labels['no_label']}"
+                    else labels['no_label']
                 )
                 report_lines.extend([
                     f"**{labels['ma_alignment_label']}**: {trend_data.get('ma_alignment', 'N/A')} | "
@@ -1303,7 +1312,6 @@ class HistoryService:
             if price_data:
                 raw_bias_status = price_data.get('bias_status', 'N/A')
                 bias_status = localize_bias_status(raw_bias_status, report_language)
-                bias_emoji = get_bias_status_emoji(raw_bias_status)
                 report_lines.extend([
                     f"| {labels['price_metrics_label']} | {labels['current_price_label']} |",
                     "|---------|------|",
@@ -1311,7 +1319,7 @@ class HistoryService:
                     f"| {labels['ma5_label']} | {price_data.get('ma5', 'N/A')} |",
                     f"| {labels['ma10_label']} | {price_data.get('ma10', 'N/A')} |",
                     f"| {labels['ma20_label']} | {price_data.get('ma20', 'N/A')} |",
-                    f"| {labels['bias_ma5_label']} | {price_data.get('bias_ma5', 'N/A')}% {bias_emoji}{bias_status} |",
+                    f"| {labels['bias_ma5_label']} | {price_data.get('bias_ma5', 'N/A')}% {bias_status} |",
                     f"| {labels['support_level_label']} | {price_data.get('support_level', 'N/A')} |",
                     f"| {labels['resistance_level_label']} | {price_data.get('resistance_level', 'N/A')} |",
                     "",
@@ -1321,7 +1329,7 @@ class HistoryService:
                 report_lines.extend([
                     f"**{labels['volume_label']}**: {labels['volume_ratio_label']} {vol_data.get('volume_ratio', 'N/A')} "
                     f"({vol_data.get('volume_status', '')}) | {labels['turnover_rate_label']} {vol_data.get('turnover_rate', 'N/A')}%",
-                    f"💡 *{vol_data.get('volume_meaning', '')}*",
+                    f"*{vol_data.get('volume_meaning', '')}*",
                     "",
                 ])
             # 筹码结构
@@ -1334,16 +1342,9 @@ class HistoryService:
                 else:
                     raw_chip_health = chip_data.get('chip_health', 'N/A')
                     chip_health = localize_chip_health(raw_chip_health, report_language)
-                    normalized_chip_health = str(raw_chip_health or "").strip().lower()
-                    if normalized_chip_health in {"健康", "healthy"}:
-                        chip_emoji = "✅"
-                    elif normalized_chip_health in {"一般", "average"}:
-                        chip_emoji = "⚠️"
-                    else:
-                        chip_emoji = "🚨"
                     report_lines.extend([
                         f"**{labels['chip_label']}**: {chip_data.get('profit_ratio', 'N/A')} | {chip_data.get('avg_cost', 'N/A')} | "
-                        f"{chip_data.get('concentration', 'N/A')} {chip_emoji}{chip_health}",
+                        f"{chip_data.get('concentration', 'N/A')} {chip_health}",
                         "",
                     ])
             else:
@@ -1358,7 +1359,7 @@ class HistoryService:
         battle = dashboard.get('battle_plan', {}) if dashboard else {}
         if battle:
             report_lines.extend([
-                f"### 🎯 {labels['battle_plan_heading']}",
+                f"### {labels['battle_plan_heading']}",
                 "",
             ])
             # 狙击点位
@@ -1375,21 +1376,21 @@ class HistoryService:
                     base_currency=base_currency,
                 )
                 report_lines.extend([
-                    f"**📍 {labels['action_points_heading']}**",
+                    f"**{labels['action_points_heading']}**",
                     "",
                     f"| {labels['action_points_heading']} | {labels['current_price_label']} |",
                     "|---------|------|",
-                    f"| 🎯 {labels['ideal_buy_label']} | {annotate(self._clean_sniper_value(sniper.get('ideal_buy', 'N/A')))} |",
-                    f"| 🔵 {labels['secondary_buy_label']} | {annotate(self._clean_sniper_value(sniper.get('secondary_buy', 'N/A')))} |",
-                    f"| 🛑 {labels['stop_loss_label']} | {annotate(self._clean_sniper_value(sniper.get('stop_loss', 'N/A')))} |",
-                    f"| 🎊 {labels['take_profit_label']} | {annotate(self._clean_sniper_value(sniper.get('take_profit', 'N/A')))} |",
+                    f"| {labels['ideal_buy_label']} | {annotate(self._clean_sniper_value(sniper.get('ideal_buy', 'N/A')))} |",
+                    f"| {labels['secondary_buy_label']} | {annotate(self._clean_sniper_value(sniper.get('secondary_buy', 'N/A')))} |",
+                    f"| {labels['stop_loss_label']} | {annotate(self._clean_sniper_value(sniper.get('stop_loss', 'N/A')))} |",
+                    f"| {labels['take_profit_label']} | {annotate(self._clean_sniper_value(sniper.get('take_profit', 'N/A')))} |",
                     "",
                 ])
             # 仓位策略
             position = battle.get('position_strategy', {})
             if position:
                 report_lines.extend([
-                    f"**💰 {labels['suggested_position_label']}**: {position.get('suggested_position', 'N/A')}",
+                    f"**{labels['suggested_position_label']}**: {position.get('suggested_position', 'N/A')}",
                     f"- {labels['entry_plan_label']}: {position.get('entry_plan', 'N/A')}",
                     f"- {labels['risk_control_label']}: {position.get('risk_control', 'N/A')}",
                     "",
@@ -1398,7 +1399,7 @@ class HistoryService:
             checklist = battle.get('action_checklist', []) if battle else []
             if checklist:
                 report_lines.extend([
-                    f"**✅ {labels['checklist_heading']}**",
+                    f"**{labels['checklist_heading']}**",
                     "",
                 ])
                 for item in checklist:
@@ -1409,28 +1410,27 @@ class HistoryService:
         signal_attr = dashboard.get('signal_attribution', {}) if dashboard else {}
         if signal_attribution_has_content(signal_attr):
             report_lines.extend([
-                f"### 🎯 {labels.get('signal_attribution_heading', '信号归因分析')}",
+                f"### {labels.get('signal_attribution_heading', '信号归因分析')}",
                 "",
             ])
             weight_items = signal_attribution_weight_items(signal_attr)
             if weight_items:
                 report_lines.append(f"**{labels.get('attribution_weights_label', '归因权重')}**:")
                 weight_labels = {
-                    "technical_indicators": ("📈", labels.get('technical_indicators_label', '技术指标')),
-                    "news_sentiment": ("📰", labels.get('news_sentiment_label', '新闻舆情')),
-                    "fundamentals": ("📊", labels.get('fundamentals_label', '基本面')),
-                    "market_conditions": ("🌐", labels.get('market_conditions_label', '市场环境')),
+                    "technical_indicators": labels.get('technical_indicators_label', '技术指标'),
+                    "news_sentiment": labels.get('news_sentiment_label', '新闻舆情'),
+                    "fundamentals": labels.get('fundamentals_label', '基本面'),
+                    "market_conditions": labels.get('market_conditions_label', '市场环境'),
                 }
                 for key, value in weight_items:
-                    icon, label = weight_labels[key]
-                    report_lines.append(f"- {icon} {label}: {value}%")
+                    report_lines.append(f"- {weight_labels[key]}: {value}%")
                 report_lines.append("")
             bullish = signal_attr.get('strongest_bullish_signal')
             bearish = signal_attr.get('strongest_bearish_signal')
             if bullish:
-                report_lines.append(f"**🐂 {labels.get('strongest_bullish_signal_label', '最强看多信号')}**: {bullish}")
+                report_lines.append(f"**{labels.get('strongest_bullish_signal_label', '最强看多信号')}**: {bullish}")
             if bearish:
-                report_lines.append(f"**🐻 {labels.get('strongest_bearish_signal_label', '最强看空信号')}**: {bearish}")
+                report_lines.append(f"**{labels.get('strongest_bearish_signal_label', '最强看空信号')}**: {bearish}")
             report_lines.append("")
 
         # ========== 多策略综合 ==========
@@ -1441,7 +1441,7 @@ class HistoryService:
             confidence = strategy_synthesis.get('confidence')
             confidence_text = f"{confidence:.0%}" if isinstance(confidence, (int, float)) else "N/A"
             report_lines.extend([
-                f"### 🧩 {labels.get('strategy_synthesis_heading', '多策略综合')}",
+                f"### {labels.get('strategy_synthesis_heading', '多策略综合')}",
                 "",
                 (
                     f"- {labels.get('strategy_final_signal_label', '综合信号')}: "
@@ -1483,19 +1483,19 @@ class HistoryService:
             # 操作理由
             if result.buy_reason:
                 report_lines.extend([
-                    f"**💡 {reason_label}**: {result.buy_reason}",
+                    f"**{reason_label}**: {result.buy_reason}",
                     "",
                 ])
             # 风险提示
             if result.risk_warning:
                 report_lines.extend([
-                    f"**⚠️ {risk_warning_label}**: {result.risk_warning}",
+                    f"**{risk_warning_label}**: {result.risk_warning}",
                     "",
                 ])
             # 技术面分析
             if result.ma_analysis or result.volume_analysis:
                 report_lines.extend([
-                    f"### 📊 {technical_heading}",
+                    f"### {technical_heading}",
                     "",
                 ])
                 if result.ma_analysis:
@@ -1506,7 +1506,7 @@ class HistoryService:
             # 消息面
             if result.news_summary:
                 report_lines.extend([
-                    f"### 📰 {news_heading}",
+                    f"### {news_heading}",
                     f"{result.news_summary}",
                     "",
                 ])
@@ -1567,34 +1567,6 @@ class HistoryService:
             report_language=report_language or getattr(result, "report_language", "zh"),
         )
 
-    def _get_signal_level(self, result: AnalysisResult) -> Tuple[str, str, str]:
-        """Get display text and signal metadata from the resolved action."""
-        report_language = getattr(result, "report_language", "zh")
-        display_fields = display_action_fields_for_result(
-            result,
-            report_language=report_language,
-        )
-        signal_advice = {
-            "buy": "buy",
-            "add": "buy",
-            "hold": "hold",
-            "reduce": "reduce",
-            "sell": "sell",
-            "watch": "watch",
-            "avoid": "hold",
-            "alert": "sell",
-        }.get(display_fields["action"])
-        _, emoji, signal_tag = get_signal_level(
-            signal_advice or self._get_display_operation_advice(result, report_language),
-            result.sentiment_score,
-            report_language,
-        )
-        return (
-            self._get_display_operation_advice(result, report_language),
-            emoji,
-            signal_tag,
-        )
-
     @staticmethod
     def _safe_format_number(value: Any, fmt: str = ".2f") -> str:
         """
@@ -1633,7 +1605,7 @@ class HistoryService:
             return
 
         lines.extend([
-            f"### 📈 {labels['market_snapshot_heading']}",
+            f"### {labels['market_snapshot_heading']}",
             "",
             f"| {labels['price_metrics_label']} | {labels['current_price_label']} |",
             "|------|------|",

@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, Clipboard, FileText, ShieldAlert, Workflow } from 'lucide-react';
+import { BarChart3, Clipboard, FileText, Workflow } from 'lucide-react';
 import { historyApi } from '../../api/history';
 import { formatUiText, UI_TEXT, type UiLanguage } from '../../i18n/uiText';
 import type {
@@ -12,6 +12,7 @@ import type {
 import { markdownToPlainText } from '../../utils/markdown';
 import { getReportText, resolveReportTextLanguage, type ReportTextLanguage } from '../../utils/reportLanguage';
 import { stripLeadingEmoji } from '../../utils/reportDesk';
+import { stripEmoji } from '../../utils/reportMarks';
 import { cn } from '../../utils/cn';
 import { formatEquivalent, fxStatusLabel, needsEquivalent } from '../../utils/currencyFormat';
 import { formatSignedFigure, MISSING_FIGURE, signedToneClass } from '../../utils/signedNumber';
@@ -20,7 +21,7 @@ import { MARKET_REVIEW_TEXT_ZH } from '../../locales/reportComponents';
 import { MARKET_REVIEW_ROW_LABELS } from '../../locales/featureText';
 import { MARKET_REVIEW_HISTORY_CODE } from '../../utils/marketReviewRow';
 import { REPORT_COMPONENT_TEXT_ZH_TW } from '../../locales/reportComponents.zhTW.generated';
-import { Card } from '../common';
+import { Card, InlineAlert } from '../common';
 import { Tooltip } from '../common/Tooltip';
 import { DeskPanel } from './DeskPanel';
 import { ReportMarkdownBody } from './ReportMarkdownBody';
@@ -393,7 +394,8 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
     ? backendTitle || marketReviewText.titleFallback
     : MARKET_REVIEW_ROW_LABELS[reportTextLanguage].stockName;
   const localizeSectionTitle = (title: string): string => {
-    const trimmed = title.trim();
+    // Section titles are plain text, not Markdown, so the remark cleanup never sees them.
+    const trimmed = stripEmoji(title);
     if (!trimmed) return marketReviewText.sectionFallback;
     return /^overview$/i.test(trimmed) ? marketReviewText.overview : trimmed;
   };
@@ -732,14 +734,7 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
           </div>
         </Card>
       ) : error ? (
-        <Card padding="md" className="home-panel-card text-left">
-          <div className="flex h-64 flex-col items-center justify-center">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--radius)] bg-danger/10">
-              <ShieldAlert className="h-6 w-6 text-danger" aria-hidden="true" />
-            </div>
-            <p className="text-sm text-danger">{error}</p>
-          </div>
-        </Card>
+        <InlineAlert variant="danger" message={error} />
       ) : (
         <div data-testid="market-review-report" className="space-y-4">
           {sections.map(({ id, title, content: sectionContent }) => (

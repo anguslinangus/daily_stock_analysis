@@ -2179,8 +2179,123 @@ class AnalysisHistoryTestCase(unittest.TestCase):
             MagicMock(created_at=None),
         )
 
-        self.assertIn("**🟡 Avoid** | Bullish", markdown)
+        self.assertIn("**Avoid** | Bullish", markdown)
+        self.assertNotIn("🟡", markdown)
         self.assertNotIn("Strong Buy", markdown)
+
+    def test_rebuilt_history_markdown_has_no_generator_emoji(self) -> None:
+        """report-native-marks: the web Markdown is plain text apart from LLM verbatim fields."""
+        try:
+            import regex
+
+            pictograph = regex.compile(r"\p{Extended_Pictographic}")
+        except ModuleNotFoundError:  # regex is only a transitive dependency
+            import re
+
+            pictograph = re.compile(
+                "[\u00A9\u00AE\u203C\u2049\u2122\u2139\u2194-\u2199\u21A9\u21AA"
+                "\u231A-\u23FF\u24C2\u25AA-\u25FE\u2600-\u27BF\u2934\u2935"
+                "\u2B05-\u2B55\u3030\u303D\u3297\u3299\U0001F000-\U0001FAFF]"
+            )
+
+        result = AnalysisResult(
+            code="600519",
+            name="贵州茅台",
+            sentiment_score=38,
+            trend_prediction="看空",
+            operation_advice="减仓",
+            decision_type="sell",
+            action="reduce",
+            analysis_summary="短线承压，先减仓控制风险。",
+            report_language="zh",
+            news_result_count=None,
+            dashboard={
+                "core_conclusion": {
+                    "one_sentence": "跌破MA20，减仓观望。",
+                    "time_sensitivity": "本周内",
+                    "position_advice": {"no_position": "观望", "has_position": "减仓至三成"},
+                },
+                "intelligence": {
+                    "sentiment_summary": "情绪偏谨慎",
+                    "earnings_outlook": "三季度增速放缓",
+                    "risk_alerts": ["大股东减持计划"],
+                    "positive_catalysts": ["提价预期仍在"],
+                    "latest_news": "公司公告回购进展",
+                },
+                "data_perspective": {
+                    "trend_status": {"ma_alignment": "空头排列", "is_bullish": False, "trend_score": 35},
+                    "price_position": {
+                        "current_price": 1500.0,
+                        "ma5": 1520.0,
+                        "ma10": 1540.0,
+                        "ma20": 1560.0,
+                        "bias_ma5": -1.32,
+                        "bias_status": "安全",
+                        "support_level": 1480.0,
+                        "resistance_level": 1560.0,
+                    },
+                    "volume_analysis": {
+                        "volume_ratio": 1.4,
+                        "volume_status": "放量",
+                        "turnover_rate": 0.8,
+                        "volume_meaning": "放量下跌",
+                    },
+                    "chip_structure": {
+                        "profit_ratio": "45%",
+                        "avg_cost": 1530.0,
+                        "concentration": "12%",
+                        "chip_health": "一般",
+                    },
+                },
+                "battle_plan": {
+                    "sniper_points": {
+                        "ideal_buy": "1480",
+                        "secondary_buy": "1450",
+                        "stop_loss": "1420",
+                        "take_profit": "1600",
+                    },
+                    "position_strategy": {
+                        "suggested_position": "3成",
+                        "entry_plan": "回踩支撑分批",
+                        "risk_control": "跌破1420止损",
+                    },
+                    # The checklist keeps its LLM-written status prefixes; this test
+                    # uses plain items so it only measures what the generator writes.
+                    "action_checklist": ["检查项1：多头排列", "检查项2：乖离率合理"],
+                },
+                "signal_attribution": {
+                    "technical_indicators": 40,
+                    "news_sentiment": 20,
+                    "fundamentals": 20,
+                    "market_conditions": 20,
+                    "strongest_bullish_signal": "回购托底",
+                    "strongest_bearish_signal": "跌破MA20",
+                },
+            },
+        )
+        result.report_locale = "zh-TW"
+        record_id = self.db.save_analysis_history(
+            result=result,
+            query_id="query_native_marks_reduce",
+            report_type="full",
+            news_content=None,
+            context_snapshot=None,
+            save_snapshot=False,
+        )
+        self.assertGreater(record_id, 0)
+
+        markdown = HistoryService(self.db).get_markdown_report(str(record_id))
+
+        self.assertIsNotNone(markdown)
+        for heading in ("業績預期", "風險警報", "利多催化", "最新動態", "核心結論"):
+            self.assertIn(heading, markdown)
+        self.assertIn("**減碼** | 看空", markdown)
+        self.assertIn("多頭排列: 否", markdown)
+        self.assertIn("-1.32% 安全 |", markdown)
+        self.assertIn("12% 一般", markdown)
+        self.assertIn("- 技術指標: 40%", markdown)
+        self.assertIn("未配置搜尋渠道", markdown)
+        self.assertEqual(pictograph.findall(markdown), [])
 
     def test_history_markdown_handles_legacy_strategy_synthesis_shapes(self) -> None:
         service = HistoryService(self.db)
@@ -2432,8 +2547,8 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         self.assertEqual(report.summary.trend_prediction, "Bullish")
         self.assertEqual(report.summary.sentiment_label, "Bullish")
 
-    def test_history_markdown_uses_safe_bias_emoji_for_english_status(self) -> None:
-        """English bias status should keep the correct non-risk emoji in markdown."""
+    def test_history_markdown_states_english_bias_status_in_words(self) -> None:
+        """English bias status is written as a word, without a status emoji."""
         result = AnalysisResult(
             code="AAPL",
             name="股票AAPL",
@@ -2480,8 +2595,9 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         markdown = HistoryService(self.db).get_markdown_report(str(record_id))
 
         self.assertIsNotNone(markdown)
-        self.assertIn("✅Safe", markdown)
-        self.assertNotIn("🚨Safe", markdown)
+        self.assertIn("1.33% Safe |", markdown)
+        self.assertNotIn("✅", markdown)
+        self.assertNotIn("🚨", markdown)
 
     def test_delete_analysis_history_records_also_cleans_backtests_and_decision_signals(self) -> None:
         """删除历史记录时应一并清理关联回测结果和决策信号。"""
@@ -2800,10 +2916,12 @@ class AnalysisHistoryTestCase(unittest.TestCase):
                 markdown = service.get_markdown_report(str(record_id))
                 self.assertIsNotNone(markdown)
                 if expected is None:
-                    self.assertNotIn(no_channel, markdown)
-                    self.assertNotIn(zero_hit, markdown)
+                    self.assertNotIn(no_channel.removeprefix("⚠️ "), markdown)
+                    self.assertNotIn(zero_hit.removeprefix("⚠️ "), markdown)
                 else:
-                    self.assertIn(expected, markdown)
+                    # The web Markdown states the disclosure in words only.
+                    self.assertIn(expected.removeprefix("⚠️ "), markdown)
+                    self.assertNotIn("⚠️", markdown)
 
                 if get_history_detail is not None:
                     report = get_history_detail(str(record_id), db_manager=self.db)
@@ -2839,8 +2957,8 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         self.assertFalse(rebuilt.news_result_count_known)
 
         markdown = HistoryService(self.db).get_markdown_report(str(record_id))
-        self.assertNotIn(no_channel, markdown or "")
-        self.assertNotIn(zero_hit, markdown or "")
+        self.assertNotIn(no_channel.removeprefix("⚠️ "), markdown or "")
+        self.assertNotIn(zero_hit.removeprefix("⚠️ "), markdown or "")
         if get_history_detail is not None:
             report = get_history_detail(str(record_id), db_manager=self.db)
             self.assertIsNone(report.details.empty_news_disclosure)

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BUTTON_VARIANT_CLASSES } from '../src/components/common/Button';
 import { SHELL_SLOT_BUTTON_CLASS } from '../src/components/layout/shellSlotStyles';
+import { EMOJI_PATTERN } from '../src/utils/reportMarks';
 
 const srcRoot = join(process.cwd(), 'src');
 const inputTerminalPattern = /\binput-terminal\b/;
@@ -967,5 +968,196 @@ describe('interaction feedback contract', () => {
       '.settings-category[aria-pressed="true"] { background: hsl(var(--hover)); }',
     ].join('\n');
     expect(findHoverLikeSelectionViolations(css)).toEqual(['index.css:2 .home-history-item:hover']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Emoji and icon tiles (report-native-marks)
+// ---------------------------------------------------------------------------
+
+/**
+ * Application `.ts`/`.tsx` under src without tests, plus generated tables and index.css. UI text
+ * sources (`i18n/uiText.ts`, `locales/*.ts`, `*.generated.ts`) are included on purpose: their strings
+ * reach the screen.
+ */
+function collectMarkSourceEntries(): Array<{ path: string; content: string }> {
+  const walk = (dir: string): string[] => readdirSync(dir).flatMap((entry) => {
+    const fullPath = join(dir, entry);
+    if (statSync(fullPath).isDirectory()) {
+      return entry === '__tests__' ? [] : walk(fullPath);
+    }
+    return /\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry) ? [fullPath] : [];
+  });
+  return [
+    ...walk(srcRoot).map((filePath) => ({
+      path: filePath.slice(srcRoot.length + 1).split('\\').join('/'),
+      content: readFileSync(filePath, 'utf8'),
+    })),
+    { path: 'index.css', content: readFileSync(join(srcRoot, 'index.css'), 'utf8') },
+  ];
+}
+
+// The one matcher the renderer uses, so the guard and the cleanup agree on what an emoji is.
+const ESCAPED_EMOJI_PATTERN = /\\u\{(?:1F[0-9A-Fa-f]{3}|2[67][0-9A-Fa-f]{2})\}|\\u(?:2[67][0-9A-Fa-f]{2}|D83[C-E])/g;
+const MATCHER_MODULE = 'utils/reportMarks.ts';
+
+function findEmojiLiterals(entries: Array<{ path: string; content: string }>): string[] {
+  const violations: string[] = [];
+  for (const { path, content } of entries) {
+    content.split('\n').forEach((line, index) => {
+      for (const match of line.matchAll(new RegExp(EMOJI_PATTERN.source, 'gu'))) {
+        violations.push(`${path}:${index + 1} ${match[1]}`);
+      }
+      if (path !== MATCHER_MODULE) {
+        for (const match of line.matchAll(ESCAPED_EMOJI_PATTERN)) {
+          violations.push(`${path}:${index + 1} ${match[0]}`);
+        }
+      }
+    });
+  }
+  return violations;
+}
+
+const TILE_TONES = 'success|warning|danger|destructive|primary|market-up|market-down';
+const ICON_TILE_BACKGROUND = new RegExp(String.raw`^bg-(?:(?:${TILE_TONES})\/(?:\d+|\[[^\]]+\])|\[[^\]]*--(?:${TILE_TONES})\b[^\]]*\/[^\]]*\])$`);
+const SIZE_VALUE = String.raw`(\d+(?:\.\d+)?|\[[^\]]+\])`;
+const stringLiteralPattern = /(['"`])((?:(?!\1)[^\\]|\\.)*)\1/g;
+
+/** A class list that draws an icon tile: equal fixed square + centered content + translucent status / selection fill. */
+function isIconTileClassList(classes: string): boolean {
+  const unprefixed = classes.split(/\s+/).filter((token) => token && !token.includes(':') === true || /^\[[^\]]*\]$/.test(token));
+  const tokens = new Set(unprefixed.filter((token) => !/^[a-z-]+:/.test(token)));
+  const heights = [...tokens].map((token) => new RegExp(`^h-${SIZE_VALUE}$`).exec(token)?.[1]).filter(Boolean);
+  const square = [...tokens].some((token) => new RegExp(`^size-${SIZE_VALUE}$`).test(token))
+    || heights.some((height) => tokens.has(`w-${height}`));
+  const centered = (tokens.has('items-center') && tokens.has('justify-center'))
+    || tokens.has('place-items-center') || tokens.has('place-content-center');
+  return square && centered && [...tokens].some((token) => ICON_TILE_BACKGROUND.test(token));
+}
+
+/** Index just past the bracket that closes the one at `start` (`(` / `{`), skipping string literals. */
+function closingIndex(content: string, start: number): number {
+  const open = content[start];
+  const close = open === '(' ? ')' : '}';
+  let depth = 0;
+  for (let index = start; index < content.length; index += 1) {
+    const char = content[index];
+    if (char === '"' || char === "'" || char === '`') {
+      const end = content.indexOf(char, index + 1);
+      index = end === -1 ? content.length : end;
+      continue;
+    }
+    if (char === open) depth += 1;
+    if (char === close) {
+      depth -= 1;
+      if (depth === 0) return index + 1;
+    }
+  }
+  return content.length;
+}
+
+/** Class expressions: every string literal inside one `className={…}`, `cn(…)` / `clsx(…)` call, or a lone literal. */
+function classExpressions(content: string): Array<{ index: number; classes: string }> {
+  const expressions: Array<{ index: number; classes: string }> = [];
+  const covered: Array<[number, number]> = [];
+  for (const match of content.matchAll(/\bclassName=\{|\b(?:cn|clsx|twMerge)\(/g)) {
+    const start = (match.index ?? 0) + match[0].length - 1;
+    if (covered.some(([from, to]) => start > from && start < to)) continue;
+    const end = closingIndex(content, start);
+    const body = content.slice(start, end);
+    const classes = [...body.matchAll(stringLiteralPattern)].map((literal) => literal[2]).join(' ');
+    expressions.push({ index: match.index ?? 0, classes });
+    covered.push([start, end]);
+  }
+  for (const match of content.matchAll(stringLiteralPattern)) {
+    const index = match.index ?? 0;
+    if (!covered.some(([start, end]) => index > start && index < end)) {
+      expressions.push({ index, classes: match[2] });
+    }
+  }
+  return expressions;
+}
+
+function findIconTiles(entries: Array<{ path: string; content: string }>): string[] {
+  const violations: string[] = [];
+  for (const { path, content } of entries) {
+    if (!/\.tsx?$/.test(path)) continue;
+    for (const { index, classes } of classExpressions(content)) {
+      if (isIconTileClassList(classes)) {
+        violations.push(`${path}:${lineOf(content, index)} ${classes.replace(/\s+/g, ' ').trim()}`);
+      }
+    }
+  }
+  return violations;
+}
+
+describe('no emoji or icon tiles in application source (spec: No emoji or icon tiles in application source)', () => {
+  const entries = collectMarkSourceEntries();
+
+  it('scans uiText, locales, generated tables, components and index.css but not tests', () => {
+    const paths = entries.map((entry) => entry.path);
+    expect(paths).toContain('i18n/uiText.ts');
+    expect(paths).toContain('i18n/uiText.zhTW.generated.ts');
+    expect(paths).toContain('utils/reportMarks.ts');
+    expect(paths).toContain('index.css');
+    expect(paths.some((path) => path.startsWith('locales/'))).toBe(true);
+    expect(paths.some((path) => path.includes('__tests__') || /\.test\./.test(path))).toBe(false);
+  });
+
+  it('finds no emoji literal in any application source', () => {
+    expect(findEmojiLiterals(entries)).toEqual([]);
+  });
+
+  it('finds no icon tile in any application source', () => {
+    expect(findIconTiles(entries)).toEqual([]);
+  });
+
+  it('reports an emoji literal in a component with file, line and character', () => {
+    expect(findEmojiLiterals([
+      { path: 'components/report/X.tsx', content: 'a\n<span>\u2705 通過</span>' },
+    ])).toEqual(['components/report/X.tsx:2 \u2705']);
+  });
+
+  it('reports emoji in generated tables and in index.css content', () => {
+    expect(findEmojiLiterals([
+      { path: 'i18n/uiText.zhTW.generated.ts', content: '"a": "\u{1F680} 上線",' },
+      { path: 'index.css', content: '.x::before { content: "\u26A0\uFE0F"; }' },
+    ])).toEqual(['i18n/uiText.zhTW.generated.ts:1 \u{1F680}', 'index.css:1 \u26A0\uFE0F']);
+  });
+
+  it('accepts escaped matchers only in the matcher module and keeps text symbols', () => {
+    expect(findEmojiLiterals([
+      { path: 'utils/reportMarks.ts', content: "'\\u{2705}': 'pass',\nconst note = '© 2026 → ↑ ➜ ①';" },
+    ])).toEqual([]);
+    expect(findEmojiLiterals([
+      { path: 'components/x/Y.tsx', content: "const pass = '\\u{2705}';\nconst rocket = '\\uD83D\\uDE80';" },
+    ])).toEqual(['components/x/Y.tsx:1 \\u{2705}', 'components/x/Y.tsx:2 \\uD83D']);
+  });
+
+  it('reports an icon tile with file and line', () => {
+    expect(findIconTiles([{
+      path: 'components/report/X.tsx',
+      content: 'a\n<div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius)] bg-success/10">',
+    }])).toEqual(['components/report/X.tsx:2 flex h-8 w-8 items-center justify-center rounded-[var(--radius)] bg-success/10']);
+  });
+
+  it.each([
+    ['size-N with a market tone', "cn('size-6 items-center justify-center bg-market-up/15')"],
+    ['a multi-line cn() call', "<div\n  className={cn(\n    'flex h-10 w-10',\n    'items-center justify-center',\n    active && 'text-x',\n    'bg-warning/10',\n  )}\n/>"],
+    ['an arbitrary opacity', '<b className="flex h-8 w-8 items-center justify-center bg-danger/[0.12]" />'],
+    ['an arbitrary hsl fill', '<b className="flex h-8 w-8 items-center justify-center bg-[hsl(var(--success)/.1)]" />'],
+    ['grid place-items-center', '<b className="grid h-9 w-9 place-items-center bg-primary/10" />'],
+    ['arbitrary square sizes', '<b className="flex h-[30px] w-[30px] items-center justify-center bg-success/10" />'],
+  ])('reports %s', (_label, content) => {
+    expect(findIconTiles([{ path: 'components/x/Y.tsx', content }])).toHaveLength(1);
+  });
+
+  it.each([
+    'flex h-7 w-7 items-center justify-center hover:bg-warning/15',
+    'flex h-8 w-10 items-center justify-center bg-success/10',
+    'flex h-8 w-8 items-center justify-center bg-hover',
+    'inline-block h-1.5 w-1.5 bg-success',
+  ])('does not report %s', (classes) => {
+    expect(findIconTiles([{ path: 'x.tsx', content: `<b className="${classes}" />` }])).toEqual([]);
   });
 });

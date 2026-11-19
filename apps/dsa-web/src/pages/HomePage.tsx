@@ -1624,7 +1624,7 @@ const HomePage: React.FC = () => {
                     type="button"
                     onClick={dismissDuplicateBanner}
                     aria-label={t('common.close')}
-                    className="-my-1 -mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius)] opacity-70 transition-colors hover:bg-warning/15 hover:opacity-100"
+                    className="-my-1 -mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius)] opacity-70 transition-colors enabled:hover:bg-hover hover:opacity-100 active:bg-pressed"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>

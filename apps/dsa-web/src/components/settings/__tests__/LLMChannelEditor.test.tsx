@@ -6,6 +6,14 @@ import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
 import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 import { dismissToast, useToastStore } from '../../../stores/toastStore';
 
+// Each channel row also has a delete button named "删除渠道 <channel>"; name queries that look for a
+// row or preset button by channel name skip it.
+const REMOVE_CHANNEL_NAME = /^(?:删除渠道|刪除通道|Remove channel) /;
+const skipRemove = (name: RegExp | string) => (accessibleName: string): boolean => (
+  !REMOVE_CHANNEL_NAME.test(accessibleName)
+  && (typeof name === 'string' ? accessibleName === name : new RegExp(name.source, name.flags.replace('g', '')).test(accessibleName))
+);
+
 const {
   update,
   testLLMChannel,
@@ -71,7 +79,7 @@ describe('LLMChannelEditor', () => {
       />
     );
     expect(onSavingChange).toHaveBeenLastCalledWith(false);
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.change(await screen.findByLabelText('Base URL'), { target: { value: 'https://draft.example.com/v1' } });
     fireEvent.click(screen.getByRole('button', { name: '保存 AI 配置' }));
     await waitFor(() => expect(onSavingChange).toHaveBeenLastCalledWith(true));
@@ -104,7 +112,7 @@ describe('LLMChannelEditor', () => {
   it('offers 重试 on a failed save that repeats the save and clears the old error', async () => {
     update.mockRejectedValueOnce(new Error('Save failed')).mockResolvedValueOnce({ warnings: [] });
     render(<LLMChannelEditor items={openAiItems} configVersion="v1" maskToken="******" onSaved={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.change(await screen.findByLabelText('Base URL'), { target: { value: 'https://draft.example.com/v1' } });
     fireEvent.click(screen.getByRole('button', { name: '保存 AI 配置' }));
 
@@ -157,8 +165,8 @@ describe('LLMChannelEditor', () => {
           />
         </UiLanguageProvider>,
       );
-      fireEvent.click(screen.getByRole('button', { name: /mychannel/i }));
-      fireEvent.click(screen.getByRole('button', { name: /OpenAI \(official\)/ }));
+      fireEvent.click(screen.getByRole('button', { name: skipRemove(/mychannel/i) }));
+      fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI \(official\)/) }));
       expect(screen.getByText('Model discovery')).toBeInTheDocument();
 
       expect(screen.getByRole('button', { name: 'Save AI settings' })).toBeInTheDocument();
@@ -182,7 +190,7 @@ describe('LLMChannelEditor', () => {
           <LLMChannelEditor items={openAiItems} configVersion="v1" maskToken="******" onSaved={() => {}} />
         </UiLanguageProvider>,
       );
-      for (const text of ['Channel management', '▼ Collapse', /channel\(s\)$/]) {
+      for (const text of ['Channel management', 'Collapse', /channel\(s\)$/]) {
         expect(screen.getByText(text)).toHaveClass('whitespace-nowrap', 'shrink-0');
       }
       const link = screen.getByRole('link', { name: 'Sign up for Modelflare' });
@@ -208,7 +216,7 @@ describe('LLMChannelEditor', () => {
           <LLMChannelEditor items={openAiItems} configVersion="v1" maskToken="******" onSaved={() => {}} />
         </UiLanguageProvider>,
       );
-      fireEvent.click(screen.getByRole('button', { name: /OpenAI \(official\)/ }));
+      fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI \(official\)/) }));
       fireEvent.click(await screen.findByRole('button', { name: 'Test connection' }));
       expect(await screen.findByText(/The server timed out while calling an external dependency/)).toBeInTheDocument();
       expect(screen.queryByText(/服务端访问外部依赖时超时/)).toBeNull();
@@ -288,7 +296,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.change(await screen.findByLabelText('Base URL'), {
       target: { value: 'https://proxy.example.com/v1' },
     });
@@ -326,7 +334,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Anspire Open/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/Anspire Open/i) }));
     expect(await screen.findByLabelText('API Surface')).toHaveValue('responses');
     fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
 
@@ -361,7 +369,7 @@ describe('LLMChannelEditor', () => {
         />
       );
 
-      fireEvent.click(screen.getByRole('button', { name: /OpenAI/i }));
+      fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI/i) }));
       expect(await screen.findByLabelText('API Surface')).toHaveValue('responses');
       fireEvent.change(screen.getByLabelText('Base URL'), {
         target: { value: 'https://proxy.example.com/v1' },
@@ -399,7 +407,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI/i) }));
     expect(await screen.findByLabelText('API Surface')).toHaveValue('respones');
     expect(screen.getByRole('option', { name: '无效配置：respones' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Base URL'), {
@@ -431,7 +439,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Hermes/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/Hermes/i) }));
     const apiSurface = await screen.findByLabelText('API Surface');
     expect(apiSurface).toHaveValue('responses');
     expect(apiSurface).toBeEnabled();
@@ -454,7 +462,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     const baseUrlInput = await screen.findByLabelText('Base URL');
     fireEvent.change(baseUrlInput, { target: { value: 'https://proxy.example.com/v1' } });
     await waitFor(() => expect(lastDraftCall(onDraftItemsChange)).toContainEqual({
@@ -475,12 +483,12 @@ describe('LLMChannelEditor', () => {
     const onDirtyChange = vi.fn();
     const props = { items: openAiItems, configVersion: 'v1', maskToken: '******', onSaved: () => {}, onDirtyChange };
     const { rerender } = render(<LLMChannelEditor {...props} draftResetToken={0} />);
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.change(await screen.findByLabelText('渠道名称'), { target: { value: '' } });
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
     rerender(<LLMChannelEditor {...props} draftResetToken={1} />);
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     expect(await screen.findByLabelText('渠道名称')).toHaveValue('openai');
   });
 
@@ -498,7 +506,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.change(await screen.findByLabelText('渠道名称'), { target: { value: '' } });
 
     await waitFor(() => {
@@ -525,7 +533,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
 
     const input = await screen.findByLabelText('API Key');
     expect(input).toHaveAttribute('type', 'password');
@@ -551,7 +559,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /DeepSeek 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/DeepSeek 官方/i) }));
     fireEvent.click(await screen.findByRole('button', { name: '查看 Base URL 配置说明' }));
 
     expect(screen.getByRole('dialog', { name: 'Base URL' })).toBeInTheDocument();
@@ -697,7 +705,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Hermes/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/Hermes/i) }));
     fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
     fireEvent.click(screen.getByRole('button', { name: '获取模型' }));
     fireEvent.click(screen.getByLabelText('JSON'));
@@ -775,7 +783,7 @@ describe('LLMChannelEditor', () => {
     ))[0]).toHaveValue('modelflare');
     fireEvent.click(screen.getByRole('button', { name: '+ 添加渠道' }));
 
-    await screen.findByRole('button', { name: /Modelflare（聚合平台）/i });
+    await screen.findByRole('button', { name: skipRemove(/Modelflare（聚合平台）/i) });
     expect(screen.getByLabelText('渠道名称')).toHaveValue('modelflare');
     expect(screen.getByLabelText('Base URL')).toHaveValue('https://modelflare.dev/v1');
     expect(screen.getByLabelText('模型（逗号分隔）')).toHaveValue('gpt-6.1-sol');
@@ -791,7 +799,7 @@ describe('LLMChannelEditor', () => {
       { key: 'LITELLM_MODEL', value: 'openai/account-model' },
       { key: 'LITELLM_FALLBACK_MODELS', value: 'openai/fallback-model' },
     ]} configVersion="v1" maskToken="******" onSaved={() => {}} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Modelflare（聚合平台）/i }));
+    fireEvent.click(await screen.findByRole('button', { name: skipRemove(/Modelflare（聚合平台）/i) }));
     expect(screen.getByLabelText('模型（逗号分隔）')).toHaveValue('openai/account-model,openai/fallback-model');
     expect(update).not.toHaveBeenCalled();
   });
@@ -800,7 +808,7 @@ describe('LLMChannelEditor', () => {
     render(<LLMChannelEditor items={[
       { key: 'LLM_CHANNELS', value: 'modelflare' },
     ]} configVersion="v1" maskToken="******" onSaved={() => {}} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Modelflare（聚合平台）/i }));
+    fireEvent.click(await screen.findByRole('button', { name: skipRemove(/Modelflare（聚合平台）/i) }));
     expect(screen.getByLabelText('模型（逗号分隔）')).toHaveValue('openai/gpt-6.1-sol');
     expect(update).not.toHaveBeenCalled();
   });
@@ -811,7 +819,7 @@ describe('LLMChannelEditor', () => {
     render(<LLMChannelEditor items={[
       { key: 'MODELFLARE_KEY', value: 'sk-existing', rawValueExists: true },
     ]} configVersion="v1" maskToken="******" onSaved={() => {}} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Modelflare（聚合平台）/i }));
+    fireEvent.click(await screen.findByRole('button', { name: skipRemove(/Modelflare（聚合平台）/i) }));
     expect(screen.getByLabelText('API Key')).toHaveValue('sk-existing');
     expect(screen.getByLabelText('模型（逗号分隔）')).toHaveValue('openai/gpt-6.1-sol');
     expect(update).not.toHaveBeenCalled();
@@ -825,7 +833,7 @@ describe('LLMChannelEditor', () => {
     render(<LLMChannelEditor items={[
       ...openAiItems, { key: 'MODELFLARE_KEY', value: 'sk-existing' },
     ]} configVersion="v1" maskToken="******" onSaved={() => {}} />);
-    expect(screen.queryByRole('button', { name: /Modelflare（聚合平台）/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: skipRemove(/Modelflare（聚合平台）/i) })).not.toBeInTheDocument();
   });
 
   it('clears the shorthand key when removing its inferred channel', async () => {
@@ -833,7 +841,7 @@ describe('LLMChannelEditor', () => {
     render(<LLMChannelEditor items={[
       { key: 'MODELFLARE_KEY', value: 'sk-existing', rawValueExists: true },
     ]} configVersion="v1" maskToken="******" onSaved={() => {}} onDraftItemsChange={onDraftItemsChange} />);
-    fireEvent.click(screen.getByRole('button', { name: '✕' }));
+    fireEvent.click(screen.getByRole('button', { name: /^删除渠道 Modelflare/ }));
     await waitFor(() => expect(lastDraftCall(onDraftItemsChange)).toContainEqual({ key: 'MODELFLARE_KEY', value: '' }));
   });
 
@@ -898,7 +906,7 @@ describe('LLMChannelEditor', () => {
     fireEvent.change(providerSelect, { target: { value: 'anspire' } });
     expect(screen.queryByRole('link', { name: '注册 Modelflare' })).not.toBeInTheDocument();
     fireEvent.change(providerSelect, { target: { value: 'modelflare' } });
-    fireEvent.click(screen.getByRole('button', { name: /Anspire Open/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/Anspire Open/i) }));
 
     expect(await screen.findByLabelText('渠道名称')).toHaveValue('anspire');
     expect(screen.getByLabelText('Base URL')).toHaveValue('https://existing.example.com/v1');
@@ -921,7 +929,7 @@ describe('LLMChannelEditor', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'deepseek' } });
     fireEvent.click(screen.getByRole('button', { name: '+ 添加渠道' }));
 
-    await screen.findByRole('button', { name: /DeepSeek 官方/i });
+    await screen.findByRole('button', { name: skipRemove(/DeepSeek 官方/i) });
     expect(screen.getByLabelText('Base URL')).toHaveValue('https://api.deepseek.com');
     expect(screen.getByLabelText('模型（逗号分隔）')).toHaveValue('deepseek-v4-flash,deepseek-v4-pro');
   });
@@ -942,7 +950,7 @@ describe('LLMChannelEditor', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: preset } });
     fireEvent.click(screen.getByRole('button', { name: '+ 添加渠道' }));
 
-    await screen.findByRole('button', { name: buttonName });
+    await screen.findByRole('button', { name: skipRemove(buttonName) });
     expect(screen.getAllByRole('combobox').some((select) => (
       select instanceof HTMLSelectElement && select.value === 'openai'
     ))).toBe(true);
@@ -967,7 +975,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenRouter/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenRouter/i) }));
 
     expect(await screen.findByText('配置参考')).toBeInTheDocument();
     expect(screen.getByText('OpenAI 兼容')).toBeInTheDocument();
@@ -998,7 +1006,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /SiliconFlow/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/SiliconFlow/i) }));
 
     expect(await screen.findByText('可获取模型')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'SiliconFlow Models' })).toBeInTheDocument();
@@ -1021,7 +1029,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /my_proxy/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/my_proxy/i) }));
 
     expect(screen.queryByText('配置参考')).not.toBeInTheDocument();
     expect(screen.queryByText(/官方来源/i)).not.toBeInTheDocument();
@@ -1041,7 +1049,7 @@ describe('LLMChannelEditor', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'deepseek' } });
     fireEvent.click(screen.getByRole('button', { name: '+ 添加渠道' }));
 
-    await screen.findByRole('button', { name: /DeepSeek 官方/i });
+    await screen.findByRole('button', { name: skipRemove(/DeepSeek 官方/i) });
     fireEvent.change(screen.getByLabelText('Base URL'), {
       target: { value: 'https://proxy.example.com/v1' },
     });
@@ -1052,7 +1060,7 @@ describe('LLMChannelEditor', () => {
       target: { value: 'minimax' },
     });
 
-    await screen.findByRole('button', { name: /MiniMax 官方/i });
+    await screen.findByRole('button', { name: skipRemove(/MiniMax 官方/i) });
     expect(screen.getByLabelText('Base URL')).toHaveValue('https://proxy.example.com/v1');
     expect(screen.getByLabelText('模型（逗号分隔）')).toHaveValue('custom-model-a,custom-model-b');
   });
@@ -1069,10 +1077,10 @@ describe('LLMChannelEditor', () => {
 
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'minimax' } });
     fireEvent.click(screen.getByRole('button', { name: '+ 添加渠道' }));
-    await screen.findByRole('button', { name: /MiniMax 官方/i });
+    await screen.findByRole('button', { name: skipRemove(/MiniMax 官方/i) });
     fireEvent.click(screen.getByRole('button', { name: '+ 添加渠道' }));
 
-    await screen.findByRole('button', { name: /minimax2/i });
+    await screen.findByRole('button', { name: skipRemove(/minimax2/i) });
     expect(screen.getAllByLabelText('渠道名称').map((input) => (input as HTMLInputElement).value)).toEqual([
       'minimax',
       'minimax2',
@@ -1110,7 +1118,7 @@ describe('LLMChannelEditor', () => {
 
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'minimax' } });
     fireEvent.click(screen.getByRole('button', { name: '+ 添加渠道' }));
-    await screen.findByRole('button', { name: /MiniMax 官方/i });
+    await screen.findByRole('button', { name: skipRemove(/MiniMax 官方/i) });
     fireEvent.click(screen.getByRole('button', { name: '保存 AI 配置' }));
 
     await waitFor(() => {
@@ -1159,7 +1167,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Hermes/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/Hermes/i) }));
     fireEvent.change(screen.getByLabelText('模型（逗号分隔）'), { target: { value: 'hermes-agent,hermes-agent-2' } });
     fireEvent.click(screen.getByRole('button', { name: '保存 AI 配置' }));
 
@@ -1205,7 +1213,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /my_proxy/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/my_proxy/i) }));
     fireEvent.change(screen.getByLabelText('模型（逗号分隔）'), { target: { value: 'gpt-4o-mini,gpt-4o' } });
     fireEvent.click(screen.getByRole('button', { name: '保存 AI 配置' }));
 
@@ -1251,7 +1259,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /my_proxy/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/my_proxy/i) }));
     fireEvent.change(screen.getByLabelText('渠道名称'), { target: { value: 'my_proxy2' } });
     fireEvent.click(screen.getByRole('button', { name: '保存 AI 配置' }));
 
@@ -1290,7 +1298,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /my_proxy/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/my_proxy/i) }));
     expect(screen.getByLabelText('API Key')).toHaveValue('sk-runtime-only');
   });
 
@@ -1322,7 +1330,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /my_proxy/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/my_proxy/i) }));
     fireEvent.change(screen.getByLabelText('渠道名称'), { target: { value: 'my_proxy2' } });
     fireEvent.click(screen.getByRole('button', { name: '保存 AI 配置' }));
 
@@ -1370,7 +1378,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /my_proxy/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/my_proxy/i) }));
     fireEvent.change(screen.getByLabelText('渠道名称'), { target: { value: 'my_proxy2' } });
     fireEvent.click(screen.getByRole('button', { name: '保存 AI 配置' }));
 
@@ -1420,7 +1428,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /DeepSeek 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/DeepSeek 官方/i) }));
     fireEvent.change(screen.getByLabelText('模型（逗号分隔）'), {
       target: { value: 'deepseek-v4-flash,deepseek-v4-pro' },
     });
@@ -1473,7 +1481,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /primary/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/primary/i) }));
     fireEvent.change(screen.getByLabelText('Base URL'), {
       target: { value: 'https://api.example.com/compatible/v1' },
     });
@@ -1518,7 +1526,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /primary/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/primary/i) }));
     fireEvent.change(screen.getByLabelText('Base URL'), {
       target: { value: 'https://api.example.com/compatible/v1' },
     });
@@ -1577,7 +1585,7 @@ describe('LLMChannelEditor', () => {
     fireEvent.change(screen.getByLabelText('\u4e3b\u6a21\u578b'), {
       target: { value: 'xai/grok-beta' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /\u4fdd\u5b58 AI \u914d\u7f6e/ }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/\u4fdd\u5b58 AI \u914d\u7f6e/) }));
 
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update.mock.calls[0][0].items).toContainEqual({
@@ -1617,7 +1625,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /DeepSeek 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/DeepSeek 官方/i) }));
     fireEvent.change(screen.getByLabelText('Base URL'), {
       target: { value: 'https://api.deepseek.com/v1' },
     });
@@ -1670,7 +1678,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /primary/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/primary/i) }));
     fireEvent.change(screen.getByLabelText('Base URL'), {
       target: { value: 'https://api.example.com/compatible/v1' },
     });
@@ -1722,7 +1730,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /DeepSeek 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/DeepSeek 官方/i) }));
     fireEvent.change(screen.getByLabelText('模型（逗号分隔）'), {
       target: { value: 'deepseek-v4-flash,deepseek-v4-pro' },
     });
@@ -1774,7 +1782,7 @@ describe('LLMChannelEditor', () => {
 
     render(<Component />);
 
-    fireEvent.click(screen.getByRole('button', { name: /DeepSeek 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/DeepSeek 官方/i) }));
     fireEvent.change(screen.getByLabelText('模型（逗号分隔）'), {
       target: { value: 'deepseek-v4-flash,deepseek-v4-pro' },
     });
@@ -1816,7 +1824,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.change(screen.getByLabelText('Base URL'), {
       target: { value: 'https://api.openai.com/v1/test' },
     });
@@ -1870,7 +1878,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /DeepSeek 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/DeepSeek 官方/i) }));
     fireEvent.change(screen.getByLabelText('模型（逗号分隔）'), {
       target: { value: 'deepseek-chat,deepseek-old' },
     });
@@ -1915,7 +1923,7 @@ describe('LLMChannelEditor', () => {
     const agentModelSelect = screen.getByRole('combobox', { name: 'Agent 主模型' });
     const visionModelSelect = screen.getByRole('combobox', { name: 'Vision 模型' });
 
-    fireEvent.click(screen.getByRole('button', { name: /DeepSeek 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/DeepSeek 官方/i) }));
     const modelInput = screen.getByLabelText('模型（逗号分隔）');
     fireEvent.change(modelInput, {
       target: { value: 'deepseek-v4-flash' },
@@ -1970,7 +1978,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /DeepSeek 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/DeepSeek 官方/i) }));
     fireEvent.change(screen.getByLabelText('Base URL'), {
       target: { value: 'https://api.deepseek.com' },
     });
@@ -2016,7 +2024,7 @@ describe('LLMChannelEditor', () => {
         onDraftItemsChange={onDraftItemsChange}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /MiniMax 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/MiniMax 官方/i) }));
     fireEvent.click(screen.getByRole('button', { name: '获取模型' }));
     await screen.findByLabelText('MiniMax-M3.1-Flash');
     expect(screen.queryByRole('checkbox', { name: 'MiniMax-M2.7' })).not.toBeInTheDocument();
@@ -2053,7 +2061,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /通义千问/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/通义千问/i) }));
     fireEvent.click(screen.getByRole('button', { name: '获取模型' }));
 
     const checkbox = await screen.findByLabelText('MiniMax-M3');
@@ -2091,7 +2099,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /通义千问/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/通义千问/i) }));
     fireEvent.click(screen.getByRole('button', { name: '获取模型' }));
 
     const checkbox = await screen.findByLabelText('MiniMax-M3');
@@ -2128,7 +2136,7 @@ describe('LLMChannelEditor', () => {
     expect(selectOptionValues('主模型')).toContain('openai/anthropic/claude-sonnet-4-6');
     expect(selectOptionValues('主模型')).not.toContain('anthropic/claude-sonnet-4-6');
 
-    fireEvent.click(screen.getByRole('button', { name: label }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(label) }));
     fireEvent.click(screen.getByRole('button', { name: '获取模型' }));
 
     const gptCheckbox = await screen.findByLabelText('openai/openai/gpt-4o-mini');
@@ -2182,7 +2190,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Dashscope/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/Dashscope/i) }));
     fireEvent.click(screen.getByRole('button', { name: '获取模型' }));
 
     const qwenPlusCheckbox = await screen.findByLabelText('qwen-plus');
@@ -2228,7 +2236,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
 
     expect(await screen.findByText(/聊天调用 · 鉴权失败：LLM authentication failed/i)).toBeInTheDocument();
@@ -2266,7 +2274,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /SiliconFlow/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/SiliconFlow/i) }));
     fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
 
     expect(await screen.findByText(/聊天调用 · 模型不可用：LLM channel test failed/i)).toBeInTheDocument();
@@ -2311,7 +2319,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /proxy/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/proxy/i) }));
     fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
 
     expect(await screen.findByText(/聊天调用 · 请求被拦截/i)).toBeInTheDocument();
@@ -2344,7 +2352,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
 
     expect(await screen.findByText(/服务商返回配额已耗尽/i)).toBeInTheDocument();
@@ -2374,7 +2382,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
 
     expect(await screen.findByText(/域名解析失败/i)).toBeInTheDocument();
@@ -2405,7 +2413,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
 
     await screen.findByText(/连接成功 · openai\/gpt-4o-mini/i);
@@ -2453,7 +2461,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.click(screen.getByLabelText('JSON'));
     fireEvent.click(screen.getByLabelText('Tools'));
     fireEvent.click(screen.getByRole('button', { name: '检测能力' }));
@@ -2498,7 +2506,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.click(screen.getByLabelText('JSON'));
     fireEvent.click(screen.getByRole('button', { name: '检测能力' }));
 
@@ -2538,7 +2546,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Gemini 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/Gemini 官方/i) }));
     fireEvent.click(screen.getByRole('button', { name: '获取模型' }));
 
     await screen.findByText(/模型发现 · 协议暂不支持：Model discovery is not supported for this protocol/i);
@@ -2579,7 +2587,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.click(screen.getByRole('button', { name: '获取模型' }));
 
     expect(await screen.findByText(/响应解析 · 格式异常：Failed to parse \/models response/i)).toBeInTheDocument();
@@ -2616,7 +2624,7 @@ describe('LLMChannelEditor', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.click(screen.getByRole('button', { name: '获取模型' }));
 
     expect(await screen.findByText(/模型发现 · 空响应：No model IDs returned from \/models response/i)).toBeInTheDocument();
@@ -2662,7 +2670,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/OpenAI 官方/i) }));
     fireEvent.click(screen.getByRole('button', { name: '获取模型' }));
 
     renderResult.rerender(
@@ -2681,7 +2689,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /通义千问/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/通义千问/i) }));
     fireEvent.click(screen.getByRole('button', { name: '获取模型' }));
 
     const dashModelCheckbox = await screen.findByLabelText('dashscope-plus');
@@ -2728,7 +2736,7 @@ describe('LLMChannelEditor', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Dashscope/i }));
+    fireEvent.click(screen.getByRole('button', { name: skipRemove(/Dashscope/i) }));
     fireEvent.click(screen.getByRole('button', { name: '获取模型' }));
 
     const baseUrlInput = screen.getByLabelText('Base URL');

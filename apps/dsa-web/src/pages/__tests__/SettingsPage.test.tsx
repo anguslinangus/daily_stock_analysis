@@ -3204,7 +3204,7 @@ describe('SettingsPage', () => {
       editorTestMode.real = true;
       useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'ai_model', hasDirty: false }));
       const page = renderSettingsPage();
-      fireEvent.click(await screen.findByRole('button', { name: /primary/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /^(?!删除渠道 |刪除通道 |Remove channel ).*primary/i }));
       fireEvent.change(await screen.findByLabelText('渠道名称'), { target: { value: 'UNSAVED_NAME' } });
       await waitFor(() => expect(beforeUnloadListeners.length).toBe(1));
       useSystemConfigMock.mockReturnValue(buildSystemConfigState({ activeCategory: 'base', hasDirty: false }));
@@ -3220,7 +3220,7 @@ describe('SettingsPage', () => {
       expect(screen.getByLabelText('渠道名称')).toBeVisible();
       fireEvent.click(screen.getByRole('button', { name: '重置' }));
       await waitFor(() => expect(beforeUnloadListeners.length).toBe(0));
-      fireEvent.click(await screen.findByRole('button', { name: /primary/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /^(?!删除渠道 |刪除通道 |Remove channel ).*primary/i }));
       expect(await screen.findByLabelText('渠道名称')).toHaveValue('primary');
     });
 
@@ -3234,7 +3234,7 @@ describe('SettingsPage', () => {
       useSystemConfigMock.mockReturnValue(configState);
       const page = renderSettingsPage();
 
-      fireEvent.click(await screen.findByRole('button', { name: /primary/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /^(?!删除渠道 |刪除通道 |Remove channel ).*primary/i }));
       fireEvent.change(await screen.findByLabelText('Base URL'), { target: { value: 'https://draft.example.com/v1' } });
       fireEvent.click(screen.getByRole('button', { name: '保存 AI 配置' }));
       await waitFor(() => expect(updateSystemConfig).toHaveBeenCalledTimes(1));
@@ -3293,7 +3293,7 @@ describe('SettingsPage', () => {
       const configState = buildSystemConfigState({ activeCategory: 'ai_model' });
       useSystemConfigMock.mockReturnValue(configState);
       const page = renderSettingsPage();
-      fireEvent.click(await screen.findByRole('button', { name: /primary/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /^(?!删除渠道 |刪除通道 |Remove channel ).*primary/i }));
       fireEvent.change(await screen.findByLabelText('渠道名称'), { target: { value: '' } });
       await waitFor(() => expect(beforeUnloadListeners).toHaveLength(1));
       expect(screen.getByTestId('generation-backend-status-items')).toBeEmptyDOMElement();
@@ -3334,7 +3334,7 @@ describe('SettingsPage', () => {
         };
         useSystemConfigMock.mockReturnValue(configState);
         const page = renderSettingsPage();
-        fireEvent.click(await screen.findByRole('button', { name: /primary/i }));
+        fireEvent.click(await screen.findByRole('button', { name: /^(?!删除渠道 |刪除通道 |Remove channel ).*primary/i }));
         fireEvent.change(await screen.findByLabelText('渠道名称'), { target: { value: '' } });
         useSystemConfigMock.mockReturnValue({ ...configState, activeCategory: 'system' });
         page.rerenderSettingsPage();
@@ -3373,7 +3373,7 @@ describe('SettingsPage', () => {
         useSystemConfigMock.mockReturnValue(configState);
         page.rerenderSettingsPage();
         if (!screen.queryByLabelText('渠道名称')) {
-          fireEvent.click(await screen.findByRole('button', { name: /primary/i }));
+          fireEvent.click(await screen.findByRole('button', { name: /^(?!删除渠道 |刪除通道 |Remove channel ).*primary/i }));
         }
         expect(await screen.findByLabelText('渠道名称')).toHaveValue(outcome === 'import-failed' ? '' : 'primary');
         if (outcome !== 'import-failed') {
