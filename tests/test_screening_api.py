@@ -3882,6 +3882,132 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
         self.assertIsNone(payload["candidates"][0]["raw"]["nested"]["pe"])
         self.assertIsNone(payload["candidates"][0]["raw"]["nested"]["pb"])
 
+    # --- usd-base-currency: threshold currency and currency context -------
+
+    @staticmethod
+    def _stub_fx(rate):
+        from datetime import date
+
+        from src.services.fx_service import FxQuote
+
+        class _Fx:
+            calls = []
+
+            def get_quote(self, from_currency, to_currency, *, as_of=None, allow_fetch=False):
+                _Fx.calls.append((from_currency, to_currency))
+                if rate is None:
+                    return FxQuote(from_currency, to_currency, None, "missing")
+                return FxQuote(from_currency, to_currency, rate, "fresh", date(2026, 11, 19))
+
+        return _Fx
+
+    def _builtin_strategy_payload(self, *, base_currency: str, rate):
+        config = Config(screening_enabled=True, base_currency=base_currency)
+        fake_module = _make_screening_core(
+            list_strategies=lambda: [
+                {
+                    "id": "dual_low",
+                    "name": "双低选股",
+                    "threshold_currency": "CNY",
+                    "currency_thresholds": [{"key": "amount_min", "value": 10_000_000.0, "currency": "CNY"}],
+                },
+            ],
+        )
+        with _patch_screening_core(fake_module), patch(
+            "src.services.fx_service.FxService", self._stub_fx(rate)
+        ):
+            return self._strategies(config=config)
+
+    def test_strategies_expose_threshold_base_values(self) -> None:
+        payload = self._builtin_strategy_payload(base_currency="USD", rate=0.1389)
+        strategy = payload["strategies"][0]
+        self.assertEqual(strategy["threshold_currency"], "CNY")
+        item = strategy["currency_thresholds"][0]
+        self.assertEqual(item["key"], "amount_min")
+        self.assertEqual(item["value"], 10_000_000.0)
+        self.assertEqual(item["currency"], "CNY")
+        self.assertAlmostEqual(item["base_value"], 1_389_000.0)
+        self.assertEqual(item["base_currency"], "USD")
+        self.assertEqual(item["fx_status"], "fresh")
+        self.assertEqual(item["rate_date"], "2026-11-19")
+
+    def test_strategies_threshold_missing_rate_keeps_listing(self) -> None:
+        payload = self._builtin_strategy_payload(base_currency="USD", rate=None)
+        item = payload["strategies"][0]["currency_thresholds"][0]
+        self.assertIsNone(item["base_value"])
+        self.assertEqual(item["fx_status"], "missing")
+
+    def test_strategies_same_currency_skips_fx(self) -> None:
+        payload = self._builtin_strategy_payload(base_currency="CNY", rate=None)
+        item = payload["strategies"][0]["currency_thresholds"][0]
+        self.assertEqual(item["base_value"], 10_000_000.0)
+        self.assertEqual(item["fx_status"], "fresh")
+
+    def test_bundled_strategies_list_currency_thresholds(self) -> None:
+        from src.services.screening.strategy import list_strategies
+
+        infos = {info.name: info for info in list_strategies(Path(screening_service.__file__).parent / "screening" / "strategies")}
+        self.assertTrue(infos)
+        for info in infos.values():
+            self.assertEqual(info.threshold_currency, "CNY")
+            for item in info.currency_thresholds:
+                self.assertIn(item["key"], ("amount_min", "market_cap_min", "market_cap_max"))
+                self.assertEqual(item["currency"], "CNY")
+
+    def test_screen_result_includes_currency_context(self) -> None:
+        config = Config(screening_enabled=True, base_currency="USD")
+        fake_module = _make_screening_core(screen=MagicMock(return_value={"candidates": []}))
+        with _patch_screening_core(fake_module), patch(
+            "src.services.report_currency.FxService", self._stub_fx(0.1389)
+        ):
+            payload = self._screen(config, market="cn", strategy="dual_low", max_results=5)
+        self.assertEqual(
+            payload["currency_context"],
+            {
+                "native_currency": "CNY",
+                "base_currency": "USD",
+                "rate": 0.1389,
+                "fx_status": "fresh",
+                "rate_date": "2026-11-19",
+            },
+        )
+
+    def test_screen_result_missing_context_rate_does_not_fail(self) -> None:
+        config = Config(screening_enabled=True, base_currency="USD")
+        fake_module = _make_screening_core(screen=MagicMock(return_value={"candidates": []}))
+        with _patch_screening_core(fake_module), patch(
+            "src.services.report_currency.FxService", self._stub_fx(None)
+        ):
+            payload = self._screen(config, market="cn", strategy="dual_low", max_results=5)
+        self.assertEqual(payload["currency_context"]["fx_status"], "missing")
+        self.assertIsNone(payload["currency_context"]["rate"])
+
+    def test_check_endpoint_converts_usd_thresholds(self) -> None:
+        from src.services.screening.models import HardFilterConfig, ScreeningConfig, Strategy
+
+        strategy = Strategy(
+            name="usd_demo",
+            display_name="USD",
+            description="",
+            screening=ScreeningConfig(
+                enabled=True,
+                market_scope=["cn"],
+                hard_filters=HardFilterConfig(exclude_st=False, amount_min=10_000_000.0),
+                threshold_currency="USD",
+            ),
+        )
+        config = Config(screening_enabled=True)
+        request = screening_endpoint.ScreeningCheckRequest(
+            market="cn", strategy="usd_demo", snapshot={"code": "000001", "amount": 71_000_000.0}
+        )
+        with patch.object(screening_endpoint, "load_all_strategies", return_value={"usd_demo": strategy}), patch(
+            "src.services.fx_service.FxService", self._stub_fx(7.2)
+        ):
+            response = screening_endpoint.screening_check(request, config=config)
+        amount_check = next(item for item in response.checks if item.filter == "amount_min")
+        self.assertEqual(amount_check.threshold, 72_000_000.0)
+        self.assertEqual(amount_check.status, "fail")
+
     def test_screen_allows_non_listed_strategy_as_custom(self) -> None:
         config = self._config(enabled=True)
         fake_module = _make_screening_core(

@@ -15,6 +15,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   screeningApi,
   type ScreeningCandidate,
+  type ScreeningCurrencyThreshold,
   type ScreeningExplanationItem,
   type ScreeningHotspotDetail,
   type ScreeningHotspot,
@@ -37,6 +38,7 @@ import { cn } from '../utils/cn';
 import { MISSING_FIGURE, formatSignedNumber, signedToneClass } from '../utils/signedNumber';
 import { getUiIntlLocale } from '../utils/uiLanguage';
 import { MissingValue, Subline } from '../components/common/TableText';
+import { formatCompactMoney, formatEquivalent, fxStatusLabel, needsEquivalent } from '../utils/currencyFormat';
 
 const uiText = (language: UiLanguage, key: UiTextKey, params?: UiTextParams) => formatUiText(UI_TEXT[language][key], params);
 
@@ -181,6 +183,36 @@ const formatAmount = (language: UiLanguage, value: unknown) => {
     return screeningText(language, 'amountTenThousand', { value: (amount / 10_000).toFixed(2) });
   }
   return amount.toFixed(2);
+};
+
+const THRESHOLD_LABEL_KEYS = {
+  amount_min: 'thresholdAmountMin',
+  market_cap_min: 'thresholdMarketCapMin',
+  market_cap_max: 'thresholdMarketCapMax',
+} as const;
+
+/** A strategy amount threshold: base currency first (`$1.4M`), the YAML native amount second (`¥1,000 萬`). */
+const ThresholdFigure: React.FC<{ threshold: ScreeningCurrencyThreshold; language: UiLanguage }> = ({ threshold, language }) => {
+  const labelKey = THRESHOLD_LABEL_KEYS[threshold.key as keyof typeof THRESHOLD_LABEL_KEYS];
+  if (!labelKey) return null;
+  const native = formatCompactMoney(threshold.value, threshold.currency, language);
+  const sameCurrency = !needsEquivalent(threshold.currency, threshold.baseCurrency);
+  const hasBase = !sameCurrency && threshold.fxStatus !== 'missing' && threshold.baseValue != null;
+  const primary = hasBase ? formatCompactMoney(threshold.baseValue, threshold.baseCurrency, language) : native;
+  return (
+    <span data-threshold={threshold.key}>
+      <span className="font-mono text-foreground" data-figure="">{screeningText(language, labelKey, { value: primary })}</span>
+      {hasBase && threshold.fxStatus === 'stale' ? (
+        <span className="ml-1 text-warning">{fxStatusLabel('stale', language)}</span>
+      ) : null}
+      {hasBase ? (
+        <span className="ml-1.5 font-mono text-muted-text" data-native="" data-figure="">{native}</span>
+      ) : null}
+      {!sameCurrency && !hasBase ? (
+        <span className="ml-1.5 text-warning">{fxStatusLabel('missing', language)}</span>
+      ) : null}
+    </span>
+  );
 };
 
 const formatPercent = (value: unknown) => {
@@ -1576,6 +1608,7 @@ const StockScreeningPage: React.FC = () => {
   );
 
   const renderCandidateDetails = (item: ScreeningCandidate) => {
+    const currencyContext = screenMeta?.currencyContext ?? null;
     const factors = getFactorEntries(item);
     const selectionExplanations = getSelectionExplanations(language, item);
     const selectionQuality = item.whySelected?.length
@@ -1670,7 +1703,25 @@ const StockScreeningPage: React.FC = () => {
           </DeskPanel>
           <div>
             <p className="text-xs font-semibold text-secondary-text">{copy.amount}</p>
-            <p className="mt-1 text-sm text-foreground">{formatAmount(language, item.amount)}</p>
+            {currencyContext ? (
+              <p className="mt-1 text-sm text-foreground">
+                <span className="font-mono" data-figure="">{formatCompactMoney(item.amount, currencyContext.nativeCurrency, language)}</span>
+                {needsEquivalent(currencyContext.nativeCurrency, currencyContext.baseCurrency) && item.amount != null ? (
+                  <span className="ml-2 font-mono text-xs text-secondary-text" data-equivalent="" data-figure="">
+                    {formatEquivalent({
+                      nativeAmount: item.amount,
+                      rate: currencyContext.rate,
+                      fxStatus: currencyContext.fxStatus,
+                      baseCurrency: currencyContext.baseCurrency,
+                      language,
+                      compact: true,
+                    })}
+                  </span>
+                ) : null}
+              </p>
+            ) : (
+              <p className="mt-1 text-sm text-foreground">{formatAmount(language, item.amount)}</p>
+            )}
           </div>
           {item.llmWatchItems?.length ? (
             <div>
@@ -2107,6 +2158,14 @@ const StockScreeningPage: React.FC = () => {
             ? strategyLoadError
             : selectedStrategyLabel?.description || copy.strategyHint}
         </div>
+        {!strategyLoadError && selectedStrategy?.currencyThresholds?.length ? (
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-secondary-text" data-testid="screening-thresholds">
+            <span className="text-muted-text">{screeningText(language, 'thresholdsTitle')}</span>
+            {selectedStrategy.currencyThresholds.map((threshold) => (
+              <ThresholdFigure key={threshold.key} threshold={threshold} language={language} />
+            ))}
+          </div>
+        ) : null}
         {/* A failed run is reported inside the 執行選股 card, next to the button that retries it. */}
         {runFailure ? (
           <ApiErrorAlert

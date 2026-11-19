@@ -4,6 +4,7 @@
 """Main pipeline — orchestrates L1 → L2 → result."""
 
 import copy
+import dataclasses
 import logging
 import uuid
 from datetime import datetime, timezone
@@ -43,7 +44,7 @@ from src.services.screening.scorer import (
 )
 from src.services.screening.selection_variant import apply_seeded_selection_variant
 from src.services.screening.snapshot import fetch_snapshot_with_fallback
-from src.services.screening.strategy import load_all_strategies
+from src.services.screening.strategy import convert_threshold_filters, load_all_strategies
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +132,10 @@ def screen(
             f"Strategy '{strategy}' does not support market '{market}'. "
             f"Supported: {', '.join(screening.market_scope)}"
         )
+    converted_filters, fx_threshold_notes = convert_threshold_filters(screening, market)
+    if converted_filters is not screening.hard_filters:
+        screening = dataclasses.replace(screening, hard_filters=converted_filters)
+    degradation.extend(fx_threshold_notes)
     output_count = max_output or screening.max_output
     analyzer_names = normalize_post_analyzers(
         post_analyzers if post_analyzers is not None else config.post_analyzers

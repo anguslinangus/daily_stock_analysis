@@ -13,7 +13,12 @@ class PortfolioAccountCreateRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=64)
     broker: Optional[str] = Field(None, max_length=64)
     market: Literal["cn", "hk", "us", "jp", "kr", "tw"] = "cn"
-    base_currency: str = Field("CNY", min_length=3, max_length=8)
+    base_currency: Optional[str] = Field(
+        None,
+        min_length=3,
+        max_length=8,
+        description="Account currency; omitted → configured BASE_CURRENCY",
+    )
     owner_id: Optional[str] = Field(None, max_length=64)
 
 
@@ -196,6 +201,10 @@ class PortfolioAccountSnapshot(BaseModel):
     fee_total: float
     tax_total: float
     fx_stale: bool
+    fx_status: Literal["fresh", "stale", "missing"] = Field(
+        "fresh", description="fresh / stale / missing; missing means some amounts are unconverted (1:1)"
+    )
+    fx_missing_pairs: List[str] = Field(default_factory=list, description="Missing FX pairs as FROM/TO")
     data_quality: str = "ok"
     limitations: List[str] = Field(default_factory=list)
     positions: List[PortfolioPositionItem] = Field(default_factory=list)
@@ -214,6 +223,10 @@ class PortfolioSnapshotResponse(BaseModel):
     fee_total: float
     tax_total: float
     fx_stale: bool
+    fx_status: Literal["fresh", "stale", "missing"] = Field(
+        "fresh", description="fresh / stale / missing; missing means some amounts are unconverted (1:1)"
+    )
+    fx_missing_pairs: List[str] = Field(default_factory=list, description="Missing FX pairs as FROM/TO")
     data_quality: str = "ok"
     limitations: List[str] = Field(default_factory=list)
     accounts: List[PortfolioAccountSnapshot] = Field(default_factory=list)

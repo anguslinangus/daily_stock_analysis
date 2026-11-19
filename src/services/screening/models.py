@@ -64,6 +64,8 @@ class ScreeningConfig:
     event_profile: dict[str, Any] = field(default_factory=dict)
     ranking_hints: str = ""
     max_output: int = 5
+    # Currency of amount_min / market_cap_min / market_cap_max (YAML values); CNY when omitted.
+    threshold_currency: str = "CNY"
 
 
 @dataclass
@@ -110,6 +112,9 @@ class StrategyInfo:
     factor_weights: dict[str, float] = field(default_factory=dict)
     profile_keys: dict[str, list[str]] = field(default_factory=dict)
     style: dict[str, object] = field(default_factory=dict)
+    threshold_currency: str = "CNY"
+    # Active amount thresholds: [{"key", "value", "currency"}] in threshold_currency.
+    currency_thresholds: list[dict[str, object]] = field(default_factory=list)
 
 
 @dataclass
@@ -234,6 +239,8 @@ class ScreenResult:
     result_variant_applied: bool = False
     result_variant_pool_size: int = 0
     result_variant_rotated_slots: int = 0
+    # Native → base currency context: native_currency, base_currency, rate, fx_status, rate_date.
+    currency_context: dict[str, Any] = field(default_factory=dict)
     saved_path: str = ""
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
 

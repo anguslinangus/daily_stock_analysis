@@ -1416,6 +1416,56 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         self.assertEqual(report.meta.current_price, 100.0)
         self.assertEqual(report.meta.change_pct, 0.0)
 
+    def _save_simple_record(self, query_id: str) -> int:
+        saved = self.db.save_analysis_history(
+            result=self._build_result(),
+            query_id=query_id,
+            report_type="simple",
+            news_content="新闻摘要",
+            context_snapshot={"enhanced_context": {"realtime": {"price": 18.6, "change_pct": 0.5}}},
+            save_snapshot=True,
+        )
+        self.assertGreater(saved, 0)
+        return saved
+
+    def test_history_detail_carries_currency_context_for_usd_base(self) -> None:
+        if get_history_detail is None:
+            self.skipTest("fastapi is not installed in this test environment")
+        from datetime import date as _date
+
+        from src.services.fx_service import FxQuote
+
+        record_id = self._save_simple_record("query_currency_context_usd")
+
+        class _FakeFx:
+            def get_quote(self, from_currency, to_currency, *, as_of=None, allow_fetch=False):
+                return FxQuote(from_currency, to_currency, 0.1384, "fresh", _date(2026, 11, 19), "test")
+
+        with patch("src.services.report_currency.get_base_currency", return_value="USD"), \
+                patch("src.services.report_currency.FxService", _FakeFx):
+            report = get_history_detail(str(record_id), db_manager=self.db)
+
+        context = report.meta.currency_context
+        self.assertIsNotNone(context)
+        self.assertEqual(context.native_currency, "CNY")
+        self.assertEqual(context.base_currency, "USD")
+        self.assertAlmostEqual(context.rate, 0.1384)
+        self.assertEqual(context.fx_status, "fresh")
+        dumped = report.model_dump()["meta"]["currency_context"]
+        self.assertEqual(dumped["native_currency"], "CNY")
+
+    def test_history_detail_currency_context_is_null_when_fx_fails(self) -> None:
+        if get_history_detail is None:
+            self.skipTest("fastapi is not installed in this test environment")
+        record_id = self._save_simple_record("query_currency_context_fail")
+
+        with patch("src.services.report_currency.get_base_currency", return_value="USD"), \
+                patch("src.services.report_currency.build_currency_context", side_effect=RuntimeError("fx down")):
+            report = get_history_detail(str(record_id), db_manager=self.db)
+
+        self.assertIsNone(report.meta.currency_context)
+        self.assertEqual(report.meta.stock_code, "600519")
+
     def test_history_detail_falls_back_to_realtime_quote_raw_change_pct(self) -> None:
         """缺少 enhanced_context.realtime.change_pct 时，应回退到 realtime_quote_raw。
 

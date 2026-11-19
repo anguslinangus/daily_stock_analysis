@@ -25,7 +25,8 @@ export interface PortfolioAccountCreateRequest {
   name: string;
   broker?: string;
   market: 'cn' | 'hk' | 'us' | 'jp' | 'kr' | 'tw';
-  baseCurrency: string;
+  /** Omit to use the backend BASE_CURRENCY. */
+  baseCurrency?: string;
   ownerId?: string;
 }
 
@@ -75,10 +76,16 @@ export interface PortfolioAccountSnapshot {
   feeTotal: number;
   taxTotal: number;
   fxStale: boolean;
+  /** fresh / stale / missing; missing means at least one pair had no rate and stayed unconverted. */
+  fxStatus?: PortfolioFxStatus;
+  /** Pairs without any rate, as FROM/TO (e.g. HKD/USD). */
+  fxMissingPairs?: string[];
   dataQuality?: 'ok' | 'partial' | string;
   limitations?: string[];
   positions: PortfolioPositionItem[];
 }
+
+export type PortfolioFxStatus = 'fresh' | 'stale' | 'missing';
 
 export interface PortfolioSnapshotResponse {
   asOf: string;
@@ -93,6 +100,8 @@ export interface PortfolioSnapshotResponse {
   feeTotal: number;
   taxTotal: number;
   fxStale: boolean;
+  fxStatus?: PortfolioFxStatus;
+  fxMissingPairs?: string[];
   dataQuality?: 'ok' | 'partial' | string;
   limitations?: string[];
   accounts: PortfolioAccountSnapshot[];

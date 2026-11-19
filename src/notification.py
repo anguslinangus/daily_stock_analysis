@@ -67,6 +67,8 @@ from src.schemas.decision_action import (
 )
 from bot.models import BotMessage
 from src.utils.sanitize import sanitize_diagnostic_text
+from src.utils.currency import currency_for_stock, format_money_compact
+from src.services.report_currency import SniperAnnotator, resolve_base_currency
 from src.formatters import strip_hidden_markdown_metadata
 from src.utils.data_processing import (
     signal_attribution_has_content,
@@ -1169,6 +1171,27 @@ class NotificationService(
         return value
 
     @staticmethod
+    def _sniper_annotator(result: Any, report_language: Optional[str]) -> SniperAnnotator:
+        """Per-stock base currency equivalent annotator (no-op when native == base)."""
+        try:
+            base_currency = resolve_base_currency(get_config())
+        except Exception:
+            base_currency = None
+        snapshot = getattr(result, "market_snapshot", None)
+        quote_currency = snapshot.get("currency") if isinstance(snapshot, dict) else None
+        return SniperAnnotator(
+            stock_code=getattr(result, "code", None),
+            report_language=report_language,
+            quote_currency=quote_currency if isinstance(quote_currency, str) else None,
+            base_currency=base_currency,
+        )
+
+    def _sniper_display(self, result: Any, report_language: Optional[str]):
+        """Clean label prefixes, then append the base currency equivalent."""
+        annotate = self._sniper_annotator(result, report_language)
+        return lambda value: annotate(self._clean_sniper_value(value))
+
+    @staticmethod
     def _phase_decision_list(value: Any) -> List[str]:
         if not isinstance(value, list):
             return []
@@ -1535,15 +1558,16 @@ class NotificationService(
                     # 狙击点位
                     sniper = battle.get('sniper_points', {})
                     if sniper:
+                        sniper_text = self._sniper_display(result, report_language)
                         report_lines.extend([
                             f"**📍 {labels['action_points_heading']}**",
                             "",
                             f"| {labels['action_points_heading']} | {labels['current_price_label']} |",
                             "|---------|------|",
-                            f"| 🎯 {labels['ideal_buy_label']} | {self._clean_sniper_value(sniper.get('ideal_buy', 'N/A'))} |",
-                            f"| 🔵 {labels['secondary_buy_label']} | {self._clean_sniper_value(sniper.get('secondary_buy', 'N/A'))} |",
-                            f"| 🛑 {labels['stop_loss_label']} | {self._clean_sniper_value(sniper.get('stop_loss', 'N/A'))} |",
-                            f"| 🎊 {labels['take_profit_label']} | {self._clean_sniper_value(sniper.get('take_profit', 'N/A'))} |",
+                            f"| 🎯 {labels['ideal_buy_label']} | {sniper_text(sniper.get('ideal_buy', 'N/A'))} |",
+                            f"| 🔵 {labels['secondary_buy_label']} | {sniper_text(sniper.get('secondary_buy', 'N/A'))} |",
+                            f"| 🛑 {labels['stop_loss_label']} | {sniper_text(sniper.get('stop_loss', 'N/A'))} |",
+                            f"| 🎊 {labels['take_profit_label']} | {sniper_text(sniper.get('take_profit', 'N/A'))} |",
                             "",
                         ])
                     # 仓位策略
@@ -1780,13 +1804,14 @@ class NotificationService(
                     ideal_buy = str(sniper.get('ideal_buy', ''))
                     stop_loss = str(sniper.get('stop_loss', ''))
                     take_profit = str(sniper.get('take_profit', ''))
+                    annotate = self._sniper_annotator(result, self._get_report_language(result))
                     points = []
                     if ideal_buy:
-                        points.append(f"🎯{labels['ideal_buy_label']}:{ideal_buy[:15]}")
+                        points.append(f"🎯{labels['ideal_buy_label']}:{annotate(ideal_buy[:15])}")
                     if stop_loss:
-                        points.append(f"🛑{labels['stop_loss_label']}:{stop_loss[:15]}")
+                        points.append(f"🛑{labels['stop_loss_label']}:{annotate(stop_loss[:15])}")
                     if take_profit:
-                        points.append(f"🎊{labels['take_profit_label']}:{take_profit[:15]}")
+                        points.append(f"🎊{labels['take_profit_label']}:{annotate(take_profit[:15])}")
                     if points:
                         lines.append(" | ".join(points))
                         lines.append("")
@@ -2096,9 +2121,10 @@ class NotificationService(
                 f"| {labels['ideal_buy_label']} | {labels['stop_loss_label']} | {labels['take_profit_label']} |",
                 "|------|------|------|",
             ])
-            ideal_buy = sniper.get('ideal_buy', '-')
-            stop_loss = sniper.get('stop_loss', '-')
-            take_profit = sniper.get('take_profit', '-')
+            annotate = self._sniper_annotator(result, self._get_report_language(result))
+            ideal_buy = annotate(sniper.get('ideal_buy', '-'))
+            stop_loss = annotate(sniper.get('stop_loss', '-'))
+            take_profit = annotate(sniper.get('take_profit', '-'))
             lines.append(f"| {ideal_buy} | {stop_loss} | {take_profit} |")
             lines.append("")
 
@@ -2216,13 +2242,17 @@ class NotificationService(
         "RMB": "元",
         "CNH": "元",
         "TWD": "新台币",  # 台股 (TWSE/TPEx) 以新台币计价，避免与 A 股「元」(人民币) 混淆
+        "JPY": "日元",
+        "KRW": "韩元",
     }
 
     @classmethod
     def _format_amount_cn(cls, value: Any, currency: Optional[str] = None) -> str:
         """Format absolute amounts in 亿/万 + currency suffix; returns N/A on non-numeric.
 
-        ``currency`` accepts ``USD``/``HKD``/``CNY``; unknown values fall back to 元.
+        ``currency`` accepts ``USD``/``HKD``/``CNY``/``TWD``/``JPY``/``KRW``; USD renders
+        compact K/M/B/T (``$111.0B``); unknown values fall back to 元 (callers derive the
+        currency from the stock market when the data carries none).
         """
         try:
             amount = float(value)
@@ -2232,6 +2262,9 @@ class NotificationService(
             return "N/A"
         sign = "-" if amount < 0 else ""
         abs_amount = abs(amount)
+        if (currency or "").upper() == "USD":
+            # USD large numbers use K / M / B / T in every report language ($12.3B).
+            return f"{sign}{format_money_compact(abs_amount, 'USD')}"
         suffix = cls._CURRENCY_SUFFIX.get((currency or "").upper(), "元")
         # Compare the rounded figure too, so 99_999_999 reads 1.00 亿 rather than 10000.00 万.
         if abs_amount >= 1e8 or round(abs_amount / 1e4, 2) >= 1e4:
@@ -2340,8 +2373,9 @@ class NotificationService(
         report_language = self._get_report_language(result)
         labels = get_report_labels(report_language)
 
-        self._append_financial_summary(lines, blocks, labels)
-        self._append_shareholder_return(lines, blocks, labels)
+        market_currency = currency_for_stock(getattr(result, "code", None))
+        self._append_financial_summary(lines, blocks, labels, market_currency=market_currency)
+        self._append_shareholder_return(lines, blocks, labels, market_currency=market_currency)
         self._append_institutional_flow(lines, blocks, labels)
         self._append_related_boards(lines, blocks, labels)
 
@@ -2350,10 +2384,13 @@ class NotificationService(
         lines: List[str],
         blocks: Dict[str, Any],
         labels: Dict[str, str],
+        market_currency: Optional[str] = None,
     ) -> None:
         report = blocks.get("financial_report") or {}
         growth = blocks.get("growth") or {}
         currency = report.get("currency") if isinstance(report.get("currency"), str) else None
+        if not currency:
+            currency = market_currency
         cells = {
             "report_date": self._format_text(report.get("report_date")),
             "revenue": self._format_amount_cn(report.get("revenue"), currency),
@@ -2391,6 +2428,7 @@ class NotificationService(
         lines: List[str],
         blocks: Dict[str, Any],
         labels: Dict[str, str],
+        market_currency: Optional[str] = None,
     ) -> None:
         dividend = blocks.get("dividend") or {}
         report = blocks.get("financial_report") or {}
@@ -2400,6 +2438,8 @@ class NotificationService(
         dividend_currency = dividend.get("currency") if isinstance(dividend.get("currency"), str) else None
         if not dividend_currency:
             dividend_currency = report.get("currency") if isinstance(report.get("currency"), str) else None
+        if not dividend_currency:
+            dividend_currency = market_currency
         events = dividend.get("events") if isinstance(dividend.get("events"), list) else []
         latest_event = events[0] if events else {}
         if not isinstance(latest_event, dict):

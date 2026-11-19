@@ -59,6 +59,7 @@ import { areStockCodesEquivalent, normalizeStockCode } from '../utils/stockCode'
 import { parseDecisionSignalDate } from '../utils/decisionSignalTime';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../utils/decisionAction';
 import { MissingValue } from '../components/common/TableText';
+import { SUPPORTED_CURRENCIES } from '../utils/currencyFormat';
 
 const UNCLASSIFIED_SECTOR = 'UNCLASSIFIED';
 const DEFAULT_PAGE_SIZE = 20;
@@ -316,7 +317,8 @@ function buildExposureRows(
   const accounts = snapshot.accounts || [];
   const totalMarketValue = Number(snapshot.totalMarketValue || 0);
   if (!Number.isFinite(totalMarketValue) || totalMarketValue <= 0) return [];
-  const snapshotCurrency = String(snapshot.currency || 'CNY').toUpperCase();
+  if (!snapshot.currency) return [];
+  const snapshotCurrency = String(snapshot.currency).toUpperCase();
   const rawPortfolioValue = accounts.reduce(
     (sum, account) => sum + sumPositionMarketValue(account.positions || []),
     0,
@@ -527,10 +529,17 @@ const RiskDetailGroup: React.FC<{ title: string; rows: RiskDetailRow[]; children
   </div>
 );
 
+/** Marks a total that includes amounts left unconverted because an FX rate is missing. */
+const UnconvertedMarker: React.FC<{ label: string }> = ({ label }) => (
+  <span role="img" aria-label={label} className="ml-1.5 inline-flex shrink-0 text-danger">
+    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+  </span>
+);
+
 const PortfolioExposureList: React.FC<{
   title: string;
   rows: PortfolioExposureRow[];
-  currency: string;
+  currency: string | undefined;
   emptyLabel: string;
   positionLabel: string;
 }> = ({ title, rows, currency, emptyLabel, positionLabel }) => (
@@ -667,7 +676,8 @@ const PortfolioPage: React.FC = () => {
     name: '',
     broker: 'Demo',
     market: 'cn' as PortfolioAccountMarket,
-    baseCurrency: 'CNY',
+    // '' follows the snapshot currency (the backend BASE_CURRENCY) until the user picks one.
+    baseCurrency: '',
   });
   const [costMethod, setCostMethod] = useState<PortfolioCostMethod>('fifo');
   const [snapshot, setSnapshot] = useState<PortfolioSnapshotResponse | null>(null);
@@ -748,6 +758,8 @@ const PortfolioPage: React.FC = () => {
   const refreshViewKey = `${selectedAccount === 'all' ? 'all' : `account:${selectedAccount}`}:cost:${costMethod}`;
   const refreshContextRef = useRef<FxRefreshContext>({ viewKey: refreshViewKey, requestId: 0 });
   const hasAccounts = accounts.length > 0;
+  const fxMissing = snapshot?.fxStatus === 'missing';
+  const fxMissingPairs = snapshot?.fxMissingPairs ?? [];
   const isPhone = useMediaQuery('(max-width: 767px)');
   const isWide = useMediaQuery('(min-width: 1180px)');
   const isTabletUp = useMediaQuery('(min-width: 768px)');
@@ -1399,7 +1411,7 @@ const PortfolioPage: React.FC = () => {
         name,
         broker: accountForm.broker.trim() || undefined,
         market: accountForm.market,
-        baseCurrency: accountForm.baseCurrency.trim() || 'CNY',
+        baseCurrency: accountForm.baseCurrency || snapshot?.currency || undefined,
       });
       await loadAccounts();
       setSelectedAccount(created.id);
@@ -1696,14 +1708,20 @@ const PortfolioPage: React.FC = () => {
               {accountFieldMessage('broker')}
             </div>
             <div>
-              <input
-                className={PORTFOLIO_INPUT_CLASS}
-                placeholder={entryText.baseCurrencyPlaceholder}
+              <select
+                className={PORTFOLIO_SELECT_CLASS}
                 aria-label={entryText.baseCurrencyPlaceholder}
                 {...accountFieldProps('base_currency')}
-                value={accountForm.baseCurrency}
-                onChange={(e) => setAccountForm((prev) => ({ ...prev, baseCurrency: e.target.value.toUpperCase() }))}
-              />
+                value={accountForm.baseCurrency || snapshot?.currency || ''}
+                onChange={(e) => setAccountForm((prev) => ({ ...prev, baseCurrency: e.target.value }))}
+              >
+                {accountForm.baseCurrency || snapshot?.currency ? null : (
+                  <option value="" disabled>{entryText.baseCurrencyPlaceholder}</option>
+                )}
+                {SUPPORTED_CURRENCIES.map((code) => (
+                  <option key={code} value={code}>{code}</option>
+                ))}
+              </select>
               {accountFieldMessage('base_currency')}
             </div>
             <div>
@@ -1745,26 +1763,38 @@ const PortfolioPage: React.FC = () => {
       >
         <div className="min-w-0 bg-card px-4 py-3">
           <p className="text-xs text-muted-text">{text.totalEquity}</p>
-          <p className="mt-1 truncate font-mono text-[22px] font-medium leading-tight text-foreground md:text-[30px]" data-figure="">
-            {formatMoney(snapshot?.totalEquity, snapshot?.currency || 'CNY')}
+          <p className="mt-1 flex min-w-0 items-center font-mono text-[22px] font-medium leading-tight text-foreground md:text-[30px]" data-figure="">
+            <span className="min-w-0 truncate">{formatMoney(snapshot?.totalEquity, snapshot?.currency)}</span>
+            {fxMissing ? <UnconvertedMarker label={text.fxUnconverted} /> : null}
           </p>
         </div>
         <div className="min-w-0 bg-card px-4 py-3">
           <p className="text-xs text-muted-text">{text.totalMarketValue}</p>
-          <p className="mt-1 truncate font-mono text-base font-medium text-foreground md:text-xl" data-figure="">
-            {formatMoney(snapshot?.totalMarketValue, snapshot?.currency || 'CNY')}
+          <p className="mt-1 flex min-w-0 items-center font-mono text-base font-medium text-foreground md:text-xl" data-figure="">
+            <span className="min-w-0 truncate">{formatMoney(snapshot?.totalMarketValue, snapshot?.currency)}</span>
+            {fxMissing ? <UnconvertedMarker label={text.fxUnconverted} /> : null}
           </p>
         </div>
         <div className="min-w-0 bg-card px-4 py-3">
           <p className="text-xs text-muted-text">{text.totalCash}</p>
-          <p className="mt-1 truncate font-mono text-base font-medium text-foreground md:text-xl" data-figure="">
-            {formatMoney(snapshot?.totalCash, snapshot?.currency || 'CNY')}
+          <p className="mt-1 flex min-w-0 items-center font-mono text-base font-medium text-foreground md:text-xl" data-figure="">
+            <span className="min-w-0 truncate">{formatMoney(snapshot?.totalCash, snapshot?.currency)}</span>
+            {fxMissing ? <UnconvertedMarker label={text.fxUnconverted} /> : null}
           </p>
         </div>
         <div className="min-w-0 bg-card px-4 py-3">
           <p className="whitespace-nowrap text-xs text-muted-text">{text.fxStatus}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            {snapshot?.fxStale === true
+            {fxMissing
+              ? (
+                <>
+                  <Badge variant="danger">{text.fxMissing}</Badge>
+                  {fxMissingPairs.length > 0 ? (
+                    <span className="font-mono text-xs text-danger" data-testid="fx-missing-pairs">{fxMissingPairs.join(', ')}</span>
+                  ) : null}
+                </>
+              )
+              : snapshot?.fxStale === true
               ? <Badge variant="warning">{text.stale}</Badge>
               : snapshot?.fxStale === false
                 ? <Badge variant="success">{text.latest}</Badge>
@@ -1802,7 +1832,7 @@ const PortfolioPage: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary-text">
             <span>{riskDashboardText.positions}: <span className="font-mono" data-figure="">{positionCount}</span></span>
-            <span>{text.totalMarketValue}: <span className="font-mono" data-figure="">{formatMoney(exposureTotal, snapshot?.currency || 'CNY')}</span></span>
+            <span>{text.totalMarketValue}: <span className="font-mono" data-figure="">{formatMoney(exposureTotal, snapshot?.currency)}</span></span>
           </div>
         </div>
         <div className="grid gap-4 px-4 pb-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
@@ -1825,14 +1855,14 @@ const PortfolioPage: React.FC = () => {
             <PortfolioExposureList
               title={riskDashboardText.marketExposure}
               rows={marketExposureRows}
-              currency={snapshot?.currency || 'CNY'}
+              currency={snapshot?.currency}
               emptyLabel={exposureEmptyLabel}
               positionLabel={riskDashboardText.positions}
             />
             <PortfolioExposureList
               title={riskDashboardText.currencyExposure}
               rows={currencyExposureRows}
-              currency={snapshot?.currency || 'CNY'}
+              currency={snapshot?.currency}
               emptyLabel={exposureEmptyLabel}
               positionLabel={riskDashboardText.positions}
             />

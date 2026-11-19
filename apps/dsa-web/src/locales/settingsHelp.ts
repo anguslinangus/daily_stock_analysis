@@ -357,6 +357,14 @@ const settingsHelpZhCN: SettingsHelpMap = {
     impact: ['影响 Web 自动补全和后端股票名称解析使用的股票简称新鲜度。'],
     notes: ['远程下载失败时会继续使用已有缓存或随应用打包的内置索引。'],
   },
+  'settings.base.BASE_CURRENCY': {
+    title: '基准币别',
+    summary: '决定持仓总额、风险与各处约当值使用的币别。',
+    usage: '默认 CNY，与上游行为一致；以美元为基准时选择 USD。修改后需重启服务。',
+    valueNotes: ['可选 USD、CNY、HKD、TWD、JPY、KRW。', '个股价格仍以市场原生币别显示，非基准币别时在旁附约当值。'],
+    impact: ['影响持仓汇总与风险、报告与推送的约当值、选股门槛显示与大盘成交额约当值。'],
+    notes: ['汇率来自 yfinance 并缓存；取不到汇率时会标示“汇率缺失”，不会按 1:1 假装换算。'],
+  },
   'settings.base.SCREENING_ENABLED': {
     title: '选股',
     summary: '控制是否启用选股策略；实现参考 AlphaSift。',
@@ -1632,6 +1640,14 @@ const settingsHelpEnUS: SettingsHelpMap = {
     valueNotes: ['The system checks for updates every 48 hours to avoid frequent GitHub access.', 'Remote check failures do not block WebUI or analysis.'],
     impact: ['Affects stock-name freshness for Web autocomplete and backend stock-name resolution.'],
     notes: ['When remote download fails, the app keeps using an existing cache or the bundled index.'],
+  },
+  'settings.base.BASE_CURRENCY': {
+    title: 'Base Currency',
+    summary: 'Sets the currency for portfolio totals, risk, and the equivalents shown across the app.',
+    usage: 'Defaults to CNY (upstream behavior). Choose USD for a US-dollar base. Restart the service after changing it.',
+    valueNotes: ['Options: USD, CNY, HKD, TWD, JPY, KRW.', 'Stock prices stay in their native currency, with a base currency equivalent next to them.'],
+    impact: ['Affects portfolio totals and risk, report and notification equivalents, screening threshold display, and market review turnover equivalents.'],
+    notes: ['Rates come from yfinance and are cached; a missing rate is flagged as FX missing instead of being treated as 1:1.'],
   },
   'settings.base.SCREENING_ENABLED': {
     title: 'Screening',

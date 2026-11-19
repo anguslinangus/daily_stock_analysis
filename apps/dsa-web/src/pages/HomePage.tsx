@@ -1585,6 +1585,7 @@ const HomePage: React.FC = () => {
         currentPrice={selectedReport.meta.currentPrice}
         suggestedPosition={deskDashboard.suggestedPosition}
         reportLanguage={reportLanguage}
+        currencyContext={selectedReport.meta.currencyContext}
       />
     </>,
     <>

@@ -44,6 +44,7 @@ from src.report_language import (
     strategy_invalid_opinion_count,
 )
 from src.storage import DatabaseManager
+from src.services.report_currency import SniperAnnotator, resolve_base_currency
 from src.services.run_diagnostics import build_run_diagnostic_summary
 from src.services.empty_news import (
     empty_news_disclosure,
@@ -1363,15 +1364,25 @@ class HistoryService:
             # 狙击点位
             sniper = battle.get('sniper_points', {})
             if sniper:
+                try:
+                    base_currency = resolve_base_currency(get_config())
+                except Exception:
+                    base_currency = None
+                annotate = SniperAnnotator(
+                    stock_code=getattr(result, "code", None),
+                    report_language=report_language,
+                    as_of=record.created_at.date() if getattr(record, "created_at", None) else None,
+                    base_currency=base_currency,
+                )
                 report_lines.extend([
                     f"**📍 {labels['action_points_heading']}**",
                     "",
                     f"| {labels['action_points_heading']} | {labels['current_price_label']} |",
                     "|---------|------|",
-                    f"| 🎯 {labels['ideal_buy_label']} | {self._clean_sniper_value(sniper.get('ideal_buy', 'N/A'))} |",
-                    f"| 🔵 {labels['secondary_buy_label']} | {self._clean_sniper_value(sniper.get('secondary_buy', 'N/A'))} |",
-                    f"| 🛑 {labels['stop_loss_label']} | {self._clean_sniper_value(sniper.get('stop_loss', 'N/A'))} |",
-                    f"| 🎊 {labels['take_profit_label']} | {self._clean_sniper_value(sniper.get('take_profit', 'N/A'))} |",
+                    f"| 🎯 {labels['ideal_buy_label']} | {annotate(self._clean_sniper_value(sniper.get('ideal_buy', 'N/A')))} |",
+                    f"| 🔵 {labels['secondary_buy_label']} | {annotate(self._clean_sniper_value(sniper.get('secondary_buy', 'N/A')))} |",
+                    f"| 🛑 {labels['stop_loss_label']} | {annotate(self._clean_sniper_value(sniper.get('stop_loss', 'N/A')))} |",
+                    f"| 🎊 {labels['take_profit_label']} | {annotate(self._clean_sniper_value(sniper.get('take_profit', 'N/A')))} |",
                     "",
                 ])
             # 仓位策略

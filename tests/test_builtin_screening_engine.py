@@ -838,3 +838,137 @@ def test_fresh_snapshot_cache_reuses_fallback_from_same_source_chain(tmp_path, m
     assert second.attrs["snapshot_source"] == "last_good_cache"
     assert second.attrs["last_good_snapshot_source"] == "sina"
     assert second.attrs["fallback_used"] is False
+
+
+# --- threshold_currency (usd-base-currency) ---------------------------------
+
+class _StubFx:
+    def __init__(self, rate=None, status="fresh", rate_date=None):
+        from datetime import date
+
+        self.rate = rate
+        self.status = status
+        self.rate_date = rate_date or date(2026, 11, 19)
+        self.calls = []
+
+    def get_quote(self, from_currency, to_currency, *, as_of=None, allow_fetch=False):
+        from src.services.fx_service import FxQuote
+
+        self.calls.append((from_currency, to_currency, allow_fetch))
+        if self.rate is None:
+            return FxQuote(from_currency, to_currency, None, "missing")
+        return FxQuote(from_currency, to_currency, self.rate, self.status, self.rate_date)
+
+
+def _usd_threshold_screening() -> ScreeningConfig:
+    return ScreeningConfig(
+        enabled=True,
+        market_scope=["cn"],
+        hard_filters=HardFilterConfig(exclude_st=False, amount_min=10_000_000.0),
+        factor_weights={"value": 1.0},
+        threshold_currency="USD",
+    )
+
+
+def test_usd_thresholds_convert_to_cny_boundary() -> None:
+    from src.services.screening.strategy import convert_threshold_filters
+
+    screening = _usd_threshold_screening()
+    fx = _StubFx(rate=7.2)
+    filters, notes = convert_threshold_filters(screening, "cn", fx_service=fx)
+
+    assert fx.calls == [("USD", "CNY", True)]
+    assert filters.amount_min == 72_000_000.0
+    assert screening.hard_filters.amount_min == 10_000_000.0  # cached strategy untouched
+    assert notes == []
+
+    df = pd.DataFrame(
+        [
+            {"code": "000001", "name": "Below", "price": 10.0, "amount": 71_999_999.0},
+            {"code": "000002", "name": "AtBoundary", "price": 10.0, "amount": 72_000_000.0},
+            {"code": "000003", "name": "Above", "price": 10.0, "amount": 90_000_000.0},
+        ]
+    )
+    kept = apply_hard_filters(df, filters)
+    assert list(kept["code"]) == ["000002", "000003"]
+
+
+def test_stale_threshold_rate_adds_degradation_note() -> None:
+    from datetime import date
+
+    from src.services.screening.strategy import convert_threshold_filters
+
+    fx = _StubFx(rate=7.2, status="stale", rate_date=date(2026, 11, 16))
+    _filters, notes = convert_threshold_filters(_usd_threshold_screening(), "cn", fx_service=fx)
+    assert notes == ["FX threshold conversion: USD/CNY stale rate_date=2026-11-16"]
+
+
+def test_builtin_strategies_do_not_look_up_fx(monkeypatch) -> None:
+    from src.services import fx_service
+    from src.services.screening.strategy import convert_threshold_filters
+
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("built-in CNY strategy on cn must not query FX")
+
+    monkeypatch.setattr(fx_service.FxService, "get_quote", _boom)
+    strategies = load_all_strategies(SCREENING_ROOT / "strategies")
+    assert strategies
+    for strategy in strategies.values():
+        assert strategy.screening.threshold_currency == "CNY"
+        filters, notes = convert_threshold_filters(strategy.screening, "cn")
+        assert filters is strategy.screening.hard_filters
+        assert notes == []
+
+
+def test_missing_threshold_rate_fails_the_run(monkeypatch) -> None:
+    strategy = Strategy(name="usd_demo", display_name="USD", description="", screening=_usd_threshold_screening())
+    config = ScreeningRuntimeConfig(
+        strategies_dir=SCREENING_ROOT / "strategies",
+        post_analyzers=[],
+        risk_enabled=False,
+        portfolio_diversity_enabled=False,
+    )
+    fetched = []
+    monkeypatch.setattr(screening_pipeline, "load_all_strategies", lambda _path: {"usd_demo": strategy})
+    monkeypatch.setattr(
+        screening_pipeline,
+        "fetch_snapshot_with_fallback",
+        lambda *args, **kwargs: fetched.append(True) or pd.DataFrame(),
+    )
+    original = screening_pipeline.convert_threshold_filters
+    monkeypatch.setattr(
+        screening_pipeline,
+        "convert_threshold_filters",
+        lambda screening, market, **kwargs: original(screening, market, fx_service=_StubFx(rate=None)),
+    )
+
+    try:
+        screening_pipeline.screen("usd_demo", use_llm=False, config=config)
+    except ValueError as exc:
+        assert "USD/CNY" in str(exc)
+    else:  # pragma: no cover - contract violation
+        raise AssertionError("expected ValueError for missing FX")
+    assert fetched == []
+
+
+def test_invalid_threshold_currency_fails_strategy_loading(tmp_path) -> None:
+    from src.services.screening.strategy import load_strategy
+
+    path = tmp_path / "bad.yaml"
+    path.write_text(
+        "name: bad\nscreening:\n  enabled: true\n  threshold_currency: EUR\n  hard_filters:\n    amount_min: 1\n",
+        encoding="utf-8",
+    )
+    try:
+        load_strategy(path)
+    except ValueError as exc:
+        assert "threshold_currency" in str(exc)
+    else:  # pragma: no cover
+        raise AssertionError("expected ValueError")
+
+    ok = tmp_path / "ok.yaml"
+    ok.write_text(
+        "name: ok\nscreening:\n  enabled: true\n  threshold_currency: usd\n  hard_filters:\n    amount_min: 1\n",
+        encoding="utf-8",
+    )
+    assert load_strategy(ok).screening.threshold_currency == "USD"

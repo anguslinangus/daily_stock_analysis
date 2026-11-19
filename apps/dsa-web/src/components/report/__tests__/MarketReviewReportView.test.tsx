@@ -262,6 +262,36 @@ describe('MarketReviewReportView', () => {
     expect(screen.queryByText('Index')).not.toBeInTheDocument();
   });
 
+  const renderTurnover = (breadth: NonNullable<MarketReviewPayload['breadth']>) => render(
+    <MarketReviewReportView
+      report={{ ...englishMarketReviewReport, meta: { ...englishMarketReviewReport.meta, reportLanguage: 'zh' } }}
+      content="# 大盘复盘"
+      reportLanguage="zh"
+      payload={{ version: 1, kind: 'market_review', region: 'cn', language: 'zh', title: '大盘复盘', breadth }}
+    />,
+  );
+  const cnBreadth = { upCount: 3120, downCount: 1420, limitUpCount: 72, limitDownCount: 4, totalAmount: 12345, turnoverUnit: '亿' };
+
+  it('shows the USD equivalent of the aggregate turnover under the native value', () => {
+    renderTurnover({ ...cnBreadth, totalAmountBase: 171472050000, nativeCurrency: 'CNY', baseCurrency: 'USD', fxStatus: 'fresh' });
+    const breadth = screen.getAllByTestId('market-review-breadth')[0];
+    expect(within(breadth).getByText('≈ $171.5B')).toBeInTheDocument();
+    expect(breadth.querySelector('[data-equivalent]')?.previousElementSibling?.textContent).toBe("12345.00 亿");
+  });
+
+  it('shows the FX missing marker instead of an equivalent when the rate is missing', () => {
+    renderTurnover({ ...cnBreadth, totalAmountBase: null, nativeCurrency: 'CNY', baseCurrency: 'USD', fxStatus: 'missing' });
+    const breadth = screen.getAllByTestId('market-review-breadth')[0];
+    expect(within(breadth).getByText('无汇率')).toBeInTheDocument();
+    expect(within(breadth).queryByText(/≈/)).not.toBeInTheDocument();
+  });
+
+  it('shows no equivalent when the native currency is the base currency', () => {
+    renderTurnover({ ...cnBreadth, totalAmountBase: 1234500000000, nativeCurrency: 'CNY', baseCurrency: 'CNY', fxStatus: 'fresh' });
+    const breadth = screen.getAllByTestId('market-review-breadth')[0];
+    expect(breadth.querySelectorAll('[data-equivalent]')).toHaveLength(0);
+  });
+
   it('omits the contradictory "No data" note when indices exist without breadth', () => {
     render(
       <MarketReviewReportView

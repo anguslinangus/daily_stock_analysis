@@ -340,6 +340,7 @@ class _AllModelsFailedError(Exception):
 
 
 from src.utils.data_processing import normalize_report_signal_attribution
+from src.utils.currency import currency_for_stock, format_money_compact, format_native_price
 
 
 def check_content_integrity(
@@ -1951,6 +1952,15 @@ def populate_decision_action_fields(
     return result
 
 
+
+def _price_example_placeholder(stock_code: str) -> str:
+    """Sniper point price example in the stock's native notation (cn keeps ``XX元``)."""
+    currency = currency_for_stock(stock_code)
+    if currency == "CNY":
+        return "XX元"
+    return format_native_price("XX", currency, "zh", decimals=None)
+
+
 class GeminiAnalyzer:
     """
     Gemini AI 分析器
@@ -2046,10 +2056,10 @@ class GeminiAnalyzer:
 
         "battle_plan": {
             "sniper_points": {
-                "ideal_buy": "理想买入点：XX元（在MA5附近）",
-                "secondary_buy": "次优买入点：XX元（在MA10附近）",
-                "stop_loss": "止损位：XX元（跌破MA20或X%）",
-                "take_profit": "目标位：XX元（前高/整数关口）"
+                "ideal_buy": "理想买入点：{price_example_placeholder}（在MA5附近）",
+                "secondary_buy": "次优买入点：{price_example_placeholder}（在MA10附近）",
+                "stop_loss": "止损位：{price_example_placeholder}（跌破MA20或X%）",
+                "take_profit": "目标位：{price_example_placeholder}（前高/整数关口）"
             },
             "position_strategy": {
                 "suggested_position": "建议仓位：X成",
@@ -2234,10 +2244,10 @@ class GeminiAnalyzer:
 
         "battle_plan": {
             "sniper_points": {
-                "ideal_buy": "理想入场位：XX元（满足主要技能触发条件）",
-                "secondary_buy": "次优入场位：XX元（更保守或确认后执行）",
-                "stop_loss": "止损位：XX元（失效条件或X%风险）",
-                "take_profit": "目标位：XX元（按阻力位/风险回报比制定）"
+                "ideal_buy": "理想入场位：{price_example_placeholder}（满足主要技能触发条件）",
+                "secondary_buy": "次优入场位：{price_example_placeholder}（更保守或确认后执行）",
+                "stop_loss": "止损位：{price_example_placeholder}（失效条件或X%风险）",
+                "take_profit": "目标位：{price_example_placeholder}（按阻力位/风险回报比制定）"
             },
             "position_strategy": {
                 "suggested_position": "建议仓位：X成",
@@ -2727,6 +2737,9 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
                 .replace("{default_skill_policy_section}", default_skill_policy_section)
                 .replace("{skills_section}", skills_section)
             )
+        base_prompt = base_prompt.replace(
+            "{price_example_placeholder}", _price_example_placeholder(stock_code)
+        )
         if lang == "en":
             return base_prompt + """
 
@@ -4415,6 +4428,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
         quote_section_title, close_price_label = _phase_aware_quote_labels(context, report_language)
         hide_regular_session_ohlc = _should_hide_regular_session_ohlc(context)
         realtime_overlay_quote = hide_regular_session_ohlc and _today_has_realtime_overlay(today)
+        native_currency = currency_for_stock(code, (context.get('realtime') or {}).get('currency'))
         if english:
             price_unit = ""
             pct_chg_label = "Realtime Change" if realtime_overlay_quote else "Change"
@@ -4422,27 +4436,27 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
             amount_label = "Realtime Turnover" if realtime_overlay_quote else "Turnover"
             open_label, high_label, low_label = "Open", "High", "Low"
         else:
-            price_unit = " 元"
+            price_unit = " 元" if native_currency == "CNY" else ""
             pct_chg_label = "实时涨跌幅" if realtime_overlay_quote else "涨跌幅"
             volume_label = "实时成交量" if realtime_overlay_quote else "成交量"
             amount_label = "实时成交额" if realtime_overlay_quote else "成交额"
             open_label, high_label, low_label = "开盘价", "最高价", "最低价"
         quote_rows = [
-            f"| {close_price_label} | {today.get('close', 'N/A')}{price_unit} |",
+            f"| {close_price_label} | {self._native_price_cell(today.get('close', 'N/A'), native_currency, english)}{price_unit} |",
         ]
         if not hide_regular_session_ohlc:
             quote_rows.extend(
                 [
-                    f"| {open_label} | {today.get('open', 'N/A')}{price_unit} |",
-                    f"| {high_label} | {today.get('high', 'N/A')}{price_unit} |",
-                    f"| {low_label} | {today.get('low', 'N/A')}{price_unit} |",
+                    f"| {open_label} | {self._native_price_cell(today.get('open', 'N/A'), native_currency, english)}{price_unit} |",
+                    f"| {high_label} | {self._native_price_cell(today.get('high', 'N/A'), native_currency, english)}{price_unit} |",
+                    f"| {low_label} | {self._native_price_cell(today.get('low', 'N/A'), native_currency, english)}{price_unit} |",
                 ]
             )
         quote_rows.extend(
             [
                 f"| {pct_chg_label} | {today.get('pct_chg', 'N/A')}% |",
                 f"| {volume_label} | {self._format_volume(today.get('volume'), report_language)} |",
-                f"| {amount_label} | {self._format_amount(today.get('amount'), report_language)} |",
+                f"| {amount_label} | {self._format_amount(today.get('amount'), report_language, native_currency)} |",
             ]
         )
         quote_rows_text = "\n".join(quote_rows)
@@ -4539,8 +4553,8 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 | **Turnover Rate** | **{rt.get('turnover_rate', 'N/A')}%** | |
 | PE (TTM/dynamic) | {rt.get('pe_ratio', 'N/A')} | |
 | PB | {rt.get('pb_ratio', 'N/A')} | |
-| Total Market Cap | {self._format_amount(rt.get('total_mv'), report_language)} | |
-| Float Market Cap | {self._format_amount(rt.get('circ_mv'), report_language)} | |
+| Total Market Cap | {self._format_amount(rt.get('total_mv'), report_language, native_currency)} | |
+| Float Market Cap | {self._format_amount(rt.get('circ_mv'), report_language, native_currency)} | |
 | 60-Day Change | {rt.get('change_60d', 'N/A')}% | Medium-term performance |
 """
         elif 'realtime' in context:
@@ -4549,13 +4563,13 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 ### 实时行情增强数据
 | 指标 | 数值 | 解读 |
 |------|------|------|
-| 当前价格 | {rt.get('price', 'N/A')} 元 | |
+| 当前价格 | {self._native_price_text(rt.get('price', 'N/A'), native_currency)} | |
 | **量比** | **{rt.get('volume_ratio', 'N/A')}** | {rt.get('volume_ratio_desc', '')} |
 | **换手率** | **{rt.get('turnover_rate', 'N/A')}%** | |
 | 市盈率(动态) | {rt.get('pe_ratio', 'N/A')} | |
 | 市净率 | {rt.get('pb_ratio', 'N/A')} | |
-| 总市值 | {self._format_amount(rt.get('total_mv'))} | |
-| 流通市值 | {self._format_amount(rt.get('circ_mv'))} | |
+| 总市值 | {self._format_amount(rt.get('total_mv'), currency=native_currency)} | |
+| 流通市值 | {self._format_amount(rt.get('circ_mv'), currency=native_currency)} | |
 | 60日涨跌幅 | {rt.get('change_60d', 'N/A')}% | 中期表现 |
 """
 
@@ -4759,7 +4773,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 | 指标 | 数值 | 健康标准 |
 |------|------|----------|
 | **获利比例** | **{profit_ratio:.1%}** | 70-90%时警惕 |
-| 平均成本 | {chip.get('avg_cost', 'N/A')} 元 | 现价应高于5-15% |
+| 平均成本 | {self._native_price_text(chip.get('avg_cost', 'N/A'), native_currency)} | 现价应高于5-15% |
 | 90%筹码集中度 | {chip.get('concentration_90', 0):.2%} | <15%为集中 |
 | 70%筹码集中度 | {chip.get('concentration_70', 0):.2%} | |
 | 筹码状态 | {chip.get('chip_status', unknown_text)} | |
@@ -5181,10 +5195,14 @@ Output the complete Decision Dashboard in JSON format."""
         else:
             return f"{volume:.0f} 股"
     
-    def _format_amount(self, amount: Optional[float], report_language: str = "zh") -> str:
-        """格式化成交额显示"""
+    def _format_amount(
+        self, amount: Optional[float], report_language: str = "zh", currency: str = "CNY"
+    ) -> str:
+        """格式化成交额显示（CNY 保持原有输出；其他币别用原生币别记法）"""
         if amount is None:
             return 'N/A'
+        if (currency or "CNY").upper() != "CNY":
+            return format_money_compact(amount, currency, report_language)
         if normalize_report_language(report_language) in ("en", "ko"):
             return self._format_scaled_number_en(amount)
         if amount >= 1e8:
@@ -5193,6 +5211,21 @@ Output the complete Decision Dashboard in JSON format."""
             return f"{amount / 1e4:.2f} 万元"
         else:
             return f"{amount:.0f} 元"
+
+    @staticmethod
+    def _native_price_cell(value: Any, currency: str, english: bool) -> Any:
+        """Quote-table price cell: CNY and English keep the raw value; others get a prefix symbol."""
+        if english or (currency or "CNY").upper() == "CNY" or value in (None, "N/A"):
+            return value
+        # Prompt values keep the provider's raw precision (HK$0.035 must not become HK$0.04).
+        return format_native_price(value, currency, "zh", decimals=None)
+
+    @staticmethod
+    def _native_price_text(value: Any, currency: str) -> str:
+        """Chinese price text: ``18.50 元`` for CNY (unchanged), prefix symbol otherwise."""
+        if (currency or "CNY").upper() == "CNY" or value in (None, "N/A"):
+            return f"{value} 元"
+        return format_native_price(value, currency, "zh", decimals=None)
 
     @staticmethod
     def _format_scaled_number_en(value: float) -> str:
@@ -5258,7 +5291,10 @@ Output the complete Decision Dashboard in JSON format."""
             "change_amount": self._format_price(change_amount),
             "amplitude": self._format_percent(amplitude),
             "volume": self._format_volume(today.get('volume')),
-            "amount": self._format_amount(today.get('amount')),
+            "amount": self._format_amount(
+                today.get('amount'),
+                currency=currency_for_stock(context.get('code'), realtime.get('currency')),
+            ),
         }
 
         if realtime:

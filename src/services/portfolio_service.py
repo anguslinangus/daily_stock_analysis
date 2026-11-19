@@ -5,14 +5,18 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from data_provider.base import canonical_stock_code, normalize_stock_code
 from src.config import get_config
+from src.services import fx_service as fx_service_module
+from src.services.fx_service import FxService
+from src.utils.currency import currency_for_market, resolve_base_currency
 from src.repositories.portfolio_repo import (
     DuplicateTradeDedupHashError,
     DuplicateTradeUidError,
@@ -24,12 +28,17 @@ logger = logging.getLogger(__name__)
 
 PortfolioBusyError = RepoPortfolioBusyError
 
-try:
-    import yfinance as yf
-except Exception:  # pragma: no cover - optional dependency path
-    yf = None
-
 EPS = 1e-8
+
+
+def _summarize_fx_events(events: Iterable[Tuple[str, str]]) -> Tuple[str, List[str]]:
+    """Reduce (pair, status) conversion events to (fx_status, sorted missing pairs)."""
+    missing = sorted({pair for pair, status in events if status == "missing"})
+    if missing:
+        return "missing", missing
+    if any(status == "stale" for _, status in events):
+        return "stale", []
+    return "fresh", []
 VALID_MARKETS = {"cn", "hk", "us", "jp", "kr", "tw"}
 PARTIAL_VALUATION_MARKETS = {"jp", "kr", "tw"}
 VALID_COST_METHODS = {"fifo", "avg"}
@@ -111,6 +120,7 @@ class PortfolioService:
 
     def __init__(self, repo: Optional[PortfolioRepository] = None):
         self.repo = repo or PortfolioRepository()
+        self._fx_local = threading.local()
 
     # ------------------------------------------------------------------
     # Account CRUD
@@ -121,13 +131,15 @@ class PortfolioService:
         name: str,
         broker: Optional[str],
         market: str,
-        base_currency: str,
+        base_currency: Optional[str] = None,
         owner_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         name_norm = (name or "").strip()
         if not name_norm:
             raise ValueError("name is required")
         market_norm = self._normalize_market(market)
+        if base_currency is None or not str(base_currency).strip():
+            base_currency = self._base_currency()
         base_currency_norm = self._normalize_currency(base_currency)
         row = self.repo.create_account(
             name=name_norm,
@@ -488,7 +500,8 @@ class PortfolioService:
             account_rows = self.repo.list_accounts(include_inactive=False)
 
         accounts_payload: List[Dict[str, Any]] = []
-        aggregate_currency = "CNY"
+        aggregate_currency = self._base_currency()
+        snapshot_fx_events: List[Tuple[str, str]] = []
         aggregate = {
             "total_cash": 0.0,
             "total_market_value": 0.0,
@@ -502,82 +515,93 @@ class PortfolioService:
         }
 
         for account in account_rows:
-            account_snapshot = self._replay_account(
-                account=account,
-                as_of_date=as_of_date,
-                cost_method=method,
-                include_realtime=include_realtime and not read_only,
-            )
-
-            if not read_only:
-                self.repo.replace_positions_lots_and_snapshot(
-                    account_id=account.id,
-                    snapshot_date=as_of_date,
+            fx_events = self._begin_fx_tracking()
+            try:
+                account_snapshot = self._replay_account(
+                    account=account,
+                    as_of_date=as_of_date,
                     cost_method=method,
-                    base_currency=account.base_currency,
-                    total_cash=account_snapshot["total_cash"],
-                    total_market_value=account_snapshot["total_market_value"],
-                    total_equity=account_snapshot["total_equity"],
-                    unrealized_pnl=account_snapshot["unrealized_pnl"],
-                    realized_pnl=account_snapshot["realized_pnl"],
-                    fee_total=account_snapshot["fee_total"],
-                    tax_total=account_snapshot["tax_total"],
-                    fx_stale=account_snapshot["fx_stale"],
-                    payload=json.dumps(account_snapshot["payload"], ensure_ascii=False),
-                    positions=account_snapshot["positions_cache"],
-                    lots=account_snapshot["lots_cache"],
-                    valuation_currency=account.base_currency,
+                    include_realtime=include_realtime and not read_only,
                 )
 
-            accounts_payload.append(account_snapshot["public"])
-            aggregate["limitations"] = _merge_portfolio_limitations(
-                aggregate["limitations"],
-                account_snapshot["public"].get("limitations", []),
-            )
+                if not read_only:
+                    self.repo.replace_positions_lots_and_snapshot(
+                        account_id=account.id,
+                        snapshot_date=as_of_date,
+                        cost_method=method,
+                        base_currency=account.base_currency,
+                        total_cash=account_snapshot["total_cash"],
+                        total_market_value=account_snapshot["total_market_value"],
+                        total_equity=account_snapshot["total_equity"],
+                        unrealized_pnl=account_snapshot["unrealized_pnl"],
+                        realized_pnl=account_snapshot["realized_pnl"],
+                        fee_total=account_snapshot["fee_total"],
+                        tax_total=account_snapshot["tax_total"],
+                        fx_stale=account_snapshot["fx_stale"],
+                        payload=json.dumps(account_snapshot["payload"], ensure_ascii=False),
+                        positions=account_snapshot["positions_cache"],
+                        lots=account_snapshot["lots_cache"],
+                        valuation_currency=account.base_currency,
+                    )
 
-            cash_cny, stale_cash, _ = self._convert_amount(
-                amount=account_snapshot["total_cash"],
-                from_currency=account.base_currency,
-                to_currency=aggregate_currency,
-                as_of_date=as_of_date,
-            )
-            mv_cny, stale_mv, _ = self._convert_amount(
-                amount=account_snapshot["total_market_value"],
-                from_currency=account.base_currency,
-                to_currency=aggregate_currency,
-                as_of_date=as_of_date,
-            )
-            account_snapshot["public"]["total_market_value_aggregate"] = round(mv_cny, 6)
-            eq_cny, stale_eq, _ = self._convert_amount(
-                amount=account_snapshot["total_equity"],
-                from_currency=account.base_currency,
-                to_currency=aggregate_currency,
-                as_of_date=as_of_date,
-            )
-            realized_cny, stale_realized, _ = self._convert_amount(
-                amount=account_snapshot["realized_pnl"],
-                from_currency=account.base_currency,
-                to_currency=aggregate_currency,
-                as_of_date=as_of_date,
-            )
-            unrealized_cny, stale_unrealized, _ = self._convert_amount(
-                amount=account_snapshot["unrealized_pnl"],
-                from_currency=account.base_currency,
-                to_currency=aggregate_currency,
-                as_of_date=as_of_date,
-            )
-            fee_cny, stale_fee, _ = self._convert_amount(
-                amount=account_snapshot["fee_total"],
-                from_currency=account.base_currency,
-                to_currency=aggregate_currency,
-                as_of_date=as_of_date,
-            )
-            tax_cny, stale_tax, _ = self._convert_amount(
-                amount=account_snapshot["tax_total"],
-                from_currency=account.base_currency,
-                to_currency=aggregate_currency,
-                as_of_date=as_of_date,
-            )
+                accounts_payload.append(account_snapshot["public"])
+                aggregate["limitations"] = _merge_portfolio_limitations(
+                    aggregate["limitations"],
+                    account_snapshot["public"].get("limitations", []),
+                )
+
+                cash_cny, stale_cash, _ = self._convert_amount(
+                    amount=account_snapshot["total_cash"],
+                    from_currency=account.base_currency,
+                    to_currency=aggregate_currency,
+                    as_of_date=as_of_date,
+                )
+                mv_cny, stale_mv, _ = self._convert_amount(
+                    amount=account_snapshot["total_market_value"],
+                    from_currency=account.base_currency,
+                    to_currency=aggregate_currency,
+                    as_of_date=as_of_date,
+                )
+                account_snapshot["public"]["total_market_value_aggregate"] = round(mv_cny, 6)
+                eq_cny, stale_eq, _ = self._convert_amount(
+                    amount=account_snapshot["total_equity"],
+                    from_currency=account.base_currency,
+                    to_currency=aggregate_currency,
+                    as_of_date=as_of_date,
+                )
+                realized_cny, stale_realized, _ = self._convert_amount(
+                    amount=account_snapshot["realized_pnl"],
+                    from_currency=account.base_currency,
+                    to_currency=aggregate_currency,
+                    as_of_date=as_of_date,
+                )
+                unrealized_cny, stale_unrealized, _ = self._convert_amount(
+                    amount=account_snapshot["unrealized_pnl"],
+                    from_currency=account.base_currency,
+                    to_currency=aggregate_currency,
+                    as_of_date=as_of_date,
+                )
+                fee_cny, stale_fee, _ = self._convert_amount(
+                    amount=account_snapshot["fee_total"],
+                    from_currency=account.base_currency,
+                    to_currency=aggregate_currency,
+                    as_of_date=as_of_date,
+                )
+                tax_cny, stale_tax, _ = self._convert_amount(
+                    amount=account_snapshot["tax_total"],
+                    from_currency=account.base_currency,
+                    to_currency=aggregate_currency,
+                    as_of_date=as_of_date,
+                )
+
+            finally:
+                self._end_fx_tracking()
+            account_fx_status, account_missing_pairs = _summarize_fx_events(fx_events)
+            account_snapshot["public"]["fx_status"] = account_fx_status
+            account_snapshot["public"]["fx_missing_pairs"] = account_missing_pairs
+            if account_fx_status != "fresh":
+                account_snapshot["public"]["fx_stale"] = True
+            snapshot_fx_events.extend(fx_events)
 
             aggregate["total_cash"] += cash_cny
             aggregate["total_market_value"] += mv_cny
@@ -598,6 +622,10 @@ class PortfolioService:
                 ]
             )
 
+        fx_status, fx_missing_pairs = _summarize_fx_events(snapshot_fx_events)
+        if fx_status != "fresh":
+            aggregate["fx_stale"] = True
+
         return {
             "as_of": as_of_date.isoformat(),
             "cost_method": method,
@@ -611,6 +639,8 @@ class PortfolioService:
             "fee_total": round(aggregate["fee_total"], 6),
             "tax_total": round(aggregate["tax_total"], 6),
             "fx_stale": aggregate["fx_stale"],
+            "fx_status": fx_status,
+            "fx_missing_pairs": fx_missing_pairs,
             "data_quality": "partial" if aggregate["limitations"] else "ok",
             "limitations": aggregate["limitations"],
             "accounts": accounts_payload,
@@ -641,16 +671,38 @@ class PortfolioService:
             "stale_count": 0,
             "error_count": 0,
         }
+        refreshed_pairs: Set[Tuple[str, str]] = set()
         for account in account_rows:
             item = self._refresh_account_fx_rates(
                 account=account,
                 as_of_date=as_of_date,
                 refresh_enabled=refresh_enabled,
+                refreshed_pairs=refreshed_pairs,
             )
             summary["pair_count"] += item["pair_count"]
             summary["updated_count"] += item["updated_count"]
             summary["stale_count"] += item["stale_count"]
             summary["error_count"] += item["error_count"]
+
+        # Account currency → BASE_CURRENCY pairs, once per pair across accounts.
+        base_currency = self._base_currency(config)
+        for account in account_rows:
+            try:
+                account_currency = self._normalize_currency(account.base_currency)
+            except ValueError:
+                continue
+            pair = (account_currency, base_currency)
+            if account_currency == base_currency or pair in refreshed_pairs:
+                continue
+            refreshed_pairs.add(pair)
+            summary["pair_count"] += 1
+            if refresh_enabled:
+                outcome = self._refresh_fx_pair(
+                    from_currency=account_currency,
+                    to_currency=base_currency,
+                    as_of_date=as_of_date,
+                )
+                summary[f"{outcome}_count"] += 1
         return summary
 
     # ------------------------------------------------------------------
@@ -1449,24 +1501,35 @@ class PortfolioService:
         if from_norm == to_norm:
             return float(amount), False, "identity"
 
-        direct = self.repo.get_latest_fx_rate(
-            from_currency=from_norm,
-            to_currency=to_norm,
-            as_of=as_of_date,
-        )
-        if direct is not None and direct.rate > 0:
-            return float(amount) * float(direct.rate), bool(direct.is_stale), "direct_rate"
+        quote = FxService(repo=self.repo).get_quote(from_norm, to_norm, as_of=as_of_date, allow_fetch=False)
+        if quote.rate is not None:
+            method = "inverse_rate" if quote.inverse else "direct_rate"
+            self._record_fx_event(f"{from_norm}/{to_norm}", quote.status)
+            return float(amount) * float(quote.rate), quote.status != "fresh", method
 
-        inverse = self.repo.get_latest_fx_rate(
-            from_currency=to_norm,
-            to_currency=from_norm,
-            as_of=as_of_date,
-        )
-        if inverse is not None and inverse.rate > 0:
-            return float(amount) / float(inverse.rate), bool(inverse.is_stale), "inverse_rate"
-
-        # P0 fallback: keep pipeline available even when FX cache is missing.
+        # P0 fallback: keep pipeline available even when FX cache is missing;
+        # the snapshot discloses it via fx_status / fx_missing_pairs.
+        self._record_fx_event(f"{from_norm}/{to_norm}", "missing")
         return float(amount), True, "fallback_1_to_1"
+
+    def _begin_fx_tracking(self) -> List[Tuple[str, str]]:
+        """Start collecting (pair, status) for conversions made on this thread."""
+        events: List[Tuple[str, str]] = []
+        self._fx_local.events = events
+        return events
+
+    def _end_fx_tracking(self) -> None:
+        self._fx_local.events = None
+
+    def _record_fx_event(self, pair: str, status: str) -> None:
+        events = getattr(self._fx_local, "events", None)
+        if events is not None:
+            events.append((pair, status))
+
+    @staticmethod
+    def _base_currency(config: Any = None) -> str:
+        """Configured BASE_CURRENCY used for portfolio aggregation and new accounts."""
+        return resolve_base_currency(config if config is not None else get_config()) or "CNY"
 
     def convert_amount(
         self,
@@ -1519,6 +1582,7 @@ class PortfolioService:
         account: Any,
         as_of_date: date,
         refresh_enabled: bool,
+        refreshed_pairs: Optional[Set[Tuple[str, str]]] = None,
     ) -> Dict[str, int]:
         """Refresh FX pairs for one account and keep stale fallback on failures."""
         refresh_currencies = self._list_account_refresh_fx_currencies(
@@ -1526,6 +1590,12 @@ class PortfolioService:
             as_of_date=as_of_date,
             strict=refresh_enabled,
         )
+        if refreshed_pairs is not None:
+            account_currency = self._normalize_currency(account.base_currency)
+            refresh_currencies = [
+                currency for currency in refresh_currencies if (currency, account_currency) not in refreshed_pairs
+            ]
+            refreshed_pairs.update((currency, account_currency) for currency in refresh_currencies)
         if not refresh_enabled:
             return {
                 "pair_count": len(refresh_currencies),
@@ -1542,50 +1612,60 @@ class PortfolioService:
             "error_count": 0,
         }
         for from_currency in refresh_currencies:
-            try:
-                rate = self._fetch_fx_rate_from_yfinance(
-                    from_currency=from_currency,
-                    to_currency=base_currency,
-                    as_of_date=as_of_date,
-                )
-                if rate is not None and rate > 0:
-                    self.repo.save_fx_rate(
-                        from_currency=from_currency,
-                        to_currency=base_currency,
-                        rate_date=as_of_date,
-                        rate=rate,
-                        source="yfinance",
-                        is_stale=False,
-                    )
-                    summary["updated_count"] += 1
-                    continue
-            except Exception as exc:
-                logger.warning(
-                    "FX online fetch failed for %s/%s on %s: %s",
-                    from_currency,
-                    base_currency,
-                    as_of_date.isoformat(),
-                    exc,
-                )
-
-            fallback = self.repo.get_latest_fx_rate(
+            outcome = self._refresh_fx_pair(
                 from_currency=from_currency,
                 to_currency=base_currency,
-                as_of=as_of_date,
+                as_of_date=as_of_date,
             )
-            if fallback is not None and float(fallback.rate or 0.0) > 0:
+            summary[f"{outcome}_count"] += 1
+        return summary
+
+    def _refresh_fx_pair(self, *, from_currency: str, to_currency: str, as_of_date: date) -> str:
+        """Fetch one pair online; on failure re-save the latest cached rate as stale.
+
+        Returns ``"updated"``, ``"stale"`` or ``"error"``.
+        """
+        try:
+            rate = self._fetch_fx_rate_from_yfinance(
+                from_currency=from_currency,
+                to_currency=to_currency,
+                as_of_date=as_of_date,
+            )
+            if rate is not None and rate > 0:
                 self.repo.save_fx_rate(
                     from_currency=from_currency,
-                    to_currency=base_currency,
+                    to_currency=to_currency,
                     rate_date=as_of_date,
-                    rate=float(fallback.rate),
-                    source=(fallback.source or "cache_fallback"),
-                    is_stale=True,
+                    rate=rate,
+                    source="yfinance",
+                    is_stale=False,
                 )
-                summary["stale_count"] += 1
-            else:
-                summary["error_count"] += 1
-        return summary
+                return "updated"
+        except Exception as exc:
+            logger.warning(
+                "FX online fetch failed for %s/%s on %s: %s",
+                from_currency,
+                to_currency,
+                as_of_date.isoformat(),
+                exc,
+            )
+
+        fallback = self.repo.get_latest_fx_rate(
+            from_currency=from_currency,
+            to_currency=to_currency,
+            as_of=as_of_date,
+        )
+        if fallback is not None and float(fallback.rate or 0.0) > 0:
+            self.repo.save_fx_rate(
+                from_currency=from_currency,
+                to_currency=to_currency,
+                rate_date=as_of_date,
+                rate=float(fallback.rate),
+                source=(fallback.source or "cache_fallback"),
+                is_stale=True,
+            )
+            return "stale"
+        return "error"
 
     @staticmethod
     def _fetch_fx_rate_from_yfinance(
@@ -1594,26 +1674,12 @@ class PortfolioService:
         to_currency: str,
         as_of_date: date,
     ) -> Optional[float]:
-        """Fetch latest available FX close rate around as_of date."""
-        if yf is None:
-            return None
-        symbol = f"{from_currency}{to_currency}=X"
-        ticker = yf.Ticker(symbol)
-        history = ticker.history(
-            start=(as_of_date - timedelta(days=7)).isoformat(),
-            end=(as_of_date + timedelta(days=1)).isoformat(),
-            interval="1d",
-            auto_adjust=False,
+        """Fetch latest available FX close rate around as_of date (delegates to fx_service)."""
+        return fx_service_module.fetch_rate_from_yfinance(
+            from_currency=from_currency,
+            to_currency=to_currency,
+            as_of_date=as_of_date,
         )
-        if history is None or history.empty or "Close" not in history:
-            return None
-        close = history["Close"].dropna()
-        if close.empty:
-            return None
-        value = float(close.iloc[-1])
-        if value <= 0:
-            return None
-        return value
 
     def _require_active_account(self, account_id: int) -> Any:
         account = self.repo.get_account(account_id, include_inactive=False)
@@ -1746,8 +1812,4 @@ class PortfolioService:
 
     @staticmethod
     def _default_currency_for_market(market: str) -> str:
-        if market == "hk":
-            return "HKD"
-        if market == "us":
-            return "USD"
-        return "CNY"
+        return currency_for_market(market)

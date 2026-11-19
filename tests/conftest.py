@@ -249,3 +249,88 @@ class _ThreadlessTestClient:
 
 fastapi.testclient.TestClient = _ThreadlessTestClient
 starlette.testclient.TestClient = _ThreadlessTestClient
+
+
+
+import os  # noqa: E402
+import tempfile  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+import pytest  # noqa: E402
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_REAL_DB_PATH = (_REPO_ROOT / "data" / "stock_analysis.db").resolve()
+_ISOLATION_DIR = tempfile.TemporaryDirectory(prefix="dsa-tests-")
+_EMPTY_ENV_FILE = Path(_ISOLATION_DIR.name) / ".env"
+_EMPTY_ENV_FILE.write_text("", encoding="utf-8")
+_TEST_DB_PATH = Path(_ISOLATION_DIR.name) / "stock_analysis.db"
+# Settings that the developer's real .env may carry but tests must never inherit.
+_HOST_ONLY_ENV_KEYS = ("BASE_CURRENCY",)
+
+
+def _apply_test_env_defaults(setter) -> None:
+    if not os.environ.get("ENV_FILE"):
+        setter("ENV_FILE", str(_EMPTY_ENV_FILE))
+    if not os.environ.get("DATABASE_PATH"):
+        setter("DATABASE_PATH", str(_TEST_DB_PATH))
+
+
+def _guard_real_database() -> None:
+    """Fail loudly if any test tries to open the developer's data/stock_analysis.db."""
+    from src.storage import DatabaseManager
+
+    original = DatabaseManager._initialize_database
+    if getattr(original, "_dsa_test_guard", False):
+        return
+
+    def guarded(self, db_url, *args, **kwargs):
+        url = db_url
+        if url is None:
+            from src.config import get_config
+
+            url = get_config().get_db_url()
+        if isinstance(url, str) and url.startswith("sqlite:///"):
+            target = Path(url[len("sqlite:///"):]).resolve()
+            if target == _REAL_DB_PATH:
+                raise RuntimeError(f"tests must not open the real database {target}")
+        return original(self, db_url, *args, **kwargs)
+
+    guarded._dsa_test_guard = True
+    DatabaseManager._initialize_database = guarded
+
+
+def pytest_configure(config):
+    for key in _HOST_ONLY_ENV_KEYS:
+        os.environ.pop(key, None)
+    _apply_test_env_defaults(os.environ.__setitem__)
+    _guard_real_database()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_host_env(monkeypatch):
+    """Per test: no host BASE_CURRENCY, and an empty .env / temp DB unless the test sets its own."""
+    for key in _HOST_ONLY_ENV_KEYS:
+        monkeypatch.delenv(key, raising=False)
+    _apply_test_env_defaults(monkeypatch.setenv)
+    yield
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _block_online_fx_fetch(request, monkeypatch):
+    """Offline tests never fetch FX online (nor cache a fetched rate) through FxService.
+
+    Tests that need a rate inject ``FxService(fetcher=...)`` or patch the portfolio
+    fetcher explicitly; ``@pytest.mark.network`` tests keep the real fetcher.
+    """
+    if request.node.get_closest_marker("network") is not None:
+        yield
+        return
+    from src.services import fx_service
+
+    monkeypatch.setattr(fx_service, "fetch_rate_from_yfinance", lambda **_kwargs: None)
+    fx_service.reset_fetch_memo()
+    yield
+    fx_service.reset_fetch_memo()

@@ -37,7 +37,26 @@ from src.notification_noise import reset_notification_noise_state
 from src.analyzer import AnalysisResult
 from src.share_image import build_share_image_html
 from bot.models import BotMessage, ChatType
+import pytest
 import requests
+
+
+@pytest.fixture(autouse=True)
+def _isolated_fx_quotes():
+    """Keep report FX equivalents off the real DB / network: quotes are missing
+    unless a test patches ``src.services.report_currency.FxService`` itself."""
+
+    class _MissingFx:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def get_quote(self, from_currency, to_currency, *, as_of=None, allow_fetch=False):
+            from src.services.fx_service import FxQuote
+
+            return FxQuote(from_currency, to_currency, None, "missing")
+
+    with mock.patch("src.services.report_currency.FxService", _MissingFx):
+        yield
 
 
 def _make_config(**overrides) -> Config:
@@ -1876,7 +1895,7 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
     def test_generate_single_stock_report_uses_currency_for_us(
         self, mock_get_config: mock.MagicMock
     ):
-        """USD currency on financial_report yields 亿美元 suffix instead of 亿元."""
+        """USD currency on financial_report yields compact $K/M/B amounts instead of 亿元."""
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
@@ -1922,10 +1941,10 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         out = service.generate_single_stock_report(result)
 
         self.assertIn("财务摘要", out)
-        self.assertIn("亿美元", out)
+        self.assertNotIn("亿元", out)
         self.assertNotIn("12360.00 亿元", out)
-        # Sample expected formatted values
-        self.assertIn("1110.00 亿美元", out)
+        # Sample expected formatted values: USD large numbers use K / M / B / T
+        self.assertIn("$111.0B", out)
         self.assertIn("141.47%", out)
         # Dividend per share also picks up currency suffix
         self.assertIn("1.0500 美元", out)
@@ -2760,3 +2779,120 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _PresetFx:
+    """FxService stand-in returning one preset quote (no DB, no network)."""
+
+    def __init__(self, status, rate=None):
+        self.status = status
+        self.rate = rate
+
+    def __call__(self, *args, **kwargs):
+        return self
+
+    def get_quote(self, from_currency, to_currency, *, as_of=None, allow_fetch=False):
+        from src.services.fx_service import FxQuote
+
+        return FxQuote(from_currency, to_currency, self.rate, self.status, date(2026, 11, 19))
+
+
+class TestNotificationBaseCurrencyEquivalents(unittest.TestCase):
+    """usd-base-currency: sniper points carry a base currency equivalent."""
+
+    def _dashboard_result(self, code: str, name: str, sniper: dict) -> AnalysisResult:
+        return AnalysisResult(
+            code=code,
+            name=name,
+            sentiment_score=70,
+            trend_prediction="看多",
+            operation_advice="持有",
+            analysis_summary="持有观望",
+            decision_type="hold",
+            dashboard={
+                "core_conclusion": {"one_sentence": "持有观望"},
+                "battle_plan": {"sniper_points": sniper},
+            },
+        )
+
+    def _render(self, result: AnalysisResult, base_currency: str, fx: _PresetFx) -> str:
+        config = _make_config(report_renderer_enabled=False, base_currency=base_currency)
+        with mock.patch("src.notification.get_config", return_value=config), mock.patch(
+            "src.services.report_currency.FxService", fx
+        ):
+            service = NotificationService()
+            return "\n".join(
+                [
+                    service.generate_dashboard_report([result], report_date="2026-11-19"),
+                    service.generate_single_stock_report(result),
+                ]
+            )
+
+    def test_sniper_rendering_with_usd_base(self):
+        cases = [
+            ("600519", "贵州茅台", "理想买入点：18.50元（在MA5附近）", _PresetFx("fresh", 0.1384), "18.50元（在MA5附近）（≈ $2.56）"),
+            ("600519", "贵州茅台", "18.50元", _PresetFx("stale", 0.1384), "18.50元（≈ $2.56，汇率过期）"),
+            ("hk00700", "腾讯控股", "HK$320.40", _PresetFx("missing"), "HK$320.40（无汇率）"),
+            ("AAPL", "Apple", "$185.20", _PresetFx("fresh", 1.0), "| $185.20 |"),
+        ]
+        for code, name, raw, fx, expected in cases:
+            with self.subTest(code=code, raw=raw):
+                out = self._render(self._dashboard_result(code, name, {"ideal_buy": raw}), "USD", fx)
+                self.assertIn(expected, out)
+        out = self._render(
+            self._dashboard_result("600519", "贵州茅台", {"ideal_buy": "N/A"}), "USD", _PresetFx("fresh", 0.1384)
+        )
+        self.assertNotIn("≈", out)
+
+    def test_sniper_uses_quote_currency_from_market_snapshot(self):
+        result = self._dashboard_result("BABA", "Alibaba", {"ideal_buy": "HK$80.00"})
+        result.market_snapshot = {"currency": "HKD"}
+        seen = []
+
+        class _Recorder(_PresetFx):
+            def get_quote(self, from_currency, to_currency, *, as_of=None, allow_fetch=False):
+                seen.append(from_currency)
+                return super().get_quote(from_currency, to_currency, as_of=as_of, allow_fetch=allow_fetch)
+
+        out = self._render(result, "USD", _Recorder("fresh", 0.128))
+        self.assertIn("HK$80.00（≈ $10.24）", out)
+        self.assertEqual(set(seen), {"HKD"})
+
+    def test_default_base_leaves_a_share_output_unchanged(self):
+        result = self._dashboard_result("600519", "贵州茅台", {"ideal_buy": "理想买入点：18.50元（在MA5附近）"})
+        config = _make_config(report_renderer_enabled=False)
+        self.assertEqual(config.base_currency, "CNY")
+        with mock.patch("src.notification.get_config", return_value=config), mock.patch(
+            "src.services.report_currency.FxService", side_effect=AssertionError("no FX for same currency")
+        ):
+            out = NotificationService().generate_dashboard_report([result], report_date="2026-11-19")
+        self.assertIn("| 18.50元（在MA5附近） |", out)
+        self.assertNotIn("≈", out)
+        self.assertNotIn("无汇率", out)
+
+    @mock.patch("src.notification.get_config")
+    def test_us_financial_summary_without_currency_uses_usd(self, mock_get_config):
+        mock_get_config.return_value = _make_config(report_renderer_enabled=False)
+        result = AnalysisResult(
+            code="AAPL",
+            name="Apple Inc.",
+            sentiment_score=64,
+            trend_prediction="震荡",
+            operation_advice="观望",
+            analysis_summary="观望。",
+        )
+        result.fundamental_context = {
+            "earnings": {
+                "status": "ok",
+                "data": {
+                    "financial_report": {"report_date": "2026-03-31", "revenue": 1.11e11, "net_profit_parent": 2.95e10},
+                    "dividend": {"ttm_cash_dividend_per_share": 1.05, "ttm_event_count": 4},
+                },
+            },
+        }
+        out = NotificationService().generate_single_stock_report(result)
+        self.assertIn("$111.0B", out)
+        self.assertIn("$29.5B", out)
+        self.assertIn("1.0500 美元", out)
+        financial = out[out.index("财务摘要"):]
+        self.assertNotIn("元 |", financial.replace("美元", ""))

@@ -261,3 +261,83 @@ class EnglishAnalyzeMessagesTestCase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NativeCurrencyPromptNotationTestCase(unittest.TestCase):
+    """usd-base-currency: Chinese prompts label prices in the stock's native currency."""
+
+    CASES = (
+        # code, close, expected close cell, expected sniper example
+        ("600519", 1850.0, "1850.0 元", "XX元"),
+        ("AAPL", 185.2, "$185.2", "$XX"),
+        ("hk00700", 320.4, "HK$320.4", "HK$XX"),
+        ("2330.TW", 612, "NT$612", "NT$XX"),
+    )
+
+    def _prompt(self, analyzer, code: str, close: float) -> str:
+        context = _rich_context()
+        context["code"] = code
+        context["today"]["close"] = close
+        fake_cfg = SimpleNamespace(news_max_age_days=3, news_strategy_profile="short")
+        with patch("src.analyzer.get_config", return_value=fake_cfg):
+            return analyzer._format_prompt(context, "X", news_context="n", report_language="zh")
+
+    def test_prompt_notation_per_market(self) -> None:
+        for legacy in (True, False):
+            analyzer = _make_analyzer(legacy=legacy)
+            for code, close, close_cell, sniper_example in self.CASES:
+                with self.subTest(legacy=legacy, code=code):
+                    prompt = self._prompt(analyzer, code, close)
+                    system_prompt = analyzer._get_analysis_system_prompt("zh", stock_code=code)
+                    self.assertIn(f"| {close_cell} |", prompt)
+                    self.assertIn(f"：{sniper_example}（", system_prompt)
+                    self.assertNotIn("{price_example_placeholder}", system_prompt)
+
+    def test_us_stock_prompt_has_no_yuan(self) -> None:
+        for legacy in (True, False):
+            analyzer = _make_analyzer(legacy=legacy)
+            prompt = self._prompt(analyzer, "AAPL", 185.2)
+            system_prompt = analyzer._get_analysis_system_prompt("zh", stock_code="AAPL")
+            self.assertNotIn("元", prompt)
+            self.assertNotIn("XX元", system_prompt)
+            self.assertIn("$120.0B", prompt)  # total market cap in USD compact units
+
+    def test_a_share_prompt_keeps_yuan_notation(self) -> None:
+        analyzer = _make_analyzer(legacy=True)
+        prompt = self._prompt(analyzer, "600519", 1850.0)
+        self.assertIn("| 当前价格 | 10.5 元 |", prompt)
+        self.assertIn("| 平均成本 | 9.5 元 |", prompt)
+        self.assertIn("亿元", prompt)
+
+
+class PromptQuoteRawValueTestCase(unittest.TestCase):
+    """Prompt quote cells keep HEAD output when values are missing and raw precision otherwise."""
+
+    def _prompt(self, code: str, today: dict, base_currency=None) -> str:
+        import os
+
+        analyzer = _make_analyzer(legacy=True)
+        context = _rich_context()
+        context["code"] = code
+        context["today"] = today
+        fake_cfg = SimpleNamespace(news_max_age_days=3, news_strategy_profile="short")
+        env = {"BASE_CURRENCY": base_currency} if base_currency else {}
+        with patch.dict(os.environ, env, clear=False), patch("src.analyzer.get_config", return_value=fake_cfg):
+            if not base_currency:
+                os.environ.pop("BASE_CURRENCY", None)
+            return analyzer._format_prompt(context, "X", news_context="n", report_language="zh")
+
+    def test_missing_today_bar_renders_na_like_head(self) -> None:
+        for base in (None, "USD"):
+            with self.subTest(base=base):
+                prompt = self._prompt("600519", {}, base)
+                self.assertIn("| N/A 元 |", prompt)
+                self.assertNotIn("None", prompt.split("当前价格")[0])
+                us_prompt = self._prompt("AAPL", {}, base)
+                self.assertNotIn("| None |", us_prompt)
+
+    def test_penny_stock_keeps_raw_precision(self) -> None:
+        prompt = self._prompt("hk00700", {"close": 0.035, "open": 0.034, "high": 0.036, "low": 0.0335})
+        self.assertIn("| HK$0.035 |", prompt)
+        self.assertIn("| HK$0.0335 |", prompt)
+        self.assertNotIn("HK$0.04", prompt)

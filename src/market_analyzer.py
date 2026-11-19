@@ -328,6 +328,63 @@ class MarketAnalyzer:
             return "TWD bn" if self._get_review_language() == "en" else "十亿新台币"
         return "CNY 100m" if self._get_review_language() == "en" else "亿"
 
+    def _turnover_raw_multiplier(self) -> float:
+        """Raw currency units per displayed turnover unit (亿 for cn, bn elsewhere)."""
+        return 1e8 if self.region == "cn" else 1e9
+
+    def _get_turnover_fx(self, overview: "MarketOverview") -> Dict[str, Any]:
+        """Base currency equivalent of the aggregate turnover (cached per amount).
+
+        Returns ``native_currency``, ``base_currency``, ``total_amount_base`` (raw base
+        amount or None), ``fx_status`` and ``quote`` (None when native == base).
+        """
+        amount = float(overview.total_amount or 0.0)
+        cache = getattr(self, "_turnover_fx_cache", None)
+        if cache is not None and cache[0] == amount:
+            return cache[1]
+        from src.utils.currency import currency_for_market, resolve_base_currency
+
+        native = currency_for_market(self.region)
+        base = resolve_base_currency(self.config) or "CNY"
+        raw_amount = amount * self._turnover_raw_multiplier()
+        result: Dict[str, Any] = {
+            "native_currency": native,
+            "base_currency": base,
+            "total_amount_base": raw_amount,
+            "fx_status": "fresh",
+            "quote": None,
+        }
+        if native != base and amount:
+            try:
+                from src.services.fx_service import FxService
+
+                service = getattr(self, "_fx_service", None) or FxService()
+                base_amount, quote = service.convert(raw_amount, native, base, allow_fetch=True)
+            except Exception as exc:
+                logger.warning("[大盘] %s action=turnover_fx status=failed error=%s", self._log_context(), exc)
+                from src.services.fx_service import FxQuote
+
+                base_amount, quote = None, FxQuote(native, base, None, "missing")
+            result.update(total_amount_base=base_amount, fx_status=quote.status, quote=quote)
+        self._turnover_fx_cache = (amount, result)
+        return result
+
+    def _with_turnover_equivalent(self, native_text: str, overview: "MarketOverview") -> str:
+        """Append ``（≈ $171.5B）`` to a turnover text when native and base differ."""
+        fx = self._get_turnover_fx(overview)
+        if fx["quote"] is None:
+            return native_text
+        from src.utils.currency import format_with_equivalent
+
+        return format_with_equivalent(
+            native_text,
+            fx["total_amount_base"],
+            fx["quote"],
+            fx["base_currency"],
+            self._get_review_language(),
+            compact=True,
+        )
+
     def _format_turnover_value(self, amount_raw: float) -> str:
         """Format raw turnover according to market-specific units."""
         if amount_raw == 0.0:
@@ -1115,6 +1172,16 @@ Focus on index trend, liquidity, and sector rotation to shape the next-session t
                 "total_amount": overview.total_amount,
                 "turnover_unit": self._get_turnover_unit_label(),
             }
+            if overview.total_amount:
+                turnover_fx = self._get_turnover_fx(overview)
+                payload["breadth"].update(
+                    {
+                        "total_amount_base": turnover_fx["total_amount_base"],
+                        "native_currency": turnover_fx["native_currency"],
+                        "base_currency": turnover_fx["base_currency"],
+                        "fx_status": turnover_fx["fx_status"],
+                    }
+                )
 
         return payload
 
@@ -1269,7 +1336,9 @@ Focus on index trend, liquidity, and sector rotation to shape the next-session t
                     f"- **Breadth**: Advancers {overview.up_count} / Decliners {overview.down_count} / "
                     f"Flat {overview.flat_count}; "
                     f"Limit-up {overview.limit_up_count} / Limit-down {overview.limit_down_count}; "
-                    f"Turnover {overview.total_amount:.0f} ({self._get_turnover_unit_label()})"
+                    + self._with_turnover_equivalent(
+                        f"Turnover {overview.total_amount:.0f} ({self._get_turnover_unit_label()})", overview
+                    )
                 )
             return "\n".join(lines)
         lines = []
@@ -1295,7 +1364,8 @@ Focus on index trend, liquidity, and sector rotation to shape the next-session t
                     "|------|------|------|",
                     f"| 上涨/下跌/平盘 | {overview.up_count} / {overview.down_count} / {overview.flat_count} | 上涨占比(不含平盘) {up_ratio:.1%} |",
                     f"| 涨停/跌停 | {overview.limit_up_count} / {overview.limit_down_count} | 涨跌停差 {limit_spread:+d} |",
-                    f"| 两市成交额 | {overview.total_amount:.0f} 亿 | {self._describe_turnover(overview.total_amount)} |",
+                    f"| 两市成交额 | {self._with_turnover_equivalent(f'{overview.total_amount:.0f} 亿', overview)} "
+                    f"| {self._describe_turnover(overview.total_amount)} |",
                 ]
             )
         return "\n".join(lines)
@@ -1379,7 +1449,8 @@ Focus on index trend, liquidity, and sector rotation to shape the next-session t
         if overview.limit_up_count or overview.limit_down_count:
             reasons.append(f"涨跌停差 {overview.limit_up_count - overview.limit_down_count:+d}")
         if not reasons and overview.total_amount:
-            reasons.append(f"成交额 {overview.total_amount:.0f} 亿，{self._describe_turnover(overview.total_amount)}")
+            turnover_text = self._with_turnover_equivalent(f"{overview.total_amount:.0f} 亿", overview)
+            reasons.append(f"成交额 {turnover_text}，{self._describe_turnover(overview.total_amount)}")
         if not reasons:
             reasons.append("结构化涨跌数据有限，按可用行情综合判断")
         return reasons[:4]
@@ -1402,7 +1473,12 @@ Focus on index trend, liquidity, and sector rotation to shape the next-session t
         if overview.limit_up_count or overview.limit_down_count:
             reasons.append(f"limit-up/down spread {overview.limit_up_count - overview.limit_down_count:+d}")
         if not reasons and overview.total_amount:
-            reasons.append(f"turnover {overview.total_amount:.0f} ({self._get_turnover_unit_label()})")
+            reasons.append(
+                "turnover "
+                + self._with_turnover_equivalent(
+                    f"{overview.total_amount:.0f} ({self._get_turnover_unit_label()})", overview
+                )
+            )
         if not reasons:
             reasons.append("limited structured breadth data; using available market inputs")
         return reasons[:4]

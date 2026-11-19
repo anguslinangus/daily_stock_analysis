@@ -1241,6 +1241,8 @@ class Config:
     # 报告类型：simple(精简) 或 full(完整)
     report_type: str = "simple"
     report_language: str = "zh"
+    # 基准币别：持仓汇总/风险与报告、选股、大盘复盘的约当值币别（USD/CNY/HKD/TWD/JPY/KRW）
+    base_currency: str = "CNY"
     # 报告输出变体：zh-TW 时 report_language 仍为 zh，仅输出转为台湾繁体
     report_locale: str = "zh"
 
@@ -2241,6 +2243,7 @@ class Config:
             report_type=cls._parse_report_type(os.getenv('REPORT_TYPE', 'simple')),
             report_language=cls._parse_report_language(report_language_raw),
             report_locale=cls._parse_report_locale(report_language_raw),
+            base_currency=cls._parse_base_currency(os.getenv('BASE_CURRENCY')),
             report_summary_only=os.getenv('REPORT_SUMMARY_ONLY', 'false').lower() == 'true',
             report_show_llm_model=report_show_llm_model,
             report_templates_dir=os.getenv('REPORT_TEMPLATES_DIR', 'templates'),
@@ -3060,6 +3063,23 @@ class Config:
                 value,
             )
         return normalized
+
+    @classmethod
+    def _parse_base_currency(cls, value: Optional[str]) -> str:
+        """Parse BASE_CURRENCY, fallback to CNY for invalid values."""
+        from src.utils.currency import SUPPORTED_CURRENCIES
+
+        raw = (value or "").strip().upper()
+        if not raw:
+            return "CNY"
+        if raw not in SUPPORTED_CURRENCIES:
+            logging.getLogger(__name__).warning(
+                "BASE_CURRENCY '%s' invalid, fallback to 'CNY' (valid: %s)",
+                value,
+                "/".join(SUPPORTED_CURRENCIES),
+            )
+            return "CNY"
+        return raw
 
     @classmethod
     def _parse_report_locale(cls, value: Optional[str]) -> str:

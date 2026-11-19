@@ -876,6 +876,8 @@ class ScreeningStrategyResponse(BaseModel):
     market_scope: List[str] = Field(default_factory=list)
     market: str = ""
     analysis_skills: List[str] = Field(default_factory=list)
+    threshold_currency: str = "CNY"
+    currency_thresholds: List[Dict[str, Any]] = Field(default_factory=list)
 
 
 class ScreeningService:
@@ -907,7 +909,7 @@ class ScreeningService:
     def strategies(self) -> Dict[str, Any]:
         _ensure_screening_enabled(self.config)
         _ensure_screening_available_for_use()
-        strategies = _list_strategies()
+        strategies = _attach_threshold_base_values(_list_strategies(), _config_base_currency(self.config))
         return {
             "enabled": True,
             "strategies": strategies,
@@ -1319,6 +1321,10 @@ class ScreeningService:
             "result_variant_applied": bool(raw_data.get("result_variant_applied")),
             "result_variant_pool_size": raw_data.get("result_variant_pool_size") or 0,
             "result_variant_rotated_slots": raw_data.get("result_variant_rotated_slots") or 0,
+            "currency_context": _screening_currency_context(
+                raw_data.get("market") or market,
+                _config_base_currency(self.config),
+            ),
         }
         if self.db_manager is not None:
             self.db_manager.save_screening_run(response)
@@ -1668,7 +1674,74 @@ def _normalize_strategy(raw: Any) -> Dict[str, Any]:
         analysis_skills=_list_text_values(
             item.get("analysis_skills") or item.get("analysisSkills")
         ),
+        threshold_currency=str(item.get("threshold_currency") or "CNY").upper(),
+        currency_thresholds=[
+            dict(entry) for entry in (item.get("currency_thresholds") or []) if isinstance(entry, dict)
+        ],
     )
+
+
+def _config_base_currency(config: Any) -> str:
+    from src.utils.currency import resolve_base_currency
+
+    return resolve_base_currency(config) or "CNY"
+
+
+def _screening_currency_context(market: str, base_currency: str) -> Dict[str, Any]:
+    """Native → base rate for the screened market; a missing rate never fails the run."""
+    from src.services.report_currency import build_currency_context
+    from src.utils.currency import currency_for_market
+
+    native = currency_for_market(market)
+    try:
+        return build_currency_context(native, allow_fetch=True, base_currency=base_currency)
+    except Exception as exc:  # noqa: BLE001 - display-only context must not fail screening.
+        logger.warning("Screening currency context unavailable for %s/%s: %s", native, base_currency, exc)
+        return {
+            "native_currency": native,
+            "base_currency": base_currency,
+            "rate": None,
+            "fx_status": "missing",
+            "rate_date": None,
+        }
+
+
+def _attach_threshold_base_values(strategies: List[Dict[str, Any]], base_currency: str) -> List[Dict[str, Any]]:
+    """Add base currency values to each strategy amount threshold (display only)."""
+    from datetime import date
+
+    quotes: Dict[str, Any] = {}
+    fx_service = None
+    for strategy in strategies:
+        for item in strategy.get("currency_thresholds") or []:
+            currency = str(item.get("currency") or "CNY").upper()
+            if currency not in quotes:
+                if currency == base_currency:
+                    quotes[currency] = (1.0, "fresh", date.today().isoformat())
+                else:
+                    try:
+                        if fx_service is None:
+                            from src.services.fx_service import FxService
+
+                            fx_service = FxService()
+                        quote = fx_service.get_quote(currency, base_currency, as_of=date.today(), allow_fetch=True)
+                        quotes[currency] = (
+                            quote.rate,
+                            quote.status,
+                            quote.rate_date.isoformat() if quote.rate_date else None,
+                        )
+                    except Exception as exc:  # noqa: BLE001 - display-only conversion.
+                        logger.warning("Screening threshold FX %s/%s unavailable: %s", currency, base_currency, exc)
+                        quotes[currency] = (None, "missing", None)
+            rate, status, rate_date = quotes[currency]
+            value = item.get("value")
+            item["base_value"] = (
+                float(value) * rate if rate is not None and isinstance(value, (int, float)) else None
+            )
+            item["base_currency"] = base_currency
+            item["fx_status"] = status
+            item["rate_date"] = rate_date
+    return strategies
 
 
 def _strategy_model(**kwargs: Any) -> Dict[str, Any]:

@@ -151,6 +151,7 @@ const fieldTitleMap: Record<string, string> = {
   SINGLE_STOCK_NOTIFY: '单股单独通知',
   REPORT_TYPE: '报告类型',
   REPORT_LANGUAGE: '报告语言',
+  BASE_CURRENCY: '基准币别',
   REPORT_TEMPLATES_DIR: '报告模板目录',
   REPORT_INTEGRITY_ENABLED: '报告完整性检查',
   REPORT_RENDERER_ENABLED: '报告渲染器',
@@ -420,6 +421,7 @@ const fieldDescriptionMap: Record<string, string> = {
   OPENAI_TEMPERATURE: 'OpenAI 兼容模型的温度参数，范围 [0.0, 2.0]。',
   OPENAI_VISION_MODEL: '图片识别使用的模型（部分 API 如 DeepSeek 不支持视觉）；留空则使用 OPENAI_MODEL。',
   SCREENING_ENABLED: '启用 DSA 内置选股页。实现基于 AlphaSift，作为 DSA 的一部分维护；默认关闭。',
+  BASE_CURRENCY: '持仓汇总与风险使用的币别，也是报告、选股、大盘复盘中原生价格旁约当值的币别；默认 CNY。',
 };
 
 const fieldOptionLabelMap: Record<string, Record<string, string>> = {
@@ -433,6 +435,14 @@ const fieldOptionLabelMap: Record<string, Record<string, string>> = {
     simple: '简洁',
     full: '完整',
     brief: '简报',
+  },
+  BASE_CURRENCY: {
+    usd: '美元（USD）',
+    cny: '人民币（CNY）',
+    hkd: '港元（HKD）',
+    twd: '新台币（TWD）',
+    jpy: '日元（JPY）',
+    krw: '韩元（KRW）',
   },
   REPORT_LANGUAGE: {
     zh: '中文',
@@ -530,6 +540,14 @@ const fieldOptionLabelMapEn: Record<string, Record<string, string>> = {
     simple: 'Simple',
     full: 'Full',
     brief: 'Brief',
+  },
+  BASE_CURRENCY: {
+    usd: 'US dollar (USD)',
+    cny: 'Chinese yuan (CNY)',
+    hkd: 'Hong Kong dollar (HKD)',
+    twd: 'New Taiwan dollar (TWD)',
+    jpy: 'Japanese yen (JPY)',
+    krw: 'Korean won (KRW)',
   },
   REPORT_LANGUAGE: {
     zh: 'Chinese',

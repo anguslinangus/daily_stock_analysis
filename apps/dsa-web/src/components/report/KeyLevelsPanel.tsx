@@ -1,9 +1,10 @@
 import type React from 'react';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
-import type { ReportLanguage, ReportStrategy } from '../../types/analysis';
+import type { CurrencyContext, ReportLanguage, ReportStrategy } from '../../types/analysis';
 import { cn } from '../../utils/cn';
 import { buildKeyLevels, stripLabelPrefix, type KeyLevelKind } from '../../utils/reportDesk';
 import { formatPrice } from '../../utils/reportFigures';
+import { formatEquivalent, needsEquivalent } from '../../utils/currencyFormat';
 import { getReportText, resolveReportTextLanguage } from '../../utils/reportLanguage';
 import { DeskPanel } from './DeskPanel';
 
@@ -12,6 +13,8 @@ type KeyLevelsPanelProps = {
   currentPrice?: number | null;
   suggestedPosition?: string | null;
   reportLanguage?: ReportLanguage;
+  /** Native → base rate; when the currencies differ each priced row shows `≈ $2.56` beneath it. */
+  currencyContext?: CurrencyContext | null;
 };
 
 const VALUE_COLOR: Partial<Record<KeyLevelKind, string>> = {
@@ -20,11 +23,12 @@ const VALUE_COLOR: Partial<Record<KeyLevelKind, string>> = {
 };
 
 /** Strategy levels and the current price, high to low, each with its distance from the current price. */
-export const KeyLevelsPanel: React.FC<KeyLevelsPanelProps> = ({ strategy, currentPrice, suggestedPosition, reportLanguage = 'zh' }) => {
+export const KeyLevelsPanel: React.FC<KeyLevelsPanelProps> = ({ strategy, currentPrice, suggestedPosition, reportLanguage = 'zh', currencyContext }) => {
   const { t, language } = useUiLanguage();
   const text = getReportText(resolveReportTextLanguage(language, reportLanguage));
   const rows = buildKeyLevels(strategy, currentPrice);
   const hasLevels = rows.some((row) => row.kind !== 'current');
+  const showEquivalent = Boolean(currencyContext) && needsEquivalent(currencyContext?.nativeCurrency, currencyContext?.baseCurrency);
   const labels: Record<KeyLevelKind, string> = {
     takeProfit: text.takeProfit,
     idealBuy: text.idealBuy,
@@ -57,6 +61,17 @@ export const KeyLevelsPanel: React.FC<KeyLevelsPanelProps> = ({ strategy, curren
                   <span className={cn('block font-mono text-foreground', VALUE_COLOR[row.kind])} data-figure="">
                     {row.value === null ? '—' : formatPrice(row.value)}
                   </span>
+                  {showEquivalent && currencyContext && row.value !== null ? (
+                    <span className="block font-mono text-xs text-secondary-text" data-equivalent="" data-figure="">
+                      {formatEquivalent({
+                        nativeAmount: row.value,
+                        rate: currencyContext.rate,
+                        fxStatus: currencyContext.fxStatus,
+                        baseCurrency: currencyContext.baseCurrency,
+                        language,
+                      })}
+                    </span>
+                  ) : null}
                   <span className="block font-mono text-xs text-muted-text" data-figure="">{row.distance}</span>
                 </td>
               </tr>

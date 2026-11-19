@@ -110,6 +110,95 @@ class PortfolioServiceTestCase(unittest.TestCase):
             self._save_close(self.service._normalize_symbol(symbol), close_date or date(2026, 1, 3), close)
         return aid
 
+    def _use_base_currency(self, value: str) -> None:
+        patcher = patch.dict(os.environ, {"BASE_CURRENCY": value})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(Config.reset_instance)
+        Config.reset_instance()
+
+    def test_snapshot_aggregates_in_usd_base_currency(self) -> None:
+        self._use_base_currency("USD")
+        account = self.service.create_account(name="CN", broker="Demo", market="cn", base_currency="CNY")
+        self.service.record_cash_ledger(
+            account_id=account["id"], event_date=date(2026, 1, 1), direction="in", amount=7200.0, currency="CNY"
+        )
+        self.service.repo.save_fx_rate(
+            from_currency="CNY", to_currency="USD", rate_date=date(2026, 1, 2), rate=0.1389, source="manual"
+        )
+
+        snapshot = self.service.get_portfolio_snapshot(as_of=date(2026, 1, 2), include_realtime=False)
+
+        self.assertEqual(snapshot["currency"], "USD")
+        self.assertAlmostEqual(snapshot["total_equity"], 1000.08, places=6)
+        self.assertEqual(snapshot["fx_status"], "fresh")
+        self.assertEqual(snapshot["fx_missing_pairs"], [])
+        self.assertFalse(snapshot["fx_stale"])
+        self.assertEqual(snapshot["accounts"][0]["fx_status"], "fresh")
+
+    def test_snapshot_discloses_missing_hkd_usd_rate(self) -> None:
+        self._use_base_currency("USD")
+        account = self.service.create_account(name="HK", broker="Demo", market="hk", base_currency="HKD")
+        self.service.record_cash_ledger(
+            account_id=account["id"], event_date=date(2026, 1, 1), direction="in", amount=10000.0, currency="HKD"
+        )
+
+        snapshot = self.service.get_portfolio_snapshot(as_of=date(2026, 1, 2), include_realtime=False)
+
+        self.assertEqual(snapshot["fx_status"], "missing")
+        self.assertEqual(snapshot["fx_missing_pairs"], ["HKD/USD"])
+        self.assertTrue(snapshot["fx_stale"])
+        # Unconverted (1:1) amounts stay in the totals so the account does not disappear.
+        self.assertAlmostEqual(snapshot["total_equity"], 10000.0, places=6)
+        hk_account = snapshot["accounts"][0]
+        self.assertEqual(hk_account["fx_status"], "missing")
+        self.assertEqual(hk_account["fx_missing_pairs"], ["HKD/USD"])
+
+    def test_snapshot_reports_stale_status_from_stale_rate(self) -> None:
+        self._use_base_currency("USD")
+        account = self.service.create_account(name="CN", broker="Demo", market="cn", base_currency="CNY")
+        self.service.record_cash_ledger(
+            account_id=account["id"], event_date=date(2026, 1, 1), direction="in", amount=7200.0, currency="CNY"
+        )
+        self.service.repo.save_fx_rate(
+            from_currency="CNY", to_currency="USD", rate_date=date(2026, 1, 2), rate=0.1389, is_stale=True
+        )
+
+        snapshot = self.service.get_portfolio_snapshot(as_of=date(2026, 1, 2), include_realtime=False)
+
+        self.assertEqual(snapshot["fx_status"], "stale")
+        self.assertEqual(snapshot["fx_missing_pairs"], [])
+        self.assertTrue(snapshot["fx_stale"])
+
+    def test_snapshot_default_base_currency_stays_cny(self) -> None:
+        os.environ.pop("BASE_CURRENCY", None)
+        Config.reset_instance()
+        account = self.service.create_account(name="CN", broker="Demo", market="cn", base_currency="CNY")
+        self.service.record_cash_ledger(
+            account_id=account["id"], event_date=date(2026, 1, 1), direction="in", amount=7200.0, currency="CNY"
+        )
+
+        snapshot = self.service.get_portfolio_snapshot(as_of=date(2026, 1, 2), include_realtime=False)
+
+        self.assertEqual(snapshot["currency"], "CNY")
+        self.assertAlmostEqual(snapshot["total_equity"], 7200.0, places=6)
+        self.assertEqual(snapshot["fx_status"], "fresh")
+
+    def test_create_account_without_base_currency_uses_config(self) -> None:
+        self._use_base_currency("USD")
+        account = self.service.create_account(name="CN", broker="Demo", market="cn")
+        self.assertEqual(account["base_currency"], "USD")
+        explicit = self.service.create_account(name="CN2", broker="Demo", market="cn", base_currency="hkd")
+        self.assertEqual(explicit["base_currency"], "HKD")
+
+    def test_default_currency_for_asian_markets(self) -> None:
+        self.assertEqual(PortfolioService._default_currency_for_market("tw"), "TWD")
+        self.assertEqual(PortfolioService._default_currency_for_market("jp"), "JPY")
+        self.assertEqual(PortfolioService._default_currency_for_market("kr"), "KRW")
+        self.assertEqual(PortfolioService._default_currency_for_market("hk"), "HKD")
+        self.assertEqual(PortfolioService._default_currency_for_market("us"), "USD")
+        self.assertEqual(PortfolioService._default_currency_for_market("cn"), "CNY")
+
     def test_current_snapshot_uses_realtime_price_when_close_missing(self) -> None:
         today = date.today()
         account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")

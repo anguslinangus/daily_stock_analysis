@@ -48,6 +48,7 @@ from src.report_language import (
     to_report_script,
 )
 from src.services.history_service import HistoryService, MarkdownReportGenerationError
+from src.services.report_currency import report_meta_currency_context
 from src.services.analysis_service import asset_type_from_canonical_code
 from src.schemas.decision_action import build_action_fields
 from src.utils.data_processing import (
@@ -634,6 +635,8 @@ def get_history_detail(
         )
 
         # 构建响应模型
+        meta_stock_code = result.get("storage_stock_code") or result.get("stock_code")
+        meta_asset_type = asset_type_from_canonical_code(meta_stock_code)
         meta = ReportMeta(
             id=result.get("id"),
             query_id=result.get("query_id", ""),
@@ -646,8 +649,11 @@ def get_history_detail(
             change_pct=change_pct,
             model_used=normalize_model_used(result.get("model_used")),
             market_phase_summary=market_phase_summary,
-            asset_type=asset_type_from_canonical_code(
-                result.get("storage_stock_code") or result.get("stock_code")
+            asset_type=meta_asset_type,
+            currency_context=report_meta_currency_context(
+                meta_stock_code,
+                created_at=result.get("created_at"),
+                asset_type=meta_asset_type,
             ),
         )
         

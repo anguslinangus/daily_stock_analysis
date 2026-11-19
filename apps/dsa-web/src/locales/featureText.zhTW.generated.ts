@@ -525,6 +525,8 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "refreshFx": "重新整理匯率",
     "stale": "過期",
     "latest": "最新",
+    "fxMissing": "匯率缺失",
+    "fxUnconverted": "含未換算金額（匯率缺失）",
     "fxRefreshResult": "匯率重新整理結果",
     "positionsTitle": "持股明細",
     "countItems": "共 {count} 項",
@@ -642,7 +644,7 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "accountCreateSuccessTitle": "建立帳戶成功",
     "accountNamePlaceholder": "帳戶名稱（必填）",
     "brokerPlaceholder": "券商（可選，如 Demo/華泰）",
-    "baseCurrencyPlaceholder": "基準幣（如 CNY/USD/HKD）",
+    "baseCurrencyPlaceholder": "基準幣",
     "marketCn": "市場：A 股（cn）",
     "marketHk": "市場：港股（hk）",
     "marketUs": "市場：美股（us）",
@@ -951,5 +953,12 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "飞书机器人配置专题": "飛書機器人設定專題",
     "Full guide: configuration": "完整指南：其他設定",
     "TickPlus (Recommended) — Register": "TickPlus（推薦）— 註冊"
+  },
+  "CURRENCY_FORMAT_TEXT": {
+    "yi": "億",
+    "wan": "萬",
+    "fxStale": "匯率過期",
+    "fxMissing": "無匯率",
+    "equivalentWrap": "{native}（{equivalent}）"
   }
 };

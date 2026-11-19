@@ -179,6 +179,100 @@ class PortfolioApiTestCase(unittest.TestCase):
         self.assertAlmostEqual(account_snapshot["total_market_value"], 11000.0, places=6)
         self.assertAlmostEqual(account_snapshot["total_equity"], 11000.0, places=6)
 
+    def _use_base_currency(self, value: str) -> None:
+        patcher = patch.dict(os.environ, {"BASE_CURRENCY": value})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(Config.reset_instance)
+        Config.reset_instance()
+
+    def test_snapshot_and_risk_expose_base_currency_fx_fields(self) -> None:
+        self._use_base_currency("USD")
+        cn = self.client.post(
+            "/api/v1/portfolio/accounts",
+            json={"name": "CN", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+        ).json()
+        hk = self.client.post(
+            "/api/v1/portfolio/accounts",
+            json={"name": "HK", "broker": "Demo", "market": "hk", "base_currency": "HKD"},
+        ).json()
+        for account_id, amount, currency in ((cn["id"], 7200, "CNY"), (hk["id"], 10000, "HKD")):
+            resp = self.client.post(
+                "/api/v1/portfolio/cash-ledger",
+                json={
+                    "account_id": account_id,
+                    "event_date": "2026-01-01",
+                    "direction": "in",
+                    "amount": amount,
+                    "currency": currency,
+                },
+            )
+            self.assertEqual(resp.status_code, 200, resp.text)
+        PortfolioService().repo.save_fx_rate(
+            from_currency="CNY", to_currency="USD", rate_date=date(2026, 1, 2), rate=0.1389, source="manual"
+        )
+
+        snapshot_resp = self.client.get(
+            "/api/v1/portfolio/snapshot",
+            params={"as_of": "2026-01-02", "include_realtime": False},
+        )
+        self.assertEqual(snapshot_resp.status_code, 200, snapshot_resp.text)
+        snapshot = snapshot_resp.json()
+        self.assertEqual(snapshot["currency"], "USD")
+        self.assertEqual(snapshot["fx_status"], "missing")
+        self.assertEqual(snapshot["fx_missing_pairs"], ["HKD/USD"])
+        self.assertTrue(snapshot["fx_stale"])
+        accounts = {item["account_id"]: item for item in snapshot["accounts"]}
+        self.assertEqual(accounts[cn["id"]]["fx_status"], "fresh")
+        self.assertEqual(accounts[cn["id"]]["fx_missing_pairs"], [])
+        self.assertEqual(accounts[hk["id"]]["fx_status"], "missing")
+        self.assertEqual(accounts[hk["id"]]["fx_missing_pairs"], ["HKD/USD"])
+
+        risk_resp = self.client.get(
+            "/api/v1/portfolio/risk",
+            params={"as_of": "2026-01-02", "cost_method": "fifo", "include_realtime": False},
+        )
+        self.assertEqual(risk_resp.status_code, 200, risk_resp.text)
+        risk = risk_resp.json()
+        self.assertEqual(risk["currency"], "USD")
+        self.assertIn("fx_stale", risk["concentration"])
+        self.assertIn("fx_stale", risk["sector_concentration"])
+
+    def test_create_account_without_base_currency_uses_configured_base(self) -> None:
+        self._use_base_currency("USD")
+        resp = self.client.post(
+            "/api/v1/portfolio/accounts",
+            json={"name": "Main", "broker": "Demo", "market": "cn"},
+        )
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(resp.json()["base_currency"], "USD")
+
+    def test_asian_market_trade_without_currency_defaults_to_native(self) -> None:
+        cases = [("tw", "2330.TW", "TWD"), ("jp", "7203.T", "JPY"), ("kr", "005930.KS", "KRW")]
+        for market, symbol, currency in cases:
+            with self.subTest(market=market):
+                account = self.client.post(
+                    "/api/v1/portfolio/accounts",
+                    json={"name": market.upper(), "broker": "Demo", "market": market, "base_currency": currency},
+                ).json()
+                trade_resp = self.client.post(
+                    "/api/v1/portfolio/trades",
+                    json={
+                        "account_id": account["id"],
+                        "symbol": symbol,
+                        "trade_date": "2026-01-02",
+                        "side": "buy",
+                        "quantity": 1,
+                        "price": 600,
+                        "fee": 0,
+                        "tax": 0,
+                        "market": market,
+                    },
+                )
+                self.assertEqual(trade_resp.status_code, 200, trade_resp.text)
+                trades = PortfolioService().repo.list_trades(account["id"], as_of=date(2026, 1, 2))
+                self.assertEqual([row.currency for row in trades], [currency])
+
     def test_snapshot_exposes_per_account_values_in_aggregate_currency(self) -> None:
         cn_id = self._create_position(name="CNY Account", quantity=1)
         us_id = self._create_position(name="USD Account", symbol="AAPL", quantity=1, market="us", currency="USD")

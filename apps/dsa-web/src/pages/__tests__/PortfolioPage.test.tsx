@@ -2873,6 +2873,38 @@ describe('PortfolioPage FX refresh', () => {
     window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
   });
 
+  it('shows the FX missing badge with its pairs and marks the three totals as unconverted', async () => {
+    getSnapshot.mockImplementation(async ({ accountId }: { accountId?: number } = {}) => ({
+      ...makeSnapshot({ accountId, fxStale: true }),
+      currency: 'USD',
+      fxStatus: 'missing',
+      fxMissingPairs: ['HKD/USD'],
+    }));
+    render(<PortfolioPage />);
+
+    const summary = await screen.findByTestId('portfolio-summary');
+    expect(await within(summary).findByText('汇率缺失')).toBeInTheDocument();
+    expect(within(summary).getByTestId('fx-missing-pairs')).toHaveTextContent('HKD/USD');
+    expect(within(summary).getAllByRole('img', { name: '含未换算金额（汇率缺失）' })).toHaveLength(3);
+    expect(within(summary).getByText(/USD 3,000\.00/)).toBeInTheDocument();
+  });
+
+  it('preselects the snapshot currency in the new-account base currency select', async () => {
+    getAccounts.mockResolvedValue(makeAccounts([]));
+    getSnapshot.mockImplementation(async ({ accountId }: { accountId?: number } = {}) => ({
+      ...makeSnapshot({ accountId, fxStale: false }),
+      currency: 'USD',
+      fxStatus: 'fresh',
+      fxMissingPairs: [],
+    }));
+    render(<PortfolioPage />);
+
+    const select = await screen.findByRole('combobox', { name: '基准币' });
+    await waitFor(() => expect(select).toHaveValue('USD'));
+    const options = Array.from(select.querySelectorAll('option')).map((option) => option.value);
+    expect(options).toEqual(['USD', 'CNY', 'HKD', 'TWD', 'JPY', 'KRW']);
+  });
+
   it('marks an empty account name in place with a field message', async () => {
     getAccounts.mockResolvedValue(makeAccounts([]));
     render(<PortfolioPage />);
@@ -2899,27 +2931,26 @@ describe('PortfolioPage FX refresh', () => {
 
     const name = await screen.findByPlaceholderText('账户名称（必填）');
     fireEvent.change(name, { target: { value: 'Main' } });
-    fireEvent.change(screen.getByPlaceholderText('基准币（如 CNY/USD/HKD）'), { target: { value: 'xxx' } });
+    fireEvent.change(screen.getByRole('combobox', { name: '基准币' }), { target: { value: 'HKD' } });
     fireEvent.click(screen.getByRole('button', { name: '创建账户' }));
 
     const alert = (await screen.findByText('提交内容需要修正')).closest('[role="alert"]') as HTMLElement;
     // Validation category: our own wording first, the fix-the-fields next step, and the field marked invalid.
     expect(alert).toHaveTextContent('提交内容需要修正');
     expect(alert).toHaveTextContent('修正字段后再送出。');
-    const currency = screen.getByPlaceholderText('基准币（如 CNY/USD/HKD）');
+    const currency = screen.getByRole('combobox', { name: '基准币' });
     expect(currency).toHaveAttribute('aria-invalid', 'true');
     // The rejected field shows our own 12px destructive message, linked through aria-describedby;
     // the backend wording stays in 详情.
     expect(currency).toHaveAccessibleDescription('请检查此字段的内容。');
     const fieldMessage = document.getElementById(currency.getAttribute('aria-describedby') as string);
     expect(fieldMessage).toHaveClass('text-xs', 'text-danger');
-    expect(currency).toHaveClass('input-surface');
     expect(name).not.toHaveAttribute('aria-invalid');
     expect(name).not.toHaveAttribute('aria-describedby');
     expect(alert.querySelector('p')?.textContent).not.toContain('unsupported currency');
     expect(alert.querySelector('details')).toHaveTextContent('unsupported currency');
 
-    fireEvent.change(screen.getByPlaceholderText('基准币（如 CNY/USD/HKD）'), { target: { value: 'usd' } });
+    fireEvent.change(screen.getByRole('combobox', { name: '基准币' }), { target: { value: 'USD' } });
     fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
     await waitFor(() => expect(createAccount).toHaveBeenCalledTimes(2));
     expect(createAccount.mock.calls[1][0]).toEqual(expect.objectContaining({ name: 'Main', baseCurrency: 'USD' }));

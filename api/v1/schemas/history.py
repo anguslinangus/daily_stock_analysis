@@ -131,6 +131,16 @@ class NewsIntelResponse(BaseModel):
     })
 
 
+class ReportCurrencyContext(BaseModel):
+    """原生币别→基准币别汇率上下文（与选股结果 currency_context 同形状）"""
+
+    native_currency: str = Field(..., description="股票原生币别")
+    base_currency: str = Field(..., description="基准币别（BASE_CURRENCY）")
+    rate: Optional[float] = Field(None, description="原生→基准汇率；缺失时为 null")
+    fx_status: Literal["fresh", "stale", "missing"] = Field(..., description="汇率状态")
+    rate_date: Optional[str] = Field(None, description="汇率日期")
+
+
 class ReportMeta(BaseModel):
     """报告元信息"""
 
@@ -156,6 +166,10 @@ class ReportMeta(BaseModel):
     asset_type: Optional[Literal["stock", "index"]] = Field(
         None,
         description="后端权威资产类型（stock/index）；指数报告用于隐藏 stock-only 自选操作。market review 与旧客户端可缺省。",
+    )
+    currency_context: Optional[ReportCurrencyContext] = Field(
+        None,
+        description="原生币别→基准币别（BASE_CURRENCY）汇率上下文，供关键价位显示约当值；汇率异常时为 null",
     )
 
 

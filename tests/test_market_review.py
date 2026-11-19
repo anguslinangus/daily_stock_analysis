@@ -934,3 +934,66 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MarketReviewTurnoverEquivalentTestCase(unittest.TestCase):
+    """Aggregate turnover shows a base currency equivalent (fake FX repo, no network/DB)."""
+
+    class _Row:
+        def __init__(self, rate, rate_date):
+            self.rate = rate
+            self.rate_date = rate_date
+            self.is_stale = False
+            self.source = "test"
+
+    class _Repo:
+        def __init__(self, rows=None):
+            self.rows = rows or {}
+
+        def get_latest_fx_rate(self, *, from_currency, to_currency, as_of):
+            return self.rows.get((from_currency, to_currency))
+
+        def save_fx_rate(self, **_kwargs):
+            raise AssertionError("must not write FX rows")
+
+    def _analyzer(self, base_currency, rows=None):
+        from datetime import date
+
+        from src.market_analyzer import MarketAnalyzer, MarketOverview
+        from src.services.fx_service import FxService
+
+        repo_rows = {k: self._Row(v, date.today()) for k, v in (rows or {}).items()}
+        analyzer = MarketAnalyzer(region="cn", config=Config(report_language="zh", base_currency=base_currency))
+        analyzer._fx_service = FxService(repo=self._Repo(repo_rows), fetcher=lambda **_: None)
+        overview = MarketOverview(date="2026-11-19", up_count=3000, down_count=1500, flat_count=100, total_amount=12345)
+        return analyzer, overview
+
+    def test_cn_turnover_with_usd_base(self) -> None:
+        analyzer, overview = self._analyzer("USD", {("CNY", "USD"): 0.1389})
+        block = analyzer._build_stats_block(overview)
+        self.assertIn("| 两市成交额 | 12345 亿（≈ $171.5B） |", block)
+        payload = analyzer.build_market_review_payload(overview, [], "# 大盘复盘\n")
+        breadth = payload["breadth"]
+        self.assertAlmostEqual(breadth["total_amount_base"], 171472050000, places=0)
+        self.assertEqual(breadth["base_currency"], "USD")
+        self.assertEqual(breadth["native_currency"], "CNY")
+        self.assertEqual(breadth["fx_status"], "fresh")
+        self.assertEqual(breadth["total_amount"], 12345)
+        self.assertEqual(breadth["turnover_unit"], "亿")
+
+    def test_cn_turnover_missing_rate(self) -> None:
+        analyzer, overview = self._analyzer("USD")
+        self.assertIn("| 两市成交额 | 12345 亿（无汇率） |", analyzer._build_stats_block(overview))
+        breadth = analyzer.build_market_review_payload(overview, [], "# 大盘复盘\n")["breadth"]
+        self.assertIsNone(breadth["total_amount_base"])
+        self.assertEqual(breadth["fx_status"], "missing")
+
+    def test_native_equals_base_has_no_bracket(self) -> None:
+        analyzer, overview = self._analyzer("CNY")
+        block = analyzer._build_stats_block(overview)
+        self.assertIn("| 两市成交额 | 12345 亿 | ", block)
+        self.assertNotIn("≈", block)
+        breadth = analyzer.build_market_review_payload(overview, [], "# 大盘复盘\n")["breadth"]
+        self.assertEqual(breadth["fx_status"], "fresh")
+        self.assertEqual(breadth["base_currency"], "CNY")
+        self.assertAlmostEqual(breadth["total_amount_base"], 12345e8, places=0)

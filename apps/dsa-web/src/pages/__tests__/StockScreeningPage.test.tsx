@@ -1901,6 +1901,95 @@ describe('StockScreeningPage', () => {
     }
   });
 
+  const runZhTwWithContext = async (currencyContext: Record<string, unknown>) => {
+    localStorage.setItem('dsa.uiLanguage', 'zh-TW');
+    getScreeningStatus.mockResolvedValueOnce({ enabled: true, available: true });
+    screenStocks.mockResolvedValueOnce({
+      enabled: true,
+      candidates: [
+        { rank: 1, code: '000001', name: '平安银行', score: 88.5, reason: '本地后置评分: value_quality', amount: 1235000000, factorScores: { value: 87.44 }, raw: {} },
+      ],
+      candidateCount: 1,
+      snapshotCount: 5193,
+      afterFilterCount: 20,
+      llmRanked: false,
+      currencyContext,
+    });
+    render(<UiLanguageProvider><StockScreeningPage /></UiLanguageProvider>);
+    expect(await screen.findByText('選股已開啟')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /執行選股/ }));
+  };
+
+  it('shows a CNY candidate amount with its USD equivalent', async () => {
+    try {
+      await runZhTwWithContext({ nativeCurrency: 'CNY', baseCurrency: 'USD', rate: 0.1389, fxStatus: 'fresh', rateDate: '2026-11-19' });
+      expect(await screen.findByText('¥12.35 億')).toBeInTheDocument();
+      expect(screen.getByText('≈ $171.5M')).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem('dsa.uiLanguage');
+    }
+  });
+
+  it('shows the FX missing marker and no equivalent number when the context rate is missing', async () => {
+    try {
+      await runZhTwWithContext({ nativeCurrency: 'CNY', baseCurrency: 'USD', rate: null, fxStatus: 'missing', rateDate: null });
+      expect(await screen.findByText('¥12.35 億')).toBeInTheDocument();
+      expect(screen.getByText('無匯率')).toBeInTheDocument();
+      expect(screen.queryByText(/≈ \$/)).not.toBeInTheDocument();
+    } finally {
+      localStorage.removeItem('dsa.uiLanguage');
+    }
+  });
+
+  it('shows built-in CNY thresholds in USD first with the native amount second', async () => {
+    localStorage.setItem('dsa.uiLanguage', 'zh-TW');
+    getScreeningStatus.mockResolvedValueOnce({ enabled: true, available: true });
+    getStrategies.mockReset();
+    getStrategies.mockResolvedValue({
+      ...mockStrategiesResponse,
+      strategies: [{
+        ...mockStrategiesResponse.strategies[0],
+        thresholdCurrency: 'CNY',
+        currencyThresholds: [
+          { key: 'amount_min', value: 10000000, currency: 'CNY', baseValue: 1389000, baseCurrency: 'USD', fxStatus: 'fresh', rateDate: '2026-11-19' },
+        ],
+      }],
+    });
+    try {
+      render(<UiLanguageProvider><StockScreeningPage /></UiLanguageProvider>);
+      const thresholds = await screen.findByTestId('screening-thresholds');
+      expect(within(thresholds).getByText('成交額 ≥ $1.4M')).toBeInTheDocument();
+      expect(within(thresholds).getByText('¥1,000 萬')).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem('dsa.uiLanguage');
+    }
+  });
+
+  it('shows only the native threshold with the FX missing marker when the threshold rate is missing', async () => {
+    localStorage.setItem('dsa.uiLanguage', 'zh-TW');
+    getScreeningStatus.mockResolvedValueOnce({ enabled: true, available: true });
+    getStrategies.mockReset();
+    getStrategies.mockResolvedValue({
+      ...mockStrategiesResponse,
+      strategies: [{
+        ...mockStrategiesResponse.strategies[0],
+        thresholdCurrency: 'CNY',
+        currencyThresholds: [
+          { key: 'amount_min', value: 10000000, currency: 'CNY', baseValue: null, baseCurrency: 'USD', fxStatus: 'missing', rateDate: null },
+        ],
+      }],
+    });
+    try {
+      render(<UiLanguageProvider><StockScreeningPage /></UiLanguageProvider>);
+      const thresholds = await screen.findByTestId('screening-thresholds');
+      expect(within(thresholds).getByText('成交額 ≥ ¥1,000 萬')).toBeInTheDocument();
+      expect(within(thresholds).getByText('無匯率')).toBeInTheDocument();
+      expect(within(thresholds).queryByText(/\$/)).not.toBeInTheDocument();
+    } finally {
+      localStorage.removeItem('dsa.uiLanguage');
+    }
+  });
+
   it('renders an LLM risk summary separately when no LLM reason or thesis is available', async () => {
     getScreeningStatus.mockResolvedValueOnce({ enabled: true, available: true });
     screenStocks.mockResolvedValueOnce({

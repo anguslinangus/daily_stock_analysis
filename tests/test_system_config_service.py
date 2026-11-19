@@ -2964,6 +2964,15 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
         report_language_schema = items["REPORT_LANGUAGE"]["schema"]
         self.assertEqual(report_language_schema["validation"]["enum"], ["zh", "zh-TW", "en", "ko"])
+
+        base_currency_schema = items["BASE_CURRENCY"]["schema"]
+        self.assertEqual(base_currency_schema["category"], "base")
+        self.assertEqual(base_currency_schema["ui_control"], "select")
+        self.assertEqual(base_currency_schema["default_value"], "CNY")
+        self.assertEqual(
+            [option["value"] for option in base_currency_schema["options"]],
+            ["USD", "CNY", "HKD", "TWD", "JPY", "KRW"],
+        )
         self.assertEqual(
             report_language_schema["options"][1],
             {"label": "Traditional Chinese (Taiwan)", "value": "zh-TW"},

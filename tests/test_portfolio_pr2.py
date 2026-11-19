@@ -762,6 +762,59 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertTrue(bool(latest.is_stale))
         self.assertAlmostEqual(float(latest.rate), 7.0, places=6)
 
+    def test_fx_refresh_fetches_account_to_base_pair_once(self) -> None:
+        for name in ("HK-1", "HK-2"):
+            account = self.service.create_account(name=name, broker="Demo", market="hk", base_currency="HKD")
+            self.service.record_trade(
+                account_id=account["id"],
+                symbol="00700",
+                trade_date=date(2026, 1, 1),
+                side="buy",
+                quantity=100,
+                price=300.0,
+                market="hk",
+                currency="HKD",
+            )
+
+        calls = []
+
+        def fake_fetch(*, from_currency, to_currency, as_of_date):
+            calls.append((from_currency, to_currency))
+            return 0.128
+
+        config = SimpleNamespace(portfolio_fx_update_enabled=True, base_currency="USD")
+        with patch("src.services.portfolio_service.get_config", return_value=config), patch.object(
+            PortfolioService, "_fetch_fx_rate_from_yfinance", side_effect=fake_fetch
+        ):
+            summary = self.service.refresh_fx_rates(as_of=date(2026, 1, 2))
+
+        self.assertEqual(calls, [("HKD", "USD")])
+        self.assertEqual(summary["pair_count"], 1)
+        self.assertEqual(summary["updated_count"], 1)
+        self.assertEqual(summary["stale_count"], 0)
+        self.assertEqual(summary["error_count"], 0)
+        saved = self.service.repo.get_latest_fx_rate(from_currency="HKD", to_currency="USD", as_of=date(2026, 1, 2))
+        self.assertAlmostEqual(float(saved.rate), 0.128, places=6)
+
+    def test_risk_report_uses_snapshot_base_currency(self) -> None:
+        account = self.service.create_account(name="CN", broker="Demo", market="cn", base_currency="CNY")
+        self.service.record_cash_ledger(
+            account_id=account["id"], event_date=date(2026, 1, 1), direction="in", amount=7200.0, currency="CNY"
+        )
+        self.service.repo.save_fx_rate(
+            from_currency="CNY", to_currency="USD", rate_date=date(2026, 1, 1), rate=0.1389, source="manual"
+        )
+        with patch.dict(os.environ, {"BASE_CURRENCY": "USD"}):
+            Config.reset_instance()
+            try:
+                report = self.risk_service.get_risk_report(as_of=date(2026, 1, 2), include_realtime=False)
+            finally:
+                Config.reset_instance()
+
+        self.assertEqual(report["currency"], "USD")
+        self.assertFalse(report["concentration"]["fx_stale"])
+        self.assertFalse(report["sector_concentration"]["fx_stale"])
+
     def test_fx_refresh_disabled_returns_real_pair_count_without_fetching(self) -> None:
         account = self.service.create_account(name="US", broker="Demo", market="us", base_currency="CNY")
         aid = account["id"]

@@ -25,6 +25,13 @@ Web 持仓页新增“风险与暴露看板”，放在组合总览指标和持�
 合法零市值账户不会阻断其他账户的暴露展示；持仓估值缺失、非有限或为负时，整个暴露降级为不可用，避免静默丢弃异常持仓。
 缺价、过期汇率、缺少换算证据等降级场景显示“暴露不可用”；成功加载且汇率证据完整的空组合显示“暂无暴露数据”。
 
+## 基准币别与汇率状态
+
+- 快照聚合币种（`snapshot.currency`）与风险报告的 `currency` 取自环境变量 `BASE_CURRENCY`（`USD` / `CNY` / `HKD` / `TWD` / `JPY` / `KRW`，未设置为 `CNY`）；个股集中度、行业集中度与回撤都换算到同一币种，`risk.concentration.fx_stale`、`risk.sectorConcentration.fx_stale` 标示该块是否用到 stale 或缺失的汇率。
+- 汇率来自共用的 FX 服务（`src/services/fx_service.py`，读写 `portfolio_fx_rates` 缓存）。快照顶层与每个账户新增 `fx_status`（`fresh` / `stale` / `missing`）与 `fx_missing_pairs`（如 `["HKD/USD"]`）；`fx_stale` 保留，等于 `fx_status != "fresh"`。缺失汇率的金额仍按原值计入总额（账户不会从总额消失），但页面「汇率状态」格显示红色「汇率缺失」徽章与缺失的货币对，总权益、总市值、总现金旁显示「含未换算金额」标记。
+- `POST /api/v1/portfolio/fx/refresh` 除交易／现金币别 → 账户币别外，也会抓取账户币别 → 基准币别（同一对只抓一次）。
+- 新建账户未指定 `base_currency` 时采用 `BASE_CURRENCY`；Web 新建账户表单的币别为下拉选单（六个代码），默认选中快照币种。
+
 ## 边界
 
 - 数据来自 snapshot 和 risk 响应。snapshot 追加可选字段 `accounts[].totalMarketValueAggregate`（API 原始字段 `total_market_value_aggregate`），复用现有汇率换算结果，表示该账户以顶层 `snapshot.currency` 计价的市值；原有账户与持仓本币金额保持不变，无数据库变更。

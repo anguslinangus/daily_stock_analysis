@@ -43,6 +43,7 @@ _SCREENING_KEYS = {
     "event_profile",
     "ranking_hints",
     "max_output",
+    "threshold_currency",
 }
 _HARD_FILTER_KEYS = set(HardFilterConfig.__dataclass_fields__.keys())
 _SCORING_PROFILE_KEYS = {
@@ -231,6 +232,7 @@ def load_strategy(filepath: Path) -> Strategy:
         ),
         ranking_hints=screening_data.get("ranking_hints", ""),
         max_output=screening_data.get("max_output", 5),
+        threshold_currency=_threshold_currency(screening_data, filepath),
     )
 
     return Strategy(
@@ -244,6 +246,76 @@ def load_strategy(filepath: Path) -> Strategy:
         style=_strategy_style(data, filepath),
         screening=screening,
     )
+
+
+AMOUNT_THRESHOLD_KEYS = ("amount_min", "market_cap_min", "market_cap_max")
+
+
+def _threshold_currency(screening_data: dict, filepath: Path) -> str:
+    from src.utils.currency import SUPPORTED_CURRENCIES
+
+    raw = screening_data.get("threshold_currency")
+    if raw is None:
+        return "CNY"
+    value = str(raw).strip().upper()
+    if value not in SUPPORTED_CURRENCIES:
+        raise ValueError(
+            f"Invalid threshold_currency {raw!r} in screening section of {filepath.name} "
+            f"(supported: {', '.join(SUPPORTED_CURRENCIES)})"
+        )
+    return value
+
+
+def currency_thresholds(screening: ScreeningConfig) -> list[dict[str, object]]:
+    """Active amount thresholds with their declared currency."""
+    items: list[dict[str, object]] = []
+    for key in AMOUNT_THRESHOLD_KEYS:
+        value = getattr(screening.hard_filters, key)
+        if value is None:
+            continue
+        items.append({"key": key, "value": float(value), "currency": screening.threshold_currency})
+    return items
+
+
+def convert_threshold_filters(
+    screening: ScreeningConfig,
+    market: str,
+    *,
+    fx_service=None,
+    as_of=None,
+) -> tuple[HardFilterConfig, list[str]]:
+    """Convert amount thresholds from ``threshold_currency`` to the market's native currency.
+
+    Returns the (possibly new) hard filter config plus degradation notes. No FX lookup
+    happens when the currencies match or no amount threshold is active (built-in CNY
+    strategies on ``cn``). A stale rate is used and noted; a missing rate raises
+    ``ValueError`` naming the pair. The cached strategy object is never mutated.
+    """
+    from dataclasses import replace
+    from datetime import date
+
+    from src.utils.currency import currency_for_market
+
+    filters = screening.hard_filters
+    source = (screening.threshold_currency or "CNY").upper()
+    native = currency_for_market(market)
+    active = {key: getattr(filters, key) for key in AMOUNT_THRESHOLD_KEYS if getattr(filters, key) is not None}
+    if source == native or not active:
+        return filters, []
+
+    if fx_service is None:
+        from src.services.fx_service import FxService
+
+        fx_service = FxService()
+    quote = fx_service.get_quote(source, native, as_of=as_of or date.today(), allow_fetch=True)
+    if quote.rate is None:
+        raise ValueError(f"FX rate {source}/{native} unavailable for screening thresholds")
+    converted = replace(filters, **{key: float(value) * quote.rate for key, value in active.items()})
+    notes: list[str] = []
+    if quote.status == "stale":
+        rate_date = quote.rate_date.isoformat() if quote.rate_date else "unknown"
+        notes.append(f"FX threshold conversion: {source}/{native} stale rate_date={rate_date}")
+    return converted, notes
 
 
 def load_all_strategies(strategies_dir: Path) -> dict[str, Strategy]:
@@ -313,6 +385,8 @@ def list_strategies(strategies_dir: Path | None = None) -> list[StrategyInfo]:
             factor_weights={key: float(value) for key, value in s.screening.factor_weights.items()},
             profile_keys=_strategy_profile_keys(s.screening),
             style=_style_to_dict(s.style),
+            threshold_currency=s.screening.threshold_currency,
+            currency_thresholds=currency_thresholds(s.screening),
         ))
     return infos
 

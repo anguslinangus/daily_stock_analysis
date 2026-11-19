@@ -2,7 +2,7 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BarChart3, Clipboard, FileText, ShieldAlert, Workflow } from 'lucide-react';
 import { historyApi } from '../../api/history';
-import { formatUiText, UI_TEXT } from '../../i18n/uiText';
+import { formatUiText, UI_TEXT, type UiLanguage } from '../../i18n/uiText';
 import type {
   AnalysisReport,
   MarketReviewPayload,
@@ -13,6 +13,7 @@ import { markdownToPlainText } from '../../utils/markdown';
 import { getReportText, resolveReportTextLanguage, type ReportTextLanguage } from '../../utils/reportLanguage';
 import { stripLeadingEmoji } from '../../utils/reportDesk';
 import { cn } from '../../utils/cn';
+import { formatEquivalent, fxStatusLabel, needsEquivalent } from '../../utils/currencyFormat';
 import { formatSignedFigure, MISSING_FIGURE, signedToneClass } from '../../utils/signedNumber';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { MARKET_REVIEW_TEXT_ZH } from '../../locales/reportComponents';
@@ -240,6 +241,20 @@ const formatMarketAmount = (value: unknown, unit?: string): string => {
     return MISSING_FIGURE;
   }
   return unit ? `${formattedValue} ${unit}` : formattedValue;
+};
+
+/** Base currency equivalent of the aggregate turnover (`≈ $171.5B`), '' when native equals base. */
+const turnoverEquivalent = (breadth: MarketReviewPayload['breadth'], language: UiLanguage): string => {
+  if (!breadth || !breadth.fxStatus || !needsEquivalent(breadth.nativeCurrency, breadth.baseCurrency)) return '';
+  if (coerceFiniteNumber(breadth.totalAmount) === null) return '';
+  return formatEquivalent({
+    nativeAmount: breadth.totalAmountBase ?? null,
+    rate: breadth.fxStatus === 'missing' || breadth.totalAmountBase == null ? null : 1,
+    fxStatus: breadth.fxStatus,
+    baseCurrency: breadth.baseCurrency,
+    language,
+    compact: true,
+  }) || fxStatusLabel('missing', language);
 };
 
 /** A change percent: `+0.44%` / `−0.40%` / `0.00%`, `—` when missing. */
@@ -606,6 +621,11 @@ export const MarketReviewReportView: React.FC<MarketReviewReportViewProps> = ({
                       <div key={cell.label} className="min-w-0 bg-card px-3 py-2.5">
                         <dt className="truncate text-xs text-muted-text">{cell.label}</dt>
                         <dd className={cn('mt-1 truncate font-mono font-medium', figureToneClass(cell.value, 'text-foreground'))} data-figure="">{cell.value}</dd>
+                        {cell.label === marketReviewText.turnover && turnoverEquivalent(marketData.breadth, uiLanguage) ? (
+                          <dd className="mt-0.5 truncate font-mono text-xs text-secondary-text" data-equivalent="" data-figure="">
+                            {turnoverEquivalent(marketData.breadth, uiLanguage)}
+                          </dd>
+                        ) : null}
                       </div>
                     ))}
                   </dl>

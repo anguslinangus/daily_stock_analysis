@@ -88,6 +88,7 @@ def _resolve_templates_dir() -> Path:
 
 
 from src.services.empty_news import empty_news_disclosure
+from src.services.report_currency import SniperAnnotator, resolve_base_currency
 
 
 def render(
@@ -212,6 +213,32 @@ def render(
                     return line
         return ""
 
+    try:
+        base_currency = resolve_base_currency(get_config())
+    except Exception:
+        base_currency = None
+    try:
+        report_as_of = datetime.strptime(str(report_date)[:10], "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        report_as_of = None
+    annotators: Dict[int, SniperAnnotator] = {}
+
+    def clean_sniper(value: Any, result: Any = None) -> str:
+        """Strip label prefixes, then append the base currency equivalent for ``result``."""
+        cleaned = _clean_sniper_value(value)
+        if result is None:
+            return cleaned
+        annotator = annotators.get(id(result))
+        if annotator is None:
+            annotator = SniperAnnotator(
+                stock_code=getattr(result, "code", None),
+                report_language=report_language,
+                as_of=report_as_of,
+                base_currency=base_currency,
+            )
+            annotators[id(result)] = annotator
+        return annotator(cleaned)
+
     context: Dict[str, Any] = {
         "report_date": report_date,
         "report_timestamp": report_timestamp,
@@ -227,7 +254,7 @@ def render(
         "show_llm_model": show_llm_model,
         "market_status_line": market_status_line(),
         "escape_md": _escape_md,
-        "clean_sniper": _clean_sniper_value,
+        "clean_sniper": clean_sniper,
         "failed_checks": failed_checks,
         "phase_pack_excerpt": phase_pack_excerpt,
         "history_by_code": {},

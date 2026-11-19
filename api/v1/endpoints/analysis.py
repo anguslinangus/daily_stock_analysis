@@ -76,6 +76,7 @@ from src.market_phase_summary import (
     extract_market_phase_summary,
     rebuild_market_phase_summary_for_stock_code,
 )
+from src.services.report_currency import report_meta_currency_context
 from src.services.stock_code_utils import is_code_like, resolve_index_stock_code_for_analysis
 from src.services.stock_list_parser import ParseStatus, parse_analysis_target
 from src.report_language import get_localized_stock_name, normalize_report_language, normalize_report_locale
@@ -1369,6 +1370,11 @@ def get_analysis_status(task_id: str) -> TaskStatus:
                     change_pct=change_pct,
                     market_phase_summary=market_phase_summary,
                     asset_type=asset_type_from_canonical_code(record.code),
+                    currency_context=report_meta_currency_context(
+                        record.code,
+                        created_at=record.created_at,
+                        asset_type=asset_type_from_canonical_code(record.code),
+                    ),
                 ),
                 summary=ReportSummary(
                     sentiment_score=record.sentiment_score,
@@ -1520,18 +1526,25 @@ def _build_analysis_report(
                 {"market_phase_summary": meta_phase_summary},
             )
 
+    meta_asset_type = asset_type_from_canonical_code(raw_stock_code)
+    meta_created_at = meta_data.get("created_at", datetime.now().isoformat())
     meta = ReportMeta(
         query_id=meta_data.get("query_id", query_id),
         stock_code=display_stock_code,
         stock_name=localized_stock_name,
         report_type=meta_data.get("report_type", "detailed"),
         report_language=report_language,
-        created_at=meta_data.get("created_at", datetime.now().isoformat()),
+        created_at=meta_created_at,
         current_price=current_price,
         change_pct=change_pct,
         model_used=normalize_model_used(meta_data.get("model_used")),
         market_phase_summary=market_phase_summary,
-        asset_type=asset_type_from_canonical_code(raw_stock_code),
+        asset_type=meta_asset_type,
+        currency_context=report_meta_currency_context(
+            raw_stock_code,
+            created_at=meta_created_at,
+            asset_type=meta_asset_type,
+        ),
     )
 
     def _looks_like_raw_result_payload(candidate: Any) -> bool:

@@ -131,6 +131,7 @@ export const SYSTEM_CONFIG_I18N_ZH_TW: {
     "SINGLE_STOCK_NOTIFY": "單股單獨通知",
     "REPORT_TYPE": "報告類型",
     "REPORT_LANGUAGE": "報告語言",
+    "BASE_CURRENCY": "基準幣別",
     "REPORT_TEMPLATES_DIR": "報告模板目錄",
     "REPORT_INTEGRITY_ENABLED": "報告完整性檢查",
     "REPORT_RENDERER_ENABLED": "報告渲染器",
@@ -398,7 +399,8 @@ export const SYSTEM_CONFIG_I18N_ZH_TW: {
     "OPENAI_API_KEYS": "多個 OpenAI 相容 API Key，逗號分隔，用於負載均衡；優先於 AIHUBMIX_KEY 與 OPENAI_API_KEY。",
     "OPENAI_TEMPERATURE": "OpenAI 相容模型的溫度參數，範圍 [0.0, 2.0]。",
     "OPENAI_VISION_MODEL": "圖片識別使用的模型（部分 API 如 DeepSeek 不支援視覺）；留空則使用 OPENAI_MODEL。",
-    "SCREENING_ENABLED": "啟用 DSA 內建選股頁。實作基於 AlphaSift，作為 DSA 的一部分維護；預設關閉。"
+    "SCREENING_ENABLED": "啟用 DSA 內建選股頁。實作基於 AlphaSift，作為 DSA 的一部分維護；預設關閉。",
+    "BASE_CURRENCY": "持股彙總與風險使用的幣別，也是報告、選股、大盤復盤中原生價格旁約當值的幣別；預設 CNY。"
   },
   "fieldOptionLabels": {
     "NEWS_STRATEGY_PROFILE": {
@@ -411,6 +413,14 @@ export const SYSTEM_CONFIG_I18N_ZH_TW: {
       "simple": "簡潔",
       "full": "完整",
       "brief": "簡報"
+    },
+    "BASE_CURRENCY": {
+      "usd": "美元（USD）",
+      "cny": "人民幣（CNY）",
+      "hkd": "港元（HKD）",
+      "twd": "新臺幣（TWD）",
+      "jpy": "日元（JPY）",
+      "krw": "韓元（KRW）"
     },
     "REPORT_LANGUAGE": {
       "zh": "中文",

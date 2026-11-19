@@ -14,7 +14,7 @@ from api.v1.errors import api_error
 from src.config import Config
 from src.services.screening.config import Config as ScreeningRuntimeConfig
 from src.services.screening.filter import check_hard_filters, validate_check_snapshot
-from src.services.screening.strategy import load_all_strategies
+from src.services.screening.strategy import convert_threshold_filters, load_all_strategies
 from src.services.screening_service import ScreeningService, _ensure_screening_enabled
 from src.services.task_queue import TaskStatus as QueueTaskStatus
 from src.services.task_queue import get_task_queue
@@ -75,6 +75,8 @@ class ScreeningStrategyResponse(BaseModel):
     market_scope: List[str] = Field(default_factory=list)
     market: str = ""
     analysis_skills: List[str] = Field(default_factory=list)
+    threshold_currency: str = "CNY"
+    currency_thresholds: List[Dict[str, Any]] = Field(default_factory=list)
 
 
 class ScreeningScreenAccepted(BaseModel):
@@ -181,7 +183,11 @@ def screening_check(
         raise api_error(422, "screening_invalid_strategy", "Unknown or disabled screening strategy.")
     if request.market not in strategy.screening.market_scope:
         raise api_error(422, "screening_invalid_market", "Strategy does not support this market.")
-    checks = check_hard_filters(request.snapshot, strategy.screening.hard_filters)
+    try:
+        filters, _fx_notes = convert_threshold_filters(strategy.screening, request.market)
+    except ValueError as exc:
+        raise api_error(424, "screening_fx_unavailable", str(exc)) from exc
+    checks = check_hard_filters(request.snapshot, filters)
     return ScreeningCheckResponse(
         strategy=strategy.name,
         strategy_version=strategy.version,

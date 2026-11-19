@@ -489,6 +489,21 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "遠端下載失敗時會繼續使用已有快取或隨應用打包的內建索引。"
       ]
     },
+    "settings.base.BASE_CURRENCY": {
+      "title": "基準幣別",
+      "summary": "決定持股總額、風險與各處約當值使用的幣別。",
+      "usage": "預設 CNY，與上游行為一致；以美元為基準時選擇 USD。修改後需重啟服務。",
+      "valueNotes": [
+        "可選 USD、CNY、HKD、TWD、JPY、KRW。",
+        "個股價格仍以市場原生幣別顯示，非基準幣別時在旁附約當值。"
+      ],
+      "impact": [
+        "影響持股彙總與風險、報告與推播的約當值、選股門檻顯示與大盤成交額約當值。"
+      ],
+      "notes": [
+        "匯率來自 yfinance 並快取；取不到匯率時會標示「匯率缺失」，不會按 1:1 假裝換算。"
+      ]
+    },
     "settings.base.SCREENING_ENABLED": {
       "title": "選股",
       "summary": "控制是否啟用選股策略；實現參考 AlphaSift。",

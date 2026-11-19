@@ -265,5 +265,9 @@ export const SCREENING_TEXT_ZH_TW: Record<ScreeningTextKey, string> = {
   "taskProgressPreparing": "選股已完成，正在整理 {count} 條候選",
   "amountHundredMillion": "{value} 億",
   "amountTenThousand": "{value} 萬",
+  "thresholdsTitle": "金額門檻",
+  "thresholdAmountMin": "成交額 ≥ {value}",
+  "thresholdMarketCapMin": "市值 ≥ {value}",
+  "thresholdMarketCapMax": "市值 ≤ {value}",
   "enableUnavailable": "選股功能不可用。請檢查策略設定、資料依賴和服務日誌。"
 };

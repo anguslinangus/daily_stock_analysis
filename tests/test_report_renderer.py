@@ -475,3 +475,49 @@ class TestReportRenderer(unittest.TestCase):
         out = render("markdown", [], summary_only=True)
         self.assertIsNotNone(out)
         self.assertIn("0", out)
+
+
+class TestReportRendererBaseCurrency(unittest.TestCase):
+    """usd-base-currency: Jinja markdown sniper points carry the base currency equivalent."""
+
+    def test_markdown_sniper_appends_usd_equivalent(self) -> None:
+        from datetime import date as _date
+
+        from src.services.fx_service import FxQuote
+
+        class _Fx:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def get_quote(self, from_currency, to_currency, *, as_of=None, allow_fetch=False):
+                return FxQuote(from_currency, to_currency, 0.1384, "fresh", _date(2026, 11, 19))
+
+        config = _make_renderer_config()
+        config.base_currency = "USD"
+        result = _make_result(
+            dashboard={
+                "core_conclusion": {"one_sentence": "持有观望"},
+                "battle_plan": {"sniper_points": {"ideal_buy": "理想买入点：18.50元（在MA5附近）"}},
+            }
+        )
+        with patch("src.services.report_renderer.get_config", return_value=config), patch(
+            "src.services.report_currency.FxService", _Fx
+        ):
+            out = render("markdown", [result], report_date="2026-11-19", summary_only=False)
+        self.assertIn("18.50元（在MA5附近）（≈ $2.56）", out)
+
+    def test_markdown_sniper_default_base_unchanged(self) -> None:
+        config = _make_renderer_config()
+        config.base_currency = "CNY"
+        result = _make_result(
+            dashboard={
+                "core_conclusion": {"one_sentence": "持有观望"},
+                "battle_plan": {"sniper_points": {"ideal_buy": "理想买入点：18.50元（在MA5附近）"}},
+            }
+        )
+        with patch("src.services.report_renderer.get_config", return_value=config), patch(
+            "src.services.report_currency.FxService", side_effect=AssertionError("no FX")
+        ):
+            out = render("markdown", [result], report_date="2026-11-19", summary_only=False)
+        self.assertIn("| 18.50元（在MA5附近） |", out)
+        self.assertNotIn("≈", out)

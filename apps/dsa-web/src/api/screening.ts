@@ -1,3 +1,4 @@
+import type { CurrencyContext } from '../types/analysis';
 import apiClient from './index';
 import { systemConfigApi } from './systemConfig';
 import { toCamelCase } from './utils';
@@ -116,6 +117,19 @@ export type ScreeningStrategy = {
   analysisSkills?: string[];
   marketScope?: string[];
   market?: string;
+  /** Currency the strategy YAML thresholds are written in (CNY for built-ins). */
+  thresholdCurrency?: string;
+  currencyThresholds?: ScreeningCurrencyThreshold[];
+};
+
+export type ScreeningCurrencyThreshold = {
+  key: 'amount_min' | 'market_cap_min' | 'market_cap_max' | string;
+  value: number;
+  currency: string;
+  baseValue: number | null;
+  baseCurrency: string;
+  fxStatus: 'fresh' | 'stale' | 'missing';
+  rateDate?: string | null;
 };
 
 export type ScreeningStrategiesResponse = {
@@ -257,6 +271,8 @@ export type ScreeningScreenResponse = {
   resultVariantApplied?: boolean;
   resultVariantPoolSize?: number;
   resultVariantRotatedSlots?: number;
+  /** Native → base rate of the screened market, for candidate amount equivalents. */
+  currencyContext?: CurrencyContext | null;
 };
 
 export type ScreeningScreenAccepted = {

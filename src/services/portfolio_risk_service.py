@@ -88,6 +88,7 @@ class PortfolioRiskService:
         )
         drawdown = self._build_drawdown(
             account_id=account_id,
+            to_currency=str(snapshot.get("currency") or "CNY"),
             as_of_date=as_of_date,
             cost_method=cost_method,
             threshold_pct=thresholds["drawdown_alert_pct"],
@@ -290,6 +291,8 @@ class PortfolioRiskService:
 
     def _build_concentration(self, snapshot: Dict[str, Any], threshold_pct: float, *, as_of_date: date) -> Dict[str, Any]:
         total_mv = float(snapshot.get("total_market_value", 0.0) or 0.0)
+        aggregate_currency = str(snapshot.get("currency") or "CNY")
+        fx_stale = False
         exposure_by_symbol: Dict[str, float] = {}
         for account in snapshot.get("accounts", []):
             for pos in account.get("positions", []):
@@ -298,12 +301,13 @@ class PortfolioRiskService:
                     continue
                 market_value = float(pos.get("market_value_base") or 0.0)
                 valuation_currency = str(pos.get("valuation_currency") or account.get("base_currency") or "CNY")
-                converted, _, _ = self.portfolio_service.convert_amount(
+                converted, stale, _ = self.portfolio_service.convert_amount(
                     amount=market_value,
                     from_currency=valuation_currency,
-                    to_currency="CNY",
+                    to_currency=aggregate_currency,
                     as_of_date=as_of_date,
                 )
+                fx_stale = fx_stale or bool(stale)
                 exposure_by_symbol[symbol] = exposure_by_symbol.get(symbol, 0.0) + converted
 
         rows = []
@@ -325,6 +329,7 @@ class PortfolioRiskService:
             "top_weight_pct": round(float(top_weight), 4),
             "alert": bool(top_weight >= threshold_pct),
             "top_positions": rows[:10],
+            "fx_stale": fx_stale,
         }
 
     def _build_sector_concentration(
@@ -335,6 +340,8 @@ class PortfolioRiskService:
         as_of_date: date,
     ) -> Dict[str, Any]:
         total_mv = float(snapshot.get("total_market_value", 0.0) or 0.0)
+        aggregate_currency = str(snapshot.get("currency") or "CNY")
+        fx_stale = False
         sector_exposure: Dict[str, float] = {}
         sector_symbols: Dict[str, set] = {}
         coverage = {
@@ -354,12 +361,13 @@ class PortfolioRiskService:
 
                 market_value = float(pos.get("market_value_base") or 0.0)
                 valuation_currency = str(pos.get("valuation_currency") or account.get("base_currency") or "CNY")
-                converted, _, _ = self.portfolio_service.convert_amount(
+                converted, stale, _ = self.portfolio_service.convert_amount(
                     amount=market_value,
                     from_currency=valuation_currency,
-                    to_currency="CNY",
+                    to_currency=aggregate_currency,
                     as_of_date=as_of_date,
                 )
+                fx_stale = fx_stale or bool(stale)
 
                 sector = self._resolve_primary_sector(
                     symbol=symbol,
@@ -393,6 +401,7 @@ class PortfolioRiskService:
             "top_sectors": rows[:10],
             "coverage": coverage,
             "errors": errors[:20],
+            "fx_stale": fx_stale,
         }
 
     def _resolve_primary_sector(
@@ -502,6 +511,7 @@ class PortfolioRiskService:
         cost_method: str,
         threshold_pct: float,
         lookback_days: int,
+        to_currency: str = "CNY",
     ) -> Dict[str, Any]:
         rows = self.repo.list_daily_snapshots_for_risk(
             as_of=as_of_date,
@@ -525,7 +535,7 @@ class PortfolioRiskService:
             converted, stale, _ = self.portfolio_service.convert_amount(
                 amount=float(row.total_equity or 0.0),
                 from_currency=str(row.base_currency or "CNY"),
-                to_currency="CNY",
+                to_currency=to_currency,
                 as_of_date=row.snapshot_date,
             )
             grouped[key] = grouped.get(key, 0.0) + converted

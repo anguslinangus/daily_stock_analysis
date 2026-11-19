@@ -29,12 +29,17 @@ export function getTodayIso(): string {
   return toDateInputValue(new Date());
 }
 
-export function formatMoney(value: number | undefined | null, currency = 'CNY'): string {
-  if (value == null || Number.isNaN(value)) return MISSING_FIGURE;
-  return `${currency} ${Number(value).toLocaleString('zh-CN', {
+/**
+ * Money with an explicit currency code. The currency is required: an unknown currency
+ * (null/undefined) renders the missing-figure mark instead of assuming one; '' prints the bare number.
+ */
+export function formatMoney(value: number | undefined | null, currency: string | null | undefined): string {
+  if (value == null || Number.isNaN(value) || currency == null) return MISSING_FIGURE;
+  const number = Number(value).toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })}`;
+  });
+  return currency ? `${currency} ${number}` : number;
 }
 
 export function formatPct(value: number | undefined | null): string {

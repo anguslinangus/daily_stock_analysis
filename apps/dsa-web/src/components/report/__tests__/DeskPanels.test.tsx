@@ -38,6 +38,45 @@ describe('ScoreSegmentBar', () => {
 });
 
 describe('KeyLevelsPanel', () => {
+  const cnyContext = { nativeCurrency: 'CNY', baseCurrency: 'USD', rate: 0.1384, fxStatus: 'fresh' as const, rateDate: '2026-11-19' };
+
+  it('shows the USD equivalent under each priced A-share level', () => {
+    renderZhTw(<KeyLevelsPanel strategy={{ idealBuy: '18.50', stopLoss: '17.80' }} currentPrice={18.6} currencyContext={cnyContext} />);
+    const idealBuy = screen.getAllByRole('row').find((row) => row.getAttribute('data-level') === 'idealBuy') as HTMLElement;
+    expect(within(idealBuy).getByText('18.50')).toBeInTheDocument();
+    expect(within(idealBuy).getByText('≈ $2.56')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-equivalent]')).toHaveLength(3);
+  });
+
+  it('shows no equivalent line for a US stock', () => {
+    renderZhTw(
+      <KeyLevelsPanel
+        strategy={{ idealBuy: '185.20' }}
+        currentPrice={186}
+        currencyContext={{ nativeCurrency: 'USD', baseCurrency: 'USD', rate: 1, fxStatus: 'fresh' }}
+      />,
+    );
+    expect(document.querySelectorAll('[data-equivalent]')).toHaveLength(0);
+    expect(screen.queryByText(/≈/)).not.toBeInTheDocument();
+  });
+
+  it('shows the FX missing marker without a dollar value when the rate is missing', () => {
+    renderZhTw(
+      <KeyLevelsPanel
+        strategy={{ idealBuy: '18.50', stopLoss: '17.80' }}
+        currencyContext={{ ...cnyContext, rate: null, fxStatus: 'missing' }}
+      />,
+    );
+    const markers = Array.from(document.querySelectorAll('[data-equivalent]')).map((node) => node.textContent);
+    expect(markers).toEqual(['無匯率', '無匯率']);
+    expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
+  });
+
+  it('marks a stale rate next to the equivalent', () => {
+    renderZhTw(<KeyLevelsPanel strategy={{ idealBuy: '18.50' }} currencyContext={{ ...cnyContext, fxStatus: 'stale' }} />);
+    expect(screen.getByText('≈ $2.56 · 匯率過期')).toBeInTheDocument();
+  });
+
   it('lists the levels high to low with distances and marks the current price', () => {
     renderZhTw(
       <KeyLevelsPanel

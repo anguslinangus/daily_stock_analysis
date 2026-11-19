@@ -904,3 +904,56 @@ class TestFutuFieldsRegistered(unittest.TestCase):
             for field in category["fields"]
         }
         self.assertTrue({"FUTU_OPEND_HOST", "FUTU_OPEND_PORT", "FUTU_HK_REALTIME_SOURCE_PRIORITY"} <= keys)
+
+
+class TestBaseCurrencySetting(unittest.TestCase):
+    def tearDown(self):
+        from src.config import Config
+
+        Config.reset_instance()
+
+    def test_base_currency_registered_as_base_select(self):
+        field = get_field_definition("BASE_CURRENCY")
+
+        self.assertEqual(field["category"], "base")
+        self.assertEqual(field["ui_control"], "select")
+        self.assertEqual(field["default_value"], "CNY")
+        self.assertEqual(
+            [option["value"] for option in field["options"]],
+            ["USD", "CNY", "HKD", "TWD", "JPY", "KRW"],
+        )
+        self.assertEqual(field["validation"]["enum"], ["USD", "CNY", "HKD", "TWD", "JPY", "KRW"])
+        self.assertEqual(field["help_key"], "settings.base.BASE_CURRENCY")
+
+        schema = build_schema_response()
+        categories = {
+            category["category"]: {item["key"] for item in category["fields"]}
+            for category in schema["categories"]
+        }
+        self.assertIn("BASE_CURRENCY", categories["base"])
+
+    def test_base_currency_value_resolution(self):
+        import os
+        from unittest.mock import patch
+
+        from src.config import Config
+
+        cases = [("USD", "USD", False), ("usd", "USD", False), ("EUR", "CNY", True), (None, "CNY", False)]
+        for raw, expected, warns in cases:
+            env = {} if raw is None else {"BASE_CURRENCY": raw}
+            with self.subTest(raw=raw), patch("src.config.setup_env"), patch.object(
+                Config, "_parse_litellm_yaml", return_value=[]
+            ), patch.object(Config, "_parse_stock_email_groups", return_value=[]), patch.dict(
+                os.environ, env, clear=True
+            ):
+                with self.assertLogs("src.config", level="WARNING") if warns else _no_logs():
+                    configured = Config._load_from_env()
+                self.assertEqual(configured.base_currency, expected)
+
+
+class _no_logs:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False

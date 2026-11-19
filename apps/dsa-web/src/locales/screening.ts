@@ -263,6 +263,10 @@ const zh = {
   taskProgressPreparing: "选股已完成，正在整理 {count} 条候选",
   amountHundredMillion: "{value} 亿",
   amountTenThousand: "{value} 万",
+  thresholdsTitle: "金额门槛",
+  thresholdAmountMin: "成交额 ≥ {value}",
+  thresholdMarketCapMin: "市值 ≥ {value}",
+  thresholdMarketCapMax: "市值 ≤ {value}",
   enableUnavailable: "选股功能不可用。请检查策略配置、数据依赖和服务日志。",
 };
 
@@ -528,6 +532,10 @@ const en: Record<keyof typeof zh, string> = {
   taskProgressPreparing: "Screening complete. Preparing {count} candidates.",
   amountHundredMillion: "{value} ×100M",
   amountTenThousand: "{value} ×10K",
+  thresholdsTitle: "Amount thresholds",
+  thresholdAmountMin: "Turnover ≥ {value}",
+  thresholdMarketCapMin: "Market cap ≥ {value}",
+  thresholdMarketCapMax: "Market cap ≤ {value}",
   enableUnavailable: "Stock screening is unavailable. Check the strategy configuration, data dependencies, and service logs.",
 };
 

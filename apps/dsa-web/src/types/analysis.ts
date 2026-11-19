@@ -86,6 +86,17 @@ export interface ReportMeta {
   modelUsed?: string;  // 历史元数据快照，仅用于展示，不用于运行时模型选择
   marketPhaseSummary?: MarketPhaseSummary | null;
   assetType?: 'stock' | 'index';  // 后端权威资产类型；index 用于隐藏 stock-only 自选操作
+  /** Native → base currency rate context for showing base currency equivalents. */
+  currencyContext?: CurrencyContext | null;
+}
+
+/** Shared by report meta and screening results: rate converts native → base. */
+export interface CurrencyContext {
+  nativeCurrency: string;
+  baseCurrency: string;
+  rate: number | null;
+  fxStatus: 'fresh' | 'stale' | 'missing';
+  rateDate?: string | null;
 }
 
 /** Sentiment label */
@@ -274,6 +285,11 @@ export interface MarketReviewBreadth {
   limitDownCount?: number;
   totalAmount?: number;
   turnoverUnit?: string;
+  /** Turnover converted to the base currency (raw amount, not 亿); null when the rate is missing. */
+  totalAmountBase?: number | null;
+  nativeCurrency?: string;
+  baseCurrency?: string;
+  fxStatus?: 'fresh' | 'stale' | 'missing';
 }
 
 export interface MarketReviewPayload {

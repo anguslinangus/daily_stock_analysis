@@ -49,7 +49,8 @@ class TestTwCurrencyLabel(unittest.TestCase):
     def test_other_currencies_byte_identical(self):
         # strictly additive: cn / us / hk display unchanged
         self.assertEqual(NotificationService._format_amount_cn(1e8, "CNY"), "1.00 亿元")
-        self.assertIn("美元", NotificationService._format_amount_cn(1e8, "USD"))
+        # USD large numbers use K / M / B / T (usd-base-currency)
+        self.assertEqual(NotificationService._format_amount_cn(1e8, "USD"), "$100.0M")
         self.assertIn("港元", NotificationService._format_amount_cn(1e8, "HKD"))
         # unknown currency still falls back to 元 (unchanged behaviour)
         self.assertIn("元", NotificationService._format_amount_cn(1e8, "ZZZ"))

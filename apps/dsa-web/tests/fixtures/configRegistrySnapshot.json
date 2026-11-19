@@ -566,6 +566,42 @@
       "ui_control": "number"
     },
     {
+      "description": "Currency for portfolio totals and risk, and for the equivalents shown next to native prices in reports, screening, and market review. Defaults to CNY (upstream behavior).",
+      "doc_labels": [
+        "完整指南：环境变量完整列表"
+      ],
+      "help_key": "settings.base.BASE_CURRENCY",
+      "hidden_from_ui": false,
+      "key": "BASE_CURRENCY",
+      "options": [
+        {
+          "label": "USD",
+          "value": "USD"
+        },
+        {
+          "label": "CNY",
+          "value": "CNY"
+        },
+        {
+          "label": "HKD",
+          "value": "HKD"
+        },
+        {
+          "label": "TWD",
+          "value": "TWD"
+        },
+        {
+          "label": "JPY",
+          "value": "JPY"
+        },
+        {
+          "label": "KRW",
+          "value": "KRW"
+        }
+      ],
+      "ui_control": "select"
+    },
+    {
       "description": "Deviation threshold from MA5 (%). Exceeding this triggers 'do not chase' warning. Strong trend stocks auto-widen to 1.5x.",
       "doc_labels": [
         "完整指南：数据源配置"
