@@ -187,7 +187,10 @@ describe('TaskPanel', () => {
       />,
     );
 
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByTestId('task-panel-item')).not.toBeInTheDocument();
+    // Only the idle polite live region remains, so the first queued task is announced.
+    expect(container.children).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
   });
 
   it('does not render when there are no active tasks', () => {
@@ -202,7 +205,24 @@ describe('TaskPanel', () => {
       />,
     );
 
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByTestId('task-panel-item')).not.toBeInTheDocument();
+    // Only the idle polite live region remains, so the first queued task is announced.
+    expect(container.children).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('keeps the same role=status node mounted across 0 and 1+ active tasks', () => {
+    const { rerender } = render(<TaskPanel tasks={[]} />);
+    const idleNode = screen.getByRole('status');
+
+    rerender(<TaskPanel tasks={[baseTask]} />);
+    const busyNode = screen.getByRole('status');
+    expect(busyNode).toBe(idleNode);
+    expect(busyNode).toHaveTextContent('1');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+
+    rerender(<TaskPanel tasks={[]} />);
+    expect(screen.getByRole('status')).toBe(idleNode);
   });
 
   it('names market review tasks in the UI language instead of the backend name', () => {

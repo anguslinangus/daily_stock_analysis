@@ -38,7 +38,7 @@ const CONTROL_HEIGHT = 'h-11 md:h-[34px]';
 const ICON_BUTTON = cn(
   CONTROL_HEIGHT,
   'inline-flex w-11 shrink-0 items-center justify-center rounded-full border border-input bg-transparent text-secondary-text transition-colors md:w-[34px]',
-  'hover:border-foreground/40 hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
+  'hover:border-foreground/40 hover:bg-hover hover:text-foreground active:border-foreground/40 active:bg-pressed active:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
 );
 
 type PopoverPosition = { top: number; right: number };
@@ -155,6 +155,8 @@ export const HomeAnalysisBar: React.FC<HomeAnalysisBarProps> = ({
     }
   };
 
+  const showAnalyzeReason = !isAnalyzing && !query.trim();
+
   const marketReviewButton = (className?: string) => (
     <Button
       type="button"
@@ -170,7 +172,7 @@ export const HomeAnalysisBar: React.FC<HomeAnalysisBarProps> = ({
   );
 
   return (
-    <div ref={barRef} className="flex w-full min-w-0 items-center gap-2 md:w-auto" data-testid="home-analysis-bar">
+    <div ref={barRef} className="flex w-full min-w-0 items-center gap-2 max-md:flex-wrap max-md:gap-y-1 md:w-auto" data-testid="home-analysis-bar">
       {showHistoryButton ? (
         <button
           type="button"
@@ -199,6 +201,9 @@ export const HomeAnalysisBar: React.FC<HomeAnalysisBarProps> = ({
             CONTROL_HEIGHT,
             'rounded-full border-input pl-9 pr-3 font-mono text-base placeholder:font-sans md:text-[13px]',
             hasInputError && 'border-danger/60',
+            // While 分析 is disabled for an empty code, its reason floats over the field's right end (from
+            // 768px): reserve that room inside the field so the placeholder ends with an ellipsis, not under it.
+            showAnalyzeReason && 'text-ellipsis md:pr-[132px]',
           )}
         />
       </div>
@@ -208,8 +213,14 @@ export const HomeAnalysisBar: React.FC<HomeAnalysisBarProps> = ({
         variant="primary"
         onClick={() => onSubmit()}
         disabled={!canAnalyze}
+        disabledReason={showAnalyzeReason ? t('home.analyzeDisabledReason') : undefined}
+        // From 768px the top bar has no spare row: the reason floats left of the button, over the end of the
+        // empty search field, inside the bar. Below 768px it takes
+        // its own reserved full-width row under the bar, so the search field keeps its width.
+        disabledReasonPlacement="overlay"
+        wrapperClassName="shrink-0"
         isLoading={isAnalyzing}
-        loadingText={t('home.analyzing')}
+        loadingText={t('home.submittingAnalysis')}
         className={cn(CONTROL_HEIGHT, 'shrink-0 whitespace-nowrap rounded-full px-3.5 font-semibold min-[1180px]:px-4')}
       >
         {t('home.analyze')}
@@ -280,7 +291,7 @@ export const HomeAnalysisBar: React.FC<HomeAnalysisBarProps> = ({
                       tabIndex={selected ? 0 : -1}
                       onClick={() => onStrategyChange(option.id)}
                       onKeyDown={(event) => handleStrategyKeyDown(event, index)}
-                      className="flex min-h-10 w-full items-start gap-2 rounded-[var(--radius)] px-2 py-2 text-left transition-colors hover:bg-hover"
+                      className="flex min-h-10 w-full items-start gap-2 rounded-[var(--radius)] px-2 py-2 text-left transition-colors hover:bg-hover active:bg-pressed focus-visible:[outline-offset:-2px]"
                     >
                       <Check className={cn('mt-0.5 h-4 w-4 shrink-0', selected ? 'opacity-100' : 'opacity-0')} aria-hidden="true" />
                       <span className="min-w-0">

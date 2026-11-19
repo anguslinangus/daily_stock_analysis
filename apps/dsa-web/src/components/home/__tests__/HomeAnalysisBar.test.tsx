@@ -39,9 +39,16 @@ afterEach(() => window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY));
 describe('HomeAnalysisBar', () => {
   it('disables 分析 while the input is empty or an analysis is submitting', () => {
     const { rerender } = renderBar(baseProps());
-    expect(screen.getByRole('button', { name: '分析' })).toBeDisabled();
+    const analyze = screen.getByRole('button', { name: '分析' });
+    expect(analyze).toBeDisabled();
+    // The reason is visible text tied to the button, and the not-allowed cursor is not blocked.
+    expect(analyze).toHaveAccessibleDescription('需先輸入股票代碼');
+    expect(analyze.className).not.toMatch(/pointer-events-none/);
     rerender(<UiLanguageProvider><HomeAnalysisBar {...baseProps({ query: 'PLTR', isAnalyzing: true })} /></UiLanguageProvider>);
-    expect(screen.getByRole('button', { name: /分析中/ })).toBeDisabled();
+    const pending = screen.getByRole('button', { name: /送出中/ });
+    expect(pending).toBeDisabled();
+    expect(pending).toHaveAttribute('aria-busy', 'true');
+    expect(pending).not.toHaveAccessibleDescription();
   });
 
   it('registers focusSearch, which moves focus to the 股票代碼 input, and clears it on unmount', () => {

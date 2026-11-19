@@ -324,7 +324,7 @@ describe('ChatPage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('button', { name: '处理中...' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: '处理中…' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: '停止分析' })).not.toBeInTheDocument();
     expect(mockStopStream).not.toHaveBeenCalled();
   });
@@ -517,6 +517,29 @@ describe('ChatPage', () => {
     expect(mockRefreshSession).toHaveBeenCalledTimes(1);
     expect(input).toHaveValue('风险呢');
     expect(mockStartStream).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers 重试 on a failed send that resends the same message', async () => {
+    mockStoreState.chatError = createParsedApiError({
+      title: '连接上游服务超时', message: '超时', category: 'upstream_timeout',
+    });
+    mockStartStream.mockImplementation(async () => undefined);
+    render(<MemoryRouter initialEntries={['/chat']}><ChatPage /></MemoryRouter>);
+    const input = await screen.findByPlaceholderText(/分析 600519/);
+    fireEvent.change(input, { target: { value: '风险呢' } });
+    fireEvent.click(screen.getByRole('button', { name: '送出' }));
+    await waitFor(() => expect(mockStartStream).toHaveBeenCalledTimes(1));
+
+    const alert = screen.getByText('连接上游服务超时').closest('[role="alert"]') as HTMLElement;
+    expect(alert).toHaveTextContent('稍等片刻后按「重试」');
+    fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
+    await waitFor(() => expect(mockStartStream).toHaveBeenCalledTimes(2));
+    expect(mockStartStream.mock.calls[1][0]).toEqual(expect.objectContaining({ message: '风险呢' }));
+  });
+
+  it('gives the 新对话 top-bar action a pressed state', async () => {
+    render(<MemoryRouter initialEntries={['/chat']}><ChatPage /></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: /新对话/ })).toHaveClass('active:bg-pressed');
   });
 
   it('keeps the draft after backend_removed and links to settings without resending', async () => {

@@ -24,14 +24,14 @@ const isItemActive = (item: NavItem, pathname: string) =>
 // Tab target: icon 18px above an 11px label; the current tab carries a 1px --primary line on its top edge.
 const tabClass = cn(
   'relative flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-[3px] text-[11px] leading-none text-muted-text transition-colors',
-  'hover:text-foreground focus-visible:[outline-offset:-2px]',
+  'hover:text-foreground active:bg-pressed active:text-foreground focus-visible:[outline-offset:-2px]',
   "after:pointer-events-none after:absolute after:inset-x-4 after:-top-px after:h-px after:content-['']",
 );
 const tabActiveClass = 'text-foreground after:bg-primary';
 
 const sheetLinkClass = cn(
   'flex h-11 items-center gap-3 rounded-[var(--radius)] px-3 text-sm text-secondary-text transition-colors',
-  'hover:bg-hover hover:text-foreground',
+  'hover:bg-hover hover:text-foreground active:bg-pressed',
 );
 
 export const MobileTabBar: React.FC<MobileTabBarProps> = ({ items, moreItems }) => {
@@ -44,6 +44,8 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({ items, moreItems }) 
   const moreButtonRef = useRef<HTMLButtonElement | null>(null);
   const sheetBodyRef = useRef<HTMLDivElement | null>(null);
   const moreActive = moreItems.some((item) => isItemActive(item, location.pathname));
+  // While the 更多 sheet is open it is the current item; the route item gets its marking back on close.
+  const moreMarked = moreOpen || moreActive;
 
   useEffect(() => {
     if (moreOpen) {
@@ -85,7 +87,9 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({ items, moreItems }) 
               key={key}
               to={to}
               end={exact}
-              className={({ isActive }) => cn(tabClass, isActive ? tabActiveClass : '')}
+              // While the 更多 sheet is open the marking moves to 更多, so the route tab drops aria-current too.
+              aria-current={moreOpen ? false : 'page'}
+              className={({ isActive }) => cn(tabClass, isActive && !moreOpen ? tabActiveClass : '')}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" />
               <span className="max-w-full truncate px-1 text-[11px] leading-none">{label}</span>
@@ -108,7 +112,8 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({ items, moreItems }) 
           aria-haspopup="dialog"
           aria-expanded={moreOpen}
           aria-current={moreActive ? 'page' : undefined}
-          className={cn(tabClass, moreActive ? tabActiveClass : '')}
+          data-current={moreMarked ? 'true' : undefined}
+          className={cn(tabClass, moreMarked ? tabActiveClass : '')}
         >
           <MoreHorizontal className="h-[18px] w-[18px] shrink-0" />
           <span className="max-w-full truncate px-1 text-[11px] leading-none">{t('layout.nav.more')}</span>

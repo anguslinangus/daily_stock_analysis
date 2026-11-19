@@ -83,4 +83,46 @@ describe('useWatchlist', () => {
     expect(mockRemoveFromWatchlist).toHaveBeenCalledWith('aapl');
     expect(mockAddToWatchlist).not.toHaveBeenCalled();
   });
+
+  it('keys an add/remove failure by stock code and retries that same code', async () => {
+    mockAddToWatchlist
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce(['PLTR']);
+
+    const { result } = renderHook(() => useWatchlist());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    await act(async () => {
+      await result.current.addToWatchlist('PLTR');
+    });
+    expect(result.current.actionError).not.toBeNull();
+    expect(result.current.actionErrorCode).toBe('PLTR');
+
+    await act(async () => {
+      await result.current.retryLastAction();
+    });
+    expect(mockAddToWatchlist).toHaveBeenNthCalledWith(2, 'PLTR');
+    expect(result.current.actionError).toBeNull();
+    expect(result.current.actionErrorCode).toBeNull();
+  });
+
+  it('clears the failure and its retry when asked (report switch)', async () => {
+    mockAddToWatchlist.mockRejectedValueOnce(new Error('boom'));
+
+    const { result } = renderHook(() => useWatchlist());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    await act(async () => {
+      await result.current.addToWatchlist('PLTR');
+    });
+    expect(result.current.actionErrorCode).toBe('PLTR');
+
+    act(() => result.current.clearActionError());
+    expect(result.current.actionError).toBeNull();
+    expect(result.current.actionErrorCode).toBeNull();
+    await act(async () => {
+      await result.current.retryLastAction();
+    });
+    expect(mockAddToWatchlist).toHaveBeenCalledTimes(1);
+  });
 });

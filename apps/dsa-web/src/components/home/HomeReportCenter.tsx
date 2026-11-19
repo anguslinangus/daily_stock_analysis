@@ -2,10 +2,12 @@ import type React from 'react';
 import { useMemo, useState } from 'react';
 import { FileText, LineChart, MessageSquareQuote, RefreshCw } from 'lucide-react';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import type { ParsedApiError } from '../../api/error';
 import type { UiTextKey } from '../../i18n/uiText';
 import { useStockKline, type KLineRange } from '../../hooks/useStockKline';
 import type { AnalysisReport, AnalysisResult } from '../../types/analysis';
 import { cn } from '../../utils/cn';
+import { areStockCodesEquivalent } from '../../utils/stockCode';
 import { getPartialBarLabel } from '../../utils/marketPhase';
 import { parseLevel, selectDashboard, selectMarketSnapshot } from '../../utils/reportDesk';
 import { getReportText, normalizeReportLanguage, resolveReportTextLanguage } from '../../utils/reportLanguage';
@@ -18,7 +20,7 @@ const getConfidenceLevelLabel = (value: string, t: (key: UiTextKey) => string): 
   const key = CONFIDENCE_LEVEL_KEYS[value.trim().toLowerCase()];
   return key ? t(key) : value;
 };
-import { Button } from '../common';
+import { ApiErrorAlert, Button } from '../common';
 import { AnalysisContextSummary } from '../report/AnalysisContextSummary';
 import { KLineChart } from '../report/KLineChart';
 import { MarketStructureCard } from '../report/MarketStructureCard';
@@ -35,7 +37,11 @@ type WatchlistControls = {
   isInWatchlist: (code: string) => boolean;
   onToggle: (code: string) => void;
   isActioning: boolean;
-  actionMessage: string | null;
+  /** Failure of the last add/remove, shown under the header with 重試. */
+  actionError?: ParsedApiError | null;
+  /** Stock the failure belongs to; the alert shows only while this report is for that stock. */
+  actionErrorCode?: string | null;
+  onRetry?: () => void;
 };
 
 export type HomeReportCenterProps = {
@@ -55,6 +61,8 @@ export type HomeReportCenterProps = {
   onOpenFullReport: () => void;
   onOpenRunFlow?: (recordId: number) => void;
   watchlist?: WatchlistControls;
+  /** Another report is loading: actions on this (outgoing) report are disabled until it arrives. */
+  isSwitching?: boolean;
 };
 
 let sessionKlineRange: KLineRange = '2M';
@@ -105,6 +113,7 @@ export const HomeReportCenter: React.FC<HomeReportCenterProps> = ({
   onOpenFullReport,
   onOpenRunFlow,
   watchlist,
+  isSwitching = false,
 }) => {
   const { t, language } = useUiLanguage();
   // The range lives here (not in HomePage) so a switch re-renders only the center column; the
@@ -151,8 +160,10 @@ export const HomeReportCenter: React.FC<HomeReportCenterProps> = ({
           variant="secondary"
           size="sm"
           isLoading={watchlist.isActioning}
+          disabled={isSwitching}
+          loadingText={watchlist.isInWatchlist(meta.stockCode) ? t('report.watchlistRemoving') : t('report.watchlistAdding')}
           onClick={() => watchlist.onToggle(meta.stockCode)}
-          className="h-10 rounded-full px-3 text-xs md:h-8"
+          className="h-11 rounded-full px-3 text-xs md:h-8"
         >
           {watchlist.isInWatchlist(meta.stockCode) ? t('report.removeFromWatchlist') : t('report.addToWatchlist')}
         </Button>
@@ -161,6 +172,7 @@ export const HomeReportCenter: React.FC<HomeReportCenterProps> = ({
         recordId={recordId}
         reportTitle={`${meta.stockName || meta.stockCode}-${meta.stockCode}`}
         reportLanguage={reportLanguage}
+        disabled={isSwitching}
       />
     </>
   );
@@ -227,8 +239,12 @@ export const HomeReportCenter: React.FC<HomeReportCenterProps> = ({
               actions={headerActions}
               caveat={meta.marketPhaseSummary?.isPartialBar === true ? getPartialBarLabel(resolveReportTextLanguage(language, reportLanguage)) : null}
             />
-            {watchlist?.actionMessage ? (
-              <p className="px-[18px] pt-1 text-[11px] text-secondary-text">{watchlist.actionMessage}</p>
+            {watchlist?.actionError && watchlist.actionErrorCode && areStockCodesEquivalent(watchlist.actionErrorCode, meta.stockCode) ? (
+              <ApiErrorAlert
+                error={watchlist.actionError}
+                className="mx-[18px] mt-2"
+                {...(watchlist.onRetry ? { actionLabel: t('common.retry'), onAction: watchlist.onRetry } : {})}
+              />
             ) : null}
             <ReportTabs value={tab} onChange={onTabChange} panels={panels} className="mt-3.5" />
           </>

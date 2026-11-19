@@ -3096,10 +3096,10 @@ describe('SettingsPage', () => {
     const settingsCard = await waitFor(() => {
       const card = document.querySelector('#desktop-version-info');
       expect(card).not.toBeNull();
-      expect(within(card as HTMLElement).getByRole('button', { name: '检查中...' })).toBeDisabled();
+      expect(within(card as HTMLElement).getByRole('button', { name: '检查中…' })).toBeDisabled();
       return card as HTMLElement;
     });
-    const settingsButton = within(settingsCard).getByRole('button', { name: '检查中...' });
+    const settingsButton = within(settingsCard).getByRole('button', { name: '检查中…' });
 
     fireEvent.click(settingsButton);
     expect(desktopCheckForUpdates).toHaveBeenCalledTimes(1);
@@ -3126,11 +3126,11 @@ describe('SettingsPage', () => {
     fireEvent.click(within(settingsCard).getByRole('button', { name: '检查更新' }));
 
     await waitFor(() => expect(desktopCheckForUpdates).toHaveBeenCalledTimes(1));
-    expect(within(settingsCard).getByRole('button', { name: '检查中...' })).toBeDisabled();
+    expect(within(settingsCard).getByRole('button', { name: '检查中…' })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: '桌面端更新' }));
     expect(screen.queryByRole('button', { name: '检查更新' })).not.toBeInTheDocument();
-    fireEvent.click(within(settingsCard).getByRole('button', { name: '检查中...' }));
+    fireEvent.click(within(settingsCard).getByRole('button', { name: '检查中…' }));
     expect(desktopCheckForUpdates).toHaveBeenCalledTimes(1);
 
     await pendingCheck.finish({
@@ -3160,7 +3160,7 @@ describe('SettingsPage', () => {
       expect(card).not.toBeNull();
       return card as HTMLElement;
     });
-    expect(within(settingsCard).getByRole('button', { name: '检查中...' })).toBeDisabled();
+    expect(within(settingsCard).getByRole('button', { name: '检查中…' })).toBeDisabled();
     expect(desktopCheckForUpdates).toHaveBeenCalledTimes(1);
 
     await pendingCheck.finish({
@@ -3253,8 +3253,8 @@ describe('SettingsPage', () => {
 
       act(() => { void page.router.navigate('/chat'); });
       const pendingLeaveMessage = await screen.findByText('配置正在保存。已发出的保存请求不会被取消，请等待保存完成后再离开。');
-      // The save bar's settings button also reads 保存中... while the AI channel saves; query the dialog's own button.
-      expect(within(pendingLeaveMessage.parentElement as HTMLElement).getByRole('button', { name: '保存中...' })).toBeDisabled();
+      // The save bar's settings button also reads 保存中… while the AI channel saves; query the dialog's own button.
+      expect(within(pendingLeaveMessage.parentElement as HTMLElement).getByRole('button', { name: '保存中…' })).toBeDisabled();
       expect(screen.queryByRole('button', { name: '放弃并离开' })).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: '取消' }));
       expect(page.router.state.location.pathname).toBe('/settings');
@@ -3268,13 +3268,13 @@ describe('SettingsPage', () => {
         itemsByCategory: { ...configState.itemsByCategory, ai_model: savedItems },
       });
       page.rerenderSettingsPage();
-      await waitFor(() => expect(screen.getByText('当前没有未保存的改动')).not.toBeVisible());
-      expect(screen.getByRole('button', { name: '重置' })).toBeDisabled();
+      // The saved AI draft is no longer dirty (its pending save hides the disabled reason until the refresh settles).
+      await waitFor(() => expect(screen.getByRole('button', { name: '重置' })).toBeDisabled());
       expect(screen.getByRole('button', { name: '导入 .env' })).toBeDisabled();
       expect(beforeUnloadListeners).toHaveLength(1);
       act(() => { void page.router.navigate('/chat'); });
       const pendingLeaveMessageAgain = await screen.findByText('配置正在保存。已发出的保存请求不会被取消，请等待保存完成后再离开。');
-      expect(within(pendingLeaveMessageAgain.parentElement as HTMLElement).getByRole('button', { name: '保存中...' })).toBeDisabled();
+      expect(within(pendingLeaveMessageAgain.parentElement as HTMLElement).getByRole('button', { name: '保存中…' })).toBeDisabled();
 
       await act(async () => pendingRefresh.resolve());
       expect(await screen.findByText('配置已保存，可以继续离开此页面。')).toBeInTheDocument();
@@ -3787,7 +3787,7 @@ describe('SettingsPage', () => {
       expect(bar).toHaveAttribute('data-state', 'saving');
       expect(liveStatus()).toHaveTextContent('保存中…');
       expect(within(bar).getByRole('button', { name: '重置' })).toBeDisabled();
-      const saveButton = within(bar).getByRole('button', { name: '保存中...' });
+      const saveButton = within(bar).getByRole('button', { name: '保存中…' });
       expect(saveButton).toBeDisabled();
       expect(saveButton).toHaveAttribute('aria-busy', 'true');
     });

@@ -139,7 +139,7 @@ export const Drawer: React.FC<DrawerProps> = ({
               ref={closeButtonRef}
               type="button"
               onClick={onClose}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-input bg-card text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-input bg-card text-secondary-text transition-colors hover:bg-hover hover:text-foreground active:border-foreground/40 active:bg-pressed active:text-foreground md:h-10 md:w-10"
               aria-label={closeLabel ?? t('common.closeDrawer')}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

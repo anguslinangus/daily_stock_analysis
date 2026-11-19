@@ -13,7 +13,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { Badge, Button, InlineAlert, Input, ScrollArea, Tooltip } from '../common';
+import { Badge, Button, InlineAlert, Input, ScrollArea, Tooltip, UnderlineTabs } from '../common';
 import { DashboardPanelHeader, DashboardStateBlock } from '../dashboard';
 import { StockBar } from '../history';
 import type { StockBarRowItem } from '../history/StockBarItem';
@@ -327,7 +327,7 @@ const WatchlistRowItem: React.FC<{
 
   return (
     <div
-      className={`home-history-item ${selected ? 'home-history-item-selected' : ''} group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-4 py-2 text-left`}
+      className={`home-history-item selectable-row ${selected ? 'selectable-row-selected' : ''} group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-4 py-2 text-left`}
       data-testid={`watchlist-row-${row.code}`}
     >
       <Tooltip content={stockName} disabled={!nameTruncated} className="min-w-0">
@@ -472,45 +472,19 @@ export const HomeStockWorkspace: React.FC<HomeStockWorkspaceProps> = ({
     setWorkspaceNotice({ code: row.code, assetType: row.assetType ?? 'stock' });
   };
 
-  // Night desk: 歷史／自選／今日 are underline tabs on a 1px rule; the selected tab carries a
-  // 1px --primary line drawn as ::after, never a fill.
+  // Night desk: 歷史／自選／今日 are the shared underline tabs on a 1px rule (UnderlineTabs).
   const renderTabs = (
-    <div role="tablist" aria-label={t('home.historyDrawer')} className="flex gap-[22px] border-b border-border px-1">
-      {tabs.map((tab) => {
-        const selected = activeTab === tab.key;
-        return (
-          <button
-            key={tab.key}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            tabIndex={selected ? 0 : -1}
-            className={`relative min-h-10 px-0.5 text-[13px] transition-colors after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-px after:h-px after:content-[''] ${
-              selected ? 'text-foreground after:bg-primary' : 'text-secondary-text hover:text-foreground'
-            }`}
-            onClick={() => {
-              setWorkspaceNotice(null);
-              onTabChange(tab.key);
-            }}
-            onKeyDown={(event) => {
-              const index = tabs.findIndex((item) => item.key === tab.key);
-              let next: number | null = null;
-              if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
-              else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
-              if (next !== null) {
-                event.preventDefault();
-                setWorkspaceNotice(null);
-                onTabChange(tabs[next].key);
-                const tablist = event.currentTarget.parentElement;
-                window.setTimeout(() => tablist?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next as number]?.focus(), 0);
-              }
-            }}
-          >
-            {tab.label}
-          </button>
-        );
-      })}
-    </div>
+    <UnderlineTabs
+      ariaLabel={t('home.historyDrawer')}
+      className="border-b border-border px-1"
+      tabClassName="px-0.5"
+      items={tabs.map((tab) => ({ id: tab.key, label: tab.label }))}
+      value={activeTab}
+      onChange={(id) => {
+        setWorkspaceNotice(null);
+        onTabChange(id as HomeWorkspaceTab);
+      }}
+    />
   );
 
   if (activeTab === 'history') {

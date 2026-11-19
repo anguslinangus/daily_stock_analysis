@@ -21,7 +21,8 @@ export const Checkbox: React.FC<CheckboxProps> = ({
   const checkboxId = id ?? generatedId;
 
   return (
-    <div className={cn('flex items-center gap-3', containerClassName)}>
+    // Below 768px the label row is the hit area (at least 44px tall); the visible box keeps its 16px size.
+    <div className={cn('flex items-center gap-3 max-md:min-h-11', containerClassName)}>
       <input
         id={checkboxId}
         type="checkbox"
@@ -35,7 +36,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({
       {label && (
         <label
           htmlFor={checkboxId}
-          className="cursor-pointer select-none text-sm font-medium text-foreground"
+          className="cursor-pointer select-none text-sm font-medium text-foreground max-md:flex max-md:min-h-11 max-md:items-center"
         >
           {label}
         </label>

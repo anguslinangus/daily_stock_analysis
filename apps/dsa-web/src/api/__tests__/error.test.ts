@@ -3,10 +3,12 @@ import {
   createParsedApiError,
   formatParsedApiError,
   localizeParsedApiError,
+  nextStepKeyFor,
   parseApiError,
   toApiErrorMessage,
   type ApiErrorCategory,
 } from '../error';
+import { UI_TEXT } from '../../i18n/uiText';
 
 const HAN = /[㐀-鿿]/;
 
@@ -66,6 +68,25 @@ describe('api error localization', () => {
     expect(parsed.title).toBe('选股任务不可恢复');
     expect(localizeParsedApiError(parsed, 'zh-TW').title).toBe('選股任務無法恢復');
     expect(localizeParsedApiError(parsed, 'en').title).toBe('Screening task cannot be recovered');
+  });
+
+  it('classifies a 422 as validation with our own wording, field errors and a fix-the-fields next step', () => {
+    const parsed = parseApiError({ response: { status: 422, data: { detail: [
+      { loc: ['body', 'name'], msg: 'String should have at least 1 character', type: 'string_too_short' },
+      { loc: ['body', 'base_currency'], msg: 'Field required', type: 'missing' },
+    ] } } });
+    expect(parsed.category).toBe('validation');
+    expect(parsed.title).toBe('提交内容需要修正');
+    // The backend text is kept for 詳情 only, never as the primary line.
+    expect(parsed.message).toBe('部分字段没有通过检查。');
+    expect(parsed.rawMessage).toContain('String should have at least 1 character');
+    expect(parsed.fieldErrors).toEqual({ name: 'String should have at least 1 character', base_currency: 'Field required' });
+    expect(nextStepKeyFor(parsed)).toBe('errors.nextStep.validation');
+    expect(UI_TEXT['zh-TW']['errors.nextStep.validation']).toBe('修正欄位後再送出。');
+    expect(localizeParsedApiError(parsed, 'en')).toEqual({
+      title: 'Some fields need fixing',
+      message: 'Some fields did not pass validation.',
+    });
   });
 
   it('localizes the generic HTTP status message', () => {

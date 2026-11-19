@@ -41,7 +41,7 @@ import { resolveSentimentLabel, selectDashboard } from '../utils/reportDesk';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { normalizeReportLanguage, resolveReportTextLanguage } from '../utils/reportLanguage';
 import { buildDecisionActionLabelMap, getSummaryActionLabel } from '../utils/decisionAction';
-import { UI_TEXT } from '../i18n/uiText';
+import { UI_TEXT, type UiTextKey } from '../i18n/uiText';
 import { MARKET_REVIEW_ROW_LABELS } from '../locales/featureText';
 import type {
   AnalyzeAsyncResponse,
@@ -53,14 +53,40 @@ import type {
 } from '../types/analysis';
 import type { RunFlowSnapshotSource } from '../types/runFlow';
 import { getTodayInShanghai } from '../utils/format';
+import { pushToast } from '../stores/toastStore';
+import { MARKET_REVIEW_REGION_ORDER } from '../utils/marketReviewRegion';
 import { useStockIndex } from '../hooks/useStockIndex';
 import { resolveRegisteredIndexCanonical, toAssetAwareCodeKey, type AssetAwareAssetType } from '../utils/stockCode';
 
+// Success is announced with a toast (role="status"); the in-place notice is only for progress and failures.
 type MarketReviewNotice = {
-  variant: 'success' | 'warning' | 'danger';
+  variant: 'warning' | 'danger';
   title: string;
   message: string;
 } | null;
+
+const MARKET_REVIEW_REGION_LABEL_KEYS: Record<MarketReviewRegion, UiTextKey> = {
+  cn: 'home.marketRegionCn',
+  hk: 'home.marketRegionHk',
+  us: 'home.marketRegionUs',
+  jp: 'home.marketRegionJp',
+  kr: 'home.marketRegionKr',
+  tw: 'home.marketRegionTw',
+};
+
+/**
+ * Backend region codes (`cn`, `cn,us`, `both`) as interface labels (A 股 + 美股). Unknown codes are dropped,
+ * so raw backend text never reaches the page; returns null when nothing is recognised.
+ */
+function formatMarketReviewRegionLabel(region: string | null | undefined, t: (key: UiTextKey) => string): string | null {
+  if (!region) return null;
+  const codes = region.trim().toLowerCase() === 'both'
+    ? [...MARKET_REVIEW_REGION_ORDER]
+    : region.split(',').map((code) => code.trim().toLowerCase());
+  const labels = MARKET_REVIEW_REGION_ORDER.filter((code) => codes.includes(code))
+    .map((code) => t(MARKET_REVIEW_REGION_LABEL_KEYS[code]));
+  return labels.length > 0 ? labels.join(' + ') : null;
+}
 
 type RunFlowDrawerState =
   | { open: false }
@@ -377,6 +403,8 @@ const HomePage: React.FC = () => {
     isAnalyzing,
     selectedReport,
     isLoadingReport,
+    pendingSelection,
+    failedReportId,
     isHistoryTrendOpen,
     marketReviewHistoryItems,
     historyItems,
@@ -398,6 +426,8 @@ const HomePage: React.FC = () => {
     refreshMarketReviewHistory,
     selectHistoryItem,
     submitAnalysis,
+    retryAnalysis,
+    lastFailedAnalysis,
     notify,
     setNotify,
     syncTaskCreated,
@@ -417,6 +447,10 @@ const HomePage: React.FC = () => {
     loadStockBar,
     refreshStockBar,
   } = useHomeDashboardState();
+  // The activated row is marked before its report arrives; on failure the store falls back to the shown report.
+  const viewingRecordId = pendingSelection?.recordId ?? selectedReport?.meta.id;
+  const viewingStockCode = pendingSelection ? pendingSelection.stockCode : selectedReport?.meta.stockCode;
+  const viewingAssetType = pendingSelection ? (pendingSelection.assetType ?? null) : (selectedReport?.meta.assetType ?? null);
 
   const clearDuplicateBannerTimer = useCallback(() => {
     if (duplicateBannerTimer.current !== null) {
@@ -619,6 +653,12 @@ const HomePage: React.FC = () => {
 
   const watchlistState = useWatchlist();
   const refreshWatchlist = watchlistState.refresh;
+  const clearWatchlistActionError = watchlistState.clearActionError;
+  const selectedReportId = selectedReport?.meta.id;
+  // 換到另一份報告時丟掉上一檔的加入／移除自選失敗，避免切回或切走時誤顯示。
+  useEffect(() => {
+    clearWatchlistActionError();
+  }, [clearWatchlistActionError, selectedReportId]);
   const watchlistCodesByNormalized = useMemo(() => {
     const codesByNormalized = new Map<string, string>();
     for (const code of watchlistState.watchlistCodes) {
@@ -892,12 +932,14 @@ const HomePage: React.FC = () => {
             const progress = typeof status.progress === 'number'
               ? `${status.progress}%`
               : t('home.progressActive');
+            const statusLabel = status.status === 'pending' ? t('taskPanel.pending') : t('home.progressActive');
+            const regionLabel = formatMarketReviewRegionLabel(status.region, t);
             setMarketReviewNotice({
               variant: 'warning',
               title: t('home.marketReviewInProgress'),
-              message: status.region
-                ? t('home.taskStatusWithRegion', { status: status.status, progress, region: status.region })
-                : t('home.taskStatus', { status: status.status, progress }),
+              message: regionLabel
+                ? t('home.taskStatusWithRegion', { status: statusLabel, progress, region: regionLabel })
+                : t('home.taskStatus', { status: statusLabel, progress }),
             });
             return true;
           }
@@ -909,10 +951,9 @@ const HomePage: React.FC = () => {
               : '';
             setMarketReviewReport(marketReviewText ? marketReviewText.trim() : null);
             setMarketReviewPayload(status.marketReviewPayload ?? null);
-            setMarketReviewNotice({
-              variant: 'success',
-              title: t('home.marketReviewCompleted'),
-              message: marketReviewText ? t('home.marketReviewCompletedWithReport') : t('home.marketReviewCompletedWithoutReport'),
+            setMarketReviewNotice(null);
+            pushToast({
+              message: marketReviewText ? t('home.marketReviewCompleted') : t('home.marketReviewCompletedWithoutReport'),
             });
             setMarketReviewError(null);
             await refreshMarketReviewHistory(true);
@@ -992,13 +1033,11 @@ const HomePage: React.FC = () => {
         sendNotification: notify,
         regions: marketReviewRegionOverride,
       }, uiLanguage);
-      setMarketReviewNotice({
-        variant: 'success',
-        title: t('home.marketReviewSubmitted'),
-        message: t('home.marketReviewSubmittedWithRegion', {
-          message: result.message,
-          region: result.region,
-        }),
+      const submittedRegion = formatMarketReviewRegionLabel(result.region, t);
+      pushToast({
+        message: submittedRegion
+          ? t('home.marketReviewSubmittedWithRegion', { region: submittedRegion })
+          : t('home.marketReviewSubmitted'),
       });
       scrollMarketReviewFeedbackIntoView();
 
@@ -1385,9 +1424,9 @@ const HomePage: React.FC = () => {
           watchlistAnalyzedTodayCount={watchlistAnalyzedTodayCount}
           historyItems={mergedStockBarItems}
           isLoadingHistory={isLoadingStockBar}
-          selectedStockCode={selectedReport?.meta.stockCode}
-          selectedAssetType={selectedReport?.meta.assetType ?? null}
-          selectedRecordId={selectedReport?.meta.id}
+          selectedStockCode={viewingStockCode}
+          selectedAssetType={viewingAssetType}
+          selectedRecordId={viewingRecordId}
           onHistoryItemClick={handleHistoryItemClick}
           onDeleteStock={handleDeleteStock}
           isDeleting={isDeletingStock}
@@ -1412,9 +1451,9 @@ const HomePage: React.FC = () => {
       todayAnalysisLoadFailed,
       mergedStockBarItems,
       openTaskRunFlow,
-      selectedReport?.meta.id,
-      selectedReport?.meta.assetType,
-      selectedReport?.meta.stockCode,
+      viewingAssetType,
+      viewingRecordId,
+      viewingStockCode,
       sidebarWorkspaceTab,
       todayAnalysisItems,
       watchlistAnalyzedTodayCount,
@@ -1558,6 +1597,9 @@ const HomePage: React.FC = () => {
     <section
       ref={dashboardScrollRef}
       data-testid="home-dashboard-scroll"
+      data-report-region=""
+      // A row was just activated: keep the report layout, mask its figures with --hover bars (index.css).
+      aria-busy={pendingSelection && selectedReport ? true : undefined}
       tabIndex={-1}
       className="min-w-0 scroll-mt-[68px] outline-none"
     >
@@ -1605,6 +1647,7 @@ const HomePage: React.FC = () => {
             {marketReviewNotice ? (
               <div className="mb-3">
                 <InlineAlert
+                  role={marketReviewNotice.variant === 'danger' ? 'alert' : 'status'}
                   variant={marketReviewNotice.variant}
                   title={marketReviewNotice.title}
                   message={marketReviewNotice.message}
@@ -1619,6 +1662,8 @@ const HomePage: React.FC = () => {
                   error={marketReviewError}
                   className="mb-1"
                   onDismiss={() => setMarketReviewError(null)}
+                  actionLabel={t('common.retry')}
+                  onAction={() => void handleTriggerMarketReview()}
                 />
               </div>
             ) : null}
@@ -1637,6 +1682,11 @@ const HomePage: React.FC = () => {
                 error={error}
                 className="mb-3"
                 onDismiss={clearError}
+                {...(failedReportId !== null
+                  ? { actionLabel: t('common.retry'), onAction: () => void selectHistoryItem(failedReportId) }
+                  : lastFailedAnalysis
+                    ? { actionLabel: t('common.retry'), onAction: () => void retryAnalysis() }
+                    : {})}
               />
             ) : null}
             {!marketReviewReport && isLoadingReport ? (
@@ -1748,8 +1798,11 @@ const HomePage: React.FC = () => {
                   isInWatchlist: watchlistState.isInWatchlist,
                   onToggle: watchlistState.toggleWatchlist,
                   isActioning: watchlistState.isActioning,
-                  actionMessage: watchlistState.actionMessage,
+                  actionError: watchlistState.actionError,
+                  actionErrorCode: watchlistState.actionErrorCode,
+                  onRetry: () => void watchlistState.retryLastAction(),
                 }}
+                isSwitching={Boolean(pendingSelection)}
               />
             ) : !marketReviewReport ? (
               <div className="space-y-3" data-testid="home-start-panel">
@@ -1767,7 +1820,7 @@ const HomePage: React.FC = () => {
                     data-testid="home-start-recent"
                     items={recentHistoryItems}
                     limit={5}
-                    selectedRecordId={selectedReport?.meta.id}
+                    selectedRecordId={viewingRecordId}
                     onItemClick={handleHistoryItemClick}
                   />
                 ) : null}
@@ -1794,10 +1847,12 @@ const HomePage: React.FC = () => {
           </>
         )}
         right={deskRight}
+        // The right column shows the outgoing report's figures too: mask them while the next one loads.
+        rightBusy={Boolean(pendingSelection && selectedReport)}
         footer={isPhone ? (
           <CompactHistoryList
             items={recentHistoryItems}
-            selectedRecordId={selectedReport?.meta.id}
+            selectedRecordId={viewingRecordId}
             onItemClick={handleHistoryItemClick}
             onViewAll={openHistoryDrawer}
           />

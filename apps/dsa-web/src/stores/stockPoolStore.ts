@@ -8,6 +8,7 @@ import { getRecentStartDate, getTodayInShanghai } from '../utils/format';
 import { toAssetAwareCodeKey, type AssetAwareAssetType } from '../utils/stockCode';
 import { isObviouslyInvalidStockQuery, looksLikeStockCode, validateStockCode } from '../utils/validation';
 import { formatUiText, UI_TEXT, type UiLanguage } from '../i18n/uiText';
+import { pushToast } from './toastStore';
 
 const PAGE_SIZE = 20;
 const STOCK_HISTORY_PAGE_SIZE = 20;
@@ -15,6 +16,12 @@ const MARKET_REVIEW_HISTORY_PAGE_SIZE = 10;
 const MARKET_REVIEW_HISTORY_CODE = 'MARKET';
 
 type SelectionSource = 'manual' | 'autocomplete' | 'import' | 'image';
+
+export type PendingReportSelection = {
+  recordId: number;
+  stockCode?: string;
+  assetType?: 'stock' | 'index';
+};
 
 type FetchHistoryOptions = {
   autoSelectFirst?: boolean;
@@ -79,6 +86,12 @@ export interface StockPoolState {
   marketReviewHistoryPage: number;
   selectedReport: AnalysisReport | null;
   isLoadingReport: boolean;
+  /** Row the user just activated: marked as selected before its report arrives (History row selection is immediate). */
+  pendingSelection: PendingReportSelection | null;
+  /** Record whose report failed to load, so the report area can offer 重試. */
+  failedReportId: number | null;
+  /** The analysis request that failed last, so its alert can offer 重試. */
+  lastFailedAnalysis: SubmitAnalysisOptions | null;
   isHistoryTrendOpen: boolean;
   stockHistoryItems: HistoryItem[];
   stockHistoryTotal: number;
@@ -117,6 +130,8 @@ export interface StockPoolState {
   toggleSelectAllVisibleMarketReviewHistory: () => void;
   deleteSelectedMarketReviewHistory: () => Promise<void>;
   submitAnalysis: (options?: SubmitAnalysisOptions) => Promise<void>;
+  /** Repeat the analysis request that failed last (the 重試 action of the failure alert). */
+  retryAnalysis: () => Promise<void>;
   setNotify: (notify: boolean) => void;
   syncTaskCreated: (task: TaskInfo) => void;
   syncTaskUpdated: (task: TaskInfo) => void;
@@ -152,6 +167,9 @@ const initialState = {
   marketReviewHistoryPage: 1,
   selectedReport: null as AnalysisReport | null,
   isLoadingReport: false,
+  pendingSelection: null as PendingReportSelection | null,
+  failedReportId: null as number | null,
+  lastFailedAnalysis: null as SubmitAnalysisOptions | null,
   isHistoryTrendOpen: false,
   stockHistoryItems: [] as HistoryItem[],
   stockHistoryTotal: 0,
@@ -627,7 +645,7 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
     });
   },
 
-  clearError: () => set({ error: null }),
+  clearError: () => set({ error: null, failedReportId: null, lastFailedAnalysis: null }),
 
   clearInlineMessages: () => set({ inputError: undefined, duplicateError: null }),
 
@@ -721,10 +739,16 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
       manualSelectionRequestId = requestId;
     }
     const shouldShowInitialLoading = !get().selectedReport;
-
-    if (shouldShowInitialLoading) {
-      set({ isLoadingReport: true });
-    }
+    const known = get().historyItems.find((item) => item.id === recordId)
+      ?? get().stockBarItems.find((item) => item.id === recordId);
+    // Mark the activated row as selected in this frame; a new attempt clears an earlier load failure.
+    const previousFailure = get().failedReportId;
+    set({
+      pendingSelection: { recordId, stockCode: known?.stockCode, assetType: known?.assetType },
+      failedReportId: null,
+      ...(previousFailure !== null ? { error: null } : {}),
+      ...(shouldShowInitialLoading ? { isLoadingReport: true } : {}),
+    });
 
     try {
       const report = normalizeSelectedReport(await historyApi.getDetail(recordId));
@@ -736,6 +760,8 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
         selectedReport: report,
         error: null,
         isLoadingReport: false,
+        pendingSelection: null,
+        failedReportId: null,
       });
 
       if (!report.meta.stockCode) {
@@ -753,9 +779,12 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
         return;
       }
 
+      // The selection returns to the previously shown report; the report area offers 重試.
       set({
         error: getParsedApiError(error),
         isLoadingReport: false,
+        pendingSelection: null,
+        failedReportId: recordId,
       });
     } finally {
       if (isUserInitiated && manualSelectionRequestId === requestId) {
@@ -922,9 +951,22 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
       inputError: undefined,
       duplicateError: null,
       error: null,
+      failedReportId: null,
+      lastFailedAnalysis: null,
       isAnalyzing: true,
     });
 
+    const request: SubmitAnalysisOptions = {
+      stockCode: normalizedStockCode,
+      stockName,
+      originalQuery: originalQuery || stockCodeInput,
+      selectionSource,
+      notify,
+      forceRefresh,
+      skills,
+      reportLanguage: options?.reportLanguage,
+      uiLanguage,
+    };
     const requestId = ++analyzeRequestSeq;
     try {
       await analysisApi.analyzeAsync({
@@ -947,6 +989,8 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
         query: '',
         selectionSource: 'manual',
       });
+      // 202 accepted: announce it; the report appears in the history list when the task completes.
+      pushToast({ message: UI_TEXT[uiLanguage]['toast.analysisAccepted'] });
     } catch (error) {
       if (requestId !== analyzeRequestSeq) {
         return;
@@ -959,12 +1003,18 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
         return;
       }
 
-      set({ error: getParsedApiError(error) });
+      set({ error: getParsedApiError(error), lastFailedAnalysis: request });
     } finally {
       if (requestId === analyzeRequestSeq) {
         set({ isAnalyzing: false });
       }
     }
+  },
+
+  retryAnalysis: async () => {
+    const request = get().lastFailedAnalysis;
+    if (!request) return;
+    await get().submitAnalysis(request);
   },
 
   syncTaskCreated: (task) => {

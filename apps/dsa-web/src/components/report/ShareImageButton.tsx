@@ -21,6 +21,8 @@ interface ShareImageButtonProps {
   /** Kept for callers; the label follows the UI language and the server renders the image. */
   reportLanguage?: ReportLanguage;
   className?: string;
+  /** For example while another report is loading. */
+  disabled?: boolean;
 }
 
 const safeFilenamePart = (value: string): string => {
@@ -41,6 +43,7 @@ export const ShareImageButton: React.FC<ShareImageButtonProps> = ({
   recordId,
   reportTitle,
   className = '',
+  disabled = false,
 }) => {
   const desktopRuntime = typeof window !== 'undefined' ? (window as DesktopWindow).dsaDesktop : undefined;
   const renderDesktopShareImage = desktopRuntime?.renderShareImage;
@@ -184,8 +187,8 @@ export const ShareImageButton: React.FC<ShareImageButtonProps> = ({
         <button
           type="button"
           onClick={() => void handleShare()}
-          disabled={state === 'loading'}
-          className={`home-surface-button flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius)] px-3 text-sm font-medium text-secondary-text hover:text-foreground disabled:opacity-50 ${className}`}
+          disabled={disabled || state === 'loading'}
+          className={`home-surface-button flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius)] px-3 text-sm font-medium text-secondary-text hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 md:h-10 ${className}`}
           aria-label={tooltipText}
         >
           {state === 'loading' ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}

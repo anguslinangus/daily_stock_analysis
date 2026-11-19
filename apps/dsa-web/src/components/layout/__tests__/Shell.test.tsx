@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { useEffect } from 'react';
@@ -279,6 +279,36 @@ describe('Shell', () => {
     } finally {
       localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
     }
+  });
+
+  it('scrolls back to the top on a route change but not on a search-only change', () => {
+    const Nav = () => {
+      const navigate = useNavigate();
+      return (
+        <>
+          <button type="button" onClick={() => navigate('/settings')}>go settings</button>
+          <button type="button" onClick={() => navigate('/settings?category=agent')}>go agent</button>
+        </>
+      );
+    };
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <ThemeProvider>
+          <Shell>
+            <Nav />
+          </Shell>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    document.documentElement.scrollTop = 551;
+    fireEvent.click(screen.getByRole('button', { name: 'go settings' }));
+    expect(document.documentElement.scrollTop).toBe(0);
+
+    document.documentElement.scrollTop = 300;
+    fireEvent.click(screen.getByRole('button', { name: 'go agent' }));
+    expect(document.documentElement.scrollTop).toBe(300);
+    document.documentElement.scrollTop = 0;
   });
 
   it('renders page controls placed through the shell slot', () => {

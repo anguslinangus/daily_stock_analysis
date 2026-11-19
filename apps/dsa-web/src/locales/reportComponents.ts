@@ -143,7 +143,7 @@ export const ANALYSIS_CONTEXT_STATUS_FALLBACK_GUIDANCE_ZH = {
 export const REPORT_DIAGNOSTICS_TEXT_ZH = {
   eyebrow: '运行诊断',
   title: '运行状态',
-  loading: '诊断加载中...',
+  loading: '诊断加载中…',
   unavailable: '运行诊断暂不可用',
   noComponents: '暂无组件诊断',
   components: '关键链路',

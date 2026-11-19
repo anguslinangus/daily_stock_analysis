@@ -64,7 +64,7 @@ export const DecisionSignalRows: React.FC<DecisionSignalRowsProps> = ({ items, s
                 type="button"
                 onClick={() => onSelect(item)}
                 aria-label={rowName(item)}
-                className="block min-h-11 w-full px-4 py-2.5 text-left transition-colors hover:bg-hover"
+                className={cn('block min-h-11 w-full px-4 py-2.5 text-left transition-colors active:bg-pressed', !selected && 'hover:outline hover:outline-1 hover:-outline-offset-1 hover:outline-input')}
               >
                 <span className="flex items-center justify-between gap-3">
                   <span className="min-w-0 truncate text-sm font-medium text-foreground">{item.stockName || item.stockCode}</span>
@@ -118,7 +118,9 @@ export const DecisionSignalRows: React.FC<DecisionSignalRowsProps> = ({ items, s
               aria-selected={selected}
               onClick={() => onSelect(item)}
               className={cn(
-                'cursor-pointer border-b border-border transition-colors hover:bg-hover',
+                // Hover is distinct from selection: an unselected row shows a 1px --input outline, the selected row the --hover fill.
+                'cursor-pointer border-b border-border transition-colors',
+                !selected && 'hover:outline hover:outline-1 hover:-outline-offset-1 hover:outline-input',
                 // The row button carries keyboard focus; the ring outlines the whole row, sublines included.
                 'has-[button:focus-visible]:outline has-[button:focus-visible]:outline-2 has-[button:focus-visible]:-outline-offset-2 has-[button:focus-visible]:outline-ring',
                 selected && SELECTED_ROW,
@@ -128,7 +130,7 @@ export const DecisionSignalRows: React.FC<DecisionSignalRowsProps> = ({ items, s
                 <button
                   type="button"
                   aria-label={rowName(item)}
-                  className="block w-full min-w-0 text-left focus-visible:outline-none"
+                  className="block w-full min-w-0 text-left focus-visible:outline-none hover:[&>span:first-child]:underline active:bg-pressed"
                 >
                   <span className="block truncate font-medium text-foreground">{item.stockName || item.stockCode}</span>
                   <span className="block truncate font-mono text-xs text-muted-text" data-figure="">{item.stockCode}</span>

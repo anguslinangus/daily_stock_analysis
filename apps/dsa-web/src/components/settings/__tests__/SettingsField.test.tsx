@@ -224,6 +224,38 @@ describe('SettingsField', () => {
 
     expect(screen.getAllByRole('button', { name: '显示内容' })).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: '删除' })).toHaveLength(2);
+    for (const button of screen.getAllByRole('button', { name: '删除' })) expect(button).toBeEnabled();
+  });
+
+  it('explains why the only remaining key cannot be deleted', () => {
+    render(
+      <SettingsField
+        item={{
+          key: 'OPENAI_API_KEYS',
+          value: 'secret-a',
+          rawValueExists: true,
+          isMasked: false,
+          schema: {
+            key: 'OPENAI_API_KEYS',
+            category: 'ai_model',
+            dataType: 'string',
+            uiControl: 'password',
+            isSensitive: true,
+            isRequired: false,
+            isEditable: true,
+            options: [],
+            validation: { multiValue: true },
+            displayOrder: 1,
+          },
+        }}
+        value="secret-a"
+        onChange={vi.fn()}
+      />
+    );
+
+    const remove = screen.getByRole('button', { name: '删除' });
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAccessibleDescription('至少保留一项；要清空请直接删除输入内容。');
   });
 
   it('allows optional select fields to be cleared when schema provides an empty option', () => {

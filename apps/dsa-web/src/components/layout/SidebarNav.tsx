@@ -17,7 +17,7 @@ type SidebarNavProps = {
 // route uses --foreground text and a 1px --primary line on the rail's right edge (::after).
 const itemClass = cn(
   'relative flex w-full shrink-0 flex-col items-center justify-center gap-[3px] px-1 py-[9px] text-[11px] leading-tight text-muted-text transition-colors',
-  'hover:text-foreground focus-visible:[outline-offset:-2px]',
+  'hover:bg-hover hover:text-foreground active:bg-pressed active:text-foreground focus-visible:[outline-offset:-2px]',
   "after:pointer-events-none after:absolute after:inset-y-2 after:right-0 after:w-px after:content-['']",
 );
 const itemActiveClass = 'text-foreground after:bg-primary';

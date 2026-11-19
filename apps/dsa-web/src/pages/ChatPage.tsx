@@ -67,7 +67,7 @@ const MAX_SELECTED_SKILLS = 3;
 // Top bar slot controls: 34px on desktop, 44px touch targets below 768px.
 const SLOT_BUTTON = cn(
   'inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-input bg-transparent px-3 text-sm text-secondary-text transition-colors md:h-[34px] md:min-w-[34px]',
-  'hover:border-foreground/40 hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
+  'hover:border-foreground/40 hover:bg-hover hover:text-foreground active:border-foreground/40 active:bg-pressed active:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
 );
 const SESSION_DATE_LOCALES: Record<string, string> = { zh: 'zh-CN', 'zh-TW': 'zh-TW', en: 'en-US' };
 const CONTEXT_COMPRESSION_CONFIG_KEY = 'AGENT_CONTEXT_COMPRESSION_ENABLED';
@@ -566,6 +566,9 @@ const ChatPage: React.FC = () => {
     setSearchParams({}, { replace: true });
   }, [searchParams, setSearchParams, stockIndex, stockIndexLoading, agentStatusChecking, uiLanguage]);
 
+  // The last message sent, so a failed send can be retried with the same text, skills and context.
+  const [lastSend, setLastSend] = useState<{ message: string; skillIds?: string[]; stockContext?: ChatFollowUpContext } | null>(null);
+
   const handleSend = useCallback(
     async (
       overrideMessage?: string,
@@ -585,6 +588,11 @@ const ChatPage: React.FC = () => {
       // Only report/shortcut hints accompany this request. Ordinary follow-ups
       // rely on the server's accepted state, not a replay or a client-selected fact.
       const contextForSend = overrideStockContext ?? followUpContextRef.current ?? undefined;
+      setLastSend({
+        message: msgText,
+        skillIds: requestedSkillIds ?? undefined,
+        stockContext: contextForSend ?? undefined,
+      });
 
       const payload = {
         message: msgText,
@@ -1151,9 +1159,20 @@ const ChatPage: React.FC = () => {
           {/* Input area */}
           <div className="relative z-20 border-t border-border bg-card p-3 md:p-4">
             <div className="space-y-3">
-              {chatError ? <ApiErrorAlert error={chatError.code === 'backend_removed'
-                ? { ...chatError, title: t('settings.agentBackendRemovedLabel'), message: t('settings.agentBackendRemoved') }
-                : chatError} /> : null}
+              {chatError ? (
+                <ApiErrorAlert
+                  error={chatError.code === 'backend_removed'
+                    ? { ...chatError, title: t('settings.agentBackendRemovedLabel'), message: t('settings.agentBackendRemoved') }
+                    : chatError}
+                  // Settings and session conflicts carry their own action below; other failures resend the same message.
+                  {...(chatError.code !== 'backend_removed' && chatError.code !== 'session_state_conflict' && lastSend
+                    ? {
+                        actionLabel: t('common.retry'),
+                        onAction: () => void handleSend(lastSend.message, lastSend.skillIds, lastSend.stockContext),
+                      }
+                    : {})}
+                />
+              ) : null}
               {chatError?.code === 'backend_removed' && (
                 <Button variant="secondary" size="sm" onClick={() => navigate('/settings?category=agent')}>
                   {t('chat.openAgentSettings')}

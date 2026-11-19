@@ -22,6 +22,7 @@ export type ApiErrorCategory =
   | 'upstream_timeout'
   | 'upstream_network'
   | 'local_connection_failed'
+  | 'validation'
   | 'http_error'
   | 'unknown';
 
@@ -32,6 +33,16 @@ export interface ParsedApiError {
   status?: number;
   category: ApiErrorCategory;
   code?: string;
+  /**
+   * `validation` only: per-field messages from a 422 `detail` array, keyed by the last `loc` segment
+   * (for example `name`, `price`), so a form can mark those inputs `aria-invalid`.
+   */
+  fieldErrors?: Record<string, string>;
+  /**
+   * `message` is backend or runtime text (generic `http_error` / `unknown` paths). ApiErrorAlert then
+   * shows `primaryMessageFor()` instead and keeps this text only in 檢視詳情.
+   */
+  messageIsRaw?: boolean;
 }
 
 type ResponseLike = {
@@ -55,6 +66,7 @@ type CreateParsedApiErrorOptions = {
   status?: number;
   category?: ApiErrorCategory;
   code?: string;
+  fieldErrors?: Record<string, string>;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -166,6 +178,20 @@ function extractValidationDetail(detail: unknown): string | null {
   return parts.length > 0 ? parts.join('; ') : null;
 }
 
+/** `{ field: message }` from a FastAPI-style 422 `detail` array (`loc` last segment → `msg`). */
+function extractValidationFieldErrors(data: unknown): Record<string, string> {
+  const detail = isRecord(data) ? data.detail : data;
+  const fieldErrors: Record<string, string> = {};
+  if (!Array.isArray(detail)) return fieldErrors;
+  for (const item of detail) {
+    if (!isRecord(item) || !Array.isArray(item.loc)) continue;
+    const field = item.loc.map((segment) => String(segment)).filter((segment) => segment !== 'body' && segment !== 'query').pop();
+    const message = pickString(item.msg, item.message);
+    if (field && message && !(field in fieldErrors)) fieldErrors[field] = message;
+  }
+  return fieldErrors;
+}
+
 function extractErrorCode(data: unknown): string | null {
   if (!isRecord(data)) {
     return null;
@@ -239,6 +265,7 @@ export function createParsedApiError(options: CreateParsedApiErrorOptions): Pars
     status: options.status,
     category: options.category ?? 'unknown',
     ...(options.code ? { code: options.code } : {}),
+    ...(options.fieldErrors && Object.keys(options.fieldErrors).length > 0 ? { fieldErrors: options.fieldErrors } : {}),
   };
 }
 
@@ -278,8 +305,9 @@ const CATEGORY_TEXT_KEYS: Record<ApiErrorCategory, ErrorTextKeys> = {
     title: 'errors.local_connection_failed.title',
     message: 'errors.local_connection_failed.message',
   },
-  http_error: { title: 'errors.http_error.title' },
-  unknown: { title: 'errors.unknown.title' },
+  validation: { title: 'errors.validation.title', message: 'errors.validation.message' },
+  http_error: { title: 'errors.http_error.title', message: 'errors.http_error.message' },
+  unknown: { title: 'errors.unknown.title', message: 'errors.unknown.message' },
 };
 
 // 同一 category 下以 code 區分的錯誤（例如選股任務無法恢復）。
@@ -344,6 +372,45 @@ export function localizeParsedApiError(
     message = localizeConfigValidationMessage(message, language);
   }
   return { title, message };
+}
+
+/**
+ * The primary line ApiErrorAlert shows: our own wording when `message` is raw backend text
+ * (HTTP status line when known), otherwise `message`.
+ */
+export function primaryMessageFor(parsed: ParsedApiError): string {
+  if (!parsed.messageIsRaw) return parsed.message;
+  if (parsed.category === 'http_error') {
+    return parsed.status !== undefined
+      ? formatUiText(ZH['errors.http_error.statusMessage'], { status: String(parsed.status) })
+      : ZH['errors.http_error.message'];
+  }
+  return ZH['errors.unknown.message'];
+}
+
+/** Categories whose default next step points at the alert's action button (`{action}` placeholder). */
+const ACTION_NEXT_STEP_CATEGORIES: ReadonlySet<ApiErrorCategory> = new Set<ApiErrorCategory>([
+  'portfolio_busy',
+  'upstream_timeout',
+  'local_connection_failed',
+  'http_error',
+  'unknown',
+]);
+
+/**
+ * uiText key holding the next-step advice shown under a failed action for an error category.
+ * When the alert renders no action button, categories that would otherwise say「按「重試」」
+ * use the `errors.nextStepNoAction.*` wording so the text never names a missing button.
+ */
+export function nextStepKeyFor(
+  parsed: Pick<ParsedApiError, 'category'>,
+  options: { hasAction?: boolean } = {},
+): UiTextKey {
+  const hasAction = options.hasAction ?? true;
+  if (!hasAction && ACTION_NEXT_STEP_CATEGORIES.has(parsed.category)) {
+    return `errors.nextStepNoAction.${parsed.category}` as UiTextKey;
+  }
+  return `errors.nextStep.${parsed.category}` as UiTextKey;
 }
 
 export function formatParsedApiError(parsed: ParsedApiError, language: UiLanguage = 'zh'): string {
@@ -428,7 +495,7 @@ export function parseApiError(error: unknown): ParsedApiError {
       message,
       rawMessage: message,
       status,
-      category: 'http_error',
+      category: 'validation',
       code: errorCode,
     });
   }
@@ -636,23 +703,44 @@ export function parseApiError(error: unknown): ParsedApiError {
     });
   }
 
-  if (payloadText || status) {
+  // 422: the request body failed validation. The primary line is our own wording (fix the fields and
+  // resubmit); the backend text only goes to 詳情, and per-field messages are kept for aria-invalid.
+  if (status === 422) {
     return createParsedApiError({
-      title: ZH['errors.http_error.title'],
-      message: payloadText ?? formatUiText(ZH['errors.http_error.statusMessage'], { status: String(status) }),
+      title: ZH['errors.validation.title'],
+      message: ZH['errors.validation.message'],
       rawMessage,
       status,
-      category: 'http_error',
+      category: 'validation',
+      fieldErrors: extractValidationFieldErrors(response?.data),
     });
   }
 
-  return createParsedApiError({
-    title: ZH['errors.unknown.title'],
-    message: rawMessage,
-    rawMessage,
-    status,
-    category: 'unknown',
-  });
+  // Generic paths keep the backend / runtime text as `message` for plain-text surfaces (toast-free
+  // inline lists, logs), but flag it so ApiErrorAlert shows our own wording and moves it into 詳情.
+  if (payloadText || status) {
+    return {
+      ...createParsedApiError({
+        title: ZH['errors.http_error.title'],
+        message: payloadText ?? formatUiText(ZH['errors.http_error.statusMessage'], { status: String(status) }),
+        rawMessage,
+        status,
+        category: 'http_error',
+      }),
+      ...(payloadText ? { messageIsRaw: true } : {}),
+    };
+  }
+
+  return {
+    ...createParsedApiError({
+      title: ZH['errors.unknown.title'],
+      message: rawMessage,
+      rawMessage,
+      status,
+      category: 'unknown',
+    }),
+    messageIsRaw: true,
+  };
 }
 
 export function toApiErrorMessage(error: unknown, fallback?: string, language: UiLanguage = 'zh'): string {

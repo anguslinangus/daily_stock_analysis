@@ -368,9 +368,10 @@ export const IntelligentImport: React.FC<IntelligentImportProps> = ({
           <Button
             type="button"
             variant="secondary"
-            className="shrink-0 sm:self-start"
+            wrapperClassName="shrink-0 sm:self-start"
             onClick={handlePasteParse}
             disabled={disabled || isLoading || !pasteText.trim()}
+            disabledReason={!disabled && !isLoading && !pasteText.trim() ? t('settings.intelligentImportParseReason') : undefined}
           >
             {t('settings.intelligentImportParse')}
           </Button>

@@ -5,7 +5,8 @@ import { formatSignedFigure, signedToneClass } from '../../utils/signedNumber';
 /*
  * Night desk home side-list rows (history list, stock bar, watchlist) are plain rows: the row
  * element carries `.home-history-item` (1px --border top rule, 1px transparent left edge, --card)
- * and `.home-history-item-selected` (--primary left edge on --hover) — see index.css.
+ * plus `.selectable-row` / `.selectable-row-selected` (--primary left edge on --hover; hover draws a
+ * 1px --input outline only) — see index.css.
  */
 
 /** Line 1, right column: the score with its action word, e.g. `42 觀望`. */

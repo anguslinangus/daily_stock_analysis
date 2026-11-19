@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LLMChannelEditor } from '../LLMChannelEditor';
 import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
 import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
+import { dismissToast, useToastStore } from '../../../stores/toastStore';
 
 const {
   update,
@@ -80,11 +81,38 @@ describe('LLMChannelEditor', () => {
       expect(onSaved).toHaveBeenCalledTimes(1);
       expect(onSavingChange).toHaveBeenLastCalledWith(true);
       await act(async () => resolveRefresh());
+      // Success is a toast, never an in-place role="alert".
+      expect(useToastStore.getState().toasts.map((toast) => toast.message)).toContain('AI 配置已保存');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      for (const toast of useToastStore.getState().toasts) dismissToast(toast.id);
     } else {
       await act(async () => rejectUpdate(new Error('Save failed')));
       expect(onSaved).not.toHaveBeenCalled();
     }
     await waitFor(() => expect(onSavingChange).toHaveBeenLastCalledWith(false));
+  });
+
+  it('explains why 保存 AI 配置 is disabled and keeps pointer events for the not-allowed cursor', () => {
+    render(<LLMChannelEditor items={openAiItems} configVersion="v1" maskToken="******" onSaved={() => {}} />);
+
+    const save = screen.getByRole('button', { name: '保存 AI 配置' });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription('当前没有未保存的改动');
+    expect(save.className).not.toMatch(/pointer-events-none/);
+  });
+
+  it('offers 重试 on a failed save that repeats the save and clears the old error', async () => {
+    update.mockRejectedValueOnce(new Error('Save failed')).mockResolvedValueOnce({ warnings: [] });
+    render(<LLMChannelEditor items={openAiItems} configVersion="v1" maskToken="******" onSaved={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /OpenAI 官方/i }));
+    fireEvent.change(await screen.findByLabelText('Base URL'), { target: { value: 'https://draft.example.com/v1' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存 AI 配置' }));
+
+    const retry = await screen.findByRole('button', { name: '重试' });
+    expect(retry.closest('[role="alert"]')).toHaveTextContent('下一步');
+    fireEvent.click(retry);
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('button', { name: '重试' })).not.toBeInTheDocument());
   });
 
   it('renders Taiwan terms for channel management in zh-TW', () => {

@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Languages } from 'lucide-react';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { UiLanguage, UiTextKey } from '../../i18n/uiText';
+import { useMenuKeyboard } from '../../hooks/useMenuKeyboard';
 import { cn } from '../../utils/cn';
+import { SHELL_SLOT_BUTTON_CLASS } from '../layout/shellSlotStyles';
 
 type UiLanguageToggleVariant = 'default' | 'nav';
 
@@ -26,6 +28,7 @@ export const UiLanguageToggle: React.FC<UiLanguageToggleProps> = ({
   const { language, setLanguage, t } = useUiLanguage();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -37,36 +40,36 @@ export const UiLanguageToggle: React.FC<UiLanguageToggleProps> = ({
         setOpen(false);
       }
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-      }
-    };
 
     document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [open]);
 
   const isNavVariant = variant === 'nav';
+  const { triggerProps, getItemProps, closeMenu } = useMenuKeyboard({
+    open,
+    setOpen,
+    itemCount: LANGUAGE_OPTIONS.length,
+    checkedIndex: LANGUAGE_OPTIONS.findIndex((option) => option.value === language),
+    triggerRef,
+  });
   const label = language === 'en' ? t('language.current') : t('language.uiLanguage');
 
   return (
     <div className="relative" ref={containerRef}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
+        {...triggerProps}
         data-state={open ? 'open' : 'closed'}
         className={cn(
           isNavVariant
-            ? 'group relative flex h-12 w-full select-none items-center gap-3 rounded-[var(--radius)] border border-transparent px-4 text-sm text-secondary-text transition-all duration-300 hover:bg-hover hover:text-foreground data-[state=open]:border-subtle data-[state=open]:bg-subtle data-[state=open]:text-foreground'
-            : 'inline-flex h-[34px] items-center gap-2 rounded-full border border-input bg-transparent px-3 text-sm text-secondary-text transition-colors hover:bg-hover hover:text-foreground'
+            ? 'group relative flex h-12 w-full select-none items-center gap-3 rounded-[var(--radius)] border border-transparent px-4 text-sm text-secondary-text transition-colors hover:bg-hover hover:text-foreground active:bg-pressed data-[state=open]:border-subtle data-[state=open]:bg-subtle data-[state=open]:text-foreground'
+            : SHELL_SLOT_BUTTON_CLASS
         )}
-        aria-haspopup="menu"
-        aria-expanded={open}
         aria-label={t('language.toggle')}
       >
         <Languages className={cn('shrink-0', isNavVariant ? 'h-5 w-5' : 'h-4 w-4')} />
@@ -88,7 +91,7 @@ export const UiLanguageToggle: React.FC<UiLanguageToggleProps> = ({
               : 'absolute right-0 mt-2'
           )}
         >
-          {LANGUAGE_OPTIONS.map(({ value, labelKey }) => {
+          {LANGUAGE_OPTIONS.map(({ value, labelKey }, index) => {
             const isActive = language === value;
             return (
               <button
@@ -96,17 +99,17 @@ export const UiLanguageToggle: React.FC<UiLanguageToggleProps> = ({
                 type="button"
                 role="menuitemradio"
                 aria-checked={isActive}
+                {...getItemProps(index)}
                 lang={value === 'zh' ? 'zh-CN' : value}
                 onClick={() => {
                   setLanguage(value);
-                  setOpen(false);
+                  closeMenu();
                 }}
                 className={cn(
                   'flex min-h-10 w-full items-center justify-between gap-3 rounded-[var(--radius)] px-3 py-2 text-sm transition-colors',
-                  // Selected option: a neutral --foreground tint (visible on --popover in both themes; --hover equals --popover at night), --foreground text and a check. Never the selection hue.
-                  isActive
-                    ? 'bg-foreground/10 text-foreground'
-                    : 'text-secondary-text hover:bg-foreground/5 hover:text-foreground'
+                  // Checked option: --foreground text and a check, no fill. The highlighted (hovered or focused) option takes --hover. Never the selection hue.
+                  'hover:bg-hover focus:bg-hover active:bg-pressed focus-visible:[outline-offset:-2px]',
+                  isActive ? 'text-foreground' : 'text-secondary-text hover:text-foreground focus:text-foreground'
                 )}
               >
                 <span>{t(labelKey)}</span>

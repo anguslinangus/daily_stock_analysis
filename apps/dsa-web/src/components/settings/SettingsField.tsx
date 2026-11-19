@@ -146,7 +146,7 @@ function renderFieldControl(
       return (
         <div className="space-y-2">
           {values.map((entry, index) => (
-            <div className="flex items-center gap-2" key={`${item.key}-${index}`}>
+            <div className="flex items-start gap-2" key={`${item.key}-${index}`}>
               <div className="flex-1">
                 <Input
                   type="password"
@@ -168,8 +168,10 @@ function renderFieldControl(
                 type="button"
                 variant="secondary"
                 size="lg"
-                className="px-3 text-xs text-muted-text shadow-none hover:text-danger"
+                className="px-3 text-xs text-muted-text shadow-none enabled:hover:text-danger"
+                wrapperClassName="shrink-0"
                 disabled={disabled || !schema?.isEditable || values.length <= 1}
+                disabledReason={!disabled && schema?.isEditable && values.length <= 1 ? t('settings.fieldDeleteLastReason') : undefined}
                 onClick={() => {
                   const nextValues = values.filter((_, rowIndex) => rowIndex !== index);
                   onChange(serializeMultiValues(nextValues.length ? nextValues : ['']));

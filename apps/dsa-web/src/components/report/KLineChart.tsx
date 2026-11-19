@@ -9,6 +9,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { KLINE_RANGES, useStockKline, type KLineRange } from '../../hooks/useStockKline';
 import { pickTicks, toCandleDirection, type CandleDirection } from '../../utils/kline';
 import { cn } from '../../utils/cn';
+import { UnderlineTabs } from '../common/UnderlineTabs';
 import { formatFullDate, formatKlineVolume, formatPrice, formatShortDate, formatSignedPercent } from '../../utils/reportFigures';
 
 export type KLineChartProps = {
@@ -393,7 +394,9 @@ export const KLineChart: React.FC<KLineChartProps> = ({
     }
     return (
       <div
-        className="relative"
+        // The plot area reads as a crosshair target, not a button.
+        className="relative cursor-crosshair"
+        data-testid="kline-plot"
         onMouseMove={(event) => {
           setAnnounce(false);
           setActiveIndex(indexFromClientX(event.clientX, event.currentTarget));
@@ -510,28 +513,15 @@ export const KLineChart: React.FC<KLineChartProps> = ({
   return (
     <div className="min-w-0">
       <div className="flex min-h-10 items-center justify-end px-1">
-        <div role="group" aria-label={t('report.kline.rangeLabel')} className="flex items-center gap-3.5">
-          {KLINE_RANGES.map((option) => {
-            const selected = option === range;
-            return (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={selected}
-                data-range={option}
-                onClick={() => onRangeChange(option)}
-                className={cn(
-                  'min-h-11 min-w-11 border-b px-0.5 font-mono text-xs transition-colors md:min-h-10 md:min-w-0',
-                  selected
-                    ? 'border-primary text-foreground'
-                    : 'border-transparent text-secondary-text hover:text-foreground',
-                )}
-              >
-                {t(RANGE_LABEL_KEYS[option])}
-              </button>
-            );
-          })}
-        </div>
+        <UnderlineTabs
+          mode="filter"
+          ariaLabel={t('report.kline.rangeLabel')}
+          className="items-center gap-3.5"
+          tabClassName="px-0.5 font-mono text-xs"
+          items={KLINE_RANGES.map((option) => ({ id: option, label: t(RANGE_LABEL_KEYS[option]) }))}
+          value={range}
+          onChange={(id) => onRangeChange(id as KLineRange)}
+        />
       </div>
       <div
         ref={containerRef}
@@ -549,7 +539,11 @@ export const KLineChart: React.FC<KLineChartProps> = ({
           setAnnounce(false);
         }}
         // The global :focus-visible outline is drawn inset so the clipped chart box cannot hide it.
-        className="relative w-full min-w-0 overflow-hidden focus-visible:[outline-offset:-2px]"
+        className={cn(
+          'relative w-full min-w-0 overflow-hidden focus-visible:[outline-offset:-2px]',
+          // The drawn chart (and recharts' svg surfaces) reads as a crosshair target, not a button.
+          isReady && 'cursor-crosshair [&_svg]:cursor-crosshair',
+        )}
         style={{ height }}
       >
         {renderBody()}

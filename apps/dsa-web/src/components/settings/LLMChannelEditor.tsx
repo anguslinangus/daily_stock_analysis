@@ -19,6 +19,7 @@ import {
 import { SettingsHelpButton } from './SettingsHelpButton';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { UiTextKey, UiTextParams } from '../../i18n/uiText';
+import { pushToast } from '../../stores/toastStore';
 
 type Translate = (key: UiTextKey, params?: UiTextParams) => string;
 
@@ -1774,7 +1775,6 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
   const [runtimeConfig, setRuntimeConfig] = useState<RuntimeConfig>(initialRuntimeConfig);
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<
-    | { type: 'success'; text: string }
     | { type: 'error'; error: ParsedApiError }
     | { type: 'local-error'; text: string }
     | null
@@ -2169,7 +2169,8 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
         runtime: JSON.stringify(parseRuntimeConfigFromItems(updateItems)),
       };
       setSaveWarnings(responseWarnings);
-      setSaveMessage({ type: 'success', text: managesRuntimeConfig ? t('settings.llm.savedAi') : t('settings.llm.savedChannels') });
+      // Success is announced by the app-wide toast (role="status"), not an in-place alert.
+      pushToast({ message: managesRuntimeConfig ? t('settings.llm.savedAi') : t('settings.llm.savedChannels') });
     } catch (error: unknown) {
       setSaveWarnings([]);
       setSaveMessage({ type: 'error', error: getParsedApiError(error) });
@@ -2681,20 +2682,14 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
               type="button"
               variant="primary"
               disabled={busy || !hasChanges}
+              disabledReason={!hasChanges ? t('settings.llm.noChanges') : undefined}
+              isLoading={isSaving}
+              loadingText={t('settings.saving')}
               onClick={() => void handleSave()}
             >
-              {isSaving ? t('settings.saving') : managesRuntimeConfig ? t('settings.llm.saveAi') : t('settings.llm.saveChannels')}
+              {managesRuntimeConfig ? t('settings.llm.saveAi') : t('settings.llm.saveChannels')}
             </Button>
-            {!hasChanges ? <span className="text-xs text-muted-text">{t('settings.llm.noChanges')}</span> : null}
           </div>
-
-          {saveMessage?.type === 'success' ? (
-            <InlineAlert
-              variant="success"
-              message={saveMessage.text}
-              className="rounded-[var(--radius)] px-3 py-2 text-sm shadow-none"
-            />
-          ) : null}
 
           {saveWarnings.length > 0 ? (
             <InlineAlert
@@ -2719,7 +2714,9 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
             />
           ) : null}
 
-          {saveMessage?.type === 'error' ? <ApiErrorAlert error={saveMessage.error} /> : null}
+          {saveMessage?.type === 'error' ? (
+            <ApiErrorAlert error={saveMessage.error} actionLabel={t('common.retry')} onAction={() => void handleSave()} />
+          ) : null}
         </div>
       ) : null}
     </div>

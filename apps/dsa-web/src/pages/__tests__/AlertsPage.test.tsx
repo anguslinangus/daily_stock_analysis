@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AlertsPage from '../AlertsPage';
+import { dismissToast, useToastStore } from '../../stores/toastStore';
 import { UiLanguageProvider } from '../../contexts/UiLanguageContext';
 import { UI_LANGUAGE_STORAGE_KEY } from '../../utils/uiLanguage';
 
@@ -386,7 +387,29 @@ describe('AlertsPage', () => {
         parameters: { direction: 'above', price: 200 },
       }));
     });
-    expect(await screen.findByText(/已创建告警规则/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(useToastStore.getState().toasts.map((toast) => toast.message)).toContain('已创建告警规则「茅台价格突破」');
+    });
+  });
+
+  it.each([
+    ['PLTR 突破', 'PLTR', 'price_cross', '已创建告警规则「PLTR 突破」'],
+    ['', 'PLTR', 'price_cross', '已创建告警规则「PLTR 价格突破」'],
+    [undefined, 'AAPL', 'volume_spike', '已创建告警规则「AAPL 成交量放大」'],
+  ])('names a created rule without a name by target and type label (name=%s)', async (name, target, alertType, expected) => {
+    for (const toast of useToastStore.getState().toasts) dismissToast(toast.id);
+    createRule.mockResolvedValueOnce({ ...rule, id: 7, name, target, alertType });
+    render(<AlertsPage />);
+
+    await screen.findByText('茅台价格突破');
+    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'pltr' } });
+    fireEvent.change(screen.getByLabelText('价格阈值'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
+
+    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1));
+    const message = useToastStore.getState().toasts[0].message;
+    expect(message).toBe(expected);
+    expect(message).not.toContain('{');
   });
 
   it('keeps create form values when create API fails', async () => {
@@ -401,6 +424,38 @@ describe('AlertsPage', () => {
     expect(await screen.findByText('加载失败')).toBeInTheDocument();
     expect(screen.getByLabelText('标的代码')).toHaveValue('aapl');
     expect(screen.getByLabelText('价格阈值')).toHaveValue(200);
+
+    // The failure sits inside the form block with a retry that resends the same request.
+    const alert = screen.getByText('加载失败').closest('[role="alert"]') as HTMLElement;
+    expect(screen.getByRole('button', { name: '创建规则' }).closest('form')).toContainElement(alert);
+    fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
+    await waitFor(() => expect(createRule).toHaveBeenCalledTimes(2));
+    expect(createRule.mock.calls[1][0]).toEqual(createRule.mock.calls[0][0]);
+    await waitFor(() => expect(screen.queryByText('加载失败')).not.toBeInTheDocument());
+    // A successful retry resets the form exactly like a normal create.
+    await waitFor(() => expect(screen.getByLabelText('标的代码')).toHaveValue(''));
+  });
+
+  it('retries with the current form values, not the payload that failed', async () => {
+    createRule.mockRejectedValueOnce({ parsedError });
+    render(<AlertsPage />);
+
+    await screen.findByText('茅台价格突破');
+    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'aapl' } });
+    fireEvent.change(screen.getByLabelText('价格阈值'), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
+
+    const alert = (await screen.findByText('加载失败')).closest('[role="alert"]') as HTMLElement;
+    expect(createRule.mock.calls[0][0]).toEqual(expect.objectContaining({ parameters: { direction: 'above', price: 100 } }));
+    fireEvent.change(screen.getByLabelText('价格阈值'), { target: { value: '120' } });
+    fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
+
+    await waitFor(() => expect(createRule).toHaveBeenCalledTimes(2));
+    expect(createRule.mock.calls[1][0]).toEqual(expect.objectContaining({
+      target: 'AAPL',
+      parameters: { direction: 'above', price: 120 },
+    }));
+    await waitFor(() => expect(screen.getByLabelText('价格阈值')).toHaveValue(null));
   });
 
   it('clamps rules pagination when a mutation leaves the current page empty', async () => {

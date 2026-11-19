@@ -75,7 +75,7 @@ export const HistoryListItem: React.FC<HistoryListItemProps> = ({
   );
 
   return (
-    <div className={`home-history-item ${isViewing ? 'home-history-item-selected' : ''} flex items-start gap-2 px-4 py-2 group`}>
+    <div className={`home-history-item selectable-row ${isViewing ? 'selectable-row-selected' : ''} flex items-start gap-2 px-4 py-2 group`}>
       <div className="pt-1">
         <input
           type="checkbox"

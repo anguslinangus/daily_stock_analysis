@@ -316,7 +316,7 @@ describe('StockBarItemComponent', () => {
 
     expect(screen.getByRole('button', { name: /^大盘复盘/ })).toHaveAttribute('aria-current', 'true');
     const row = container.firstElementChild as HTMLElement;
-    expect(row).toHaveClass('home-history-item', 'home-history-item-selected');
+    expect(row).toHaveClass('home-history-item', 'selectable-row-selected');
     const descendants = [...row.querySelectorAll('*')];
     expect(descendants.filter((node) => /(^|\s)bg-(?!card\b|hover\b|transparent\b)/.test(node.getAttribute('class') ?? ''))).toEqual([]);
     expect(descendants.filter((node) => /background/.test(node.getAttribute('style') ?? ''))).toEqual([]);

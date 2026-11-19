@@ -119,6 +119,45 @@ describe('AlertRuleForm', () => {
     });
   });
 
+  it('reports every invalid field of an empty form at once and focuses the first one', () => {
+    render(<AlertRuleForm onSubmit={onSubmit} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
+
+    const code = screen.getByLabelText('标的代码');
+    const price = screen.getByLabelText('价格阈值');
+    for (const field of [code, price]) {
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+      const describedBy = field.getAttribute('aria-describedby') ?? '';
+      const errorText = document.getElementById(describedBy.split(' ').pop() as string);
+      expect(errorText).toBeInTheDocument();
+      expect(errorText).toHaveClass('text-xs', 'text-danger');
+      expect(errorText?.textContent).not.toBe('');
+    }
+    expect(price).toHaveAccessibleDescription(/价格阈值/);
+    expect(document.activeElement).toBe(code);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('removes a field error as soon as that field holds a valid value', () => {
+    render(<AlertRuleForm onSubmit={onSubmit} />);
+    fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
+
+    const price = screen.getByLabelText('价格阈值');
+    fireEvent.change(price, { target: { value: '200' } });
+    expect(price).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByLabelText('标的代码')).toHaveAttribute('aria-invalid', 'true');
+
+    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'AAPL' } });
+    expect(screen.getByLabelText('标的代码')).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+  });
+
+  it('renders a submit failure inside the form block', () => {
+    render(<AlertRuleForm onSubmit={onSubmit} submitError={<div role="alert">create failed</div>} />);
+    expect(screen.getByRole('button', { name: '创建规则' }).closest('form')).toContainElement(screen.getByText('create failed'));
+  });
+
   it('rejects invalid technical indicator boundaries before submit', () => {
     render(<AlertRuleForm onSubmit={onSubmit} />);
 
@@ -129,6 +168,31 @@ describe('AlertRuleForm', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('RSI 阈值必须在 0 到 100 之间');
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('re-evaluates the MACD fast < slow check when either period changes', () => {
+    render(<AlertRuleForm onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: '600519' } });
+    fireEvent.change(screen.getByLabelText('规则类型'), { target: { value: 'macd_cross' } });
+    fireEvent.change(screen.getByLabelText('快线周期'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
+    expect(screen.getByText('快线周期必须小于慢线周期')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    // Fixing the fast period clears the error shown on the slow field.
+    fireEvent.change(screen.getByLabelText('快线周期'), { target: { value: '12' } });
+    expect(screen.queryByText('快线周期必须小于慢线周期')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('快线周期'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
+    expect(screen.getByText('快线周期必须小于慢线周期')).toBeInTheDocument();
+
+    // Editing the slow period to a value still below fast keeps the error; raising it clears it.
+    fireEvent.change(screen.getByLabelText('慢线周期'), { target: { value: '28' } });
+    expect(screen.getByText('快线周期必须小于慢线周期')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('慢线周期'), { target: { value: '40' } });
+    expect(screen.queryByText('快线周期必须小于慢线周期')).not.toBeInTheDocument();
   });
 
   it('rejects indicator period combinations that exceed fetchable history', () => {

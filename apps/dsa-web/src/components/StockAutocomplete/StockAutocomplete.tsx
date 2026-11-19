@@ -5,13 +5,14 @@
  * Supports keyboard navigation, IME input method, graceful degradation
  */
 
-import { Component, useRef, useEffect, useState } from 'react';
+import { Component, useId, useRef, useEffect, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useStockIndex } from '../../hooks/useStockIndex';
 import { useAutocomplete } from '../../hooks/useAutocomplete';
 import { SuggestionsList } from './SuggestionsList';
+import { suggestionOptionId } from './suggestionIds';
 import { cn } from '../../utils/cn';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { Market } from '../../types/stockIndex';
@@ -117,6 +118,7 @@ function StockAutocompleteInner({
   const { t } = useUiLanguage();
   const placeholder = placeholderProp ?? t('stockInput.placeholder');
   const { index, loading, fallback } = useStockIndex();
+  const listId = `stock-suggestions-${useId().replace(/:/g, '')}`;
   const {
     // query,
     setQuery,
@@ -292,7 +294,12 @@ function StockAutocompleteInner({
         role="combobox"
         aria-expanded={showSuggestions}
         aria-haspopup="listbox"
-        aria-controls="suggestions-list"
+        aria-controls={listId}
+        aria-activedescendant={
+          showSuggestions && highlightedIndex >= 0 && highlightedIndex < suggestions.length
+            ? suggestionOptionId(listId, highlightedIndex)
+            : undefined
+        }
       />
 
       {/* Loading indicator */}
@@ -320,6 +327,7 @@ function StockAutocompleteInner({
           }}
           onMouseEnter={(index) => setHighlightedIndex(index)}
           style={{ position: 'fixed', ...dropdownStyle }}
+          listId={listId}
         />,
         document.body
       )}
@@ -327,10 +335,47 @@ function StockAutocompleteInner({
   );
 }
 
+/**
+ * Keeps the typed text locally so every keystroke lands in the input immediately, even when the
+ * parent's `value` reaches this component a render or more later (for example through the shell
+ * top-bar slot, which is re-rendered from an effect). Without it React restores the stale `value`
+ * after each change event and fast typing drops characters (PL → L, PLTR → LR).
+ *
+ * A `value` that echoes text we emitted is ignored (the draft is already ahead of it); any other
+ * `value` (a candidate chip, a cleared draft) replaces the draft.
+ */
+function useImmediateValue(value: string, onChange: (value: string) => void): [string, (next: string) => void] {
+  const [draft, setDraft] = useState(value);
+  const [seenValue, setSeenValue] = useState(value);
+  // Values we emitted that the parent has not echoed back yet, oldest first.
+  const [emitted, setEmitted] = useState<string[]>([]);
+
+  // Adjust state while rendering when the parent's value changes (no effect, no extra commit).
+  if (value !== seenValue) {
+    setSeenValue(value);
+    const echoed = emitted.indexOf(value);
+    if (echoed >= 0) {
+      setEmitted(emitted.slice(echoed + 1));
+    } else {
+      setEmitted([]);
+      setDraft(value);
+    }
+  }
+
+  const emit = (next: string) => {
+    setEmitted((current) => [...current, next]);
+    setDraft(next);
+    onChange(next);
+  };
+  return [draft, emit];
+}
+
 export function StockAutocomplete(props: StockAutocompleteProps) {
+  const [draft, emit] = useImmediateValue(props.value, props.onChange);
+  const immediateProps = { ...props, value: draft, onChange: emit };
   return (
-    <StockAutocompleteBoundary {...props}>
-      <StockAutocompleteInner {...props} />
+    <StockAutocompleteBoundary {...immediateProps}>
+      <StockAutocompleteInner {...immediateProps} />
     </StockAutocompleteBoundary>
   );
 }

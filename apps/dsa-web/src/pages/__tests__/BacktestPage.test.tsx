@@ -565,6 +565,16 @@ describe('BacktestPage', () => {
     });
   });
 
+  it('draws the toggles as selectable rows: hover never paints the pressed --hover fill', async () => {
+    render(<BacktestPage />);
+
+    await screen.findByPlaceholderText('按股票代码筛选（留空表示全部）');
+    for (const name of ['1 日验证', '强制重跑']) {
+      expect(screen.getByRole('button', { name })).toHaveClass('backtest-force-btn', 'selectable-row');
+    }
+    // The CSS side (no --hover fill on hover) is locked in tests/backtest-toggle-styles.test.ts.
+  });
+
   it('shows a desk empty state with the next step when there are no results', async () => {
     mockGetResults.mockResolvedValue({ total: 0, page: 1, limit: 20, items: [] });
     render(<BacktestPage />);

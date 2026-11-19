@@ -190,7 +190,7 @@ export const SettingsHelpButton: React.FC<SettingsHelpButtonProps> = ({
           <button
             ref={buttonRef}
             type="button"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius)] border border-transparent text-muted-text transition-colors hover:border-border hover:bg-hover hover:text-foreground"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius)] border border-transparent text-muted-text transition-colors hover:border-border hover:bg-hover hover:text-foreground active:bg-pressed md:h-7 md:w-7"
             aria-label={helpButtonLabel}
             aria-expanded={open}
             aria-controls={open ? titleId : undefined}
@@ -206,7 +206,7 @@ export const SettingsHelpButton: React.FC<SettingsHelpButtonProps> = ({
             <div className="fixed inset-0 z-[140] flex items-end bg-background/80 sm:items-center sm:justify-center">
               <button
                 type="button"
-                className="absolute inset-0 cursor-default"
+                className="absolute inset-0"
                 aria-label={t('settings.helpClose')}
                 tabIndex={-1}
                 onClick={() => setOpen(false)}

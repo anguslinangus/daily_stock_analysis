@@ -45,6 +45,7 @@ export default {
         base: 'hsl(var(--background))',
         elevated: 'hsl(var(--elevated))',
         hover: 'hsl(var(--hover))',
+        pressed: 'hsl(var(--pressed))',
         'secondary-text': 'hsl(var(--secondary-text))',
         'muted-text': 'hsl(var(--muted-text))',
         // 设计令牌 (Design Tokens)

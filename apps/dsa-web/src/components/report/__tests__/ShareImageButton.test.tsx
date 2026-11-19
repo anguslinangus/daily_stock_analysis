@@ -70,7 +70,7 @@ describe('ShareImageButton', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '分享' }));
     expect(mockedGetShareImage).toHaveBeenCalledWith(18);
-    expect(screen.getByRole('button', { name: '生成中...' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '生成中…' })).toBeDisabled();
     expect(nativeShare).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -227,7 +227,7 @@ describe('ShareImageButton', () => {
     expect(screen.getByRole('button', { name: '分享' })).toBeEnabled();
     expect(mockedGetShareImage).not.toHaveBeenCalledWith(22);
     fireEvent.click(screen.getByRole('button', { name: '分享' }));
-    expect(screen.getByRole('button', { name: '生成中...' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '生成中…' })).toBeDisabled();
     await act(async () => {
       resolveSecondImage?.(new Blob(['b'], { type: 'image/png' }));
       await Promise.resolve();

@@ -70,8 +70,13 @@ describe('SettingsCategoryNav', () => {
 
     const current = buttons.find((button) => button.getAttribute('aria-current') === 'page');
     expect(current).toHaveTextContent('AI 模型');
-    expect(current?.className).toContain('bg-hover');
-    expect(current?.className).toContain('shadow-[inset_1px_0_0_hsl(var(--primary))]');
+    // Selection fills --hover with a 1px --primary left edge (.selectable-row-selected); hover only draws an outline.
+    expect(current).toHaveClass('selectable-row', 'selectable-row-selected', 'border-l');
+    for (const button of buttons.filter((item) => item !== current)) {
+      expect(button).toHaveClass('selectable-row');
+      expect(button).not.toHaveClass('selectable-row-selected');
+      expect(button.className).not.toMatch(/hover:bg-hover/);
+    }
     expect(current?.className).not.toMatch(/settings-nav-item-active|bg-primary/);
     expect(buttons.filter((button) => button.hasAttribute('aria-current'))).toHaveLength(1);
     // The uppercase tracked heading is gone; the label lives on the nav only.
@@ -105,7 +110,7 @@ describe('SettingsCategoryNav', () => {
     expect(row.className).toContain('[scrollbar-width:none]');
     expect(row.className).toContain('[&::-webkit-scrollbar]:hidden');
 
-    const current = within(nav).getByRole('button', { current: 'page' });
+    const current = within(nav).getByRole('button', { pressed: true });
     expect(current).toHaveTextContent('基础设置');
     expect(current.className).toContain('after:bg-primary');
     expect(current.className).toContain('min-h-11');
@@ -134,7 +139,7 @@ describe('SettingsCategoryNav', () => {
       />,
     );
     expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({ inline: 'nearest', block: 'nearest' });
-    expect(screen.getByRole('button', { current: 'page' })).toHaveTextContent(/通知/);
+    expect(screen.getByRole('button', { pressed: true })).toHaveTextContent(/通知/);
   });
 
   it('does not throw when scrollIntoView is not implemented', () => {

@@ -1,16 +1,31 @@
 import type React from 'react';
-import { Outlet } from 'react-router-dom';
+import { useLayoutEffect } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { SidebarNav } from './SidebarNav';
 import { MobileTabBar } from './MobileTabBar';
 import { MOBILE_MORE_NAV_ITEMS, MOBILE_PRIMARY_NAV_ITEMS } from './navItems';
 import { ShellHeader } from './ShellHeader';
 import { ShellSlotProvider } from './ShellSlotContext';
+import { ToastViewport } from '../common/ToastViewport';
 
 type ShellProps = {
   children?: React.ReactNode;
 };
 
+/**
+ * The document is the shell's scroll container. A new route starts at the top; a search- or hash-only
+ * change (filters, tabs kept in the URL) keeps the current position.
+ */
+const useScrollTopOnRouteChange = () => {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [pathname]);
+};
+
 export const Shell: React.FC<ShellProps> = ({ children }) => {
+  useScrollTopOnRouteChange();
   return (
     <ShellSlotProvider>
       <div className="min-h-screen bg-background text-foreground">
@@ -31,6 +46,9 @@ export const Shell: React.FC<ShellProps> = ({ children }) => {
             </main>
           </div>
         </div>
+
+        {/* One app-wide live region for action results (always mounted so announcements are read). */}
+        <ToastViewport />
 
         <div className="md:hidden">
           <MobileTabBar items={MOBILE_PRIMARY_NAV_ITEMS} moreItems={MOBILE_MORE_NAV_ITEMS} />

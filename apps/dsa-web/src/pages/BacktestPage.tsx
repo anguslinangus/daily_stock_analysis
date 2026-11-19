@@ -687,7 +687,7 @@ const BacktestPage: React.FC = () => {
             onClick={handleShowNextDay}
             disabled={isLoadingResults || isLoadingPerf}
             aria-pressed={isNextDayValidation}
-            className={`backtest-force-btn ${isNextDayValidation ? 'active' : ''}`}
+            className={`backtest-force-btn selectable-row ${isNextDayValidation ? 'active' : ''}`}
           >
             <span className="dot" aria-hidden="true" />
             {text.oneDayValidation}
@@ -697,7 +697,7 @@ const BacktestPage: React.FC = () => {
             onClick={() => setForceRerun(!forceRerun)}
             disabled={isRunning}
             aria-pressed={forceRerun}
-            className={`backtest-force-btn ${forceRerun ? 'active' : ''}`}
+            className={`backtest-force-btn selectable-row ${forceRerun ? 'active' : ''}`}
           >
             <span className="dot" aria-hidden="true" />
             {text.forceRerun}

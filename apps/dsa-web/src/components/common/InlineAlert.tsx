@@ -9,6 +9,8 @@ interface InlineAlertProps {
   variant?: InlineAlertVariant;
   action?: React.ReactNode;
   className?: string;
+  /** `alert` (default) for failures; `status` for progress or neutral notices that must not interrupt. */
+  role?: 'alert' | 'status';
 }
 
 const variantStyles: Record<InlineAlertVariant, string> = {
@@ -24,10 +26,11 @@ export const InlineAlert: React.FC<InlineAlertProps> = ({
   variant = 'info',
   action,
   className = '',
+  role = 'alert',
 }) => {
   return (
     <div
-      role="alert"
+      role={role}
       className={cn('max-w-full overflow-hidden rounded-[var(--radius)] border px-4 py-3', variantStyles[variant], className)}
     >
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">

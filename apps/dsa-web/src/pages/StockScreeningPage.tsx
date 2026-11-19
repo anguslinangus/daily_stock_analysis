@@ -24,12 +24,12 @@ import {
   type ScreeningScreenTaskStatus,
   type ScreeningStrategy,
 } from '../api/screening';
-import { getParsedApiError, toApiErrorMessage, type ParsedApiError } from '../api/error';
+import { createParsedApiError, getParsedApiError, toApiErrorMessage, type ApiErrorCategory, type ParsedApiError } from '../api/error';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
 import { UI_TEXT, formatUiText, type UiLanguage, type UiTextKey, type UiTextParams } from '../i18n/uiText';
 import { SCREENING_TEXT, screeningText, type ScreeningTextKey } from '../locales/screening';
 import { screeningExplanationQualityLabel, screeningExplanationSourceLabel, screeningStrategyLabel } from '../locales/featureText';
-import { AppPage, Badge, Button, EmptyState, InlineAlert, Select, Tooltip } from '../components/common';
+import { ApiErrorAlert, AppPage, Badge, Button, EmptyState, InlineAlert, Select, Tooltip } from '../components/common';
 import { DeskPanel, TemplateFigures } from '../components/report/DeskPanel';
 import { useShellSlot } from '../components/layout/ShellSlotContext';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -957,6 +957,9 @@ const StockScreeningPage: React.FC = () => {
   const historyContextStrategyRef = useRef(false);
   const [loadingStrategies, setLoadingStrategies] = useState(false);
   const [error, setError] = useScreeningMessage(language);
+  // A failed screening run is reported in place with the next step for its category and a 重试 that re-runs it.
+  const [runFailure, setRunFailure] = useScreeningMessage(language);
+  const [runFailureCategory, setRunFailureCategory] = useState<ApiErrorCategory>('unknown');
   const [strategyLoadError, setStrategyLoadError] = useScreeningMessage(language);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(restoredTask?.taskId ?? null);
   const [taskProgress, setTaskProgress] = useState(restoredTask?.taskId ? 10 : 0);
@@ -1409,7 +1412,8 @@ const StockScreeningPage: React.FC = () => {
         setCandidates([]);
         setScreenMeta(null);
         setExpandedCode(null);
-        setError((language) => formatScreenTaskFailure(language, task.error || task.message));
+        setRunFailureCategory('unknown');
+        setRunFailure((language) => formatScreenTaskFailure(language, task.error || task.message));
         clearPersistedScreenTask();
         finishTask();
         return;
@@ -1460,7 +1464,7 @@ const StockScreeningPage: React.FC = () => {
         window.clearTimeout(timer);
       }
     };
-  }, [activeTaskId, applyScreenResult, restoreResolved, market, strategy, maxResults, screenMeta?.runId, setError, setTaskMessage]);
+  }, [activeTaskId, applyScreenResult, restoreResolved, market, strategy, maxResults, screenMeta?.runId, setError, setRunFailure, setTaskMessage]);
 
   const handleEnable = async () => {
     setEnabling(true);
@@ -1515,6 +1519,7 @@ const StockScreeningPage: React.FC = () => {
     setRestoreResolved(true);
     setLoading(true);
     setError(null);
+    setRunFailure(null);
     setScreenMeta(null);
     setTaskProgress(0);
     setTaskMessage((language) => SCREENING_TEXT[language].submitting);
@@ -1532,7 +1537,8 @@ const StockScreeningPage: React.FC = () => {
     } catch (err) {
       setCandidates([]);
       setLoading(false);
-      setError((language) => formatScreeningApiError(language, err, SCREENING_TEXT[language].submitFailed));
+      setRunFailureCategory(getParsedApiError(err).category);
+      setRunFailure((language) => formatScreeningApiError(language, err, SCREENING_TEXT[language].submitFailed));
     }
   };
 
@@ -1559,7 +1565,7 @@ const StockScreeningPage: React.FC = () => {
 
   const renderExpandButton = (item: ScreeningCandidate, expanded: boolean, detailsId: string, className: string) => (
     <button
-      className={cn('inline-flex items-center text-sm font-medium text-primary-text transition-colors hover:text-foreground', className)}
+      className={cn('inline-flex items-center text-sm font-medium text-primary-text underline-offset-2 transition-colors hover:underline active:bg-pressed', className)}
       type="button"
       aria-expanded={expanded}
       aria-controls={expanded ? detailsId : undefined}
@@ -1840,10 +1846,8 @@ const StockScreeningPage: React.FC = () => {
                   <button
                     type="button"
                     aria-pressed={selected}
-                    className={cn(
-                      'block w-full min-w-0 px-4 py-2.5 text-left transition-colors hover:bg-hover',
-                      selected && 'bg-hover shadow-[inset_1px_0_0_hsl(var(--primary))]',
-                    )}
+                    // Selectable row: aria-pressed fills --hover with a 1px --primary left edge; hover only outlines.
+                    className="selectable-row block w-full min-w-0 border-l border-transparent px-4 py-2.5 text-left"
                     onClick={() => handleHotspotSelect(item.topic)}
                   >
                     <span className="flex min-w-0 items-center gap-3">
@@ -1959,7 +1963,7 @@ const StockScreeningPage: React.FC = () => {
                           <p className="mt-1 text-xs leading-5 text-secondary-text">{formatHotspotRouteDescription(language, item.description)}</p>
                           {item.url ? (
                             <a
-                              className="mt-2 inline-flex text-[11px] font-semibold text-primary-text hover:text-foreground"
+                              className="mt-2 inline-flex text-[11px] font-semibold text-primary-text underline-offset-2 hover:underline active:bg-pressed"
                               href={item.url}
                               target="_blank"
                               rel="noreferrer"
@@ -2012,7 +2016,7 @@ const StockScreeningPage: React.FC = () => {
         ) : null}
       </DeskPanel>
 
-      <section className="rounded-[var(--radius)] border border-border bg-card p-4">
+      <section className="rounded-[var(--radius)] border border-border bg-card p-4" data-testid="screening-run-card">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <SlidersHorizontal className="h-4 w-4 text-secondary-text" />
@@ -2026,7 +2030,7 @@ const StockScreeningPage: React.FC = () => {
         <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr_180px_auto] lg:items-end">
           <label className="space-y-2 text-xs font-medium text-secondary-text">
             {copy.market}<select
-              className="h-11 w-full rounded-[var(--radius)] border border-input bg-transparent px-3 text-sm text-foreground transition-colors"
+              className="h-11 w-full rounded-[var(--radius)] border border-input bg-transparent px-3 text-sm text-foreground transition-colors hover:border-secondary-text"
               value={market}
               disabled={loading}
               onChange={(event) => handleMarketChange(event.target.value)}
@@ -2065,7 +2069,7 @@ const StockScreeningPage: React.FC = () => {
             <label className="space-y-2 text-xs font-medium text-secondary-text lg:col-start-2">
               {copy.customStrategyId}<input
                 aria-label={copy.customStrategyId}
-                className="h-11 w-full rounded-[var(--radius)] border border-input bg-transparent px-3 text-sm text-foreground transition-colors"
+                className="h-11 w-full rounded-[var(--radius)] border border-input bg-transparent px-3 text-sm text-foreground transition-colors hover:border-secondary-text"
                 value={strategy}
                 disabled={loading}
                 placeholder={copy.strategyPlaceholder}
@@ -2076,7 +2080,7 @@ const StockScreeningPage: React.FC = () => {
 
           <label className="space-y-2 text-xs font-medium text-secondary-text">
             {copy.resultLimit}<input
-              className="h-11 w-full rounded-[var(--radius)] border border-input bg-transparent px-3 text-sm text-foreground transition-colors"
+              className="h-11 w-full rounded-[var(--radius)] border border-input bg-transparent px-3 text-sm text-foreground transition-colors hover:border-secondary-text"
               type="number"
               min={1}
               max={100}
@@ -2103,6 +2107,15 @@ const StockScreeningPage: React.FC = () => {
             ? strategyLoadError
             : selectedStrategyLabel?.description || copy.strategyHint}
         </div>
+        {/* A failed run is reported inside the 執行選股 card, next to the button that retries it. */}
+        {runFailure ? (
+          <ApiErrorAlert
+            className="mt-3"
+            error={createParsedApiError({ title: copy.requestFailed, message: runFailure, category: runFailureCategory })}
+            actionLabel={uiText(language, 'common.retry')}
+            onAction={() => void handleSubmit()}
+          />
+        ) : null}
       </section>
 
       {loading || screenMeta ? (
@@ -2309,7 +2322,7 @@ const StockScreeningPage: React.FC = () => {
           </div>
           <button
             type="button"
-            className="text-xs font-medium text-primary-text transition-colors hover:text-foreground"
+            className="inline-flex min-h-11 items-center text-xs font-medium text-primary-text underline-offset-2 transition-colors hover:underline active:bg-pressed disabled:cursor-not-allowed disabled:opacity-50 md:min-h-0"
             onClick={() => void loadHistory()}
             disabled={historyLoading}
           >

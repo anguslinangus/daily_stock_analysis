@@ -14,9 +14,9 @@ vi.mock('../../../api/stocks', () => ({ stocksApi: { getHistory: mockGetHistory 
 const TOKENS: Record<string, string> = {
   '--card': '240 8% 7%',
   '--market-up': '153 48% 47%',
-  '--market-down': '350 73% 62%',
+  '--market-down': '350 73% 66%',
   '--foreground': '240 5% 96%',
-  '--muted-text': '225 4% 56%',
+  '--muted-text': '225 4% 58%',
   '--primary': '213 63% 56%',
   '--border': '240 4% 14%',
 };

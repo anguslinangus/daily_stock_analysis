@@ -854,6 +854,9 @@ describe('DecisionSignalsPage', () => {
   it('reports an expired signal refresh separately and refreshes active views', async () => {
     const refreshedItem = makeSignal({
       id: 90,
+      // Relative to now so the item stays inside the default timeline window (the fixed 2026-06-17
+      // fixture date fell out of it once the calendar moved past the window).
+      createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
       decisionProfile: 'balanced',
       sourceAgent: null,
       triggerSource: 'api',
@@ -1380,6 +1383,9 @@ describe('DecisionSignalsPage', () => {
     await screen.findByText('贵州茅台');
     expect(screen.getAllByText('选择股票查看决策信号').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: '查询时间线' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '查询时间线' })).toHaveAccessibleDescription('请先在上方查看一只股票。');
+    expect(screen.getByRole('button', { name: '查看股票' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '查看股票' })).toHaveAccessibleDescription('请先输入股票代码或名称。');
     expect(decisionSignalsApi.list).toHaveBeenCalledTimes(1);
     expect(within(screen.getByLabelText('时间线状态')).queryByRole('option', { name: '已关闭' })).not.toBeInTheDocument();
     expect(within(screen.getByLabelText('时间线风格')).getByRole('option', { name: '未知' })).toHaveValue('unknown');
@@ -1682,6 +1688,10 @@ describe('DecisionSignalsPage', () => {
     expect(emptyState).toHaveAttribute('data-variant', 'desk');
     expect(emptyState).toHaveClass('text-left', 'border');
     expect(emptyState.className).not.toMatch(/border-dashed/);
+    // The 刷新 button lives in the shell slot, which re-renders from an effect: wait until the slot copy
+    // reflects the finished load (enabled) before clicking, or the click lands on the stale disabled
+    // button and the queued rejection leaks into the next test.
+    await waitFor(() => expect(screen.getByRole('button', { name: '刷新' })).toBeEnabled());
     vi.mocked(decisionSignalsApi.list).mockRejectedValueOnce(new Error('boom'));
     fireEvent.click(screen.getByRole('button', { name: '刷新' }));
 

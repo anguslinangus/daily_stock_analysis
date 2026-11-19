@@ -195,10 +195,9 @@ export const TaskPanel: React.FC<TaskPanelProps> = ({
   const isCollapsed = collapsed ?? internalCollapsed;
 
   // 无任务或不可见时不渲染
-  if (!visible || activeTasks.length === 0) {
+  if (!visible) {
     return null;
   }
-
   const pendingCount = activeTasks.filter((t) => t.status === 'pending').length;
   const processingCount = activeTasks.filter((t) => t.status === 'processing').length;
   const cancelRequestedCount = activeTasks.filter((t) => t.status === 'cancel_requested').length;
@@ -218,87 +217,109 @@ export const TaskPanel: React.FC<TaskPanelProps> = ({
     onCollapsedChange?.(nextCollapsed);
   };
 
-  return (
-    <Card
-      padding="none"
-      className={`home-panel-card shrink-0 overflow-hidden ${className}`}
-    >
-      <div className="px-3 py-3">
-        <DashboardPanelHeader
-          className="mb-0"
-          title={title ?? t('taskPanel.title')}
-          titleClassName="text-sm font-medium"
-          leading={(
-            <RefreshCw className="h-4 w-4 text-secondary-text" aria-hidden="true" />
-          )}
-          headingClassName="items-center"
-          actions={(
-            <div className="flex items-center gap-1.5">
-              <div className="hidden items-center gap-2 text-xs text-muted-text sm:flex">
-                {processingCount > 0 && (
-                  <span className="flex items-center gap-1">
-                    <StatusDot tone="info" pulse className="h-1.5 w-1.5" />
-                    {t('taskPanel.processingTasks', { count: processingCount })}
-                  </span>
-                )}
-                {pendingCount > 0 ? (
-                  <span className="flex items-center gap-1">
-                    <StatusDot tone="neutral" className="h-1.5 w-1.5" />
-                    {t('taskPanel.pendingTasks', { count: pendingCount })}
-                  </span>
-                ) : null}
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="xsm"
-                className="h-7 w-7 px-0"
-                aria-expanded={!isCollapsed}
-                aria-controls={contentId}
-                aria-label={isCollapsed ? t('taskPanel.expand') : t('taskPanel.collapse')}
-                onClick={handleCollapsedChange}
-              >
-                <ChevronDown
-                  className={`h-4 w-4 transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
-                  aria-hidden="true"
-                />
-              </Button>
-            </div>
-          )}
-        />
-      </div>
+  // Polite live region: task status changes (queued, running, finished) are read without moving focus.
+  const liveStatus = [
+    processingCount > 0 ? t('taskPanel.processingTasks', { count: processingCount }) : null,
+    pendingCount > 0 ? t('taskPanel.pendingTasks', { count: pendingCount }) : null,
+    cancelRequestedCount > 0 ? t('taskPanel.cancelRequestedTasks', { count: cancelRequestedCount }) : null,
+  ].filter(Boolean).join(t('common.listSeparator')) || t('taskPanel.liveIdle');
 
-      {isCollapsed ? (
-        <div
-          id={contentId}
-          className="border-t border-subtle px-3 py-2.5 text-xs text-muted-text"
-          data-testid="task-panel-collapsed-summary"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            {processingCount > 0 ? (
-              <span>{t('taskPanel.processingTasks', { count: processingCount })}</span>
-            ) : null}
-            {pendingCount > 0 ? (
-              <span>{t('taskPanel.pendingTasks', { count: pendingCount })}</span>
-            ) : null}
-            {cancelRequestedCount > 0 ? (
-              <span>{t('taskPanel.cancelRequestedTasks', { count: cancelRequestedCount })}</span>
-            ) : null}
-            {processingCount > 0 ? (
-              <span>{t('taskPanel.averageProgress', { progress: averageProgress })}</span>
-            ) : null}
-          </div>
+  // One live region node stays mounted (same position in the tree) whether there are 0 or N tasks,
+  // so screen readers announce the first queued task and later changes without the node being replaced.
+  const liveRegion = (
+    <p role="status" aria-live="polite" className="sr-only" data-testid="task-panel-live">
+      {liveStatus}
+    </p>
+  );
+
+  if (activeTasks.length === 0) {
+    return <>{liveRegion}{null}</>;
+  }
+
+  return (
+    <>
+      {liveRegion}
+      <Card
+        padding="none"
+        className={`home-panel-card shrink-0 overflow-hidden ${className}`}
+      >
+        <div className="px-3 py-3">
+          <DashboardPanelHeader
+            className="mb-0"
+            title={title ?? t('taskPanel.title')}
+            titleClassName="text-sm font-medium"
+            leading={(
+              <RefreshCw className="h-4 w-4 text-secondary-text" aria-hidden="true" />
+            )}
+            headingClassName="items-center"
+            actions={(
+              <div className="flex items-center gap-1.5">
+                <div className="hidden items-center gap-2 text-xs text-muted-text sm:flex">
+                  {processingCount > 0 && (
+                    <span className="flex items-center gap-1">
+                      <StatusDot tone="info" pulse className="h-1.5 w-1.5" />
+                      {t('taskPanel.processingTasks', { count: processingCount })}
+                    </span>
+                  )}
+                  {pendingCount > 0 ? (
+                    <span className="flex items-center gap-1">
+                      <StatusDot tone="neutral" className="h-1.5 w-1.5" />
+                      {t('taskPanel.pendingTasks', { count: pendingCount })}
+                    </span>
+                  ) : null}
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xsm"
+                  className="h-7 w-7 px-0"
+                  aria-expanded={!isCollapsed}
+                  aria-controls={contentId}
+                  aria-label={isCollapsed ? t('taskPanel.expand') : t('taskPanel.collapse')}
+                  onClick={handleCollapsedChange}
+                >
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
+                    aria-hidden="true"
+                  />
+                </Button>
+              </div>
+            )}
+          />
         </div>
-      ) : (
-        <div id={contentId} className="max-h-64 overflow-y-auto border-t border-subtle p-2">
-          <div className="space-y-2">
-            {activeTasks.map((task) => (
-              <TaskItem key={task.taskId} task={task} onOpenRunFlow={onOpenRunFlow} />
-            ))}
+
+        {isCollapsed ? (
+          <div
+            id={contentId}
+            className="border-t border-subtle px-3 py-2.5 text-xs text-muted-text"
+            data-testid="task-panel-collapsed-summary"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              {processingCount > 0 ? (
+                <span>{t('taskPanel.processingTasks', { count: processingCount })}</span>
+              ) : null}
+              {pendingCount > 0 ? (
+                <span>{t('taskPanel.pendingTasks', { count: pendingCount })}</span>
+              ) : null}
+              {cancelRequestedCount > 0 ? (
+                <span>{t('taskPanel.cancelRequestedTasks', { count: cancelRequestedCount })}</span>
+              ) : null}
+              {processingCount > 0 ? (
+                <span>{t('taskPanel.averageProgress', { progress: averageProgress })}</span>
+              ) : null}
+            </div>
           </div>
-        </div>
-      )}
-    </Card>
+        ) : (
+          <div id={contentId} className="max-h-64 overflow-y-auto border-t border-subtle p-2">
+            <div className="space-y-2">
+              {activeTasks.map((task) => (
+                <TaskItem key={task.taskId} task={task} onOpenRunFlow={onOpenRunFlow} />
+              ))}
+            </div>
+          </div>
+        )}
+      </Card>
+    </>
   );
 };
 

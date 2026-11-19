@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BUTTON_VARIANT_CLASSES } from '../src/components/common/Button';
+import { SHELL_SLOT_BUTTON_CLASS } from '../src/components/layout/shellSlotStyles';
 
 const srcRoot = join(process.cwd(), 'src');
 const inputTerminalPattern = /\binput-terminal\b/;
@@ -162,6 +164,7 @@ const FLOATING_SHADOW_FILES = new Set([
   'components/market-review/MarketReviewRegionSelector.tsx',
   'components/settings/SettingsAlert.tsx',
   'components/settings/SettingsHelpButton.tsx',
+  'components/common/ToastViewport.tsx',
 ]);
 /** The largest allocation bar is the chart's main data series, the only allowed `bg-primary` fill. */
 const PRIMARY_FILL_FILES = new Set(['components/common/AllocationBarList.tsx']);
@@ -536,6 +539,100 @@ export function parseCssRules(css: string): CssRule[] {
 }
 
 
+
+// ===================== Interaction feedback contract (interaction-feedback) =====================
+
+/** `index.css:line message` when the base layer lacks the pointer-cursor or the not-allowed rule. */
+export function findCursorBaseRuleViolations(css: string): string[] {
+  const violations: string[] = [];
+  const baseRules = parseCssRules(css).filter(({ line }) => {
+    const before = css.split('\n').slice(0, line).join('\n');
+    const opened = before.lastIndexOf('@layer base');
+    return opened >= 0;
+  });
+  const pointer = baseRules.find(({ selector, body }) => /cursor:\s*pointer/.test(body) && /\bbutton\b/.test(selector) && /a\[href\]/.test(selector) && /\[role="tab"\]/.test(selector));
+  if (!pointer) violations.push('index.css base layer: no `cursor: pointer` rule for button, [role="tab"] and a[href]');
+  const notAllowed = baseRules.find(({ selector, body }) => /cursor:\s*not-allowed/.test(body) && /:disabled/.test(selector) && /\[aria-disabled="true"\]/.test(selector));
+  if (!notAllowed) violations.push('index.css base layer: no `cursor: not-allowed` rule for :disabled and [aria-disabled="true"]');
+  return violations;
+}
+
+/** Names of the class lists that lack a pressed (`active:` background or border) utility. */
+export function findMissingPressedStyles(classLists: Record<string, string>): string[] {
+  return Object.entries(classLists)
+    .filter(([, classes]) => !/(?:^|\s)active:(?:bg|border)-/.test(classes))
+    .map(([name]) => name);
+}
+
+const disabledPointerEventsPattern = new RegExp(String.raw`${TOKEN}pointer-events-none${END}`, 'g');
+const cursorBlockPattern = new RegExp(String.raw`${TOKEN}cursor-(?:default|auto)${END}`, 'g');
+const tabRolePattern = /\brole(?:=|:\s*)["'{]*tab["'}]/;
+
+/**
+ * `file:line match` for interaction-feedback violations in application sources:
+ * a `disabled:` variant combined with `pointer-events-none` on one button tag or class line,
+ * `cursor-default` / `cursor-auto` on an element with an `onClick` handler, and a `role="tab"`
+ * rendered outside the shared UnderlineTabs.
+ */
+export function findInteractionFeedbackViolations(files: SourceEntry[]): string[] {
+  const violations: string[] = [];
+  for (const { path, content } of files) {
+    if (!/\.tsx?$/.test(path)) continue;
+    content.split('\n').forEach((line, index) => {
+      if (COMMENT_LINE.test(line)) return;
+      const at = `${path}:${index + 1}`;
+      for (const match of line.matchAll(disabledPointerEventsPattern)) {
+        if (/(^|:)disabled:/.test(match[1]) || /\bdisabled:/.test(line)) violations.push(`${at} ${match[0].trim()}`);
+      }
+      if (path !== 'components/common/UnderlineTabs.tsx' && tabRolePattern.test(line)) violations.push(`${at} role="tab"`);
+    });
+    if (!path.endsWith('.tsx')) continue;
+    const tagPattern = /<([A-Za-z][\w.]*)(?=[\s/>])/g;
+    let match: RegExpExecArray | null;
+    while ((match = tagPattern.exec(content)) !== null) {
+      const start = match.index + match[0].length;
+      const tag = content.slice(start, findOpeningTagEnd(content, start));
+      if (!/\sonClick=/.test(tag)) continue;
+      for (const cursor of tag.matchAll(cursorBlockPattern)) {
+        violations.push(`${path}:${lineOf(content, start + (cursor.index ?? 0))} ${cursor[0].trim()}`);
+      }
+    }
+  }
+  return violations;
+}
+
+/** The `background` / `background-color` value a rule body declares, if any. */
+function declaredBackground(body: string): string | null {
+  return /background(?:-color)?\s*:\s*([^;]+)/.exec(body)?.[1].trim() ?? null;
+}
+
+/**
+ * `index.css:line selector` for a selectable-item class (name contains item, row or category, with a
+ * `-selected` or `[aria-pressed="true"]` sibling rule) whose `:hover` rule paints the same background
+ * as its selected rule.
+ */
+export function findHoverLikeSelectionViolations(css: string): string[] {
+  const rules = parseCssRules(css).filter(({ selector }) => !selector.startsWith('@'));
+  const violations: string[] = [];
+  for (const { selector, body, line } of rules) {
+    for (const part of selector.split(',').map((piece) => piece.trim())) {
+      const hovered = /^\.([\w-]*(?:item|row|category)[\w-]*)(?:[^\s,]*):hover\b/.exec(part);
+      if (!hovered) continue;
+      const name = hovered[1];
+      const hoverBackground = declaredBackground(body);
+      if (!hoverBackground) continue;
+      const selectedRule = rules.find(({ selector: other }) => other.split(',').some((piece) => {
+        const trimmed = piece.trim();
+        return !/:hover\b/.test(trimmed) && (trimmed.startsWith(`.${name}-selected`) || trimmed.startsWith(`.${name}[aria-pressed="true"]`));
+      }));
+      if (selectedRule && declaredBackground(selectedRule.body) === hoverBackground) {
+        violations.push(`index.css:${line} ${part}`);
+      }
+    }
+  }
+  return violations;
+}
+
 describe('web UI governance guards', () => {
   it('keeps the neutral palette free of cyan/purple aliases, glows and decorative gradients', () => {
     expect(findLegacyPaletteViolations()).toEqual([]);
@@ -782,5 +879,93 @@ describe('app-wide night desk contract', () => {
       'a.route.home.description',
       'a.unused',
     ]);
+  });
+});
+
+
+describe('interaction feedback contract', () => {
+  it('keeps the pointer and not-allowed cursor rules in the base layer', () => {
+    expect(findCursorBaseRuleViolations(contractCss)).toEqual([]);
+  });
+
+  it('scopes the :active pressed fallback away from inline text links and rendered prose', () => {
+    const fallback = parseCssRules(contractCss).find(({ selector, body }) => /:active\s*$/.test(selector) && /background-color:\s*hsl\(var\(--pressed\)\)/.test(body));
+    expect(fallback, 'pressed fallback rule').toBeDefined();
+    const selector = fallback!.selector.replace(/\s+/g, ' ');
+    // Every a[href] in the fallback is narrowed to control-like boxes; a bare `a[href]` would paint prose links.
+    expect(selector.match(/a\[href\](?!:is\()/g) ?? []).toEqual([]);
+    expect(selector).toMatch(/a\[href\]:is\([^)]*\.inline-flex/);
+    expect(selector).toMatch(/:not\(:where\([^)]*\.prose[^)]*\) \*\)/);
+    // Each selector in the list (controls, control-like links) keeps the prose exclusion.
+    const parts = selector.split(/,\s*(?=:is\(|a\[href\])/);
+    expect(parts.length).toBeGreaterThanOrEqual(2);
+    for (const part of parts) expect(part, part).toMatch(/:not\(:where\([^)]*\.prose[^)]*\) \*\):active$/);
+  });
+
+  it('limits Button and shell slot hover fills to enabled controls', () => {
+    for (const [name, classes] of Object.entries({ ...BUTTON_VARIANT_CLASSES, SHELL_SLOT_BUTTON_CLASS })) {
+      const hover = classes.split(/\s+/).filter((token) => token.includes('hover:'));
+      expect(hover.length, name).toBeGreaterThan(0);
+      expect(hover.filter((token) => !token.startsWith('enabled:hover:')), name).toEqual([]);
+    }
+  });
+
+  it('gives every Button variant and the shell slot button a pressed (active:) background or border', () => {
+    expect(findMissingPressedStyles({ ...BUTTON_VARIANT_CLASSES, SHELL_SLOT_BUTTON_CLASS })).toEqual([]);
+  });
+
+  it('finds no blocked cursor, disabled pointer-events-none or stray role="tab" in any application source', () => {
+    expect(findInteractionFeedbackViolations(contractSourceEntries)).toEqual([]);
+  });
+
+  it('never paints a hovered selectable item like the selected one in index.css', () => {
+    expect(findHoverLikeSelectionViolations(contractCss)).toEqual([]);
+  });
+
+  it('reports a base layer without the cursor rules', () => {
+    expect(findCursorBaseRuleViolations('@layer base {\n  body { margin: 0; }\n}')).toEqual([
+      'index.css base layer: no `cursor: pointer` rule for button, [role="tab"] and a[href]',
+      'index.css base layer: no `cursor: not-allowed` rule for :disabled and [aria-disabled="true"]',
+    ]);
+  });
+
+  it('reports a variant that lost its pressed style', () => {
+    expect(findMissingPressedStyles({
+      ghost: 'border border-transparent hover:bg-hover',
+      outline: 'border border-input hover:bg-hover active:bg-pressed',
+      slot: 'rounded-full active:border-foreground/40',
+    })).toEqual(['ghost']);
+  });
+
+  it('reports a button that blocks its cursor with file and line', () => {
+    expect(findInteractionFeedbackViolations([{
+      path: 'components/x/Y.tsx',
+      content: 'a\n<button className="px-2 disabled:pointer-events-none disabled:opacity-50" />',
+    }])).toEqual(['components/x/Y.tsx:2 disabled:pointer-events-none']);
+  });
+
+  it('reports cursor-default on a clickable element but not on a static one', () => {
+    expect(findInteractionFeedbackViolations([{
+      path: 'components/x/Y.tsx',
+      content: '<div className="cursor-default">static</div>\n<button\n  type="button"\n  className="absolute inset-0 cursor-default"\n  onClick={close}\n/>',
+    }])).toEqual(['components/x/Y.tsx:4 cursor-default']);
+  });
+
+  it('reports a role="tab" rendered outside UnderlineTabs', () => {
+    expect(findInteractionFeedbackViolations([
+      { path: 'pages/X.tsx', content: 'a\nb\n<button role="tab" aria-selected={x} />' },
+      { path: 'components/common/UnderlineTabs.tsx', content: "role: 'tab'," },
+    ])).toEqual(['pages/X.tsx:3 role="tab"']);
+  });
+
+  it('reports a hover painted like the selected row and names the :hover rule', () => {
+    const css = [
+      '.home-history-item { background: hsl(var(--card)); }',
+      '.home-history-item:hover { background: hsl(var(--hover)); }',
+      '.home-history-item-selected { background: hsl(var(--hover)); border-left-color: hsl(var(--primary)); }',
+      '.settings-category:hover { outline: 1px solid hsl(var(--input)); }',
+      '.settings-category[aria-pressed="true"] { background: hsl(var(--hover)); }',
+    ].join('\n');
+    expect(findHoverLikeSelectionViolations(css)).toEqual(['index.css:2 .home-history-item:hover']);
   });
 });

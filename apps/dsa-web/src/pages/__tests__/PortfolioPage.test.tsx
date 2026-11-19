@@ -6,6 +6,7 @@ import { UiLanguageProvider } from '../../contexts/UiLanguageContext';
 import type { DecisionSignalItem } from '../../types/decisionSignals';
 import { UI_LANGUAGE_STORAGE_KEY } from '../../utils/uiLanguage';
 import PortfolioPage from '../PortfolioPage';
+import { dismissToast, useToastStore } from '../../stores/toastStore';
 
 const {
   getAccounts,
@@ -2137,6 +2138,64 @@ describe('PortfolioPage FX refresh', () => {
     expect(screen.getByText('信号风险暂不可用')).toBeInTheDocument();
   });
 
+  it('explains why the write buttons are disabled in the all-accounts view', async () => {
+    render(<PortfolioPage />);
+    await waitForInitialLoad();
+
+    for (const name of ['提交交易', '提交资金流水', '提交企业行为', '提交导入']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toBeDisabled();
+      expect(button.className).not.toMatch(/pointer-events-none/);
+      expect(button.getAttribute('aria-describedby')).toBeTruthy();
+      expect(document.getElementById(button.getAttribute('aria-describedby') as string)?.textContent).toBeTruthy();
+    }
+    expect(screen.getByRole('button', { name: '提交交易' })).toHaveAccessibleDescription('请先在上方选择一个账户。');
+    expect(screen.getByRole('button', { name: '解析文件' })).toHaveAccessibleDescription('请先选择 CSV 文件。');
+  });
+
+  it('asks to create an account (not to choose one) when no account exists', async () => {
+    getAccounts.mockResolvedValue(makeAccounts([]));
+    render(<PortfolioPage />);
+
+    // The standing no-account notice is a polite status, not an alert.
+    const notice = (await screen.findByText('还没有可用账户，请先创建账户后再录入交易或导入 CSV。')).closest('[role]');
+    expect(notice).toHaveAttribute('role', 'status');
+    const refreshFx = screen.getByRole('button', { name: '刷新汇率' });
+    expect(refreshFx).toBeDisabled();
+    expect(refreshFx).toHaveAccessibleDescription('请先创建账户。');
+
+    const submit = await screen.findByRole('button', { name: '提交交易' });
+    await waitFor(() => expect(submit).toHaveAccessibleDescription('请先创建账户。'));
+    expect(submit).toBeDisabled();
+  });
+
+  it('shows a failed trade submit inside the trade block with a retry, and announces success', async () => {
+    for (const toast of useToastStore.getState().toasts) dismissToast(toast.id);
+    createTrade.mockRejectedValueOnce({
+      parsedError: { title: '提交失败', message: '持仓账本正忙', rawMessage: 'busy', category: 'portfolio_busy' },
+    });
+    render(<PortfolioPage />);
+    await waitForInitialLoad();
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: '1' } });
+
+    const submit = await screen.findByRole('button', { name: '提交交易' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    const form = submit.closest('form') as HTMLFormElement;
+    fireEvent.submit(form);
+
+    const alert = await screen.findByText('提交失败');
+    const alertBox = alert.closest('[role="alert"]') as HTMLElement;
+    expect(form.parentElement).toContainElement(alertBox);
+    expect(alertBox).toHaveTextContent('等几秒后按「重试」。');
+
+    fireEvent.click(within(alertBox).getByRole('button', { name: '重试' }));
+    await waitFor(() => expect(createTrade).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText('提交失败')).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(useToastStore.getState().toasts.some((toast) => toast.message.startsWith('已记录交易'))).toBe(true);
+    });
+  });
+
   it('refreshes FX for a single selected account and only reloads snapshot/risk', async () => {
     getSnapshot
       .mockResolvedValueOnce(makeSnapshot({ fxStale: true }))
@@ -2676,7 +2735,7 @@ describe('PortfolioPage FX refresh', () => {
     await waitFor(() => expect(getSnapshot).toHaveBeenLastCalledWith({ accountId: 1, costMethod: 'fifo', includeRealtime: false }));
 
     fireEvent.click(screen.getByRole('button', { name: '刷新汇率' }));
-    expect(await screen.findByRole('button', { name: '刷新中...' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: '刷新中…' })).toBeDisabled();
 
     fireEvent.change(accountSelect, { target: { value: '2' } });
     await waitFor(() => expect(getSnapshot).toHaveBeenLastCalledWith({ accountId: 2, costMethod: 'fifo', includeRealtime: false }));
@@ -2720,7 +2779,7 @@ describe('PortfolioPage FX refresh', () => {
     const costMethodSelect = screen.getAllByRole('combobox')[1];
 
     fireEvent.click(screen.getByRole('button', { name: '刷新汇率' }));
-    expect(await screen.findByRole('button', { name: '刷新中...' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: '刷新中…' })).toBeDisabled();
 
     fireEvent.change(costMethodSelect, { target: { value: 'avg' } });
     await waitFor(() => expect(getSnapshot).toHaveBeenLastCalledWith({ accountId: undefined, costMethod: 'avg', includeRealtime: false }));
@@ -2812,5 +2871,63 @@ describe('PortfolioPage FX refresh', () => {
     expect(screen.getByText('Broker CSV import')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'huatai (Huatai)' })).toBeInTheDocument();
     window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+  });
+
+  it('marks an empty account name in place with a field message', async () => {
+    getAccounts.mockResolvedValue(makeAccounts([]));
+    render(<PortfolioPage />);
+
+    const name = await screen.findByPlaceholderText('账户名称（必填）');
+    fireEvent.click(screen.getByRole('button', { name: '创建账户' }));
+
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription('账户名称不能为空。');
+    expect(createAccount).not.toHaveBeenCalled();
+  });
+
+  it('shows a failed account create as ApiErrorAlert with 重试 that resubmits current values, and toasts success', async () => {
+    getAccounts.mockResolvedValue(makeAccounts([]));
+    for (const toast of useToastStore.getState().toasts) dismissToast(toast.id);
+    let release!: () => void;
+    createAccount
+      .mockReset()
+      .mockRejectedValueOnce({ response: { status: 422, data: { detail: [
+        { loc: ['body', 'base_currency'], msg: 'Value error, unsupported currency', type: 'value_error' },
+      ] } } })
+      .mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve({ id: 5 }); }));
+    render(<PortfolioPage />);
+
+    const name = await screen.findByPlaceholderText('账户名称（必填）');
+    fireEvent.change(name, { target: { value: 'Main' } });
+    fireEvent.change(screen.getByPlaceholderText('基准币（如 CNY/USD/HKD）'), { target: { value: 'xxx' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建账户' }));
+
+    const alert = (await screen.findByText('提交内容需要修正')).closest('[role="alert"]') as HTMLElement;
+    // Validation category: our own wording first, the fix-the-fields next step, and the field marked invalid.
+    expect(alert).toHaveTextContent('提交内容需要修正');
+    expect(alert).toHaveTextContent('修正字段后再送出。');
+    const currency = screen.getByPlaceholderText('基准币（如 CNY/USD/HKD）');
+    expect(currency).toHaveAttribute('aria-invalid', 'true');
+    // The rejected field shows our own 12px destructive message, linked through aria-describedby;
+    // the backend wording stays in 详情.
+    expect(currency).toHaveAccessibleDescription('请检查此字段的内容。');
+    const fieldMessage = document.getElementById(currency.getAttribute('aria-describedby') as string);
+    expect(fieldMessage).toHaveClass('text-xs', 'text-danger');
+    expect(currency).toHaveClass('input-surface');
+    expect(name).not.toHaveAttribute('aria-invalid');
+    expect(name).not.toHaveAttribute('aria-describedby');
+    expect(alert.querySelector('p')?.textContent).not.toContain('unsupported currency');
+    expect(alert.querySelector('details')).toHaveTextContent('unsupported currency');
+
+    fireEvent.change(screen.getByPlaceholderText('基准币（如 CNY/USD/HKD）'), { target: { value: 'usd' } });
+    fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
+    await waitFor(() => expect(createAccount).toHaveBeenCalledTimes(2));
+    expect(createAccount.mock.calls[1][0]).toEqual(expect.objectContaining({ name: 'Main', baseCurrency: 'USD' }));
+    const submit = screen.getByRole('button', { name: /创建中/ });
+    expect(submit).toHaveAttribute('aria-busy', 'true');
+
+    await act(async () => release());
+    await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.message)).toContain('账户创建成功，已自动切换到该账户。'));
+    expect(screen.queryByText('提交内容需要修正')).not.toBeInTheDocument();
   });
 });

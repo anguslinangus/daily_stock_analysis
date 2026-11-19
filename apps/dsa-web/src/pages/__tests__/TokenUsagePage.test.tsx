@@ -215,6 +215,67 @@ describe('TokenUsagePage', () => {
     expect(screen.queryByText('400')).not.toBeInTheDocument();
   });
 
+  it('marks the new period at once, sets aria-busy and hides every previous figure until the new period arrives', async () => {
+    const todayRequest = createDeferred<{ data: typeof dashboardResponse }>();
+    get.mockImplementation((_url, config) => (
+      config?.params?.period === 'today' ? todayRequest.promise : Promise.resolve({ data: dashboardResponse })
+    ));
+    renderPage();
+
+    await waitFor(() => expect(within(figureStrip()).getByText('400')).toBeInTheDocument());
+    const region = screen.getByTestId('usage-figures');
+    expect(region).not.toHaveAttribute('aria-busy');
+
+    fireEvent.click(screen.getByRole('button', { name: '今日' }));
+
+    expect(screen.getByRole('button', { name: '今日' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '本月' })).toHaveAttribute('aria-pressed', 'false');
+    expect(region).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('400')).not.toBeInTheDocument();
+    expect(screen.queryByText(/2026-06-01/)).not.toBeInTheDocument();
+    // Labels stay in place; each figure is a flat --hover bar.
+    expect(within(figureStrip()).getByText('总 Token')).toBeInTheDocument();
+    const bars = figureStrip().querySelectorAll('[data-loading-bar]');
+    expect(bars.length).toBeGreaterThanOrEqual(4);
+    bars.forEach((bar) => expect(bar).toHaveClass('bg-hover'));
+
+    await act(async () => {
+      todayRequest.resolve({ data: makeDashboardResponse({ period: 'today', total_tokens: 900 }) });
+    });
+    await waitFor(() => expect(within(figureStrip()).getByText('900')).toBeInTheDocument());
+    expect(region).not.toHaveAttribute('aria-busy');
+    expect(figureStrip().querySelector('[data-loading-bar]')).toBeNull();
+  });
+
+  it('keeps the current figures visible while 重新整理 reloads the same period', async () => {
+    renderPage();
+    const slot = await screen.findByTestId('shell-top-bar-slot');
+    await waitFor(() => expect(within(figureStrip()).getByText('400')).toBeInTheDocument());
+
+    const refreshRequest = createDeferred<{ data: typeof dashboardResponse }>();
+    get.mockImplementation(() => refreshRequest.promise);
+    fireEvent.click(within(slot).getByRole('button', { name: '刷新' }));
+
+    expect(within(slot).getByRole('button', { name: '刷新' })).toHaveAttribute('aria-busy', 'true');
+    expect(within(figureStrip()).getByText('400')).toBeInTheDocument();
+    expect(screen.getByTestId('usage-figures')).not.toHaveAttribute('aria-busy');
+    await act(async () => {
+      refreshRequest.resolve({ data: dashboardResponse });
+    });
+  });
+
+  it('shows a failed period load inside the figures region with 重试', async () => {
+    get.mockRejectedValueOnce(new Error('boom'));
+    renderPage();
+
+    const region = screen.getByTestId('usage-figures');
+    const alert = await within(region).findByRole('alert');
+    get.mockResolvedValue({ data: dashboardResponse });
+    fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
+    await waitFor(() => expect(within(figureStrip()).getByText('400')).toBeInTheDocument());
+    expect(within(region).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('reloads dashboard when period changes', async () => {
     renderPage();
 

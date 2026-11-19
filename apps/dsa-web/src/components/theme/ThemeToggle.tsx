@@ -4,7 +4,9 @@ import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { UiTextKey } from '../../i18n/uiText';
+import { useMenuKeyboard } from '../../hooks/useMenuKeyboard';
 import { cn } from '../../utils/cn';
+import { SHELL_SLOT_BUTTON_CLASS } from '../layout/shellSlotStyles';
 
 type ThemeOption = 'light' | 'dark' | 'system';
 type ThemeToggleVariant = 'default' | 'nav';
@@ -44,6 +46,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
   const { t } = useUiLanguage();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -66,20 +69,27 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
   const visualTheme = resolvedTheme ?? 'dark';
   const TriggerIcon = visualTheme === 'light' ? Sun : Moon;
   const isNavVariant = variant === 'nav';
+  const { triggerProps, getItemProps, closeMenu } = useMenuKeyboard({
+    open,
+    setOpen,
+    itemCount: THEME_OPTIONS.length,
+    checkedIndex: THEME_OPTIONS.findIndex((option) => option.value === activeTheme),
+    triggerRef,
+  });
 
   return (
     <div className="relative" ref={containerRef}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
+        {...triggerProps}
         data-state={open ? 'open' : 'closed'}
         className={cn(
           isNavVariant
-            ? 'group relative flex h-12 w-full select-none items-center gap-3 rounded-[var(--radius)] border border-transparent px-4 text-sm text-secondary-text transition-all duration-300 hover:bg-hover hover:text-foreground data-[state=open]:border-subtle data-[state=open]:bg-subtle data-[state=open]:text-foreground'
-            : 'inline-flex h-[34px] items-center gap-2 rounded-full border border-input bg-transparent px-3 text-sm text-secondary-text transition-colors hover:bg-hover hover:text-foreground'
+            ? 'group relative flex h-12 w-full select-none items-center gap-3 rounded-[var(--radius)] border border-transparent px-4 text-sm text-secondary-text transition-colors hover:bg-hover hover:text-foreground active:bg-pressed data-[state=open]:border-subtle data-[state=open]:bg-subtle data-[state=open]:text-foreground'
+            : SHELL_SLOT_BUTTON_CLASS
         )}
-        aria-haspopup="menu"
-        aria-expanded={open}
         aria-label={t('theme.toggle')}
       >
         <TriggerIcon className={cn('shrink-0', isNavVariant ? 'h-5 w-5' : 'h-4 w-4')} />
@@ -101,7 +111,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
               : 'absolute right-0 mt-2'
           )}
         >
-          {THEME_OPTIONS.map(({ value, labelKey, icon: Icon }) => {
+          {THEME_OPTIONS.map(({ value, labelKey, icon: Icon }, index) => {
             const isActive = activeTheme === value;
             return (
               <button
@@ -109,16 +119,16 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
                 type="button"
                 role="menuitemradio"
                 aria-checked={isActive}
+                {...getItemProps(index)}
                 onClick={() => {
                   setTheme(value);
-                  setOpen(false);
+                  closeMenu();
                 }}
                 className={cn(
                   'flex w-full items-center justify-between rounded-[var(--radius)] px-3 py-2 text-sm transition-colors',
-                  // Selected option: a neutral --foreground tint (visible on --popover in both themes; --hover equals --popover at night), --foreground text and a check. Never the selection hue.
-                  isActive
-                    ? 'bg-foreground/10 text-foreground'
-                    : 'text-secondary-text hover:bg-foreground/5 hover:text-foreground'
+                  // Checked option: --foreground text and a check, no fill. The highlighted (hovered or focused) option takes --hover. Never the selection hue.
+                  'hover:bg-hover focus:bg-hover active:bg-pressed focus-visible:[outline-offset:-2px]',
+                  isActive ? 'text-foreground' : 'text-secondary-text hover:text-foreground focus:text-foreground'
                 )}
               >
                 <span className="flex items-center gap-2">

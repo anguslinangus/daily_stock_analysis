@@ -17,6 +17,12 @@ const Harness = () => {
 };
 
 describe('Drawer', () => {
+  it('gives the close button a 44×44 hit area below 768px and a pressed state', () => {
+    render(<Drawer isOpen onClose={() => undefined} title="更多" closeLabel="关闭"><p>body</p></Drawer>);
+    const close = screen.getByRole('button', { name: '关闭' });
+    expect(close).toHaveClass('h-11', 'w-11', 'md:h-10', 'md:w-10', 'active:bg-pressed');
+  });
+
   it('moves focus to the close button, traps Tab and restores focus on close', () => {
     render(<Harness />);
     const opener = screen.getByRole('button', { name: 'open drawer' });

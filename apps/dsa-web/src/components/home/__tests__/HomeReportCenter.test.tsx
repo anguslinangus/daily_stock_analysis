@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { createParsedApiError } from '../../../api/error';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
 import { clearStockKlineCache } from '../../../hooks/useStockKline';
@@ -32,7 +33,7 @@ const report: AnalysisReport = {
   },
 };
 
-const watchlist = { isInWatchlist: () => false, onToggle: vi.fn(), isActioning: false, actionMessage: null };
+const watchlist = { isInWatchlist: () => false, onToggle: vi.fn(), isActioning: false };
 
 const renderCenter = (overrides: Partial<HomeReportCenterProps> = {}) => {
   window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
@@ -94,6 +95,24 @@ describe('HomeReportCenter', () => {
     // Indexes have no stock daily bars: the K-line tab says so without a request.
     expect(screen.getByText('沒有日線資料')).toBeInTheDocument();
     expect(mockGetHistory).not.toHaveBeenCalled();
+  });
+
+  it('shows a watchlist failure only on the report for the stock that failed, with retry', () => {
+    const onRetry = vi.fn();
+    const failure = createParsedApiError({ title: '加入自選失敗', message: 'boom', category: 'unknown' });
+    const { unmount } = renderCenter({ watchlist: { ...watchlist, actionError: failure, actionErrorCode: 'PLTR', onRetry } });
+    const panel = screen.getByTestId('report-quote-panel');
+    const alert = within(panel).getByRole('alert');
+    expect(alert).toHaveTextContent('加入自選失敗');
+    fireEvent.click(within(alert).getByRole('button', { name: '重試' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    unmount();
+
+    renderCenter({
+      data: { ...report, meta: { ...report.meta, id: 2, stockCode: 'AAPL', stockName: 'Apple' } },
+      watchlist: { ...watchlist, actionError: failure, actionErrorCode: 'PLTR', onRetry },
+    });
+    expect(screen.queryByText('加入自選失敗')).not.toBeInTheDocument();
   });
 
   it('keeps the partial daily bar caveat in the quote header', () => {

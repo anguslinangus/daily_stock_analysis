@@ -6,7 +6,7 @@
 
 - 兩個主題：夜盤（`.dark`，預設）與日盤（`:root`）。主題由 `next-themes` 在 `<html>` 上切換 `dark`／`light` class，`index.html` 內的啟動腳本會在首次繪製前套用已儲存的主題。
 - 所有顏色都寫成 `apps/dsa-web/src/index.css` 中 `:root` 與 `.dark` 兩個區塊的 HSL 三元組（例如 `--card: 240 8% 7%;`），元件透過 Tailwind class（`bg-card`、`text-secondary-text`）或 `hsl(var(--card))` 使用。不要在元件裡寫死顏色或引入十六進位色碼字串（守門會擋）。
-- 兩個主題的對比由 `tests/theme-palette-tokens.test.ts` 驗證（文字對比 ≥ 4.5:1、狀態徽章文字對 `--card` 與 `--hover` 皆 ≥ 4.5:1）。
+- 兩個主題的對比由 `tests/theme-palette-tokens.test.ts` 驗證：文字對 `--background`／`--card`／`--hover` ≥ 4.5:1，`--foreground` 與 `--secondary-text` 對 `--pressed` ≥ 4.5:1，狀態色與漲跌色對 `--card`／`--background`／`--hover` ≥ 4.5:1（選取列上的徽章與帶號數字仍可讀），`--ring` 對 `--hover` ≥ 3:1；`--hover` 與 `--pressed` 的明度階差見第 9 節。
 
 ## 2. Token 一覽
 
@@ -15,8 +15,9 @@
 | `--background` | `bg-background`／`bg-base` | 頁面底色、頂欄、圖示軌 |
 | `--card` | `bg-card` | 面板、清單列靜止時的底色 |
 | `--elevated` | `bg-elevated` | 比卡片高一階的表面（K 線節點、浮層內容） |
-| `--popover` | `bg-popover` | 選單、彈出框 |
-| `--hover` | `bg-hover` | 滑過、選取列的中性底色；中性膠囊／標籤底色 |
+| `--popover` | `bg-popover` | 選單、彈出框、toast（夜盤 10%，比 `--hover` 暗一階） |
+| `--hover` | `bg-hover` | 按鈕滑過、選取項的中性底色、選單／搜尋候選的高亮；中性膠囊／標籤底色 |
+| `--pressed` | `bg-pressed` | 按下（`:active`）時的底色，比 `--hover` 深一階 |
 | `--secondary` | `bg-secondary` | 次要按鈕、骨架 |
 | `--border` | `border-border` | 所有 1px 分隔與面板邊框 |
 | `--input` | `border-input` | 輸入框、次要／外框按鈕邊框；可點卡片滑過時的邊框 |
@@ -40,12 +41,12 @@
 - 文字連結（`text-primary hover:underline`）；
 - 圖表的主資料系列（例如持股配置條最長的一列，`components/common/AllocationBarList.tsx`）。
 
-任何元素都不能以 `--primary`、`--primary-subtle`、半透明的 `--primary` 或 `bg-[…--primary…]` 填底；主題與語言選單的選取項是「中性的 `bg-foreground/10` + `text-foreground` + 勾選圖示」（夜盤 `--hover` 與 `--popover` 同值，所以選單內不用 `bg-hover`）。主要按鈕是反白中性（底 `--foreground`、字 `--background`）。`Button` 只有 `primary`、`secondary`、`outline`、`ghost`、`danger`、`danger-subtle` 六個變體。
+任何元素都不能以 `--primary`、`--primary-subtle`、半透明的 `--primary` 或 `bg-[…--primary…]` 填底；主題與語言選單的已選項是「`text-foreground` + 勾選圖示」，不填底；滑過或鍵盤高亮的項目用 `--hover` 底（夜盤 `--popover` 已與 `--hover` 拆開，對比 ≥ 1.2）。主要按鈕是反白中性（底 `--foreground`、字 `--background`）。`Button` 只有 `primary`、`secondary`、`outline`、`ghost`、`danger`、`danger-subtle` 六個變體。
 
 ## 4. 陰影、圓角、玻璃
 
 - 卡片、面板、清單列與控制項在靜止與滑過時都不投影、不位移（`index.css` 的 `:hover` 規則不得有 `transform`，也不得把邊框換成選取色）；用一階明度差與 1px `--border` 區分。可點的 `Card hoverable`（class `card-hover-border`）滑過時只把邊框換成 `--input`。陰影 utility 一律禁止，包括裸 `shadow`、`[box-shadow:…]` 與行內 `boxShadow`；只有全部為 `inset` 的 arbitrary 陰影（畫線用）例外。
-- 只有浮層可以有陰影，且用低透明度黑色。允許的浮層檔案：`components/common/Drawer.tsx`、`ConfirmDialog.tsx`、`Tooltip.tsx`、`components/StockAutocomplete/SuggestionsList.tsx`、`components/layout/MobileTabBar.tsx`、`components/theme/ThemeToggle.tsx`、`components/i18n/UiLanguageToggle.tsx`、`components/layout/DesktopUpdateIndicator.tsx`、`components/market-review/MarketReviewRegionSelector.tsx`、`components/settings/SettingsAlert.tsx`、`components/settings/SettingsHelpButton.tsx`。`index.css` 中選擇器名稱含 tooltip／popover／menu／dropdown／dialog／drawer／suggestion／toast 的規則視為浮層。
+- 只有浮層可以有陰影，且用低透明度黑色。允許的浮層檔案：`components/common/Drawer.tsx`、`ConfirmDialog.tsx`、`Tooltip.tsx`、`components/StockAutocomplete/SuggestionsList.tsx`、`components/layout/MobileTabBar.tsx`、`components/theme/ThemeToggle.tsx`、`components/i18n/UiLanguageToggle.tsx`、`components/layout/DesktopUpdateIndicator.tsx`、`components/market-review/MarketReviewRegionSelector.tsx`、`components/settings/SettingsAlert.tsx`、`components/settings/SettingsHelpButton.tsx`、`components/common/ToastViewport.tsx`。`index.css` 中選擇器名稱含 tooltip／popover／menu／dropdown／dialog／drawer／suggestion／toast 的規則視為浮層。
 - 圓角只用 `rounded-[var(--radius)]`（6px）、`rounded-[2px]`（徽章、K 線價格標籤、配置條）與 `rounded-full`（狀態點、開關、配置條端點、頂欄圖示按鈕）。禁止 `rounded-xl`／`2xl`／`3xl` 與其他任意值；行內 `style` 的 `borderRadius` 只接受 `var(--radius)`、`2px`、`9999px`、`50%` 或 `0`。
 - Tailwind 圓角鍵的實際值：`rounded-sm` = 2px（Tailwind 預設）、`rounded` = 4px（Tailwind 預設）、`rounded-md` = `calc(var(--radius) - 2px)` = 4px、`rounded-lg` = `var(--radius)` = 6px。舊程式仍有 `rounded`／`rounded-md` 的小元件（勾選框、小標籤）；新程式請直接寫 `rounded-[var(--radius)]` 或 `rounded-[2px]`。
 - 不用半透明模糊（`backdrop-blur`、`backdrop-filter`）、不用 `glass-*`、不用光暈與裝飾漸層。
@@ -61,7 +62,7 @@
 ## 6. 徽章、清單列、空狀態
 
 - `Badge` 沒有底色：狀態變體為狀態色文字＋同色 40% 1px 邊框，中性變體為 `--secondary-text` 文字＋`--input` 邊框，圓角 2px。放在滑過或選取的列上也維持 ≥ 4.5:1。
-- 清單列（首頁左欄的歷史、自選、今日）是純列：兩欄 grid、1px `--border` 上緣分隔、1px 透明左緣，選取時左緣變 `--primary`、底 `--hover`；列內不放色條、徽章、膠囊或圓點分隔，其他資訊以「・」串在 12px 次行。
+- 清單列（首頁左欄的歷史、自選、今日）是純列：兩欄 grid、1px `--border` 上緣分隔、1px 透明左緣；互動列加 `selectable-row`，滑過只畫 1px `--input` 外框、選取（`selectable-row-selected`）時左緣變 `--primary`、底 `--hover`（見第 9 節）；列內不放色條、徽章、膠囊或圓點分隔，其他資訊以「・」串在 12px 次行。
 - 空、無結果、未設定、失敗狀態一律用 `EmptyState`（只有一種樣式：靠左、1px 實線 `--border` 框、`--card` 底、無圖示），說明這裡會出現什麼，並在有下一步時給動作按鈕。`EmptyState` 不接受 `variant` 或 `icon`。
 - 不用原生 `title` 屬性；截斷文字用 `Tooltip`＋`useTextOverflow`（只在真的截斷時出現）。
 
@@ -96,3 +97,36 @@ npm test
 ```
 
 6. 在 1440／1024／768／390／360 寬、夜盤與日盤各看一次：沒有選取色填底、沒有靜止陰影、沒有 `backdrop-filter`、沒有小於 11px 的文字、沒有 `title` 屬性、頁面沒有水平捲動。
+
+
+## 9. 互動狀態
+
+每個可按元素都要有 default、hover、pressed、focus、disabled；有寫入的動作還要有 loading、error、success。回饋只用底色、邊框、文字、游標、`:active`、焦點框、載入狀態與 `aria-live`，不用模糊、靜止陰影、hover 位移或 `--primary` 填底。
+
+| 狀態 | 寫法 | 守門測試 |
+| --- | --- | --- |
+| default（游標） | `index.css` `@layer base`：啟用的 `button`、`[role=button／tab／menuitem／menuitemradio／option／switch／checkbox／radio]`、`summary`、`select`、`a[href]`、勾選類 `input` 與包著勾選框的 `label` 為 `cursor: pointer`；`:disabled`／`[aria-disabled="true"]` 為 `not-allowed`。K 線繪圖區為 `cursor-crosshair`。不要在有 `onClick` 的元素寫 `cursor-default`／`cursor-auto`。 | `ui_governance.test.ts`「keeps the pointer and not-allowed cursor rules in the base layer」「finds no blocked cursor, disabled pointer-events-none or stray role="tab" in any application source」 |
+| hover | `Button` 各變體與 `SHELL_SLOT_BUTTON_CLASS` 用 `enabled:hover:`（停用時不亮）；中性按鈕 `enabled:hover:bg-hover`；文字連結 `hover:underline` 並維持原色；底線分頁文字轉 `--foreground` 並先畫 1px `--input` 底線。`--hover` 對 `--card`／`--background`／`--popover` ≥ 1.2、對 `--elevated` ≥ 1.1，且不可與 `--popover`／`--elevated` 同值。 | `theme-palette-tokens.test.ts`「hover and pressed surface steps」 |
+| pressed | 用 `active:`（不包 hover media query，觸控也會出現）：中性變體 `active:bg-pressed active:border-foreground/40`；`primary`／`danger` 填色再深一階。`--pressed` 對 `--hover` ≥ 1.1，且在 `--hover` 遠離 `--card` 的那一側。`Button` 六個變體與 `SHELL_SLOT_BUTTON_CLASS` 都必須有 `active:` 底色或邊框。`@layer base` 的 `:active` 後備底色只套在控制項；連結只在排成控制項（`.flex`／`.inline-flex`／`.grid`／`.block` 或控制項 role）時套用，行內文字連結與 `.prose`／`.chat-prose`／`.home-markdown-prose` 內的元素不上色。 | `ui_governance.test.ts`「gives every Button variant and the shell slot button a pressed (active:) background or border」「scopes the :active pressed fallback away from inline text links and rendered prose」；`theme-palette-tokens.test.ts`「places --pressed on the far side of --hover from --card」 |
+| focus | 全站唯一的 2px `--ring` outline（`:focus-visible`）；`SHELL_SLOT_BUTTON_CLASS` 不再用 1px ring。放在會捲動（`overflow-*-auto`）容器裡的項目（底線分頁、分析選項策略清單）用 `focus-visible:[outline-offset:-2px]` 內縮，避免被裁切。 | `theme-palette-tokens.test.ts`「ring / hover >= 3:1」（夜盤與日盤） |
+| disabled | 原生 `disabled` + `disabled:cursor-not-allowed disabled:opacity-50`，不可加 `pointer-events-none`。可修正的停用原因用 `Button` 的 `disabledReason`：12px `--muted-text` 文字並以 `aria-describedby` 連結。只要傳了這個 prop（啟用時傳 `undefined` 也算），按鈕就包在固定的外框裡（版面類別用 `wrapperClassName`），原因那一行一直保留（不顯示時 `invisible` + `aria-hidden`），切換停用狀態時周圍 0px 位移。`disabledReasonPlacement="below"`（預設）在按鈕下方保留一行；`"overlay"` 給單列的頂欄：768px 以上浮在按鈕左側、垂直置中（蓋在前一個欄位的尾端，不越過頂欄下框線）不佔位，768px 以下成為整列寬的下一行（呼叫端的 flex 列要 `max-md:flex-wrap`）。停用（`opacity-50`）後的 primary 與 outline 標籤對比仍 ≥ 3:1。 | `ui_governance.test.ts`「reports a button that blocks its cursor with file and line」；`Button.test.tsx`「keeps the same wrapper and sibling structure when disabled toggles」；`theme-palette-tokens.test.ts`「disabled button legibility (opacity-50)」 |
+| loading | `Button` 傳了 `isLoading`（即使為 `false`）或 `loadingText` 時，原標籤與處理中標籤疊在同一格，寬度取兩者較大，處理中前後寬度不變；處理中標籤要說出動作，一律寫成「動詞 + 中…」（U+2026，例：加入中…、送出中…、提交中…；英文 `Submitting…`），不要用 `...` 或省略刪節號，並設 `aria-busy="true"`。資料刷新保留版面：區塊設 `aria-busy`，數字換成同尺寸的 `--hover` 條（`[data-report-region][aria-busy="true"] [data-figure]`，含 K 線價格標籤與 SVG 文字）；首頁切換報告時中欄與右欄都設 `aria-busy`，舊報告的「加入自選」「分享」停用到新報告載入。 | `src/components/common/__tests__/Button.test.tsx` |
+| selected | 可選項目（清單列、設定分類、選股熱點列、`aria-pressed` 切換鈕）用 `selectable-row`：未選取滑過 = 底色不變 + 1px `--input` 外框；選取（`selectable-row-selected` 或 `[aria-pressed="true"]`）= `--hover` 底 + 1px `--primary` 左緣，滑過不變；按下 = `--pressed`。宿主元素要有 1px 左邊框。底線分頁一律用 `components/common/UnderlineTabs.tsx`（`tabs` 模式輸出 ARIA tabs、`filter` 模式輸出 `aria-pressed` 按鈕，方向鍵切換，768px 以下 44×44）。分頁列會水平捲動，所以選取線畫在分頁盒內（`after:bottom-0`），焦點框內縮；`value` 對不到任何分頁時第一個分頁保留 `tabIndex=0`。 | `ui_governance.test.ts`「never paints a hovered selectable item like the selected one in index.css」「reports a role="tab" rendered outside UnderlineTabs」；`tests/card-hover-styles.test.ts`、`tests/home-selection-lines.test.ts` |
+| error | 失敗留在發起動作的區塊（例：選股執行失敗在「執行選股」卡片內、建立帳戶失敗在建立帳戶表單內）：`ApiErrorAlert`（`role="alert"`）顯示失敗內容、依 `error.category` 取 `errors.nextStep.<category>` 的下一步。下一步提到按鈕時以 `{action}` 帶入實際按鈕名稱；沒有傳 `onAction` 時改用 `errors.nextStepNoAction.<category>`，不提不存在的按鈕。表單的重試走表單送出（`requestSubmit()`），用目前欄位值重新驗證，成功後照常清空；後端原文只放在「查看詳情」。HTTP 422 歸為 `validation` category：主文是我們的「部分欄位沒有通過檢查」，下一步「修正欄位後再送出」，`fieldErrors`（`detail[].loc` 最後一段 → `msg`）用來把對應欄位設 `aria-invalid`，並在欄位下方顯示 12px `--destructive` 的「請檢查此欄位的內容」（`aria-describedby` 連結）；共用的 `.input-surface[aria-invalid="true"]` 一律畫 1px `--destructive` 邊框。一般 `http_error`／`unknown` 的後端或執行期原文（`messageIsRaw`）不當主文：`ApiErrorAlert` 顯示「請求未成功完成（HTTP 500）」等我們的文字，原文只在「檢視詳情」。同一動作重試或成功時移除舊錯誤；加入自選失敗依股票代碼記錄，只在該股報告顯示，換報告時清掉。 | `src/components/common/__tests__/ApiErrorAlert.test.tsx` |
+| success | 成功一律推 toast，不用 `role="alert"` 或成功色 `InlineAlert`（例：大盤復盤已提交／完成、AI 設定已儲存、帳戶建立成功）。殼層永遠掛載一個 `ToastViewport`（`role="status"`、`aria-live="polite"`），以 `stores/toastStore.ts` 的 `pushToast({ message, action? })` 推送；顯示 5 秒，滑鼠停留與焦點在內分開記錄，兩者都離開才恢復倒數，至多一個後續動作。文案只用介面文字與對照表（例：市場代碼 `cn,us` → 「A 股 + 美股」），不插入後端原文。進行中的提示用 `InlineAlert role="status"`。設定頁基礎設定儲存仍由 `StickyActionBar` 讀出。 | `src/stores/__tests__/toastStore.test.ts`、`src/components/common/__tests__/ToastViewport.test.tsx` |
+
+數值（WCAG 相對亮度）：
+
+| 主題 | `--hover` | `--pressed` | `--popover` | `--elevated` | hover／card | hover／background | hover／popover | pressed／hover |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 夜盤 | `240 4% 17%` | `240 4% 21%` | `240 4% 10%` | `240 4% 13%` | 1.32 | 1.26 | 1.23 | 1.15 |
+| 日盤 | `240 6% 88%` | `240 6% 84%` | `0 0% 100%` | `0 0% 100%` | 1.33 | 1.22 | 1.33 | 1.11 |
+
+其他規則：
+
+- 觸控：768px 以下，`Button` 各尺寸、殼層頂欄按鈕、抽屜關閉鈕、底線分頁與持股／設定清單的勾選框標籤命中區 ≥ 44×44（勾選框以標籤或 padding 擴大命中區，不放大可見方框）。
+- 選單：主題與介面語言選單共用 `hooks/useMenuKeyboard.ts`：Enter／Space／↓ 開啟並聚焦已選項、↑ 開啟並聚焦最後一項，↑↓ 循環、Home／End，Enter／Space 選取並關閉，Esc 關閉並回到按鈕，Tab 關閉。
+- 股票搜尋：輸入框是 ARIA combobox，`aria-activedescendant` 指向唯一的高亮候選；滑鼠與方向鍵共用同一個高亮，高亮為實色 `--hover` + 1px `--input` 左緣。輸入值先存在元件內，父層（例：頂欄 slot）晚一個 render 才回傳的 `value` 不會蓋掉快速輸入的字。
+- 捲軸：`:root` 為 `color-scheme: light`、`.dark` 為 `color-scheme: dark`，浮層與候選清單的原生捲軸與角落跟著主題。
+- 換頁：殼層在 `pathname` 改變時捲回頂端；只改 query／hash 時保留位置。
+- 「更多」抽屜開著時，底部導覽的「更多」標為目前項並設 `aria-expanded="true"`；原本的路由分頁同時拿掉 primary 線與 `aria-current="page"`。

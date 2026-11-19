@@ -116,6 +116,40 @@ describe('MobileTabBar', () => {
     expect(moreButton).toHaveAttribute('aria-current', 'page');
   });
 
+  it('marks 更多 as the current item while the drawer is open, then gives the marking back to 首页', () => {
+    renderAt('/');
+    const bar = screen.getByTestId('mobile-tab-bar');
+    const home = within(bar).getByRole('link', { name: '首页' });
+    const moreButton = within(bar).getByRole('button', { name: '更多' });
+    expect(home).toHaveClass('after:bg-primary', 'text-foreground');
+    expect(moreButton).not.toHaveClass('after:bg-primary');
+    expect(moreButton).toHaveAttribute('aria-expanded', 'false');
+
+    expect(home).toHaveAttribute('aria-current', 'page');
+
+    fireEvent.click(moreButton);
+    expect(moreButton).toHaveAttribute('aria-expanded', 'true');
+    expect(moreButton).toHaveClass('after:bg-primary', 'text-foreground');
+    expect(home).not.toHaveClass('after:bg-primary');
+    // Only one item reads as current: the route tab gives up aria-current="page" while the sheet is open.
+    expect(home).not.toHaveAttribute('aria-current', 'page');
+    expect(bar.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(moreButton).toHaveAttribute('aria-expanded', 'false');
+    expect(moreButton).not.toHaveClass('after:bg-primary');
+    expect(home).toHaveClass('after:bg-primary');
+    expect(home).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('gives every tab a pressed state', () => {
+    renderAt('/');
+    const bar = screen.getByTestId('mobile-tab-bar');
+    for (const target of [...within(bar).getAllByRole('link'), within(bar).getByRole('button', { name: '更多' })]) {
+      expect(target).toHaveClass('active:bg-pressed');
+    }
+  });
+
   it('names the sheet close control 「关闭」', () => {
     renderAt('/');
     fireEvent.click(screen.getByRole('button', { name: '更多' }));

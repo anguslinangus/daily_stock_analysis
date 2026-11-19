@@ -141,7 +141,7 @@ export const REPORT_COMPONENT_TEXT_ZH_TW: ReportComponentTextZhTw = {
     "text": {
       "eyebrow": "執行診斷",
       "title": "執行狀態",
-      "loading": "診斷載入中...",
+      "loading": "診斷載入中…",
       "unavailable": "執行診斷暫不可用",
       "noComponents": "暫無元件診斷",
       "components": "關鍵流程",

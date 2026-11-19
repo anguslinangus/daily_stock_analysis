@@ -1775,6 +1775,49 @@ describe('StockScreeningPage', () => {
     expect(screen.getByText(/自定义策略 \(capital_heat\)/)).toBeInTheDocument();
   });
 
+  it('reports a failed run in place with the next step and a 重试 that re-runs it, then clears the alert', async () => {
+    getScreeningStatus.mockResolvedValue({ enabled: true, available: true });
+    screenStocks.mockResolvedValue({ enabled: true, candidates: [], candidateCount: 0, snapshotCount: 0, afterFilterCount: 0 });
+    startScreenTask.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('timeout'), {
+        parsedError: {
+          title: '连接上游服务超时',
+          message: '服务端访问外部依赖时超时，请稍后重试，或检查当前网络与代理设置。',
+          rawMessage: 'timeout',
+          category: 'upstream_timeout',
+        },
+      });
+    });
+
+    render(<StockScreeningPage />);
+    expect(await screen.findByText('选股已开启')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /运行选股/ }));
+
+    let failure: HTMLElement | undefined;
+    await waitFor(() => {
+      failure = screen.queryAllByRole('alert').find((node) => node.textContent?.includes('下一步'));
+      expect(failure).toBeTruthy();
+    });
+    expect(failure).toHaveTextContent('稍等片刻后按「重试」');
+    // The failure sits inside the 执行选股 card, not at the page header.
+    expect(screen.getByTestId('screening-run-card')).toContainElement(failure as HTMLElement);
+    expect(startScreenTask).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(failure as HTMLElement).getByRole('button', { name: '重试' }));
+    await waitFor(() => expect(startScreenTask).toHaveBeenCalledTimes(2));
+    await waitFor(() => {
+      expect(screen.queryAllByRole('alert').some((node) => node.textContent?.includes('下一步'))).toBe(false);
+    });
+  });
+
+  it('underlines the history 刷新 link on hover and keeps its color', async () => {
+    getScreeningStatus.mockResolvedValue({ enabled: true, available: true });
+    render(<StockScreeningPage />);
+    const refresh = await screen.findByRole('button', { name: '刷新' });
+    expect(refresh).toHaveClass('text-primary-text', 'hover:underline');
+    expect(refresh.className).not.toMatch(/hover:text-/);
+  });
+
   it('surfaces Screening LLM fallback instead of showing empty LLM fields as normal', async () => {
     getScreeningStatus.mockResolvedValueOnce({
       enabled: true,
@@ -2562,8 +2605,10 @@ describe('StockScreeningPage', () => {
       updatedRows.forEach((row, index) => {
         expect(row).toHaveAttribute('aria-pressed', index === 1 ? 'true' : 'false');
       });
-      expect(updatedRows[1]).toHaveClass('bg-hover');
-      expect(updatedRows[1].className).toContain('inset_1px_0_0_hsl(var(--primary))');
+      // Selectable row: the pressed row takes --hover and a 1px --primary left edge from .selectable-row[aria-pressed="true"].
+      expect(updatedRows[1]).toHaveClass('selectable-row', 'border-l');
+      expect(updatedRows[1]).toHaveAttribute('aria-pressed', 'true');
+      expect(updatedRows[1].className).not.toMatch(/hover:bg-hover/);
       expect(updatedRows[1].className).not.toMatch(/bg-primary/);
 
       // Single-select: pressing the selected row again keeps it selected.

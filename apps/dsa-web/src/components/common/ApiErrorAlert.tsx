@@ -1,5 +1,5 @@
 import type React from 'react';
-import { localizeParsedApiError, type ParsedApiError } from '../../api/error';
+import { localizeParsedApiError, nextStepKeyFor, primaryMessageFor, type ParsedApiError } from '../../api/error';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 
 interface ApiErrorAlertProps {
@@ -9,6 +9,8 @@ interface ApiErrorAlertProps {
   onAction?: () => void;
   dismissLabel?: string;
   onDismiss?: () => void;
+  /** What the user can do next; defaults to the `errors.nextStep.<category>` text for the error's category. */
+  nextStep?: string;
 }
 
 export const ApiErrorAlert: React.FC<ApiErrorAlertProps> = ({
@@ -18,11 +20,17 @@ export const ApiErrorAlert: React.FC<ApiErrorAlertProps> = ({
   onAction,
   dismissLabel,
   onDismiss,
+  nextStep,
 }) => {
   const { language, t } = useUiLanguage();
-  const { title, message } = localizeParsedApiError(error, language);
+  // Raw backend / runtime text never becomes the primary line: show our wording, keep it in 詳情.
+  const display = error.messageIsRaw ? { ...error, message: primaryMessageFor(error) } : error;
+  const { title, message } = localizeParsedApiError(display, language);
+  const hasAction = Boolean(actionLabel && onAction);
+  // 預設下一步若提到按鈕，只在真的有渲染按鈕時才帶入按鈕名稱；沒有按鈕時改用不提按鈕的說法。
+  const nextStepText = nextStep ?? t(nextStepKeyFor(error, { hasAction }), { action: actionLabel ?? '' });
   // 詳情比對沿用原始 message，避免換語言後把同一段原文重複顯示成「詳情」。
-  const showDetails = error.rawMessage.trim() && error.rawMessage.trim() !== error.message.trim();
+  const showDetails = error.rawMessage.trim() && error.rawMessage.trim() !== display.message.trim();
 
   return (
     <div
@@ -33,11 +41,17 @@ export const ApiErrorAlert: React.FC<ApiErrorAlertProps> = ({
         <div className="min-w-0">
           <p className="text-sm font-semibold">{title}</p>
           <p className="mt-1 whitespace-pre-line break-words text-xs opacity-90">{message}</p>
+          {nextStepText ? (
+            <p className="mt-1 break-words text-xs font-medium" data-next-step="">
+              {t('errors.nextStepLabel')}
+              {nextStepText}
+            </p>
+          ) : null}
         </div>
         {onDismiss ? (
           <button
             type="button"
-            className="shrink-0 rounded-md border border-[hsl(var(--color-danger-alert-border)/0.3)] bg-[hsl(var(--color-danger-alert-bg)/0.1)] px-2 py-1 text-[11px] text-[hsl(var(--color-danger-alert-text))] transition hover:bg-[hsl(var(--color-danger-alert-bg)/0.15)]"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border border-[hsl(var(--color-danger-alert-border)/0.3)] bg-[hsl(var(--color-danger-alert-bg)/0.1)] px-2 py-1 text-[11px] text-[hsl(var(--color-danger-alert-text))] transition-colors hover:bg-[hsl(var(--color-danger-alert-bg)/0.18)] active:border-[hsl(var(--color-danger-alert-border)/0.6)] active:bg-[hsl(var(--color-danger-alert-bg)/0.26)] md:min-h-7 md:min-w-0"
             onClick={onDismiss}
           >
             {dismissLabel ?? t('common.close')}
@@ -55,7 +69,7 @@ export const ApiErrorAlert: React.FC<ApiErrorAlertProps> = ({
       {actionLabel && onAction ? (
         <button
           type="button"
-          className="mt-3 inline-flex items-center justify-center rounded-md border border-[hsl(var(--color-danger-alert-border)/0.3)] bg-[hsl(var(--color-danger-alert-bg)/0.1)] px-3 py-1.5 text-xs font-medium text-[hsl(var(--color-danger-alert-text))] transition hover:bg-[hsl(var(--color-danger-alert-bg)/0.15)]"
+          className="mt-3 inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-[hsl(var(--color-danger-alert-border)/0.3)] bg-[hsl(var(--color-danger-alert-bg)/0.1)] px-3 py-1.5 text-xs font-medium text-[hsl(var(--color-danger-alert-text))] transition-colors hover:bg-[hsl(var(--color-danger-alert-bg)/0.18)] active:border-[hsl(var(--color-danger-alert-border)/0.6)] active:bg-[hsl(var(--color-danger-alert-bg)/0.26)] md:min-h-8"
           onClick={onAction}
         >
           {actionLabel}

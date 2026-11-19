@@ -726,7 +726,7 @@ describe('HomeStockWorkspace', () => {
     });
 
     const row = screen.getByTestId('watchlist-row-PLTR');
-    expect(row).toHaveClass('home-history-item', 'home-history-item-selected');
+    expect(row).toHaveClass('home-history-item', 'selectable-row-selected');
     const grid = row.querySelector('.grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\].items-baseline') as HTMLElement;
     const [name, score, meta, change] = Array.from(grid.children);
     expect(name.textContent).toMatch(/^PLTR/);

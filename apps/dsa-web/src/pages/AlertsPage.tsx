@@ -13,6 +13,8 @@ import {
 import { AlertNotificationHistory } from '../components/alerts/AlertNotificationHistory';
 import { AlertTriggerHistory } from '../components/alerts/AlertTriggerHistory';
 import { ApiErrorAlert, AppPage, InlineAlert } from '../components/common';
+import { ALERT_MARKET_TYPE_OPTIONS, ALERT_PORTFOLIO_TYPE_OPTIONS, ALERT_SYMBOL_TYPE_OPTIONS } from '../locales/featureText';
+import { pushToast } from '../stores/toastStore';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
 import type { UiTextKey, UiTextParams } from '../i18n/uiText';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -88,7 +90,7 @@ function renderTestResultMessage(
 }
 
 const AlertsPage: React.FC = () => {
-  const { t } = useUiLanguage();
+  const { language, t } = useUiLanguage();
   const pageTitle = t('layout.route.alerts.title');
   // The create form sits beside the rule list only where the 8-column table still fits next to it.
   const isSideBySide = useMediaQuery('(min-width: 1600px)');
@@ -117,7 +119,6 @@ const AlertsPage: React.FC = () => {
 
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState<ParsedApiError | null>(null);
-  const [createSuccess, setCreateSuccess] = useState<string | null>(null);
   const [busyRule, setBusyRule] = useState<AlertRuleBusyState | null>(null);
   const [testResult, setTestResult] = useState<AlertRuleTestResponse | null>(null);
   const rulesRequestIdRef = useRef(0);
@@ -195,13 +196,24 @@ const AlertsPage: React.FC = () => {
     void loadNotifications();
   }, [loadNotifications, loadTriggers, rulesLoaded]);
 
+  /** Name a created rule by its name, else by its target and the form's label for its alert type. */
+  const createdRuleLabel = (created: AlertRuleItem): string => {
+    const name = created.name?.trim();
+    if (name) return name;
+    const typeLabel = [
+      ...ALERT_SYMBOL_TYPE_OPTIONS[language],
+      ...ALERT_PORTFOLIO_TYPE_OPTIONS[language],
+      ...ALERT_MARKET_TYPE_OPTIONS[language],
+    ].find((option) => option.value === created.alertType)?.label ?? created.alertType;
+    return t('alerts.createdRuleFallbackLabel', { target: created.target, type: typeLabel });
+  };
+
   const handleCreateRule = async (payload: AlertRuleCreateRequest) => {
     setCreateLoading(true);
     setCreateError(null);
-    setCreateSuccess(null);
     try {
       const created = await alertsApi.createRule(payload);
-      setCreateSuccess(t('alerts.createdRule', { name: created.name }));
+      pushToast({ message: t('alerts.createdRule', { name: createdRuleLabel(created) }) });
       setRulesPage(1);
       setRulesRefreshKey((value) => value + 1);
       return true;
@@ -258,19 +270,6 @@ const AlertsPage: React.FC = () => {
     <AppPage className="space-y-5">
       <h1 className="sr-only">{pageTitle}</h1>
 
-      {createError ? <ApiErrorAlert error={createError} onDismiss={() => setCreateError(null)} /> : null}
-      {createSuccess ? (
-        <InlineAlert
-          title={t('alerts.createSuccessTitle')}
-          message={createSuccess}
-          variant="success"
-          action={(
-            <button type="button" className="text-sm underline" onClick={() => setCreateSuccess(null)}>
-              {t('common.close')}
-            </button>
-          )}
-        />
-      ) : null}
       {rulesError ? <ApiErrorAlert error={rulesError} onDismiss={() => setRulesError(null)} /> : null}
       {!rulesError && ruleSources && ruleSources.legacyConfigured > 0 ? (
         <InlineAlert
@@ -285,7 +284,19 @@ const AlertsPage: React.FC = () => {
         data-layout={isSideBySide ? 'side-by-side' : 'stacked'}
         className={cn('grid items-stretch gap-5', isSideBySide ? 'grid-cols-[380px_minmax(0,1fr)]' : 'grid-cols-1')}
       >
-        <AlertRuleForm onSubmit={handleCreateRule} isSubmitting={createLoading} />
+        <AlertRuleForm
+          onSubmit={handleCreateRule}
+          isSubmitting={createLoading}
+          submitError={createError ? (retrySubmit: () => void) => (
+            // 重試走表單送出流程：用目前欄位值重新驗證與送出，成功後照常清空表單。
+            <ApiErrorAlert
+              error={createError}
+              actionLabel={t('common.retry')}
+              onAction={retrySubmit}
+              onDismiss={() => setCreateError(null)}
+            />
+          ) : null}
+        />
         <div className="flex h-full min-h-0 flex-col gap-4">
           <AlertRuleList
             className="flex h-full min-h-0 flex-col"

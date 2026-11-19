@@ -7,6 +7,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { getCategoryDescription, getCategoryTitle } from '../../utils/systemConfigI18n';
 import type { SystemConfigCategory, SystemConfigCategorySchema, SystemConfigItem } from '../../types/systemConfig';
 import { cn } from '../../utils/cn';
+import { UnderlineTabs } from '../common/UnderlineTabs';
 
 interface SettingsCategoryNavProps {
   categories: SystemConfigCategorySchema[];
@@ -26,8 +27,9 @@ const categoryIconMap: Partial<Record<SystemConfigCategory, LucideIcon>> = {
 };
 
 /**
- * Settings categories. At 1024px and up: a vertical list where the current item gets --hover and a
- * 1px --primary inset line on its left edge. Below 1024px: one row of underline tabs that scrolls
+ * Settings categories. At 1024px and up: a vertical list of selectable rows (hover = 1px --input
+ * outline; current = --hover with a 1px --primary left edge). Below 1024px: the shared UnderlineTabs
+ * (aria-pressed filter mode) in one row that scrolls
  * inside its own row (no visible scrollbar) and keeps the current tab in view. Counts are plain
  * mono figures, never badges.
  */
@@ -40,12 +42,14 @@ export const SettingsCategoryNav: React.FC<SettingsCategoryNavProps> = ({
   const { language, t } = useUiLanguage();
   const isWide = useMediaQuery('(min-width: 1024px)');
   const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const tabsNavRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (isWide) {
       return;
     }
-    const node = itemRefs.current[activeCategory];
+    const node = Array.from(tabsNavRef.current?.querySelectorAll<HTMLElement>('[data-tab]') ?? [])
+      .find((tab) => tab.dataset.tab === activeCategory);
     // jsdom and older engines may not implement scrollIntoView.
     if (node && typeof node.scrollIntoView === 'function') {
       node.scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -63,32 +67,26 @@ export const SettingsCategoryNav: React.FC<SettingsCategoryNavProps> = ({
 
   if (!isWide) {
     return (
-      <nav aria-label={t('settings.categoryNavTitle')} data-nav-layout="tabs" className="min-w-0">
-        <div
-          data-settings-category-tabs=""
-          className="flex min-w-0 gap-[22px] overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {entries.map(({ key, isActive, count, title }) => (
-            <button
-              key={key}
-              ref={(node) => {
-                itemRefs.current[key] = node;
-              }}
-              type="button"
-              aria-current={isActive ? 'page' : undefined}
-              onClick={() => onSelect(key)}
-              className={cn(
-                'relative inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap py-[9px] text-[13px] transition-colors md:min-h-10',
-                "after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-px after:h-px after:content-['']",
-                isActive ? 'text-foreground after:bg-primary' : 'text-secondary-text hover:text-foreground',
-              )}
-            >
-              <span>{title}</span>
-              <span data-figure="" data-category-count="" className="font-mono text-xs text-muted-text">
-                {count}
-              </span>
-            </button>
-          ))}
+      <nav ref={tabsNavRef} aria-label={t('settings.categoryNavTitle')} data-nav-layout="tabs" className="min-w-0">
+        <div data-settings-category-tabs="" className="min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <UnderlineTabs
+            mode="filter"
+            ariaLabel={t('settings.categoryNavTitle')}
+            className="border-b border-border"
+            value={activeCategory}
+            onChange={onSelect}
+            items={entries.map(({ key, count, title }) => ({
+              id: key,
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <span>{title}</span>
+                  <span data-figure="" data-category-count="" className="font-mono text-xs text-muted-text">
+                    {count}
+                  </span>
+                </span>
+              ),
+            }))}
+          />
         </div>
       </nav>
     );
@@ -109,9 +107,10 @@ export const SettingsCategoryNav: React.FC<SettingsCategoryNavProps> = ({
               itemRefs.current[key] = node;
             }}
             type="button"
+            // Selectable row: hover draws a 1px --input outline, the current item fills --hover with a 1px --primary left edge.
             className={cn(
-              'flex w-full min-w-0 items-start gap-3 rounded-[var(--radius)] px-3 py-2.5 text-left transition-colors duration-200',
-              isActive ? 'bg-hover shadow-[inset_1px_0_0_hsl(var(--primary))]' : 'hover:bg-hover',
+              'selectable-row flex w-full min-w-0 items-start gap-3 rounded-[var(--radius)] border-l border-transparent px-3 py-2.5 text-left',
+              isActive && 'selectable-row-selected',
             )}
             onClick={() => onSelect(key)}
             aria-current={isActive ? 'page' : undefined}

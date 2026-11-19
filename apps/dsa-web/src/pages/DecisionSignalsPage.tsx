@@ -9,6 +9,7 @@ import { getParsedApiError, localizeParsedApiError, type ParsedApiError } from '
 import { historyApi } from '../api/history';
 import {
   ApiErrorAlert,
+  Button,
   AppPage,
   ConfirmDialog,
   Drawer,
@@ -374,9 +375,9 @@ const formatStatPercent = formatPercent;
 // Night desk controls of this page: 44px, var(--radius) corners, inverse neutral primary.
 const DESK_FIELD = 'input-surface input-focus h-11 w-full min-w-0 rounded-[var(--radius)] border bg-transparent px-3 text-sm';
 const DESK_BUTTON_BASE = 'inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-[var(--radius)] border px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50';
-const DESK_PRIMARY_BUTTON = cn(DESK_BUTTON_BASE, 'border-foreground bg-foreground text-background hover:bg-foreground/88');
-const DESK_SECONDARY_BUTTON = cn(DESK_BUTTON_BASE, 'border-input bg-transparent text-foreground hover:bg-hover');
-const DESK_SMALL_BUTTON = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius)] border border-input bg-transparent px-3 text-xs font-medium text-foreground transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50';
+const DESK_PRIMARY_BUTTON = cn(DESK_BUTTON_BASE, 'border-foreground bg-foreground text-background hover:bg-foreground/88 active:border-foreground/78 active:bg-foreground/78');
+const DESK_SECONDARY_BUTTON = cn(DESK_BUTTON_BASE, 'border-input bg-transparent text-foreground hover:bg-hover active:border-foreground/40 active:bg-pressed');
+const DESK_SMALL_BUTTON = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius)] border border-input bg-transparent px-3 text-xs font-medium text-foreground transition-colors hover:bg-hover active:border-foreground/40 active:bg-pressed disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Panel body: an optional 13px description under the panel heading, then 16px side padding. */
 const PanelBody: React.FC<{ description?: string; children: React.ReactNode; className?: string }> = ({ description, children, className }) => (
@@ -1231,10 +1232,16 @@ const DecisionSignalsPage: React.FC = () => {
                   ariaLabel={t('decisionSignals.stockContextInput')}
                 />
               </div>
-              <button type="submit" className={DESK_PRIMARY_BUTTON} disabled={!stockDraft.trim()}>
+              <Button
+                type="submit"
+                size="lg"
+                wrapperClassName="shrink-0"
+                disabled={!stockDraft.trim()}
+                disabledReason={stockDraft.trim() ? undefined : t('decisionSignals.disabledReason.enterStock')}
+              >
                 <Search className="h-4 w-4" aria-hidden="true" />
                 {t('decisionSignals.stockContextApply')}
-              </button>
+              </Button>
               <button
                 type="button"
                 className={DESK_SECONDARY_BUTTON}
@@ -1523,14 +1530,19 @@ const DecisionSignalsPage: React.FC = () => {
                 ))}
                 <option value="unknown">{t('decisionSignals.profile.unknown')}</option>
               </select>
-              <button
+              <Button
                 type="submit"
-                className={DESK_SECONDARY_BUTTON}
-                disabled={timelineLoading || !activeStockContext?.code}
+                variant="secondary"
+                size="lg"
+                wrapperClassName="shrink-0"
+                disabled={!activeStockContext?.code}
+                disabledReason={activeStockContext?.code ? undefined : t('decisionSignals.disabledReason.chooseStock')}
+                isLoading={timelineLoading}
+                loadingText={t('decisionSignals.pending.searchingTimeline')}
               >
                 <Search className="h-4 w-4" aria-hidden="true" />
                 {t('decisionSignals.timelineSearch')}
-              </button>
+              </Button>
             </form>
             <div className="mt-4">
               {!timelineSearched ? (

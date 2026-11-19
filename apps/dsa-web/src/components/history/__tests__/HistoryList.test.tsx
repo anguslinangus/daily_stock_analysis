@@ -437,7 +437,7 @@ describe('HistoryList', () => {
 
     // Plain row: the selected one keeps the shared row classes, no Badge, no stripe, no colored fill.
     const row = container.querySelector('.home-history-item') as HTMLElement;
-    expect(row).toHaveClass('home-history-item-selected');
+    expect(row).toHaveClass('selectable-row-selected');
     expect(row.querySelector('[data-variant], .rounded-full')).toBeNull();
     expect(coloredBackground(row)).toEqual([]);
   });

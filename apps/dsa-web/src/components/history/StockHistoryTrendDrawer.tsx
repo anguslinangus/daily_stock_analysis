@@ -199,8 +199,8 @@ const TrendListRow: React.FC<{
       aria-current={isCurrent ? 'true' : undefined}
       onClick={onOpen}
       className={cn(
-        'home-history-item grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-left',
-        isCurrent && 'home-history-item-selected',
+        'home-history-item selectable-row grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-left',
+        isCurrent && 'selectable-row-selected',
       )}
       data-testid="stock-history-list-row"
     >

@@ -84,6 +84,7 @@ const REQUIRED_TOKENS = [
   'popover',
   'elevated',
   'hover',
+  'pressed',
   'secondary',
   'muted',
   'border',
@@ -144,6 +145,17 @@ const PAIRS: Pair[] = [
   { label: 'destructive / background', fg: 'destructive', bg: 'background', min: 4.5 },
   { label: 'destructive / card', fg: 'destructive', bg: 'card', min: 4.5 },
   { label: 'destructive-foreground / destructive', fg: 'destructive-foreground', bg: 'destructive', min: 4.5 },
+  // interaction-feedback: a pressed control keeps its label.
+  { label: 'foreground / pressed', fg: 'foreground', bg: 'pressed', min: 4.5 },
+  { label: 'secondary-text / pressed', fg: 'secondary-text', bg: 'pressed', min: 4.5 },
+  // interaction-feedback: signed figures and status text appear on selected (--hover) rows.
+  { label: 'success / hover', fg: 'success', bg: 'hover', min: 4.5 },
+  { label: 'warning / hover', fg: 'warning', bg: 'hover', min: 4.5 },
+  { label: 'destructive / hover', fg: 'destructive', bg: 'hover', min: 4.5 },
+  { label: 'market-up / hover', fg: 'market-up', bg: 'hover', min: 4.5 },
+  { label: 'market-down / hover', fg: 'market-down', bg: 'hover', min: 4.5 },
+  { label: 'primary-text / hover', fg: 'primary-text', bg: 'hover', min: 4.5 },
+  { label: 'ring / hover', fg: 'ring', bg: 'hover', min: 3 },
   { label: 'market-down / market-down tint', fg: 'market-down', bg: 'card', min: 4.5, tint: { dark: 0.12, light: 0.08 } },
   { label: 'market-up / market-up tint', fg: 'market-up', bg: 'card', min: 4.5, tint: { light: 0.08 }, themes: ['light'] },
   { label: 'warning / warning tint', fg: 'warning', bg: 'card', min: 4.5, tint: { light: 0.08 }, themes: ['light'] },
@@ -159,18 +171,26 @@ const EXPECTED_TRIPLETS: Array<[Theme, string, string]> = [
   ['dark', 'primary', '213 63% 56%'],
   ['dark', 'ring', '213 63% 56%'],
   ['dark', 'market-up', '153 48% 47%'],
-  ['dark', 'market-down', '350 73% 62%'],
+  ['dark', 'market-down', '350 73% 66%'],
+  ['dark', 'hover', '240 4% 17%'],
+  ['dark', 'pressed', '240 4% 21%'],
+  ['dark', 'popover', '240 4% 10%'],
+  ['dark', 'elevated', '240 4% 13%'],
   ['light', 'background', '240 5% 96%'],
   ['light', 'card', '0 0% 100%'],
   ['light', 'foreground', '240 6% 7%'],
   ['light', 'primary', '212 59% 45%'],
   ['light', 'ring', '212 59% 45%'],
-  ['light', 'market-up', '152 71% 27%'],
-  ['light', 'market-down', '352 64% 47%'],
+  ['light', 'market-up', '152 71% 25%'],
+  ['light', 'market-down', '352 64% 43%'],
+  ['light', 'hover', '240 6% 88%'],
+  ['light', 'pressed', '240 6% 84%'],
+  ['light', 'popover', '0 0% 100%'],
+  ['light', 'elevated', '0 0% 100%'],
 ];
 
 const NEUTRAL_SURFACE_TOKENS = [
-  'background', 'card', 'popover', 'elevated', 'hover', 'secondary', 'muted', 'border', 'input',
+  'background', 'card', 'popover', 'elevated', 'hover', 'pressed', 'secondary', 'muted', 'border', 'input',
   'foreground', 'secondary-text', 'muted-text',
 ];
 
@@ -267,12 +287,12 @@ describe('night desk typography and inverse primary action', () => {
 describe('status badges on hovered rows', () => {
   // Badge text sits on the row itself (no fill), so it must clear 4.5:1 on --card and on --hover.
   const BADGE_TEXT: Array<[Theme, string, string, number, number]> = [
-    ['light', 'success', 'success', 4.81, 5.67],
-    ['light', 'warning', 'warning', 5.06, 5.96],
-    ['light', 'danger', 'destructive', 4.71, 5.55],
-    ['dark', 'success', 'success', 6.07, 7.06],
-    ['dark', 'warning', 'warning', 7.2, 8.38],
-    ['dark', 'danger', 'destructive', 4.6, 5.35],
+    ['light', 'success', 'success', 4.77, 6.37],
+    ['light', 'warning', 'warning', 4.73, 6.31],
+    ['light', 'danger', 'destructive', 4.78, 6.37],
+    ['dark', 'success', 'success', 5.36, 7.06],
+    ['dark', 'warning', 'warning', 6.36, 8.38],
+    ['dark', 'danger', 'destructive', 4.61, 6.08],
   ];
 
   it.each(BADGE_TEXT)('%s %s badge text (--%s) clears 4.5:1 on --hover (%s) and --card (%s)', (theme, _variant, token, onHover, onCard) => {
@@ -299,11 +319,126 @@ describe('links and menu selection on neutral rows', () => {
     }
   });
 
-  it.each(['light', 'dark'] as const)('%s selected menu option (--foreground at 10%%) is distinguishable from --popover', (theme) => {
+  it.each(['light', 'dark'] as const)('%s highlighted menu option (--hover) is distinguishable from --popover', (theme) => {
     const popover = rgb(theme, 'popover');
-    const selected = mix(rgb(theme, 'foreground'), popover, 0.1);
-    expect(contrast(selected, popover)).toBeGreaterThanOrEqual(1.15);
-    // The selected option's text keeps AA contrast on its fill.
-    expect(contrast(rgb(theme, 'foreground'), selected)).toBeGreaterThanOrEqual(4.5);
+    const highlighted = rgb(theme, 'hover');
+    expect(contrast(highlighted, popover)).toBeGreaterThanOrEqual(1.2);
+    // The highlighted option's text keeps AA contrast on its fill.
+    expect(contrast(rgb(theme, 'foreground'), highlighted)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(rgb(theme, 'secondary-text'), highlighted)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+// interaction-feedback「夜盤與日盤的 hover／pressed 數值」: hover must read on every surface it sits on,
+// pressed must read as one step deeper than hover, and hover must never equal a resting surface.
+describe('hover and pressed surface steps', () => {
+  const HOVER_STEPS: Array<{ against: string; min: number }> = [
+    { against: 'card', min: 1.2 },
+    { against: 'background', min: 1.2 },
+    { against: 'popover', min: 1.2 },
+    { against: 'elevated', min: 1.1 },
+  ];
+
+  for (const theme of THEMES) {
+    for (const { against, min } of HOVER_STEPS) {
+      it(`${theme}: --hover / --${against} >= ${min}`, () => {
+        const ratio = contrast(rgb(theme, 'hover'), rgb(theme, against));
+        expect(ratio, `--hover vs --${against} (${theme}) = ${ratio.toFixed(3)}`).toBeGreaterThanOrEqual(min);
+      });
+    }
+
+    it(`${theme}: --pressed / --hover >= 1.1`, () => {
+      const ratio = contrast(rgb(theme, 'pressed'), rgb(theme, 'hover'));
+      expect(ratio, `--pressed vs --hover (${theme}) = ${ratio.toFixed(3)}`).toBeGreaterThanOrEqual(1.1);
+    });
+
+    it(`${theme}: --hover differs from --popover and --elevated`, () => {
+      const hover = triplet(theme, 'hover').join(' ');
+      for (const other of ['popover', 'elevated']) {
+        expect(triplet(theme, other).join(' '), `--hover and --${other} (${theme}) share one value`).not.toBe(hover);
+      }
+    });
+  }
+
+  it('places --pressed on the far side of --hover from --card', () => {
+    // Night: card is darker, so pressed is lighter than hover. Day: card is lighter, so pressed is darker.
+    expect(triplet('dark', 'pressed')[2]).toBeGreaterThan(triplet('dark', 'hover')[2]);
+    expect(triplet('light', 'pressed')[2]).toBeLessThan(triplet('light', 'hover')[2]);
+  });
+});
+
+// interaction-feedback spec examples (web-visual-theme「Selected computed ratios」「Market token values」
+// 「Measured contrast of badge text」「Interaction token values and steps」, web-report-workspace highlight table):
+// the documented numbers must match what the tokens compute, within ±0.05.
+describe('documented interaction-feedback contrast examples', () => {
+  const SPEC_EXAMPLES: Array<{ fg: string; bg: string; dark: number; light: number }> = [
+    { fg: 'foreground', bg: 'card', dark: 17.27, light: 18.89 },
+    { fg: 'muted-text', bg: 'hover', dark: 4.61, light: 4.61 },
+    { fg: 'secondary-text', bg: 'pressed', dark: 4.99, light: 5.07 },
+    { fg: 'foreground', bg: 'pressed', dark: 11.40, light: 12.76 },
+    { fg: 'market-down', bg: 'hover', dark: 4.61, light: 4.78 },
+    { fg: 'market-up', bg: 'hover', dark: 5.36, light: 4.77 },
+    { fg: 'ring', bg: 'hover', dark: 3.94, light: 3.89 },
+    { fg: 'input', bg: 'card', dark: 3.90, light: 3.61 },
+    { fg: 'market-up', bg: 'card', dark: 7.06, light: 6.37 },
+    { fg: 'market-down', bg: 'card', dark: 6.08, light: 6.37 },
+    { fg: 'success', bg: 'hover', dark: 5.36, light: 4.77 },
+    { fg: 'success', bg: 'card', dark: 7.06, light: 6.37 },
+    { fg: 'warning', bg: 'hover', dark: 6.36, light: 4.73 },
+    { fg: 'warning', bg: 'card', dark: 8.38, light: 6.31 },
+    { fg: 'destructive', bg: 'hover', dark: 4.61, light: 4.78 },
+    { fg: 'destructive', bg: 'card', dark: 6.08, light: 6.37 },
+    { fg: 'hover', bg: 'card', dark: 1.32, light: 1.33 },
+    { fg: 'hover', bg: 'background', dark: 1.26, light: 1.22 },
+    { fg: 'hover', bg: 'popover', dark: 1.23, light: 1.33 },
+    { fg: 'hover', bg: 'elevated', dark: 1.15, light: 1.33 },
+    { fg: 'pressed', bg: 'hover', dark: 1.15, light: 1.11 },
+  ];
+
+  for (const { fg, bg, dark, light } of SPEC_EXAMPLES) {
+    for (const [theme, expected] of [['dark', dark], ['light', light]] as const) {
+      it(`${theme}: --${fg} / --${bg} = ${expected.toFixed(2)} (±0.05)`, () => {
+        const ratio = contrast(rgb(theme, fg), rgb(theme, bg));
+        expect(Math.abs(ratio - expected), `computed ${ratio.toFixed(3)}`).toBeLessThanOrEqual(0.05);
+      });
+    }
+  }
+});
+
+// web-visual-theme「Disabled controls show why」: a disabled button (opacity 0.5 over its surface) keeps
+// its label at 3:1 or more against its own composited fill.
+describe('disabled button legibility (opacity-50)', () => {
+  const DISABLED_OPACITY = 0.5;
+  /** Label vs fill after the whole button is composited at `opacity` over `surface`. */
+  const disabledContrast = (label: Rgb, fill: Rgb, surface: Rgb) => contrast(
+    mix(label, surface, DISABLED_OPACITY),
+    mix(fill, surface, DISABLED_OPACITY),
+  );
+
+  for (const theme of THEMES) {
+    for (const surface of ['card', 'background']) {
+      it(`${theme}: disabled primary (--background on --foreground) on --${surface} >= 3:1`, () => {
+        const ratio = disabledContrast(rgb(theme, 'background'), rgb(theme, 'foreground'), rgb(theme, surface));
+        expect(ratio, ratio.toFixed(3)).toBeGreaterThanOrEqual(3);
+      });
+
+      it(`${theme}: disabled outline (--foreground on transparent) on --${surface} >= 3:1`, () => {
+        const ratio = disabledContrast(rgb(theme, 'foreground'), rgb(theme, surface), rgb(theme, surface));
+        expect(ratio, ratio.toFixed(3)).toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
+
+  it('flags a too-light day --input (240 3% 70%) as below 3:1 against --background', () => {
+    // Spec scenario「A token edit that breaks contrast fails the test」: the helper must reject it.
+    const ratio = contrast(hslToRgb([240, 3, 70]), rgb('light', 'background'));
+    expect(ratio).toBeLessThan(3);
+    expect(contrast(rgb('light', 'input'), rgb('light', 'background'))).toBeGreaterThanOrEqual(3);
+  });
+
+  it('flags a disabled label that would fade below 3:1', () => {
+    // A mid-gray label on the day card drops under 3:1 once halved, so the helper is not vacuous.
+    const ratio = disabledContrast(hslToRgb([240, 3, 60]), rgb('light', 'card'), rgb('light', 'card'));
+    expect(ratio).toBeLessThan(3);
   });
 });

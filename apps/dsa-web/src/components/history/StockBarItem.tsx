@@ -88,7 +88,7 @@ export const StockBarItemComponent: React.FC<StockBarItemProps> = ({
   );
 
   return (
-    <div className={`home-history-item ${isViewing ? 'home-history-item-selected' : ''} flex w-full min-w-0 items-start gap-2 px-4 py-2 group`}>
+    <div className={`home-history-item selectable-row ${isViewing ? 'selectable-row-selected' : ''} flex w-full min-w-0 items-start gap-2 px-4 py-2 group`}>
       {leading}
       <Tooltip content={stockName} disabled={!nameTruncated} className="w-full min-w-0 flex-1">
         {itemButton}

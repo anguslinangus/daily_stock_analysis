@@ -1451,3 +1451,271 @@ tests:
   - apps/dsa-web/tests/app-icon.test.ts
   - apps/dsa-web/tests/tools-pages-styles.test.ts
 -->
+
+---
+### Requirement: Alert form errors are tied to fields
+
+When the `/alerts` rule form is submitted with invalid or missing values, every invalid field SHALL be reported at once: each invalid field SHALL carry `aria-invalid="true"` and `aria-describedby` pointing to its own 12px `--destructive` error text placed directly below the field, and focus SHALL move to the first invalid field instead of the page body. An empty price threshold SHALL be reported together with any other missing field in the same submit. The error text of a field SHALL disappear as soon as that field holds a valid value. After a rule is created, the success announcement SHALL name the rule by its `name`; when the created rule has no name, it SHALL name it by its target stock code followed by the display label of its alert type as shown in the form's type selector (for `price_cross`, the label of that option), and the text SHALL never show an unfilled placeholder such as `{name}`.
+
+#### Scenario: Submitting an empty form
+
+- **WHEN** the user submits the alert form with the stock code and the price threshold empty
+- **THEN** both fields have `aria-invalid="true"` and an error text linked through `aria-describedby`, and the stock code field has focus
+
+#### Scenario: Created rule without a name
+
+- **WHEN** the API returns a created rule for PLTR of type `price_cross` and an empty `name`
+- **THEN** the success toast names the rule as `PLTR` followed by the `price_cross` type label, and contains no `{` character
+
+##### Example: Success text for created rules
+
+| `name` | Target | Alert type | Announced rule label |
+| ------ | ------ | ---------- | -------------------- |
+| `PLTR 突破` | PLTR | `price_cross` | `PLTR 突破` |
+| empty string | PLTR | `price_cross` | `PLTR` + the `price_cross` type label |
+| absent | AAPL | `volume_spike` | `AAPL` + the `volume_spike` type label |
+
+
+<!-- @trace
+source: interaction-feedback
+updated: 2026-11-19
+code:
+  - apps/dsa-web/src/components/StockAutocomplete/SuggestionsList.tsx
+  - apps/dsa-web/src/components/common/UnderlineTabs.tsx
+  - apps/dsa-web/src/components/common/Button.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/history/StockHistoryTrendDrawer.tsx
+  - apps/dsa-web/src/components/settings/SettingsField.tsx
+  - apps/dsa-web/src/components/common/Checkbox.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/tailwind.config.js
+  - apps/dsa-web/src/components/layout/shellSlotStyles.ts
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - docs/web-design-system.md
+  - apps/dsa-web/src/components/common/ToastViewport.tsx
+  - apps/dsa-web/src/components/settings/IntelligentImport.tsx
+  - apps/dsa-web/src/components/decision-signals/DecisionSignalRows.tsx
+  - apps/dsa-web/src/components/alerts/AlertRuleForm.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/hooks/useDashboardLifecycle.ts
+  - apps/dsa-web/src/locales/screening.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/locales/featureText.ts
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/locales/screening.ts
+  - apps/dsa-web/src/pages/PortfolioPage.tsx
+  - apps/dsa-web/src/pages/AlertsPage.tsx
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
+  - apps/dsa-web/src/pages/StockScreeningPage.tsx
+  - apps/dsa-web/src/pages/DecisionSignalsPage.tsx
+  - apps/dsa-web/src/hooks/useMenuKeyboard.ts
+  - apps/dsa-web/src/components/layout/MobileTabBar.tsx
+  - apps/dsa-web/src/hooks/useWatchlist.ts
+  - apps/dsa-web/src/stores/toastStore.ts
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/stores/stockPoolStore.ts
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useHomeDashboardState.ts
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/pages/ChatPage.tsx
+  - apps/dsa-web/src/components/layout/Shell.tsx
+  - apps/dsa-web/src/components/settings/SettingsHelpButton.tsx
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/settings/LLMChannelEditor.tsx
+  - apps/dsa-web/src/components/common/ApiErrorAlert.tsx
+  - apps/dsa-web/src/components/settings/SettingsCategoryNav.tsx
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/suggestionIds.ts
+  - apps/dsa-web/src/components/history/HomeListRow.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/pages/TokenUsagePage.tsx
+  - apps/dsa-web/src/stores/index.ts
+  - apps/dsa-web/src/pages/BacktestPage.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/api/error.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+tests:
+  - apps/dsa-web/src/components/theme/__tests__/ThemeToggle.test.tsx
+  - apps/dsa-web/tests/card-hover-styles.test.ts
+  - apps/dsa-web/src/pages/__tests__/SettingsPage.test.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/__tests__/StockAutocompleteCombobox.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/UnderlineTabs.test.tsx
+  - apps/dsa-web/src/components/alerts/__tests__/AlertRuleList.test.tsx
+  - apps/dsa-web/src/components/alerts/__tests__/AlertRuleForm.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/pages/__tests__/TokenUsagePage.test.tsx
+  - apps/dsa-web/src/components/settings/__tests__/SettingsField.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/api/__tests__/error.test.ts
+  - apps/dsa-web/src/pages/__tests__/StockScreeningPage.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ToastViewport.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/pages/__tests__/BacktestPage.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Button.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/settings/__tests__/IntelligentImport.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useWatchlist.test.tsx
+  - apps/dsa-web/src/components/settings/__tests__/LLMChannelEditor.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenterFeedback.test.tsx
+  - apps/dsa-web/tests/backtest-toggle-styles.test.ts
+  - apps/dsa-web/src/components/settings/__tests__/SettingsCategoryNav.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/components/tasks/__tests__/TaskPanel.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockHistoryTrendDrawer.test.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/__tests__/StockAutocomplete.test.tsx
+  - apps/dsa-web/src/pages/__tests__/AlertsPage.test.tsx
+  - apps/dsa-web/src/components/i18n/__tests__/UiLanguageToggle.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MobileTabBar.test.tsx
+  - apps/dsa-web/src/pages/__tests__/DecisionSignalsPage.test.tsx
+  - apps/dsa-web/tests/theme-palette-tokens.test.ts
+  - apps/dsa-web/src/pages/__tests__/ChatPage.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ApiErrorAlert.test.tsx
+  - apps/dsa-web/src/stores/__tests__/toastStore.test.ts
+-->
+
+---
+### Requirement: Usage period switch shows loading
+
+On `/usage`, choosing another period SHALL mark the new period tab as selected immediately and SHALL, until that period's data arrives, set `aria-busy="true"` on the usage figures region and replace every figure and date range of the previous period with a flat `--hover` bar of the same height, keeping labels and headers in place so the layout does not shift. The previous period's numbers SHALL NOT be shown under the new period's tab. Activating 重新整理 for data already on screen SHALL keep the current figures visible, show the button's pending state, and update the freshness time when the data arrives. A failed load SHALL be shown inside the figures region per the action-result rule with a 重試 action.
+
+#### Scenario: Switching from this month to today
+
+- **WHEN** the user on `/usage` with 本月 selected activates 今日 and the request takes 1.5 seconds
+- **THEN** within 100ms the 今日 tab is selected, the figures region has `aria-busy="true"`, no 本月 figure or date is visible, and after the response the 今日 figures appear
+
+<!-- @trace
+source: interaction-feedback
+updated: 2026-11-19
+code:
+  - apps/dsa-web/src/components/StockAutocomplete/SuggestionsList.tsx
+  - apps/dsa-web/src/components/common/UnderlineTabs.tsx
+  - apps/dsa-web/src/components/common/Button.tsx
+  - apps/dsa-web/src/components/common/index.ts
+  - apps/dsa-web/src/locales/reportComponents.zhTW.generated.ts
+  - apps/dsa-web/src/components/history/StockHistoryTrendDrawer.tsx
+  - apps/dsa-web/src/components/settings/SettingsField.tsx
+  - apps/dsa-web/src/components/common/Checkbox.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
+  - apps/dsa-web/tailwind.config.js
+  - apps/dsa-web/src/components/layout/shellSlotStyles.ts
+  - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
+  - docs/web-design-system.md
+  - apps/dsa-web/src/components/common/ToastViewport.tsx
+  - apps/dsa-web/src/components/settings/IntelligentImport.tsx
+  - apps/dsa-web/src/components/decision-signals/DecisionSignalRows.tsx
+  - apps/dsa-web/src/components/alerts/AlertRuleForm.tsx
+  - apps/dsa-web/src/components/home/HomeReportCenter.tsx
+  - apps/dsa-web/src/components/layout/SidebarNav.tsx
+  - apps/dsa-web/src/hooks/useDashboardLifecycle.ts
+  - apps/dsa-web/src/locales/screening.zhTW.generated.ts
+  - apps/dsa-web/src/components/i18n/UiLanguageToggle.tsx
+  - apps/dsa-web/src/components/watchlist/HomeStockWorkspace.tsx
+  - apps/dsa-web/src/locales/featureText.ts
+  - apps/dsa-web/src/components/history/StockBarItem.tsx
+  - apps/dsa-web/src/index.css
+  - apps/dsa-web/src/locales/screening.ts
+  - apps/dsa-web/src/pages/PortfolioPage.tsx
+  - apps/dsa-web/src/pages/AlertsPage.tsx
+  - apps/dsa-web/src/components/report/ShareImageButton.tsx
+  - apps/dsa-web/src/pages/StockScreeningPage.tsx
+  - apps/dsa-web/src/pages/DecisionSignalsPage.tsx
+  - apps/dsa-web/src/hooks/useMenuKeyboard.ts
+  - apps/dsa-web/src/components/layout/MobileTabBar.tsx
+  - apps/dsa-web/src/hooks/useWatchlist.ts
+  - apps/dsa-web/src/stores/toastStore.ts
+  - apps/dsa-web/src/i18n/uiText.ts
+  - apps/dsa-web/src/stores/stockPoolStore.ts
+  - apps/dsa-web/src/utils/reportLanguage.ts
+  - apps/dsa-web/src/utils/reportLanguage.zhTW.generated.ts
+  - apps/dsa-web/src/hooks/useHomeDashboardState.ts
+  - apps/dsa-web/src/components/tasks/TaskPanel.tsx
+  - apps/dsa-web/src/components/report/ReportTabs.tsx
+  - apps/dsa-web/src/components/home/HomeAnalysisBar.tsx
+  - apps/dsa-web/src/components/home/HomeDeskLayout.tsx
+  - apps/dsa-web/src/pages/ChatPage.tsx
+  - apps/dsa-web/src/components/layout/Shell.tsx
+  - apps/dsa-web/src/components/settings/SettingsHelpButton.tsx
+  - apps/dsa-web/src/components/report/KLineChart.tsx
+  - apps/dsa-web/src/locales/reportComponents.ts
+  - apps/dsa-web/src/components/settings/LLMChannelEditor.tsx
+  - apps/dsa-web/src/components/common/ApiErrorAlert.tsx
+  - apps/dsa-web/src/components/settings/SettingsCategoryNav.tsx
+  - docs/CHANGELOG.md
+  - apps/dsa-web/src/components/history/HistoryListItem.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/suggestionIds.ts
+  - apps/dsa-web/src/components/history/HomeListRow.tsx
+  - apps/dsa-web/src/pages/HomePage.tsx
+  - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
+  - apps/dsa-web/src/components/common/InlineAlert.tsx
+  - apps/dsa-web/src/pages/TokenUsagePage.tsx
+  - apps/dsa-web/src/stores/index.ts
+  - apps/dsa-web/src/pages/BacktestPage.tsx
+  - apps/dsa-web/src/components/common/Drawer.tsx
+  - apps/dsa-web/src/api/error.ts
+  - apps/dsa-web/src/components/theme/ThemeToggle.tsx
+tests:
+  - apps/dsa-web/src/components/theme/__tests__/ThemeToggle.test.tsx
+  - apps/dsa-web/tests/card-hover-styles.test.ts
+  - apps/dsa-web/src/pages/__tests__/SettingsPage.test.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/__tests__/StockAutocompleteCombobox.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/UnderlineTabs.test.tsx
+  - apps/dsa-web/src/components/alerts/__tests__/AlertRuleList.test.tsx
+  - apps/dsa-web/src/components/alerts/__tests__/AlertRuleForm.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
+  - apps/dsa-web/src/pages/__tests__/TokenUsagePage.test.tsx
+  - apps/dsa-web/src/components/settings/__tests__/SettingsField.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockBarItem.test.tsx
+  - apps/dsa-web/src/api/__tests__/error.test.ts
+  - apps/dsa-web/src/pages/__tests__/StockScreeningPage.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ToastViewport.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/ShareImageButton.test.tsx
+  - apps/dsa-web/src/components/report/__tests__/KLineChart.test.tsx
+  - apps/dsa-web/tests/ui_governance.test.ts
+  - apps/dsa-web/src/pages/__tests__/BacktestPage.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
+  - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Button.test.tsx
+  - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
+  - apps/dsa-web/tests/home-selection-lines.test.ts
+  - apps/dsa-web/src/components/settings/__tests__/IntelligentImport.test.tsx
+  - apps/dsa-web/src/hooks/__tests__/useWatchlist.test.tsx
+  - apps/dsa-web/src/components/settings/__tests__/LLMChannelEditor.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeAnalysisBar.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
+  - apps/dsa-web/src/components/home/__tests__/HomeReportCenterFeedback.test.tsx
+  - apps/dsa-web/tests/backtest-toggle-styles.test.ts
+  - apps/dsa-web/src/components/settings/__tests__/SettingsCategoryNav.test.tsx
+  - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
+  - apps/dsa-web/src/components/tasks/__tests__/TaskPanel.test.tsx
+  - apps/dsa-web/src/components/history/__tests__/StockHistoryTrendDrawer.test.tsx
+  - apps/dsa-web/src/components/StockAutocomplete/__tests__/StockAutocomplete.test.tsx
+  - apps/dsa-web/src/pages/__tests__/AlertsPage.test.tsx
+  - apps/dsa-web/src/components/i18n/__tests__/UiLanguageToggle.test.tsx
+  - apps/dsa-web/src/components/layout/__tests__/MobileTabBar.test.tsx
+  - apps/dsa-web/src/pages/__tests__/DecisionSignalsPage.test.tsx
+  - apps/dsa-web/tests/theme-palette-tokens.test.ts
+  - apps/dsa-web/src/pages/__tests__/ChatPage.test.tsx
+  - apps/dsa-web/src/components/common/__tests__/ApiErrorAlert.test.tsx
+  - apps/dsa-web/src/stores/__tests__/toastStore.test.ts
+-->

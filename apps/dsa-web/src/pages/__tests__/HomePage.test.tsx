@@ -15,6 +15,8 @@ import { MarketClock } from '../../components/layout/MarketClock';
 import { ShellSlotProvider, useShellSlotContent } from '../../components/layout/ShellSlotContext';
 import { clearStockKlineCache } from '../../hooks/useStockKline';
 import HomePage from '../HomePage';
+import { ToastViewport } from '../../components/common/ToastViewport';
+import { dismissToast, useToastStore } from '../../stores/toastStore';
 
 // HomePage places its search and analysis controls in the shell top bar slot; render the slot
 // next to the page the way ShellHeader does.
@@ -260,8 +262,11 @@ const runFlowSnapshot: RunFlowSnapshot = {
   ],
 };
 
+const toastMessages = () => useToastStore.getState().toasts.map((toast) => toast.message);
+
 describe('HomePage', () => {
   beforeEach(() => {
+    for (const toast of useToastStore.getState().toasts) dismissToast(toast.id);
     vi.clearAllMocks();
     clearStockKlineCache();
     stubViewport(1440);
@@ -623,6 +628,80 @@ describe('HomePage', () => {
     expect(await screen.findByLabelText('今日已分析')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '仅未分析' })).toBeDisabled();
     expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
+  });
+
+  it('marks an activated stock-bar row selected in the same frame, masks the report, and restores the previous row on failure with 重试', async () => {
+    const pltr = { id: 31, stockCode: 'PLTR', stockName: 'Palantir', reportType: 'detailed', sentimentScore: 42, operationAdvice: '观望', analysisCount: 1, lastAnalysisTime: '2026-11-16T17:57:00+08:00' };
+    const aapl = { ...pltr, id: 32, stockCode: 'AAPL', stockName: 'Apple' };
+    vi.mocked(historyApi.getStockBarList).mockResolvedValue({ total: 2, items: [pltr, aapl] });
+    vi.mocked(historyApi.getList).mockResolvedValue({
+      total: 2,
+      page: 1,
+      limit: 20,
+      items: [
+        { ...historyItem, id: 31, stockCode: 'PLTR', stockName: 'Palantir' },
+        { ...historyItem, id: 32, stockCode: 'AAPL', stockName: 'Apple' },
+      ],
+    });
+    let rejectDetail: (reason: unknown) => void = () => undefined;
+    vi.mocked(historyApi.getDetail)
+      .mockResolvedValueOnce({
+        ...historyReport,
+        meta: { ...historyReport.meta, id: 31, stockCode: 'PLTR', stockName: 'Palantir' },
+      })
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => {
+        rejectDetail = reject;
+      }))
+      .mockResolvedValue({
+        ...historyReport,
+        meta: { ...historyReport.meta, id: 32, stockCode: 'AAPL', stockName: 'Apple' },
+        summary: { ...historyReport.summary, analysisSummary: 'AAPL 报告已打开' },
+      });
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    const workspace = await screen.findByTestId('home-stock-workspace');
+    const rowButton = (name: RegExp) => within(workspace).getAllByRole('button', { name }).find((button) => !button.hasAttribute('aria-label')) as HTMLElement;
+    await within(workspace).findAllByRole('button', { name: /Palantir/ });
+    const pltrButton = rowButton(/Palantir/);
+    await waitFor(() => expect(pltrButton).toHaveAttribute('aria-current', 'true'));
+    const aaplButton = rowButton(/Apple/);
+
+    fireEvent.click(aaplButton);
+    // Same frame as the click: the AAPL row is selected and the report region is busy.
+    expect(aaplButton).toHaveAttribute('aria-current', 'true');
+    expect(aaplButton.closest('.selectable-row')).toHaveClass('selectable-row-selected');
+    expect(pltrButton).not.toHaveAttribute('aria-current');
+    expect(screen.getByTestId('home-dashboard-scroll')).toHaveAttribute('aria-busy', 'true');
+    // The right column masks the outgoing report's figures too, and actions on it wait for the new report.
+    const rightColumn = document.querySelector('[data-desk-column="right"]');
+    if (rightColumn) {
+      expect(rightColumn).toHaveAttribute('aria-busy', 'true');
+      expect(rightColumn).toHaveAttribute('data-report-region');
+    }
+    const quotePanel = screen.getByTestId('report-quote-panel');
+    expect(within(quotePanel).getByRole('button', { name: /自选/ })).toBeDisabled();
+    expect(within(quotePanel).getByRole('button', { name: /分享/ })).toBeDisabled();
+
+    await act(async () => {
+      rejectDetail(new Error('detail failed'));
+    });
+    await waitFor(() => expect(pltrButton).toHaveAttribute('aria-current', 'true'));
+    expect(aaplButton).not.toHaveAttribute('aria-current');
+    expect(screen.getByTestId('home-dashboard-scroll')).not.toHaveAttribute('aria-busy');
+    expect(document.querySelector('[data-desk-column="right"][aria-busy]')).toBeNull();
+    expect(within(screen.getByTestId('report-quote-panel')).getByRole('button', { name: /自选/ })).toBeEnabled();
+    const alert = await screen.findByRole('alert');
+    fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
+
+    await waitFor(() => expect(historyApi.getDetail).toHaveBeenLastCalledWith(32));
+    expect(await screen.findByText('AAPL 报告已打开')).toBeInTheDocument();
+    expect(aaplButton).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('opens the latest report when clicking a watchlist row and marks it selected', async () => {
@@ -2765,6 +2844,61 @@ describe('HomePage', () => {
     }
   });
 
+  it('announces an accepted analysis, and on a timeout shows the next step with 重试 that resends the same request', async () => {
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 0, page: 1, limit: 20, items: [] });
+    vi.mocked(analysisApi.analyzeAsync)
+      .mockRejectedValueOnce(Object.assign(new Error('timeout of 30000ms exceeded'), { code: 'ECONNABORTED' }))
+      .mockResolvedValueOnce({ taskId: 'task-9', status: 'pending' });
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+        <ToastViewport />
+      </MemoryRouter>,
+    );
+
+    const slot = await screen.findByTestId('shell-top-bar-slot');
+    fireEvent.change(within(slot).getByRole('combobox', { name: '股票代码' }), { target: { value: 'PLTR' } });
+    fireEvent.click(within(slot).getByRole('button', { name: '分析' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('下一步：');
+    const firstRequest = vi.mocked(analysisApi.analyzeAsync).mock.calls[0][0];
+    fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
+
+    await waitFor(() => expect(analysisApi.analyzeAsync).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(analysisApi.analyzeAsync).mock.calls[1][0]).toMatchObject({
+      stockCode: firstRequest.stockCode,
+      originalQuery: firstRequest.originalQuery,
+    });
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(within(screen.getByTestId('toast-viewport')).getByText('已送出分析，完成后会出现在历史清单')).toBeInTheDocument();
+    for (const toast of useToastStore.getState().toasts) dismissToast(toast.id);
+  });
+
+  it('offers 重试 when 大盘复盘 fails and clears the old error when the retry succeeds', async () => {
+    vi.mocked(historyApi.getList).mockResolvedValue({ total: 0, page: 1, limit: 20, items: [] });
+    vi.mocked(analysisApi.triggerMarketReview)
+      .mockRejectedValueOnce(new Error('Request failed with status code 500'))
+      .mockResolvedValueOnce({ status: 'accepted', sendNotification: true, message: '大盘复盘任务已提交', region: 'cn', taskId: 'task-2' });
+    vi.mocked(analysisApi.getStatus).mockResolvedValue({ taskId: 'task-2', status: 'pending' });
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(within(await screen.findByTestId('shell-top-bar-slot')).getByRole('button', { name: '大盘复盘' }));
+    const alert = await screen.findByRole('alert');
+    fireEvent.click(within(alert).getByRole('button', { name: '重试' }));
+
+    await waitFor(() => expect(analysisApi.triggerMarketReview).toHaveBeenCalledTimes(2));
+    // The failure alert (with its 重试) is gone; the in-progress notice that replaced it is a status.
+    await waitFor(() => expect(screen.queryByRole('button', { name: '重试' })).not.toBeInTheDocument());
+    expect(screen.queryByText('下一步：', { exact: false })).not.toBeInTheDocument();
+  });
+
   it('submits market review from the home toolbar', async () => {
     vi.mocked(historyApi.getList).mockResolvedValue({
       total: 0,
@@ -2806,8 +2940,12 @@ describe('HomePage', () => {
         regions: undefined,
       }, 'zh');
     });
-    expect(await screen.findByText('大盘复盘已完成')).toBeInTheDocument();
+    // Success is a toast (role="status"), with the region as an interface label, never backend text.
+    await waitFor(() => expect(toastMessages()).toContain('大盘复盘已完成'));
+    expect(toastMessages()).toContain('大盘复盘已提交：A 股');
+    expect(toastMessages().join(' ')).not.toContain('大盘复盘任务已提交');
     expect(await screen.findByText('市场复盘报告示例文本')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(analysisApi.getStatus).toHaveBeenCalledWith('task-1');
   });
 
@@ -3000,7 +3138,7 @@ describe('HomePage', () => {
       expect(scrollToMock).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
     });
     expect(dashboardScroll.scrollTop).toBe(0);
-    expect(await screen.findByText('大盘复盘已完成')).toBeInTheDocument();
+    await waitFor(() => expect(toastMessages()).toContain('大盘复盘已完成'));
   });
 
   it('keeps market review results in the main dashboard scroll area', async () => {
@@ -4027,7 +4165,7 @@ describe('HomePage', () => {
     fireEvent.click(screen.getByRole('button', { name: '大盘复盘' }));
 
     await waitFor(() => {
-      expect(screen.getByText('大盘复盘已完成')).toBeInTheDocument();
+      expect(toastMessages()).toContain('大盘复盘已完成');
       expect(screen.getByText('市场复盘报告示例文本')).toBeInTheDocument();
     });
 
@@ -4036,7 +4174,6 @@ describe('HomePage', () => {
 
     await waitFor(() => {
       expect(screen.queryByText('市场复盘报告示例文本')).not.toBeInTheDocument();
-      expect(screen.queryByText('大盘复盘已完成')).not.toBeInTheDocument();
     });
     expect(await screen.findByText('大盘复盘摘要')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '市场情绪与赚钱效应' })).toBeInTheDocument();

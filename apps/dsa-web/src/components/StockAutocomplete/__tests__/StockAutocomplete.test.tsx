@@ -3,8 +3,9 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import type React from 'react';
+import { useEffect, useState } from 'react';
 import { StockAutocomplete } from '../StockAutocomplete';
 import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
 import type { StockIndexItem, StockSuggestion } from '../../../types/stockIndex';
@@ -155,6 +156,46 @@ describe('StockAutocomplete', () => {
     fireEvent.focus(input);
     expect(input).toHaveAttribute('aria-expanded', 'true');
     expect(await screen.findByRole('listbox')).toBeInTheDocument();
+  });
+
+  it('keeps every keystroke when the parent value arrives a render late (fast typing in the top-bar slot)', () => {
+    const received: string[] = [];
+    // Like the shell slot: the parent re-renders the input from an effect, one commit behind its state.
+    const LaggingParent: React.FC = () => {
+      const [query, setQuery] = useState('');
+      const [shown, setShown] = useState('');
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reproduces the shell slot, which re-renders the input from an effect
+      useEffect(() => setShown(query), [query]);
+      return (
+        <StockAutocomplete
+          value={shown}
+          onChange={(next) => {
+            received.push(next);
+            setQuery(next);
+          }}
+          onSubmit={vi.fn()}
+          ariaLabel="code"
+        />
+      );
+    };
+    render(<UiLanguageProvider><LaggingParent /></UiLanguageProvider>);
+    const input = screen.getByRole('combobox', { name: 'code' }) as HTMLInputElement;
+
+    // Four keystrokes inside one act: no effect runs between them, as with fast typing.
+    act(() => {
+      for (const char of 'PLTR') {
+        fireEvent.change(input, { target: { value: input.value + char } });
+      }
+    });
+
+    expect(input.value).toBe('PLTR');
+    expect(received).toEqual(['P', 'PL', 'PLT', 'PLTR']);
+  });
+
+  it('still takes a value set from outside (cleared draft)', () => {
+    const { rerender } = render(<UiLanguageProvider><StockAutocomplete value="AAPL" onChange={vi.fn()} onSubmit={vi.fn()} ariaLabel="code" /></UiLanguageProvider>);
+    rerender(<UiLanguageProvider><StockAutocomplete value="" onChange={vi.fn()} onSubmit={vi.fn()} ariaLabel="code" /></UiLanguageProvider>);
+    expect(screen.getByRole('combobox', { name: 'code' })).toHaveValue('');
   });
 
   it('renders the input element', () => {

@@ -6,6 +6,7 @@ import type { CSSProperties } from 'react';
 import type { StockSuggestion } from '../../types/stockIndex';
 import { Badge } from '../common';
 import { cn } from '../../utils/cn';
+import { suggestionOptionId } from './suggestionIds';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { STOCK_SUGGESTION_MARKET_LABELS, STOCK_SUGGESTION_MATCH_LABELS } from '../../locales/featureText';
 
@@ -20,6 +21,8 @@ export interface SuggestionsListProps {
   onMouseEnter: (index: number) => void;
   /** Custom style (for Portal fixed positioning) */
   style?: CSSProperties;
+  /** DOM id of the listbox; options get `${listId}-option-${index}` so the input can name the highlight. */
+  listId?: string;
 }
 
 export function SuggestionsList({
@@ -28,6 +31,7 @@ export function SuggestionsList({
   onSelect,
   onMouseEnter,
   style,
+  listId = 'suggestions-list',
 }: SuggestionsListProps) {
   if (suggestions.length === 0) {
     return null;
@@ -35,7 +39,7 @@ export function SuggestionsList({
 
   return (
     <ul
-      id="suggestions-list"
+      id={listId}
       className="z-[100] border-x border-b rounded-b-lg rounded-t-none max-h-60 overflow-auto"
       style={{
         ...style,
@@ -48,12 +52,14 @@ export function SuggestionsList({
       {suggestions.map((suggestion, index) => (
         <li
           key={suggestion.canonicalCode}
+          id={suggestionOptionId(listId, index)}
           role="option"
           aria-selected={index === highlightedIndex}
+          data-highlighted={index === highlightedIndex ? 'true' : undefined}
+          // One highlight for pointer and keyboard: a solid --hover row with a 1px --input left edge.
           className={cn(
-            'px-4 py-1 cursor-pointer flex items-center justify-between',
-            'hover:bg-[var(--autocomplete-hover-bg)]/25',
-            index === highlightedIndex && 'bg-[var(--autocomplete-hover-bg)]/25',
+            'flex cursor-pointer items-center justify-between border-l border-transparent px-4 py-1 active:bg-pressed',
+            index === highlightedIndex && 'border-input bg-hover',
           )}
           onClick={() => onSelect(suggestion)}
           onMouseEnter={() => onMouseEnter(index)}

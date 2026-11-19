@@ -12,6 +12,8 @@ type HomeDeskLayoutProps = {
    * span the right column too (market review, empty state).
    */
   right?: [React.ReactNode, React.ReactNode] | null;
+  /** A new report is loading: the right column masks its figures (`aria-busy`, --hover bars from index.css). */
+  rightBusy?: boolean;
   /** Content after every column (the phone compact history list). */
   footer?: React.ReactNode;
 };
@@ -20,7 +22,7 @@ type HomeDeskLayoutProps = {
  * Night desk workspace grid: 264px / flexible / 300px from 1180px, flexible / 300px from 1024px,
  * one column below. Columns carry `data-desk-column` for tests and acceptance checks.
  */
-export const HomeDeskLayout: React.FC<HomeDeskLayoutProps> = ({ showLeft, left, center, right, footer }) => {
+export const HomeDeskLayout: React.FC<HomeDeskLayoutProps> = ({ showLeft, left, center, right, rightBusy = false, footer }) => {
   const hasRight = Boolean(right);
   return (
     <div
@@ -48,6 +50,8 @@ export const HomeDeskLayout: React.FC<HomeDeskLayoutProps> = ({ showLeft, left, 
       {right ? (
         <div
           data-desk-column="right"
+          data-report-region=""
+          aria-busy={rightBusy || undefined}
           className="flex min-w-0 flex-col gap-3 md:grid md:grid-cols-2 md:gap-4 lg:flex lg:flex-col"
         >
           <div className="flex min-w-0 flex-col gap-3 md:gap-4">{right[0]}</div>

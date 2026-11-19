@@ -97,6 +97,17 @@ describe('IntelligentImport', () => {
     expect(dataClick).not.toHaveBeenCalled();
   });
 
+  it('explains why 解析 is disabled until there is text to parse', () => {
+    render(<IntelligentImport stockListValue="" configVersion="v1" maskToken="******" onMerged={onMerged} />);
+
+    const parse = screen.getByRole('button', { name: '解析' });
+    expect(parse).toBeDisabled();
+    expect(parse).toHaveAccessibleDescription('请先粘贴或输入要解析的内容。');
+    fireEvent.change(screen.getByPlaceholderText('或粘贴 CSV/Excel 复制的文本...'), { target: { value: '000001' } });
+    expect(parse).toBeEnabled();
+    expect(parse).not.toHaveAttribute('aria-describedby');
+  });
+
   it('refreshes config state after a config version conflict', async () => {
     parseImport.mockResolvedValue({
       items: [{ code: 'SZ000001', name: 'Ping An Bank', confidence: 'high' }],

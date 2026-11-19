@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { portfolioApi } from '../../api/portfolio';
 import type {
   AlertRuleCreateRequest,
@@ -37,7 +37,36 @@ const MAX_REQUESTED_DAYS = 365;
 interface AlertRuleFormProps {
   onSubmit: (payload: AlertRuleCreateRequest) => Promise<boolean | void> | boolean | void;
   isSubmitting?: boolean;
+  /**
+   * Result of a failed create request, shown inside the form block (for example an ApiErrorAlert with 重試).
+   * As a function it receives `retrySubmit`, which re-submits the form with its current values
+   * (same validation and success reset as pressing 建立), so a retry never sends a stale payload.
+   */
+  submitError?: React.ReactNode | ((retrySubmit: () => void) => React.ReactNode);
 }
+
+type ParameterField =
+  | 'price' | 'changePct' | 'multiplier' | 'window' | 'period' | 'threshold'
+  | 'fastPeriod' | 'slowPeriod' | 'signalPeriod' | 'kPeriod' | 'dPeriod' | 'minDrop';
+type FormField = 'target' | ParameterField | 'marketLightStatuses';
+
+/** Fields each rule type validates, in form order. */
+const PARAMETER_FIELDS_BY_TYPE: Partial<Record<AlertType, ParameterField[]>> = {
+  price_cross: ['price'],
+  price_change_percent: ['changePct'],
+  volume_spike: ['multiplier'],
+  ma_price_cross: ['window'],
+  rsi_threshold: ['period', 'threshold'],
+  macd_cross: ['fastPeriod', 'slowPeriod', 'signalPeriod'],
+  kdj_cross: ['period', 'kPeriod', 'dPeriod'],
+  cci_threshold: ['period', 'threshold'],
+  market_light_score_drop: ['minDrop'],
+};
+
+const FORM_FIELD_ORDER: FormField[] = [
+  'target', 'price', 'changePct', 'multiplier', 'window', 'period', 'threshold',
+  'fastPeriod', 'slowPeriod', 'signalPeriod', 'kPeriod', 'dPeriod', 'marketLightStatuses', 'minDrop',
+];
 
 function isPortfolioScope(scope: AlertTargetScope): boolean {
   return scope === 'portfolio_holdings' || scope === 'portfolio_account';
@@ -53,7 +82,7 @@ function optionsForScope(scope: AlertTargetScope, language: UiLanguage) {
   return scope === 'portfolio_account' ? ALERT_PORTFOLIO_TYPE_OPTIONS[language] : ALERT_SYMBOL_TYPE_OPTIONS[language];
 }
 
-export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmitting = false }) => {
+export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmitting = false, submitError }) => {
   const { language } = useUiLanguage();
   const text = ALERT_FORM_TEXT[language];
   const [name, setName] = useState('');
@@ -85,6 +114,14 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
   const [marketLightStatuses, setMarketLightStatuses] = useState<MarketLightStatus[]>(['red', 'yellow']);
   const [minDrop, setMinDrop] = useState('10');
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<FormField, string>>>({});
+  const formId = useId();
+  const formDomId = `${formId}-form`;
+  /** 重試: submit the form again with its current values (same validation and success reset as 建立). */
+  const retrySubmit = useCallback(() => {
+    (document.getElementById(formDomId) as HTMLFormElement | null)?.requestSubmit();
+  }, [formDomId]);
+  const fieldId = (field: FormField) => `${formId}-${field}`;
 
   useEffect(() => {
     if (!isPortfolioScope(targetScope)) return undefined;
@@ -159,131 +196,154 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
         ? current.filter((item) => item !== status)
         : [...current, status]
     ));
+    // Choosing any status makes the group valid again.
+    if (!marketLightStatuses.includes(status) && fieldErrors.marketLightStatuses) {
+      setFieldErrors((current) => {
+        const next = { ...current };
+        delete next.marketLightStatuses;
+        return next;
+      });
+    }
   };
 
-  const parsePositiveNumber = (value: string, label: string): number | null => {
+  const periodLabel = alertType === 'kdj_cross' ? text.kdjPeriod : alertType === 'cci_threshold' ? text.cciPeriod : text.rsiPeriod;
+  const thresholdLabel = alertType === 'cci_threshold' ? text.cciThreshold : text.rsiThreshold;
+  const fieldValues: Record<ParameterField, string> = {
+    price, changePct, multiplier, window, period, threshold, fastPeriod, slowPeriod, signalPeriod, kPeriod, dPeriod, minDrop,
+  };
+
+  const positiveNumberError = (value: string, label: string): string | null => {
     const parsed = Number(value);
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      setFormError(formatUiText(text.positiveNumber, { label }));
-      return null;
-    }
-    return parsed;
+    if (value.trim() === '') return formatUiText(text.required, { label });
+    return Number.isFinite(parsed) && parsed > 0 ? null : formatUiText(text.positiveNumber, { label });
   };
 
-  const parseIntegerInRange = (value: string, label: string, min = 2, max = 250): number | null => {
+  const integerRangeError = (value: string, label: string, min = 2, max = 250): string | null => {
     const parsed = Number(value);
-    if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
-      setFormError(formatUiText(text.integerRange, { label, min, max }));
-      return null;
-    }
-    return parsed;
+    return value.trim() !== '' && Number.isInteger(parsed) && parsed >= min && parsed <= max
+      ? null
+      : formatUiText(text.integerRange, { label, min, max });
   };
 
-  const parseFiniteNumber = (value: string, label: string): number | null => {
-    if (value.trim() === '') {
-      setFormError(formatUiText(text.required, { label }));
-      return null;
-    }
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed)) {
-      setFormError(formatUiText(text.finiteNumber, { label }));
-      return null;
-    }
-    return parsed;
+  const finiteNumberError = (value: string, label: string): string | null => {
+    if (value.trim() === '') return formatUiText(text.required, { label });
+    return Number.isFinite(Number(value)) ? null : formatUiText(text.finiteNumber, { label });
   };
 
-  const parseRsiThreshold = (value: string): number | null => {
-    const parsed = parseFiniteNumber(value, text.rsiThreshold);
-    if (parsed == null) return null;
-    if (parsed < 0 || parsed > 100) {
-      setFormError(text.rsiRange);
-      return null;
-    }
-    return parsed;
-  };
-
-  const ensureRequiredBarsWithinLimit = (label: string, requiredBars: number): boolean => {
-    if (requiredBars > MAX_REQUESTED_DAYS) {
-      setFormError(formatUiText(text.requiredBarsLimit, { label, requiredBars, max: MAX_REQUESTED_DAYS }));
-      return false;
-    }
-    return true;
-  };
-
-  const buildParameters = (): AlertRuleCreateRequest['parameters'] | null => {
-    if (alertType === 'price_cross') {
-      const parsedPrice = parsePositiveNumber(price, text.priceThreshold);
-      if (parsedPrice == null) return null;
-      return { direction: priceDirection, price: parsedPrice };
-    }
-    if (alertType === 'price_change_percent') {
-      const parsedChangePct = parsePositiveNumber(changePct, text.changePctThreshold);
-      if (parsedChangePct == null) return null;
-      return { direction: changeDirection, changePct: parsedChangePct };
-    }
-    if (alertType === 'volume_spike') {
-      const parsedMultiplier = parsePositiveNumber(multiplier, text.volumeMultiplier);
-      if (parsedMultiplier == null) return null;
-      return { multiplier: parsedMultiplier };
-    }
-    if (alertType === 'ma_price_cross') {
-      const parsedWindow = parseIntegerInRange(window, text.maWindow);
-      if (parsedWindow == null) return null;
-      return { direction: thresholdDirection, window: parsedWindow };
-    }
-    if (alertType === 'rsi_threshold') {
-      const parsedPeriod = parseIntegerInRange(period, text.rsiPeriod);
-      const parsedThreshold = parseRsiThreshold(threshold);
-      if (parsedPeriod == null || parsedThreshold == null) return null;
-      return { direction: thresholdDirection, period: parsedPeriod, threshold: parsedThreshold };
-    }
-    if (alertType === 'macd_cross') {
-      const parsedFast = parseIntegerInRange(fastPeriod, text.fastPeriod);
-      const parsedSlow = parseIntegerInRange(slowPeriod, text.slowPeriod);
-      const parsedSignal = parseIntegerInRange(signalPeriod, text.signalPeriod);
-      if (parsedFast == null || parsedSlow == null || parsedSignal == null) return null;
-      if (parsedFast >= parsedSlow) {
-        setFormError(text.fastLessThanSlow);
-        return null;
+  /** The error text for one parameter field of the current rule type, or null when the value is valid. */
+  const validateParameter = (field: ParameterField, value: string): string | null => {
+    switch (field) {
+      case 'price': return positiveNumberError(value, text.priceThreshold);
+      case 'changePct': return positiveNumberError(value, text.changePctThreshold);
+      case 'multiplier': return positiveNumberError(value, text.volumeMultiplier);
+      case 'minDrop': return positiveNumberError(value, text.scoreDropThreshold);
+      case 'window': return integerRangeError(value, text.maWindow);
+      case 'period': return integerRangeError(value, periodLabel);
+      case 'fastPeriod': return integerRangeError(value, text.fastPeriod);
+      case 'slowPeriod': return integerRangeError(value, text.slowPeriod);
+      case 'signalPeriod': return integerRangeError(value, text.signalPeriod);
+      case 'kPeriod': return integerRangeError(value, text.kPeriod);
+      case 'dPeriod': return integerRangeError(value, text.dPeriod);
+      case 'threshold': {
+        const error = finiteNumberError(value, thresholdLabel);
+        if (error || alertType !== 'rsi_threshold') return error;
+        const parsed = Number(value);
+        return parsed < 0 || parsed > 100 ? text.rsiRange : null;
       }
-      if (!ensureRequiredBarsWithinLimit('MACD', parsedSlow + parsedSignal + 1)) return null;
+      default: return null;
+    }
+  };
+
+  const validateTarget = (value: string): string | null => {
+    if (targetScope !== 'single_symbol') return null;
+    const targetValidation = validateStockCode(value, language);
+    if (targetValidation.valid) return null;
+    return language === 'en' ? text.invalidStockCode : (targetValidation.message ?? text.invalidStockCode);
+  };
+
+  /** Update a field and, if it was reported invalid, drop its error as soon as the value is valid. */
+  const updateField = (field: FormField, value: string, setValue: (next: string) => void) => {
+    setValue(value);
+    // MACD 的「快線 < 慢線」錯誤掛在慢線欄位，但改快線或慢線任一欄都要重新判斷。
+    const isMacdPair = alertType === 'macd_cross' && (field === 'fastPeriod' || field === 'slowPeriod');
+    const recheckSlow = isMacdPair && Boolean(fieldErrors.slowPeriod);
+    if (!fieldErrors[field] && !recheckSlow) return;
+    const errors: Partial<Record<FormField, string | null>> = {};
+    if (fieldErrors[field]) {
+      errors[field] = field === 'target' ? validateTarget(value) : field === 'marketLightStatuses' ? null : validateParameter(field, value);
+    }
+    if (recheckSlow) {
+      const fast = field === 'fastPeriod' ? value : fastPeriod;
+      const slow = field === 'slowPeriod' ? value : slowPeriod;
+      errors.slowPeriod = validateParameter('slowPeriod', slow)
+        ?? (validateParameter('fastPeriod', fast) === null && Number(fast) >= Number(slow) ? text.fastLessThanSlow : null);
+    }
+    setFieldErrors((current) => {
+      const next = { ...current };
+      for (const [key, error] of Object.entries(errors) as Array<[FormField, string | null]>) {
+        if (error) next[key] = error;
+        else delete next[key];
+      }
+      return next;
+    });
+  };
+
+  const fieldProps = (field: FormField) => ({
+    id: fieldId(field),
+    error: fieldErrors[field],
+  });
+
+  const requiredBarsError = (label: string, requiredBars: number): string | null => (
+    requiredBars > MAX_REQUESTED_DAYS
+      ? formatUiText(text.requiredBarsLimit, { label, requiredBars, max: MAX_REQUESTED_DAYS })
+      : null
+  );
+
+  const buildParameters = (): AlertRuleCreateRequest['parameters'] => {
+    if (alertType === 'price_cross') return { direction: priceDirection, price: Number(price) };
+    if (alertType === 'price_change_percent') return { direction: changeDirection, changePct: Number(changePct) };
+    if (alertType === 'volume_spike') return { multiplier: Number(multiplier) };
+    if (alertType === 'ma_price_cross') return { direction: thresholdDirection, window: Number(window) };
+    if (alertType === 'rsi_threshold') return { direction: thresholdDirection, period: Number(period), threshold: Number(threshold) };
+    if (alertType === 'macd_cross') {
       return {
         direction: crossDirection,
-        fastPeriod: parsedFast,
-        slowPeriod: parsedSlow,
-        signalPeriod: parsedSignal,
+        fastPeriod: Number(fastPeriod),
+        slowPeriod: Number(slowPeriod),
+        signalPeriod: Number(signalPeriod),
       };
     }
     if (alertType === 'kdj_cross') {
-      const parsedPeriod = parseIntegerInRange(period, text.kdjPeriod);
-      const parsedK = parseIntegerInRange(kPeriod, text.kPeriod);
-      const parsedD = parseIntegerInRange(dPeriod, text.dPeriod);
-      if (parsedPeriod == null || parsedK == null || parsedD == null) return null;
-      if (!ensureRequiredBarsWithinLimit('KDJ', parsedPeriod + parsedK + parsedD + 1)) return null;
-      return { direction: crossDirection, period: parsedPeriod, kPeriod: parsedK, dPeriod: parsedD };
+      return { direction: crossDirection, period: Number(period), kPeriod: Number(kPeriod), dPeriod: Number(dPeriod) };
     }
-    if (alertType === 'cci_threshold') {
-      const parsedPeriod = parseIntegerInRange(period, text.cciPeriod);
-      const parsedThreshold = parseFiniteNumber(threshold, text.cciThreshold);
-      if (parsedPeriod == null || parsedThreshold == null) return null;
-      return { direction: thresholdDirection, period: parsedPeriod, threshold: parsedThreshold };
-    }
-    if (alertType === 'portfolio_stop_loss') {
-      return { mode: stopLossMode };
-    }
-    if (alertType === 'market_light_status') {
-      if (marketLightStatuses.length === 0) {
-        setFormError(text.noMarketStatus);
-        return null;
-      }
-      return { statuses: marketLightStatuses };
-    }
-    if (alertType === 'market_light_score_drop') {
-      const parsedMinDrop = parsePositiveNumber(minDrop, text.scoreDropThreshold);
-      if (parsedMinDrop == null) return null;
-      return { minDrop: parsedMinDrop };
-    }
+    if (alertType === 'cci_threshold') return { direction: thresholdDirection, period: Number(period), threshold: Number(threshold) };
+    if (alertType === 'portfolio_stop_loss') return { mode: stopLossMode };
+    if (alertType === 'market_light_status') return { statuses: marketLightStatuses };
+    if (alertType === 'market_light_score_drop') return { minDrop: Number(minDrop) };
     return {};
+  };
+
+  /** Every invalid field at once (in form order), plus a form-level error for cross-field limits. */
+  const validateForm = (): { errors: Partial<Record<FormField, string>>; formLevel: string | null } => {
+    const errors: Partial<Record<FormField, string>> = {};
+    const targetError = validateTarget(target);
+    if (targetError) errors.target = targetError;
+    for (const field of PARAMETER_FIELDS_BY_TYPE[alertType] ?? []) {
+      const error = validateParameter(field, fieldValues[field]);
+      if (error) errors[field] = error;
+    }
+    if (alertType === 'market_light_status' && marketLightStatuses.length === 0) {
+      errors.marketLightStatuses = text.noMarketStatus;
+    }
+    let formLevel: string | null = null;
+    if (Object.keys(errors).length === 0 && alertType === 'macd_cross') {
+      if (Number(fastPeriod) >= Number(slowPeriod)) errors.slowPeriod = text.fastLessThanSlow;
+      else formLevel = requiredBarsError('MACD', Number(slowPeriod) + Number(signalPeriod) + 1);
+    }
+    if (Object.keys(errors).length === 0 && alertType === 'kdj_cross') {
+      formLevel = requiredBarsError('KDJ', Number(period) + Number(kPeriod) + Number(dPeriod) + 1);
+    }
+    return { errors, formLevel };
   };
 
   const handleScopeChange = (value: string) => {
@@ -295,18 +355,28 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
     setMarketRegion('cn');
     resetParameters(nextType);
     setFormError(null);
+    setFieldErrors({});
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const { errors, formLevel } = validateForm();
+    setFieldErrors(errors);
+    const firstInvalid = FORM_FIELD_ORDER.find((field) => errors[field]);
+    if (firstInvalid) {
+      setFormError(null);
+      // Focus the first invalid field instead of leaving it on the page body.
+      document.getElementById(fieldId(firstInvalid))?.focus();
+      return;
+    }
+    if (formLevel) {
+      setFormError(formLevel);
+      return;
+    }
+
     let resolvedTarget = target.trim();
     if (targetScope === 'single_symbol') {
-      const targetValidation = validateStockCode(target, language);
-      if (!targetValidation.valid) {
-        setFormError(language === 'en' ? text.invalidStockCode : (targetValidation.message ?? text.invalidStockCode));
-        return;
-      }
-      resolvedTarget = targetValidation.normalized;
+      resolvedTarget = validateStockCode(target, language).normalized;
     } else if (targetScope === 'watchlist') {
       resolvedTarget = 'default';
     } else if (targetScope === 'market') {
@@ -316,7 +386,6 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
     }
 
     const parameters = buildParameters();
-    if (parameters == null) return;
 
     setFormError(null);
     const submitted = await onSubmit({
@@ -356,7 +425,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
         <Input
           label={text.targetCode}
           value={target}
-          onChange={(event) => setTarget(event.target.value)}
+          {...fieldProps('target')}
+          onChange={(event) => updateField('target', event.target.value, setTarget)}
           placeholder="600519 / AAPL / hk00700"
           disabled={isSubmitting}
         />
@@ -400,6 +470,7 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
   return (
     <DeskPanel title={text.cardTitle}>
       <form
+        id={formDomId}
         className="space-y-4 px-4 pb-4 [&_input]:rounded-[var(--radius)] [&_select]:rounded-[var(--radius)]"
         noValidate onSubmit={(event) => void handleSubmit(event)}>
         <div className="grid gap-4 md:grid-cols-2">
@@ -427,6 +498,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               const nextType = value as AlertType;
               setAlertType(nextType);
               resetParameters(nextType);
+              setFieldErrors({});
+              setFormError(null);
             }}
           />
           <Select
@@ -453,7 +526,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               min="0"
               step="0.0001"
               value={price}
-              onChange={(event) => setPrice(event.target.value)}
+              {...fieldProps('price')}
+              onChange={(event) => updateField('price', event.target.value, setPrice)}
               disabled={isSubmitting}
             />
           </div>
@@ -474,7 +548,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               min="0"
               step="0.01"
               value={changePct}
-              onChange={(event) => setChangePct(event.target.value)}
+              {...fieldProps('changePct')}
+              onChange={(event) => updateField('changePct', event.target.value, setChangePct)}
               disabled={isSubmitting}
             />
           </div>
@@ -487,7 +562,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
             min="0"
             step="0.01"
             value={multiplier}
-            onChange={(event) => setMultiplier(event.target.value)}
+            {...fieldProps('multiplier')}
+              onChange={(event) => updateField('multiplier', event.target.value, setMultiplier)}
             disabled={isSubmitting}
           />
         ) : null}
@@ -508,7 +584,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               max="250"
               step="1"
               value={window}
-              onChange={(event) => setWindow(event.target.value)}
+              {...fieldProps('window')}
+              onChange={(event) => updateField('window', event.target.value, setWindow)}
               disabled={isSubmitting}
             />
           </div>
@@ -530,7 +607,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               max="250"
               step="1"
               value={period}
-              onChange={(event) => setPeriod(event.target.value)}
+              {...fieldProps('period')}
+              onChange={(event) => updateField('period', event.target.value, setPeriod)}
               disabled={isSubmitting}
             />
             <Input
@@ -540,7 +618,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               max="100"
               step="0.01"
               value={threshold}
-              onChange={(event) => setThreshold(event.target.value)}
+              {...fieldProps('threshold')}
+              onChange={(event) => updateField('threshold', event.target.value, setThreshold)}
               disabled={isSubmitting}
             />
           </div>
@@ -562,7 +641,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               max="250"
               step="1"
               value={fastPeriod}
-              onChange={(event) => setFastPeriod(event.target.value)}
+              {...fieldProps('fastPeriod')}
+              onChange={(event) => updateField('fastPeriod', event.target.value, setFastPeriod)}
               disabled={isSubmitting}
             />
             <Input
@@ -572,7 +652,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               max="250"
               step="1"
               value={slowPeriod}
-              onChange={(event) => setSlowPeriod(event.target.value)}
+              {...fieldProps('slowPeriod')}
+              onChange={(event) => updateField('slowPeriod', event.target.value, setSlowPeriod)}
               disabled={isSubmitting}
             />
             <Input
@@ -582,7 +663,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               max="250"
               step="1"
               value={signalPeriod}
-              onChange={(event) => setSignalPeriod(event.target.value)}
+              {...fieldProps('signalPeriod')}
+              onChange={(event) => updateField('signalPeriod', event.target.value, setSignalPeriod)}
               disabled={isSubmitting}
             />
           </div>
@@ -604,7 +686,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               max="250"
               step="1"
               value={period}
-              onChange={(event) => setPeriod(event.target.value)}
+              {...fieldProps('period')}
+              onChange={(event) => updateField('period', event.target.value, setPeriod)}
               disabled={isSubmitting}
             />
             <Input
@@ -614,7 +697,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               max="250"
               step="1"
               value={kPeriod}
-              onChange={(event) => setKPeriod(event.target.value)}
+              {...fieldProps('kPeriod')}
+              onChange={(event) => updateField('kPeriod', event.target.value, setKPeriod)}
               disabled={isSubmitting}
             />
             <Input
@@ -624,7 +708,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               max="250"
               step="1"
               value={dPeriod}
-              onChange={(event) => setDPeriod(event.target.value)}
+              {...fieldProps('dPeriod')}
+              onChange={(event) => updateField('dPeriod', event.target.value, setDPeriod)}
               disabled={isSubmitting}
             />
           </div>
@@ -646,7 +731,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               max="250"
               step="1"
               value={period}
-              onChange={(event) => setPeriod(event.target.value)}
+              {...fieldProps('period')}
+              onChange={(event) => updateField('period', event.target.value, setPeriod)}
               disabled={isSubmitting}
             />
             <Input
@@ -654,7 +740,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
               type="number"
               step="0.01"
               value={threshold}
-              onChange={(event) => setThreshold(event.target.value)}
+              {...fieldProps('threshold')}
+              onChange={(event) => updateField('threshold', event.target.value, setThreshold)}
               disabled={isSubmitting}
             />
           </div>
@@ -671,8 +758,16 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
         ) : null}
 
         {alertType === 'market_light_status' ? (
-          <div className="space-y-2">
-            <div className="text-sm font-medium text-foreground">{text.triggerStatus}</div>
+          <div
+            role="group"
+            id={fieldId('marketLightStatuses')}
+            tabIndex={-1}
+            aria-labelledby={`${fieldId('marketLightStatuses')}-label`}
+            aria-invalid={fieldErrors.marketLightStatuses ? true : undefined}
+            aria-describedby={fieldErrors.marketLightStatuses ? `${fieldId('marketLightStatuses')}-error` : undefined}
+            className="space-y-2"
+          >
+            <div id={`${fieldId('marketLightStatuses')}-label`} className="text-sm font-medium text-foreground">{text.triggerStatus}</div>
             <div className="grid gap-3 sm:grid-cols-2">
               {ALERT_MARKET_LIGHT_STATUS_OPTIONS[language].map((option) => (
                 <Checkbox
@@ -684,6 +779,11 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
                 />
               ))}
             </div>
+            {fieldErrors.marketLightStatuses ? (
+              <p id={`${fieldId('marketLightStatuses')}-error`} role="alert" className="text-xs text-danger">
+                {fieldErrors.marketLightStatuses}
+              </p>
+            ) : null}
           </div>
         ) : null}
 
@@ -695,7 +795,8 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
             max="100"
             step="1"
             value={minDrop}
-            onChange={(event) => setMinDrop(event.target.value)}
+            {...fieldProps('minDrop')}
+              onChange={(event) => updateField('minDrop', event.target.value, setMinDrop)}
             disabled={isSubmitting}
           />
         ) : null}
@@ -712,6 +813,7 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
           </Button>
         </div>
         {formError ? <p role="alert" className="text-sm text-danger">{formError}</p> : null}
+        {typeof submitError === 'function' ? submitError(retrySubmit) : submitError}
       </form>
     </DeskPanel>
   );

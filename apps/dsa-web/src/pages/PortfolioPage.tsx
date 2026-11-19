@@ -5,7 +5,8 @@ import { decisionSignalsApi } from '../api/decisionSignals';
 import { portfolioApi } from '../api/portfolio';
 import type { ParsedApiError } from '../api/error';
 import { getParsedApiError, localizeParsedApiError } from '../api/error';
-import { AllocationBarList, ApiErrorAlert, Badge, ConfirmDialog, EmptyState, InlineAlert, StatusDot } from '../components/common';
+import { AllocationBarList, ApiErrorAlert, Badge, Button, ConfirmDialog, EmptyState, InlineAlert, StatusDot } from '../components/common';
+import { pushToast } from '../stores/toastStore';
 import { buildAllocationRows } from '../utils/allocation';
 import { PortfolioSignalSummary } from '../components/decision-signals/DecisionSignalDisplay';
 import { DeskPanel, TemplateFigures } from '../components/report/DeskPanel';
@@ -100,6 +101,8 @@ type FxRefreshContext = {
   viewKey: string;
   requestId: number;
 };
+
+type AccountFormField = 'name' | 'broker' | 'base_currency' | 'market';
 
 const PORTFOLIO_INPUT_CLASS =
   'input-surface input-focus h-11 w-full rounded-[var(--radius)] border bg-transparent px-4 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60';
@@ -636,6 +639,8 @@ async function loadPortfolioSignalLookup(lookup: PortfolioSignalLookup): Promise
   }
 }
 
+type EntryAction = 'trade' | 'cash' | 'corporate' | 'csvParse' | 'csvCommit';
+
 const PortfolioPage: React.FC = () => {
   const { language, t } = useUiLanguage();
   const text = PORTFOLIO_TEXT[language];
@@ -653,8 +658,11 @@ const PortfolioPage: React.FC = () => {
   const [selectedAccount, setSelectedAccount] = useState<AccountOption>('all');
   const [showCreateAccount, setShowCreateAccount] = useState(false);
   const [accountCreating, setAccountCreating] = useState(false);
-  const [accountCreateError, setAccountCreateError] = useState<string | null>(null);
-  const [accountCreateSuccess, setAccountCreateSuccess] = useState<string | null>(null);
+  // Local check (empty name) vs a failed request (ApiErrorAlert with next step and 重試).
+  const [accountCreateError, setAccountCreateError] = useState<
+    { kind: 'local'; text: string } | { kind: 'api'; error: ParsedApiError } | null
+  >(null);
+  const accountFormRef = useRef<HTMLFormElement>(null);
   const [accountForm, setAccountForm] = useState({
     name: '',
     broker: 'Demo',
@@ -686,6 +694,9 @@ const PortfolioPage: React.FC = () => {
   const [csvCommitting, setCsvCommitting] = useState(false);
   const [csvParseResult, setCsvParseResult] = useState<PortfolioImportParseResponse | null>(null);
   const [csvCommitResult, setCsvCommitResult] = useState<PortfolioImportCommitResponse | null>(null);
+  // Write actions report failures inside the block that started them, with a retry; the next attempt clears it.
+  const [entrySubmitting, setEntrySubmitting] = useState<EntryAction | null>(null);
+  const [entryError, setEntryError] = useState<{ action: EntryAction; error: ParsedApiError } | null>(null);
   const [brokerLoadWarning, setBrokerLoadWarning] = useState<string | null>(null);
 
   const [eventType, setEventType] = useState<EventType>('trade');
@@ -1112,14 +1123,15 @@ const PortfolioPage: React.FC = () => {
     [concentrationPieData, t],
   );
 
-  const handleTradeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitTrade = async () => {
     if (!writableAccountId) {
       setWriteWarning(entryText.selectAccountForWrite);
       return;
     }
     try {
       setWriteWarning(null);
+      setEntryError(null);
+      setEntrySubmitting('trade');
       await portfolioApi.createTrade({
         accountId: writableAccountId,
         symbol: tradeForm.symbol,
@@ -1132,21 +1144,30 @@ const PortfolioPage: React.FC = () => {
         tradeUid: tradeForm.tradeUid || undefined,
         note: tradeForm.note || undefined,
       });
+      pushToast({ message: formatUiText(t('toast.portfolio.tradeSaved'), { symbol: tradeForm.symbol }) });
       await refreshPortfolioData();
       setTradeForm((prev) => ({ ...prev, symbol: '', tradeUid: '', note: '' }));
     } catch (err) {
-      setError(getParsedApiError(err));
+      setEntryError({ action: 'trade', error: getParsedApiError(err) });
+    } finally {
+      setEntrySubmitting(null);
     }
   };
 
-  const handleCashSubmit = async (e: React.FormEvent) => {
+  const handleTradeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    void submitTrade();
+  };
+
+  const submitCash = async () => {
     if (!writableAccountId) {
       setWriteWarning(entryText.selectAccountForWrite);
       return;
     }
     try {
       setWriteWarning(null);
+      setEntryError(null);
+      setEntrySubmitting('cash');
       await portfolioApi.createCashLedger({
         accountId: writableAccountId,
         eventDate: cashForm.eventDate,
@@ -1155,21 +1176,30 @@ const PortfolioPage: React.FC = () => {
         currency: cashForm.currency || undefined,
         note: cashForm.note || undefined,
       });
+      pushToast({ message: t('toast.portfolio.cashSaved') });
       await refreshPortfolioData();
       setCashForm((prev) => ({ ...prev, note: '' }));
     } catch (err) {
-      setError(getParsedApiError(err));
+      setEntryError({ action: 'cash', error: getParsedApiError(err) });
+    } finally {
+      setEntrySubmitting(null);
     }
   };
 
-  const handleCorporateSubmit = async (e: React.FormEvent) => {
+  const handleCashSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    void submitCash();
+  };
+
+  const submitCorporate = async () => {
     if (!writableAccountId) {
       setWriteWarning(entryText.selectAccountForWrite);
       return;
     }
     try {
       setWriteWarning(null);
+      setEntryError(null);
+      setEntrySubmitting('corporate');
       await portfolioApi.createCorporateAction({
         accountId: writableAccountId,
         symbol: corpForm.symbol,
@@ -1179,22 +1209,31 @@ const PortfolioPage: React.FC = () => {
         splitRatio: corpForm.splitRatio ? Number(corpForm.splitRatio) : undefined,
         note: corpForm.note || undefined,
       });
+      pushToast({ message: formatUiText(t('toast.portfolio.corporateSaved'), { symbol: corpForm.symbol }) });
       await refreshPortfolioData();
       setCorpForm((prev) => ({ ...prev, symbol: '', note: '' }));
     } catch (err) {
-      setError(getParsedApiError(err));
+      setEntryError({ action: 'corporate', error: getParsedApiError(err) });
+    } finally {
+      setEntrySubmitting(null);
     }
+  };
+
+  const handleCorporateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitCorporate();
   };
 
   const handleParseCsv = async () => {
     if (!csvFile) return;
     try {
+      setEntryError(null);
       setCsvParsing(true);
       const parsed = await portfolioApi.parseCsvImport(selectedBroker, csvFile);
       setCsvParseResult(parsed);
       setCsvCommitResult(null);
     } catch (err) {
-      setError(getParsedApiError(err));
+      setEntryError({ action: 'csvParse', error: getParsedApiError(err) });
     } finally {
       setCsvParsing(false);
     }
@@ -1208,18 +1247,47 @@ const PortfolioPage: React.FC = () => {
     }
     try {
       setWriteWarning(null);
+      setEntryError(null);
       setCsvCommitting(true);
       const committed = await portfolioApi.commitCsvImport(writableAccountId, selectedBroker, csvFile, csvDryRun);
       setCsvCommitResult(committed);
+      pushToast({
+        message: formatUiText(t(csvDryRun ? 'toast.portfolio.importChecked' : 'toast.portfolio.importCommitted'), {
+          inserted: committed.insertedCount,
+        }),
+      });
       if (!csvDryRun) {
         await refreshPortfolioData();
       }
     } catch (err) {
-      setError(getParsedApiError(err));
+      setEntryError({ action: 'csvCommit', error: getParsedApiError(err) });
     } finally {
       setCsvCommitting(false);
     }
   };
+
+  const entryRetry: Record<EntryAction, () => void> = {
+    trade: () => void submitTrade(),
+    cash: () => void submitCash(),
+    corporate: () => void submitCorporate(),
+    csvParse: () => void handleParseCsv(),
+    csvCommit: () => void handleCommitCsv(),
+  };
+  const renderEntryError = (...actions: EntryAction[]) => (
+    entryError && actions.includes(entryError.action) ? (
+      <ApiErrorAlert
+        error={entryError.error}
+        actionLabel={t('common.retry')}
+        onAction={entryRetry[entryError.action]}
+        onDismiss={() => setEntryError(null)}
+        className="mt-2"
+      />
+    ) : null
+  );
+  // With no account at all the fix is to create one; otherwise pick one of the existing accounts.
+  const noAccountReason = writableAccountId
+    ? undefined
+    : t(hasAccounts ? 'portfolio.disabledReason.selectAccount' : 'portfolio.disabledReason.createAccount');
 
   const openDeleteDialog = (item: PendingDelete) => {
     if (!writableAccountId) {
@@ -1291,18 +1359,42 @@ const PortfolioPage: React.FC = () => {
     }
   };
 
+  /**
+   * The message shown under a field the backend rejected (422 field errors) or the empty-name check.
+   * Backend wording stays in the alert's 詳情; the field gets our own text.
+   */
+  const accountCreateFieldError = (field: AccountFormField): string | null => {
+    if (!accountCreateError) return null;
+    if (accountCreateError.kind === 'local') return field === 'name' ? accountCreateError.text : null;
+    const fieldErrors = accountCreateError.error.fieldErrors ?? {};
+    const rejected = field in fieldErrors || (field === 'base_currency' && 'baseCurrency' in fieldErrors);
+    return rejected ? t('errors.validation.field') : null;
+  };
+  /** aria-invalid / aria-describedby and the visible message for one account form field. */
+  const accountFieldProps = (field: AccountFormField) => {
+    const message = accountCreateFieldError(field);
+    return {
+      'aria-invalid': message ? true : undefined,
+      'aria-describedby': message ? `account-create-${field}-error` : undefined,
+    };
+  };
+  const accountFieldMessage = (field: AccountFormField) => {
+    const message = accountCreateFieldError(field);
+    return message ? (
+      <p id={`account-create-${field}-error`} className="mt-1 text-xs text-danger">{message}</p>
+    ) : null;
+  };
+
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = accountForm.name.trim();
     if (!name) {
-      setAccountCreateError(entryText.accountNameRequired);
-      setAccountCreateSuccess(null);
+      setAccountCreateError({ kind: 'local', text: entryText.accountNameRequired });
       return;
     }
     try {
       setAccountCreating(true);
       setAccountCreateError(null);
-      setAccountCreateSuccess(null);
       const created = await portfolioApi.createAccount({
         name,
         broker: accountForm.broker.trim() || undefined,
@@ -1319,11 +1411,9 @@ const PortfolioPage: React.FC = () => {
         market: accountForm.market,
         baseCurrency: accountForm.baseCurrency,
       });
-      setAccountCreateSuccess(entryText.accountCreated);
+      pushToast({ message: entryText.accountCreated });
     } catch (err) {
-      const { message } = localizeParsedApiError(getParsedApiError(err), language);
-      setAccountCreateError(message || entryText.accountCreateFailedRetry);
-      setAccountCreateSuccess(null);
+      setAccountCreateError({ kind: 'api', error: getParsedApiError(err) });
     } finally {
       setAccountCreating(false);
     }
@@ -1496,7 +1586,6 @@ const PortfolioPage: React.FC = () => {
                   onClick={() => {
                     setShowCreateAccount((prev) => !prev);
                     setAccountCreateError(null);
-                    setAccountCreateSuccess(null);
                   }}
                 >
                   {showCreateAccount ? text.collapseCreate : text.createAccount}
@@ -1522,6 +1611,8 @@ const PortfolioPage: React.FC = () => {
           </div>
         ) : (
           <InlineAlert
+            // A standing notice, not a failure: read politely instead of interrupting.
+            role="status"
             variant="warning"
             className="inline-block rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
             message={text.noAccounts}
@@ -1563,7 +1654,6 @@ const PortfolioPage: React.FC = () => {
                 onClick={() => {
                   setShowCreateAccount(false);
                   setAccountCreateError(null);
-                  setAccountCreateSuccess(null);
                 }}
               >
                 {entryText.collapse}
@@ -1572,56 +1662,69 @@ const PortfolioPage: React.FC = () => {
               <span className="text-xs text-secondary">{entryText.autoSwitchHint}</span>
             )}
           </div>
-          {accountCreateError ? (
-            <InlineAlert
-              variant="danger"
-              className="mt-2 rounded-[var(--radius)] px-2 py-1 text-xs shadow-none"
-              title={entryText.accountCreateFailedTitle}
-              message={accountCreateError}
+          {accountCreateError?.kind === 'api' ? (
+            // 重試 re-submits the form with its current values (same validation and success reset).
+            <ApiErrorAlert
+              className="mt-2"
+              error={accountCreateError.error}
+              actionLabel={t('common.retry')}
+              onAction={() => accountFormRef.current?.requestSubmit()}
+              onDismiss={() => setAccountCreateError(null)}
             />
           ) : null}
-          {accountCreateSuccess ? (
-            <InlineAlert
-              variant="success"
-              className="mt-2 rounded-[var(--radius)] px-2 py-1 text-xs shadow-none"
-              title={entryText.accountCreateSuccessTitle}
-              message={accountCreateSuccess}
-            />
-          ) : null}
-          <form className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2" onSubmit={handleCreateAccount}>
-            <input
-              className={`${PORTFOLIO_INPUT_CLASS} md:col-span-2`}
-              placeholder={entryText.accountNamePlaceholder}
-              value={accountForm.name}
-              onChange={(e) => setAccountForm((prev) => ({ ...prev, name: e.target.value }))}
-            />
-            <input
-              className={PORTFOLIO_INPUT_CLASS}
-              placeholder={entryText.brokerPlaceholder}
-              value={accountForm.broker}
-              onChange={(e) => setAccountForm((prev) => ({ ...prev, broker: e.target.value }))}
-            />
-            <input
-              className={PORTFOLIO_INPUT_CLASS}
-              placeholder={entryText.baseCurrencyPlaceholder}
-              value={accountForm.baseCurrency}
-              onChange={(e) => setAccountForm((prev) => ({ ...prev, baseCurrency: e.target.value.toUpperCase() }))}
-            />
-            <select
-              className={PORTFOLIO_SELECT_CLASS}
-              value={accountForm.market}
-              onChange={(e) => setAccountForm((prev) => ({ ...prev, market: e.target.value as PortfolioAccountMarket }))}
-            >
-              <option value="cn">{entryText.marketCn}</option>
-              <option value="hk">{entryText.marketHk}</option>
-              <option value="us">{entryText.marketUs}</option>
-              <option value="jp">{entryText.marketJp}</option>
-              <option value="kr">{entryText.marketKr}</option>
-              <option value="tw">{entryText.marketTw}</option>
-            </select>
-            <button type="submit" className="btn-secondary text-sm" disabled={accountCreating}>
-              {accountCreating ? entryText.creatingAccount : entryText.submitCreateAccount}
-            </button>
+          <form ref={accountFormRef} className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2" onSubmit={handleCreateAccount}>
+            <div className="md:col-span-2">
+              <input
+                className={PORTFOLIO_INPUT_CLASS}
+                placeholder={entryText.accountNamePlaceholder}
+                aria-label={entryText.accountNamePlaceholder}
+                {...accountFieldProps('name')}
+                value={accountForm.name}
+                onChange={(e) => setAccountForm((prev) => ({ ...prev, name: e.target.value }))}
+              />
+              {accountFieldMessage('name')}
+            </div>
+            <div>
+              <input
+                className={PORTFOLIO_INPUT_CLASS}
+                placeholder={entryText.brokerPlaceholder}
+                aria-label={entryText.brokerPlaceholder}
+                {...accountFieldProps('broker')}
+                value={accountForm.broker}
+                onChange={(e) => setAccountForm((prev) => ({ ...prev, broker: e.target.value }))}
+              />
+              {accountFieldMessage('broker')}
+            </div>
+            <div>
+              <input
+                className={PORTFOLIO_INPUT_CLASS}
+                placeholder={entryText.baseCurrencyPlaceholder}
+                aria-label={entryText.baseCurrencyPlaceholder}
+                {...accountFieldProps('base_currency')}
+                value={accountForm.baseCurrency}
+                onChange={(e) => setAccountForm((prev) => ({ ...prev, baseCurrency: e.target.value.toUpperCase() }))}
+              />
+              {accountFieldMessage('base_currency')}
+            </div>
+            <div>
+              <select
+                className={PORTFOLIO_SELECT_CLASS}
+                {...accountFieldProps('market')}
+                value={accountForm.market}
+                onChange={(e) => setAccountForm((prev) => ({ ...prev, market: e.target.value as PortfolioAccountMarket }))}
+              >
+                <option value="cn">{entryText.marketCn}</option>
+                <option value="hk">{entryText.marketHk}</option>
+                <option value="us">{entryText.marketUs}</option>
+                <option value="jp">{entryText.marketJp}</option>
+                <option value="kr">{entryText.marketKr}</option>
+                <option value="tw">{entryText.marketTw}</option>
+              </select>
+              {accountFieldMessage('market')}
+            </div>
+            <Button type="submit" variant="secondary" isLoading={accountCreating} loadingText={entryText.creatingAccount}>
+              {entryText.submitCreateAccount}
+            </Button>
           </form>
         </section>
       ) : null}
@@ -1666,14 +1769,19 @@ const PortfolioPage: React.FC = () => {
               : snapshot?.fxStale === false
                 ? <Badge variant="success">{text.latest}</Badge>
                 : <Badge variant="default">{riskDashboardText.unavailable}</Badge>}
-            <button
-              type="button"
-              className="btn-secondary min-h-9 shrink-0 whitespace-nowrap !px-3 !py-1 !text-xs"
+            <Button
+              variant="secondary"
+              size="sm"
+              className="whitespace-nowrap px-3 text-xs"
+              wrapperClassName="shrink-0"
               onClick={() => void handleRefreshFx()}
-              disabled={!hasAccounts || isLoading || fxRefreshing}
+              disabled={!hasAccounts || isLoading}
+              disabledReason={hasAccounts ? undefined : t('portfolio.disabledReason.createAccount')}
+              isLoading={fxRefreshing}
+              loadingText={text.refreshing}
             >
-              {fxRefreshing ? text.refreshing : text.refreshFx}
-            </button>
+              {text.refreshFx}
+            </Button>
           </div>
           {fxRefreshFeedback ? (
             <InlineAlert
@@ -2056,8 +2164,12 @@ const PortfolioPage: React.FC = () => {
                 onChange={(e) => setTradeForm((prev) => ({ ...prev, tax: e.target.value }))} />
             </div>
             <p className="text-xs text-secondary">{entryText.feeHint}</p>
-            <button type="submit" className="btn-secondary w-full" disabled={!writableAccountId}>{entryText.submitTrade}</button>
+            <Button type="submit" variant="secondary" className="w-full" wrapperClassName="w-full" disabled={!writableAccountId}
+              disabledReason={noAccountReason} isLoading={entrySubmitting === 'trade'} loadingText={t('portfolio.pending.submitting')}>
+              {entryText.submitTrade}
+            </Button>
           </form>
+          {renderEntryError('trade')}
           </div>
         </DeskPanel>
 
@@ -2077,8 +2189,12 @@ const PortfolioPage: React.FC = () => {
               value={cashForm.amount} onChange={(e) => setCashForm((prev) => ({ ...prev, amount: e.target.value }))} required />
             <input className={PORTFOLIO_INPUT_CLASS} placeholder={formatUiText(entryText.currencyPlaceholder, { currency: writableAccount?.baseCurrency || entryText.accountBaseCurrency })} value={cashForm.currency}
               onChange={(e) => setCashForm((prev) => ({ ...prev, currency: e.target.value }))} />
-            <button type="submit" className="btn-secondary w-full" disabled={!writableAccountId}>{entryText.submitCash}</button>
+            <Button type="submit" variant="secondary" className="w-full" wrapperClassName="w-full" disabled={!writableAccountId}
+              disabledReason={noAccountReason} isLoading={entrySubmitting === 'cash'} loadingText={t('portfolio.pending.submitting')}>
+              {entryText.submitCash}
+            </Button>
           </form>
+          {renderEntryError('cash')}
           </div>
         </DeskPanel>
 
@@ -2105,8 +2221,12 @@ const PortfolioPage: React.FC = () => {
                 value={corpForm.splitRatio}
                 onChange={(e) => setCorpForm((prev) => ({ ...prev, splitRatio: e.target.value, cashDividendPerShare: '' }))} required />
             )}
-            <button type="submit" className="btn-secondary w-full" disabled={!writableAccountId}>{entryText.submitCorporate}</button>
+            <Button type="submit" variant="secondary" className="w-full" wrapperClassName="w-full" disabled={!writableAccountId}
+              disabledReason={noAccountReason} isLoading={entrySubmitting === 'corporate'} loadingText={t('portfolio.pending.submitting')}>
+              {entryText.submitCorporate}
+            </Button>
           </form>
+          {renderEntryError('corporate')}
           </div>
         </DeskPanel>
       </section>
@@ -2136,18 +2256,23 @@ const PortfolioPage: React.FC = () => {
                   onChange={(e) => setCsvFile(e.target.files && e.target.files[0] ? e.target.files[0] : null)} />
               </label>
             </div>
-            <div className="flex items-center gap-2 text-xs text-secondary">
+            {/* The whole row is the hit area (44px tall below 768px); the visible box keeps its size. */}
+            <label htmlFor="csv-dry-run" className="flex items-center gap-2 text-xs text-secondary max-md:min-h-11">
               <input id="csv-dry-run" type="checkbox" checked={csvDryRun} onChange={(e) => setCsvDryRun(e.target.checked)} />
-              <label htmlFor="csv-dry-run">{entryText.dryRunOnly}</label>
-            </div>
-            <div className="flex gap-2">
-              <button type="button" className="btn-secondary flex-1" disabled={!csvFile || csvParsing} onClick={() => void handleParseCsv()}>
-                {csvParsing ? entryText.parsing : entryText.parseFile}
-              </button>
-              <button type="button" className="btn-secondary flex-1"
-                disabled={!csvFile || !writableAccountId || csvCommitting} onClick={() => void handleCommitCsv()}>
-                {csvCommitting ? entryText.committing : entryText.commitImport}
-              </button>
+              <span>{entryText.dryRunOnly}</span>
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" wrapperClassName="min-w-0 flex-1" disabled={!csvFile}
+                disabledReason={csvFile ? undefined : t('portfolio.disabledReason.chooseCsv')}
+                isLoading={csvParsing} loadingText={entryText.parsing} onClick={() => void handleParseCsv()}>
+                {entryText.parseFile}
+              </Button>
+              <Button variant="secondary" wrapperClassName="min-w-0 flex-1"
+                disabled={!csvFile || !writableAccountId}
+                disabledReason={!csvFile ? t('portfolio.disabledReason.chooseCsv') : noAccountReason}
+                isLoading={csvCommitting} loadingText={entryText.committing} onClick={() => void handleCommitCsv()}>
+                {entryText.commitImport}
+              </Button>
             </div>
             {csvParseResult ? (
               <InlineAlert
@@ -2170,6 +2295,7 @@ const PortfolioPage: React.FC = () => {
                 className="rounded-[var(--radius)] px-3 py-2 text-xs shadow-none"
               />
             ) : null}
+            {renderEntryError('csvParse', 'csvCommit')}
           </div>
           </div>
         </DeskPanel>

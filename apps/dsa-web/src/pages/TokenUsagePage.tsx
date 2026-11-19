@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react';
 import { usageApi, type UsageDashboard, type UsageModelBreakdown, type UsagePeriod } from '../api/usage';
 import type { ParsedApiError } from '../api/error';
-import { AllocationBarList, ApiErrorAlert, AppPage, EmptyState, FigureStrip } from '../components/common';
+import { AllocationBarList, ApiErrorAlert, AppPage, EmptyState, FigureStrip, UnderlineTabs } from '../components/common';
 import { useShellSlot } from '../components/layout/ShellSlotContext';
 import { DeskPanel } from '../components/report/DeskPanel';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
@@ -192,14 +192,17 @@ const RecentCallsTable: React.FC<{ calls: RecentCall[]; language: UiLanguage; t:
   );
 };
 
-const periodButtonClass =
-  "relative min-h-11 shrink-0 whitespace-nowrap px-3 py-[9px] text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground md:min-h-10 after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-px after:h-px after:content-['']";
+/** Flat --hover bar standing in for a figure of the period being loaded (same height, no shimmer). */
+const LoadingBar: React.FC<{ className?: string }> = ({ className }) => (
+  <span data-loading-bar="" aria-hidden="true" className={cn('inline-block h-[0.9em] rounded-[2px] bg-hover align-middle', className)} />
+);
 
 const TokenUsagePage: React.FC = () => {
   const { language, t } = useUiLanguage();
   const { setSlot } = useShellSlot();
   const [period, setPeriod] = useState<UsagePeriod>('month');
-  const [dashboard, setDashboard] = useState<UsageDashboard | null>(null);
+  // The dashboard is kept with the period it belongs to, so a switch never shows the previous period's figures.
+  const [loaded, setLoaded] = useState<{ period: UsagePeriod; data: UsageDashboard } | null>(null);
   const [error, setError] = useState<ParsedApiError | null>(null);
   const [loading, setLoading] = useState(true);
   const requestSeqRef = useRef(0);
@@ -218,7 +221,7 @@ const TokenUsagePage: React.FC = () => {
       if (requestSeq !== requestSeqRef.current) {
         return;
       }
-      setDashboard(data);
+      setLoaded({ period, data });
     } catch (err) {
       if (requestSeq !== requestSeqRef.current) {
         return;
@@ -254,6 +257,9 @@ const TokenUsagePage: React.FC = () => {
   }, [loadDashboard, loading, setSlot, t]);
   useEffect(() => () => setSlot(null), [setSlot]);
 
+  const dashboard = loaded && loaded.period === period ? loaded.data : null;
+  const switching = loading && !dashboard;
+
   // True share of all call type tokens, ranked; no minimum width (a zero share draws no bar).
   const callTypeShares = useMemo(() => {
     const items = dashboard?.byCallType ?? [];
@@ -274,31 +280,34 @@ const TokenUsagePage: React.FC = () => {
     <AppPage>
       <h1 className="sr-only">{t('layout.route.usage.title')}</h1>
       <div className="space-y-4">
-        <div role="group" aria-label={t('usage.periodLabel')} className="flex gap-4 border-b border-border">
-          {PERIOD_OPTIONS.map((option) => {
-            const selected = period === option;
-            return (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={selected}
-                data-period={option}
-                onClick={() => setPeriod(option)}
-                className={cn(
-                  periodButtonClass,
-                  selected ? 'text-foreground after:bg-primary' : 'text-secondary-text hover:text-foreground',
-                )}
-              >
-                {t(PERIOD_LABEL_KEYS[option])}
-              </button>
-            );
-          })}
-        </div>
+        <UnderlineTabs
+          mode="filter"
+          ariaLabel={t('usage.periodLabel')}
+          className="gap-4 border-b border-border"
+          tabClassName="px-3"
+          value={period}
+          onChange={(id) => setPeriod(id as UsagePeriod)}
+          items={PERIOD_OPTIONS.map((option) => ({ id: option, label: t(PERIOD_LABEL_KEYS[option]) }))}
+        />
 
+        <section
+          aria-label={t('usage.summaryLabel')}
+          aria-busy={switching || undefined}
+          data-testid="usage-figures"
+          className="space-y-4"
+        >
         {error ? <ApiErrorAlert error={error} actionLabel={t('common.retry')} onAction={() => void loadDashboard()} /> : null}
 
-        {loading && !dashboard ? (
-          <div className="h-24 animate-pulse rounded-[var(--radius)] border border-border bg-card" aria-hidden="true" />
+        {switching ? (
+          <FigureStrip
+            ariaLabel={t('usage.summaryLabel')}
+            items={[
+              { key: 'total', label: t('usage.totalTokens'), value: <LoadingBar className="w-28" />, hint: <LoadingBar className="w-36" />, lead: true },
+              { key: 'calls', label: t('usage.totalCalls'), value: <LoadingBar className="w-14" />, hint: t('usage.totalCallsHint') },
+              { key: 'prompt', label: t('usage.promptTokens'), value: <LoadingBar className="w-20" />, hint: t('usage.promptTokensHint') },
+              { key: 'completion', label: t('usage.completionTokens'), value: <LoadingBar className="w-20" />, hint: t('usage.completionTokensHint') },
+            ]}
+          />
         ) : null}
 
         {dashboard ? (
@@ -385,6 +394,7 @@ const TokenUsagePage: React.FC = () => {
             </DeskPanel>
           </>
         ) : null}
+        </section>
       </div>
     </AppPage>
   );

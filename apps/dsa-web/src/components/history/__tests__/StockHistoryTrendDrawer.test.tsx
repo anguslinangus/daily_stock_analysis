@@ -109,10 +109,10 @@ describe('StockHistoryTrendDrawer', () => {
 
     const [first, second] = listRows;
     // Plain rows: 1px --border top rule (.home-history-item), the current record marked by the line.
-    expect(first).toHaveClass('home-history-item', 'home-history-item-selected', 'grid', 'grid-cols-[auto_minmax(0,1fr)]');
+    expect(first).toHaveClass('home-history-item', 'selectable-row-selected', 'grid', 'grid-cols-[auto_minmax(0,1fr)]');
     expect(first).toHaveAttribute('aria-current', 'true');
     expect(second).toHaveClass('home-history-item');
-    expect(second).not.toHaveClass('home-history-item-selected');
+    expect(second).not.toHaveClass('selectable-row-selected');
     expect(second).not.toHaveAttribute('aria-current');
 
     // Line 1: time, then score + action word right-aligned; line 2: price / signed change, then model.
