@@ -72,7 +72,6 @@ code:
   - apps/dsa-web/src/components/report/ReportSummary.tsx
   - apps/dsa-web/src/hooks/useCssColors.ts
   - apps/dsa-web/src/api/stocks.ts
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
   - apps/dsa-web/src/components/history/HistoryList.tsx
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
@@ -127,7 +126,6 @@ tests:
   - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
   - apps/dsa-web/src/utils/__tests__/kline.test.ts
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx

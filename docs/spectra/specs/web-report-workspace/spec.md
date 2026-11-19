@@ -55,7 +55,6 @@ code:
   - apps/dsa-web/src/components/alerts/AlertRuleForm.tsx
   - apps/dsa-web/tailwind.config.js
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
-  - apps/dsa-web/src/utils/stockName.ts
   - apps/dsa-web/src/components/common/AllocationBarList.tsx
   - apps/dsa-web/src/components/common/index.ts
   - apps/dsa-web/src/hooks/useTextOverflow.ts
@@ -108,7 +107,6 @@ tests:
   - apps/dsa-web/src/components/common/__tests__/StickyActionBar.test.tsx
   - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/utils/__tests__/stockName.test.ts
   - apps/dsa-web/src/pages/__tests__/TokenUsagePage.test.tsx
   - apps/dsa-web/src/pages/__tests__/LoginPage.test.tsx
   - apps/dsa-web/src/pages/__tests__/DataCenterPage.test.tsx
@@ -127,7 +125,6 @@ tests:
   - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
   - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
   - apps/dsa-web/src/App.test.tsx
-  - apps/dsa-web/tests/tools-pages-styles.test.ts
   - apps/dsa-web/src/components/common/__tests__/EmptyState.test.tsx
   - apps/dsa-web/src/components/layout/__tests__/DesktopUpdateIndicator.test.tsx
   - apps/dsa-web/tests/login-theme-tokens.test.ts
@@ -194,7 +191,6 @@ code:
   - apps/dsa-web/src/components/report/ReportSummary.tsx
   - apps/dsa-web/src/hooks/useCssColors.ts
   - apps/dsa-web/src/api/stocks.ts
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
   - apps/dsa-web/src/components/history/HistoryList.tsx
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
@@ -249,7 +245,6 @@ tests:
   - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
   - apps/dsa-web/src/utils/__tests__/kline.test.ts
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
@@ -321,7 +316,6 @@ code:
   - apps/dsa-web/src/components/report/ReportSummary.tsx
   - apps/dsa-web/src/hooks/useCssColors.ts
   - apps/dsa-web/src/api/stocks.ts
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
   - apps/dsa-web/src/components/history/HistoryList.tsx
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
@@ -376,7 +370,6 @@ tests:
   - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
   - apps/dsa-web/src/utils/__tests__/kline.test.ts
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
@@ -445,7 +438,6 @@ code:
   - apps/dsa-web/src/components/report/ReportSummary.tsx
   - apps/dsa-web/src/hooks/useCssColors.ts
   - apps/dsa-web/src/api/stocks.ts
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
   - apps/dsa-web/src/components/history/HistoryList.tsx
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
@@ -500,7 +492,6 @@ tests:
   - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
   - apps/dsa-web/src/utils/__tests__/kline.test.ts
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
@@ -567,7 +558,6 @@ code:
   - apps/dsa-web/src/components/report/ReportSummary.tsx
   - apps/dsa-web/src/hooks/useCssColors.ts
   - apps/dsa-web/src/api/stocks.ts
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
   - apps/dsa-web/src/components/history/HistoryList.tsx
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
@@ -622,7 +612,6 @@ tests:
   - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
   - apps/dsa-web/src/utils/__tests__/kline.test.ts
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
@@ -671,7 +660,6 @@ code:
   - apps/dsa-web/src/components/report/ReportSummary.tsx
   - apps/dsa-web/src/hooks/useCssColors.ts
   - apps/dsa-web/src/api/stocks.ts
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
   - apps/dsa-web/src/components/history/HistoryList.tsx
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
@@ -726,7 +714,6 @@ tests:
   - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
   - apps/dsa-web/src/utils/__tests__/kline.test.ts
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
@@ -785,7 +772,6 @@ code:
   - apps/dsa-web/src/components/report/ReportSummary.tsx
   - apps/dsa-web/src/hooks/useCssColors.ts
   - apps/dsa-web/src/api/stocks.ts
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
   - apps/dsa-web/src/components/history/HistoryList.tsx
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
@@ -840,7 +826,6 @@ tests:
   - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
   - apps/dsa-web/src/utils/__tests__/kline.test.ts
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
@@ -894,7 +879,6 @@ code:
   - apps/dsa-web/src/components/report/ReportSummary.tsx
   - apps/dsa-web/src/hooks/useCssColors.ts
   - apps/dsa-web/src/api/stocks.ts
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
   - apps/dsa-web/src/components/history/HistoryList.tsx
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
@@ -949,7 +933,6 @@ tests:
   - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
   - apps/dsa-web/src/utils/__tests__/kline.test.ts
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
@@ -998,7 +981,6 @@ code:
   - apps/dsa-web/src/components/report/ReportSummary.tsx
   - apps/dsa-web/src/hooks/useCssColors.ts
   - apps/dsa-web/src/api/stocks.ts
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
   - apps/dsa-web/src/components/history/HistoryList.tsx
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
@@ -1053,7 +1035,6 @@ tests:
   - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
   - apps/dsa-web/src/utils/__tests__/kline.test.ts
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
@@ -1101,7 +1082,6 @@ code:
   - apps/dsa-web/src/components/report/ReportSummary.tsx
   - apps/dsa-web/src/hooks/useCssColors.ts
   - apps/dsa-web/src/api/stocks.ts
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
   - apps/dsa-web/src/components/history/HistoryList.tsx
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
@@ -1156,7 +1136,6 @@ tests:
   - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
   - apps/dsa-web/src/utils/__tests__/kline.test.ts
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
@@ -1442,7 +1421,6 @@ code:
   - apps/dsa-web/src/components/alerts/AlertRuleForm.tsx
   - apps/dsa-web/tailwind.config.js
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
-  - apps/dsa-web/src/utils/stockName.ts
   - apps/dsa-web/src/components/common/AllocationBarList.tsx
   - apps/dsa-web/src/components/common/index.ts
   - apps/dsa-web/src/hooks/useTextOverflow.ts
@@ -1495,7 +1473,6 @@ tests:
   - apps/dsa-web/src/components/common/__tests__/StickyActionBar.test.tsx
   - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/utils/__tests__/stockName.test.ts
   - apps/dsa-web/src/pages/__tests__/TokenUsagePage.test.tsx
   - apps/dsa-web/src/pages/__tests__/LoginPage.test.tsx
   - apps/dsa-web/src/pages/__tests__/DataCenterPage.test.tsx
@@ -1514,7 +1491,6 @@ tests:
   - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
   - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
   - apps/dsa-web/src/App.test.tsx
-  - apps/dsa-web/tests/tools-pages-styles.test.ts
   - apps/dsa-web/src/components/common/__tests__/EmptyState.test.tsx
   - apps/dsa-web/src/components/layout/__tests__/DesktopUpdateIndicator.test.tsx
   - apps/dsa-web/tests/login-theme-tokens.test.ts
@@ -1570,7 +1546,6 @@ code:
   - apps/dsa-web/src/components/alerts/AlertRuleForm.tsx
   - apps/dsa-web/tailwind.config.js
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
-  - apps/dsa-web/src/utils/stockName.ts
   - apps/dsa-web/src/components/common/AllocationBarList.tsx
   - apps/dsa-web/src/components/common/index.ts
   - apps/dsa-web/src/hooks/useTextOverflow.ts
@@ -1623,7 +1598,6 @@ tests:
   - apps/dsa-web/src/components/common/__tests__/StickyActionBar.test.tsx
   - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/utils/__tests__/stockName.test.ts
   - apps/dsa-web/src/pages/__tests__/TokenUsagePage.test.tsx
   - apps/dsa-web/src/pages/__tests__/LoginPage.test.tsx
   - apps/dsa-web/src/pages/__tests__/DataCenterPage.test.tsx
@@ -1642,7 +1616,6 @@ tests:
   - apps/dsa-web/src/components/watchlist/__tests__/HomeStockWorkspace.test.tsx
   - apps/dsa-web/src/pages/__tests__/HomePage.test.tsx
   - apps/dsa-web/src/App.test.tsx
-  - apps/dsa-web/tests/tools-pages-styles.test.ts
   - apps/dsa-web/src/components/common/__tests__/EmptyState.test.tsx
   - apps/dsa-web/src/components/layout/__tests__/DesktopUpdateIndicator.test.tsx
   - apps/dsa-web/tests/login-theme-tokens.test.ts

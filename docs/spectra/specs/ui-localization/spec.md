@@ -66,7 +66,6 @@ code:
   - apps/dsa-web/src/locales/featureText.ts
   - AGENTS.md
   - apps/dsa-web/src/locales/settingsHelp.ts
-  - apps/dsa-web/src/components/report/ReportStrategy.tsx
   - src/config.py
   - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
   - apps/dsa-web/src/i18n/zhTwOverrides.ts
@@ -105,7 +104,6 @@ code:
   - .agents/skills/spectra-archive/SKILL.md
   - apps/dsa-web/src/pages/StockScreeningPage.tsx
   - src/notification.py
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/utils/marketPhase.ts
   - src/agent/orchestrator.py
   - .agents/skills/spectra-analyze/SKILL.md
@@ -210,7 +208,6 @@ code:
   - apps/dsa-web/src/locales/featureText.ts
   - AGENTS.md
   - apps/dsa-web/src/locales/settingsHelp.ts
-  - apps/dsa-web/src/components/report/ReportStrategy.tsx
   - src/config.py
   - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
   - apps/dsa-web/src/i18n/zhTwOverrides.ts
@@ -249,7 +246,6 @@ code:
   - .agents/skills/spectra-archive/SKILL.md
   - apps/dsa-web/src/pages/StockScreeningPage.tsx
   - src/notification.py
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/utils/marketPhase.ts
   - src/agent/orchestrator.py
   - .agents/skills/spectra-analyze/SKILL.md
@@ -337,7 +333,6 @@ code:
   - apps/dsa-web/src/locales/featureText.ts
   - AGENTS.md
   - apps/dsa-web/src/locales/settingsHelp.ts
-  - apps/dsa-web/src/components/report/ReportStrategy.tsx
   - src/config.py
   - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
   - apps/dsa-web/src/i18n/zhTwOverrides.ts
@@ -376,7 +371,6 @@ code:
   - .agents/skills/spectra-archive/SKILL.md
   - apps/dsa-web/src/pages/StockScreeningPage.tsx
   - src/notification.py
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/utils/marketPhase.ts
   - src/agent/orchestrator.py
   - .agents/skills/spectra-analyze/SKILL.md
@@ -459,7 +453,6 @@ code:
   - apps/dsa-web/src/locales/featureText.ts
   - AGENTS.md
   - apps/dsa-web/src/locales/settingsHelp.ts
-  - apps/dsa-web/src/components/report/ReportStrategy.tsx
   - src/config.py
   - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
   - apps/dsa-web/src/i18n/zhTwOverrides.ts
@@ -498,7 +491,6 @@ code:
   - .agents/skills/spectra-archive/SKILL.md
   - apps/dsa-web/src/pages/StockScreeningPage.tsx
   - src/notification.py
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/utils/marketPhase.ts
   - src/agent/orchestrator.py
   - .agents/skills/spectra-analyze/SKILL.md

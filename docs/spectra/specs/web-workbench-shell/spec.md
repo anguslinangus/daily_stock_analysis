@@ -29,7 +29,6 @@ code:
   - apps/dsa-web/src/components/layout/Shell.tsx
   - apps/dsa-web/src/components/layout/SidebarNav.tsx
   - apps/dsa-web/src/index.css
-  - apps/dsa-web/src/components/common/StatCard.tsx
   - apps/dsa-web/src/components/settings/SettingsAlert.tsx
   - apps/dsa-web/src/pages/DecisionSignalsPage.tsx
   - apps/dsa-web/src/components/report/ReportMarkdown.tsx
@@ -127,7 +126,6 @@ code:
   - apps/dsa-web/src/components/layout/Shell.tsx
   - apps/dsa-web/src/components/layout/SidebarNav.tsx
   - apps/dsa-web/src/index.css
-  - apps/dsa-web/src/components/common/StatCard.tsx
   - apps/dsa-web/src/components/settings/SettingsAlert.tsx
   - apps/dsa-web/src/pages/DecisionSignalsPage.tsx
   - apps/dsa-web/src/components/report/ReportMarkdown.tsx
@@ -267,7 +265,6 @@ code:
   - apps/dsa-web/src/components/report/ReportSummary.tsx
   - apps/dsa-web/src/hooks/useCssColors.ts
   - apps/dsa-web/src/api/stocks.ts
-  - apps/dsa-web/src/components/common/ScoreGauge.tsx
   - apps/dsa-web/src/components/StockAutocomplete/StockAutocomplete.tsx
   - apps/dsa-web/src/components/history/HistoryList.tsx
   - apps/dsa-web/src/components/market-review/MarketReviewRegionSelector.tsx
@@ -322,7 +319,6 @@ tests:
   - apps/dsa-web/src/hooks/__tests__/useStockKline.test.tsx
   - apps/dsa-web/src/utils/__tests__/kline.test.ts
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
-  - apps/dsa-web/src/components/common/__tests__/ScoreGauge.test.tsx
   - apps/dsa-web/src/components/common/__tests__/Drawer.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
   - apps/dsa-web/src/components/layout/__tests__/Shell.test.tsx
@@ -363,7 +359,6 @@ code:
   - apps/dsa-web/src/components/layout/Shell.tsx
   - apps/dsa-web/src/components/layout/SidebarNav.tsx
   - apps/dsa-web/src/index.css
-  - apps/dsa-web/src/components/common/StatCard.tsx
   - apps/dsa-web/src/components/settings/SettingsAlert.tsx
   - apps/dsa-web/src/pages/DecisionSignalsPage.tsx
   - apps/dsa-web/src/components/report/ReportMarkdown.tsx
@@ -447,7 +442,6 @@ The shell SHALL expose exactly one navigation landmark per navigation surface, a
 source: night-desk-contract
 updated: 2026-11-18
 code:
-  - apps/dsa-web/src/components/common/Collapsible.tsx
   - apps/dsa-web/src/utils/portfolioFormat.ts
   - apps/dsa-web/src/components/common/index.ts
   - apps/dsa-web/src/components/tasks/TaskPanel.tsx
@@ -464,7 +458,6 @@ code:
   - apps/dsa-web/src/i18n/zhTwOverrides.ts
   - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
   - apps/dsa-web/src/components/common/Checkbox.tsx
-  - apps/dsa-web/src/components/common/PageHeader.tsx
   - apps/dsa-web/src/components/history/StockHistoryTrendDrawer.tsx
   - apps/dsa-web/src/components/common/Badge.tsx
   - apps/dsa-web/src/components/report/ReportOverview.tsx
@@ -476,16 +469,12 @@ code:
   - apps/dsa-web/src/components/common/Button.tsx
   - apps/dsa-web/src/components/run-flow/utils.ts
   - apps/dsa-web/src/components/settings/SettingsLoading.tsx
-  - apps/dsa-web/src/components/common/StatCard.tsx
   - apps/dsa-web/src/i18n/uiText.ts
   - apps/dsa-web/src/components/settings/NotificationTestPanel.tsx
   - apps/dsa-web/src/components/layout/ShellHeader.tsx
-  - apps/dsa-web/src/components/common/Toolbar.tsx
   - apps/dsa-web/src/utils/decisionSignalLabels.ts
   - apps/dsa-web/src/components/decision-signals/DecisionSignalTimeline.tsx
-  - apps/dsa-web/src/components/report/ReportStrategy.tsx
   - docs/web-design-system.md
-  - apps/dsa-web/src/components/common/ParticleBackground.tsx
   - apps/dsa-web/src/components/run-flow/RunFlowPanel.tsx
   - apps/dsa-web/index.html
   - apps/dsa-web/src/pages/NotFoundPage.tsx
@@ -537,7 +526,6 @@ code:
   - apps/dsa-web/public/favicon.svg
   - apps/dsa-web/src/components/alerts/AlertRuleList.tsx
   - apps/dsa-web/src/components/history/HistoryListItem.tsx
-  - apps/dsa-web/public/vite.svg
   - docs/INDEX.md
   - docs/portfolio-risk-exposure-dashboard.md
   - apps/dsa-web/src/components/layout/DesktopUpdateIndicator.tsx
@@ -581,7 +569,6 @@ tests:
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
   - apps/dsa-web/src/components/theme/__tests__/ThemeToggle.test.tsx
   - apps/dsa-web/tests/app-icon.test.ts
-  - apps/dsa-web/tests/tools-pages-styles.test.ts
 -->
 
 ---
@@ -608,7 +595,6 @@ Each entry of `NAV_ITEMS` in `apps/dsa-web/src/components/layout/navItems.ts` SH
 source: night-desk-contract
 updated: 2026-11-18
 code:
-  - apps/dsa-web/src/components/common/Collapsible.tsx
   - apps/dsa-web/src/utils/portfolioFormat.ts
   - apps/dsa-web/src/components/common/index.ts
   - apps/dsa-web/src/components/tasks/TaskPanel.tsx
@@ -625,7 +611,6 @@ code:
   - apps/dsa-web/src/i18n/zhTwOverrides.ts
   - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
   - apps/dsa-web/src/components/common/Checkbox.tsx
-  - apps/dsa-web/src/components/common/PageHeader.tsx
   - apps/dsa-web/src/components/history/StockHistoryTrendDrawer.tsx
   - apps/dsa-web/src/components/common/Badge.tsx
   - apps/dsa-web/src/components/report/ReportOverview.tsx
@@ -637,16 +622,12 @@ code:
   - apps/dsa-web/src/components/common/Button.tsx
   - apps/dsa-web/src/components/run-flow/utils.ts
   - apps/dsa-web/src/components/settings/SettingsLoading.tsx
-  - apps/dsa-web/src/components/common/StatCard.tsx
   - apps/dsa-web/src/i18n/uiText.ts
   - apps/dsa-web/src/components/settings/NotificationTestPanel.tsx
   - apps/dsa-web/src/components/layout/ShellHeader.tsx
-  - apps/dsa-web/src/components/common/Toolbar.tsx
   - apps/dsa-web/src/utils/decisionSignalLabels.ts
   - apps/dsa-web/src/components/decision-signals/DecisionSignalTimeline.tsx
-  - apps/dsa-web/src/components/report/ReportStrategy.tsx
   - docs/web-design-system.md
-  - apps/dsa-web/src/components/common/ParticleBackground.tsx
   - apps/dsa-web/src/components/run-flow/RunFlowPanel.tsx
   - apps/dsa-web/index.html
   - apps/dsa-web/src/pages/NotFoundPage.tsx
@@ -698,7 +679,6 @@ code:
   - apps/dsa-web/public/favicon.svg
   - apps/dsa-web/src/components/alerts/AlertRuleList.tsx
   - apps/dsa-web/src/components/history/HistoryListItem.tsx
-  - apps/dsa-web/public/vite.svg
   - docs/INDEX.md
   - docs/portfolio-risk-exposure-dashboard.md
   - apps/dsa-web/src/components/layout/DesktopUpdateIndicator.tsx
@@ -742,7 +722,6 @@ tests:
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
   - apps/dsa-web/src/components/theme/__tests__/ThemeToggle.test.tsx
   - apps/dsa-web/tests/app-icon.test.ts
-  - apps/dsa-web/tests/tools-pages-styles.test.ts
 -->
 
 ---
@@ -760,7 +739,6 @@ tests:
 source: night-desk-contract
 updated: 2026-11-18
 code:
-  - apps/dsa-web/src/components/common/Collapsible.tsx
   - apps/dsa-web/src/utils/portfolioFormat.ts
   - apps/dsa-web/src/components/common/index.ts
   - apps/dsa-web/src/components/tasks/TaskPanel.tsx
@@ -777,7 +755,6 @@ code:
   - apps/dsa-web/src/i18n/zhTwOverrides.ts
   - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
   - apps/dsa-web/src/components/common/Checkbox.tsx
-  - apps/dsa-web/src/components/common/PageHeader.tsx
   - apps/dsa-web/src/components/history/StockHistoryTrendDrawer.tsx
   - apps/dsa-web/src/components/common/Badge.tsx
   - apps/dsa-web/src/components/report/ReportOverview.tsx
@@ -789,16 +766,12 @@ code:
   - apps/dsa-web/src/components/common/Button.tsx
   - apps/dsa-web/src/components/run-flow/utils.ts
   - apps/dsa-web/src/components/settings/SettingsLoading.tsx
-  - apps/dsa-web/src/components/common/StatCard.tsx
   - apps/dsa-web/src/i18n/uiText.ts
   - apps/dsa-web/src/components/settings/NotificationTestPanel.tsx
   - apps/dsa-web/src/components/layout/ShellHeader.tsx
-  - apps/dsa-web/src/components/common/Toolbar.tsx
   - apps/dsa-web/src/utils/decisionSignalLabels.ts
   - apps/dsa-web/src/components/decision-signals/DecisionSignalTimeline.tsx
-  - apps/dsa-web/src/components/report/ReportStrategy.tsx
   - docs/web-design-system.md
-  - apps/dsa-web/src/components/common/ParticleBackground.tsx
   - apps/dsa-web/src/components/run-flow/RunFlowPanel.tsx
   - apps/dsa-web/index.html
   - apps/dsa-web/src/pages/NotFoundPage.tsx
@@ -850,7 +823,6 @@ code:
   - apps/dsa-web/public/favicon.svg
   - apps/dsa-web/src/components/alerts/AlertRuleList.tsx
   - apps/dsa-web/src/components/history/HistoryListItem.tsx
-  - apps/dsa-web/public/vite.svg
   - docs/INDEX.md
   - docs/portfolio-risk-exposure-dashboard.md
   - apps/dsa-web/src/components/layout/DesktopUpdateIndicator.tsx
@@ -894,7 +866,6 @@ tests:
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
   - apps/dsa-web/src/components/theme/__tests__/ThemeToggle.test.tsx
   - apps/dsa-web/tests/app-icon.test.ts
-  - apps/dsa-web/tests/tools-pages-styles.test.ts
 -->
 
 ---
@@ -911,7 +882,6 @@ tests:
 source: night-desk-contract
 updated: 2026-11-18
 code:
-  - apps/dsa-web/src/components/common/Collapsible.tsx
   - apps/dsa-web/src/utils/portfolioFormat.ts
   - apps/dsa-web/src/components/common/index.ts
   - apps/dsa-web/src/components/tasks/TaskPanel.tsx
@@ -928,7 +898,6 @@ code:
   - apps/dsa-web/src/i18n/zhTwOverrides.ts
   - apps/dsa-web/src/i18n/uiText.zhTW.generated.ts
   - apps/dsa-web/src/components/common/Checkbox.tsx
-  - apps/dsa-web/src/components/common/PageHeader.tsx
   - apps/dsa-web/src/components/history/StockHistoryTrendDrawer.tsx
   - apps/dsa-web/src/components/common/Badge.tsx
   - apps/dsa-web/src/components/report/ReportOverview.tsx
@@ -940,16 +909,12 @@ code:
   - apps/dsa-web/src/components/common/Button.tsx
   - apps/dsa-web/src/components/run-flow/utils.ts
   - apps/dsa-web/src/components/settings/SettingsLoading.tsx
-  - apps/dsa-web/src/components/common/StatCard.tsx
   - apps/dsa-web/src/i18n/uiText.ts
   - apps/dsa-web/src/components/settings/NotificationTestPanel.tsx
   - apps/dsa-web/src/components/layout/ShellHeader.tsx
-  - apps/dsa-web/src/components/common/Toolbar.tsx
   - apps/dsa-web/src/utils/decisionSignalLabels.ts
   - apps/dsa-web/src/components/decision-signals/DecisionSignalTimeline.tsx
-  - apps/dsa-web/src/components/report/ReportStrategy.tsx
   - docs/web-design-system.md
-  - apps/dsa-web/src/components/common/ParticleBackground.tsx
   - apps/dsa-web/src/components/run-flow/RunFlowPanel.tsx
   - apps/dsa-web/index.html
   - apps/dsa-web/src/pages/NotFoundPage.tsx
@@ -1001,7 +966,6 @@ code:
   - apps/dsa-web/public/favicon.svg
   - apps/dsa-web/src/components/alerts/AlertRuleList.tsx
   - apps/dsa-web/src/components/history/HistoryListItem.tsx
-  - apps/dsa-web/public/vite.svg
   - docs/INDEX.md
   - docs/portfolio-risk-exposure-dashboard.md
   - apps/dsa-web/src/components/layout/DesktopUpdateIndicator.tsx
@@ -1045,7 +1009,6 @@ tests:
   - apps/dsa-web/src/components/history/__tests__/HistoryList.test.tsx
   - apps/dsa-web/src/components/theme/__tests__/ThemeToggle.test.tsx
   - apps/dsa-web/tests/app-icon.test.ts
-  - apps/dsa-web/tests/tools-pages-styles.test.ts
 -->
 
 ---
