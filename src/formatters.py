@@ -13,9 +13,10 @@ from typing import Callable, List, Optional
 import markdown2
 
 TRUNCATION_SUFFIX = "\n\n...(本段内容过长已截断)"
-PAGE_MARKER_PREFIX = f"\n\n📄"
-PAGE_MARKER_SAFE_BYTES = 16 # "\n\n📄 9999/9999"
-PAGE_MARKER_SAFE_LEN = 13   # "\n\n📄 9999/9999"
+PAGE_MARKER_PREFIX = "\n\n"
+# Longest marker is "\n\n(9999/9999)": 2 newlines + 11 ASCII chars.
+PAGE_MARKER_SAFE_BYTES = len(f"{PAGE_MARKER_PREFIX}(9999/9999)".encode("utf-8"))  # 13
+PAGE_MARKER_SAFE_LEN = len(f"{PAGE_MARKER_PREFIX}(9999/9999)")  # 13
 MIN_MAX_WORDS = 10
 MIN_MAX_BYTES = 40
 FENCED_CODE_BLOCK_RE = re.compile(r"(^```[^\n]*\n.*?^```[ \t]*$)", re.MULTILINE | re.DOTALL)
@@ -31,7 +32,7 @@ _SPECIAL_CHAR_REGEX = re.compile(r'[\U00010000-\U000FFFFF]')
 
 
 def _page_marker(i: int, total: int) -> str:
-    return f"{PAGE_MARKER_PREFIX} {i+1}/{total}"
+    return f"{PAGE_MARKER_PREFIX}({i+1}/{total})"
 
 
 def _is_special_char(c: str) -> bool:
@@ -787,7 +788,7 @@ def format_feishu_markdown(content: str) -> str:
         >>> formatted = format_feishu_markdown(markdown)
         >>> print(formatted)
         **标题**
-        💬 引用
+        「引用」
         • 列1：值1 | 列2：值2
     """
     def _flush_table_rows(buffer: List[str], output: List[str]) -> None:
@@ -845,7 +846,7 @@ def format_feishu_markdown(content: str) -> str:
         # 转换引用块
         elif line.startswith('> '):
             quote = line[2:].strip()
-            line = f"💬 {quote}" if quote else ""
+            line = f"「{quote}」" if quote else ""
         # 转换分隔线
         elif line.strip() == '---':
             line = '────────'

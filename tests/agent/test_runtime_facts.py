@@ -280,7 +280,7 @@ def test_orchestrator_returns_internal_facts_without_public_dashboard_fields():
     core = result.dashboard["dashboard"]["core_conclusion"]
     assert core["one_sentence"].startswith("[风控下调: buy -> hold]")
     assert "趋势向上，建议立即买入" in core["one_sentence"]
-    assert core["signal_type"] == "🟡持有观望"
+    assert core["signal_type"] == "持有观望"
     assert "风险未解除" in core["position_advice"]["no_position"]
     strategy = result.dashboard["dashboard"]["battle_plan"]["position_strategy"]
     assert strategy["suggested_position"] == "控制仓位"

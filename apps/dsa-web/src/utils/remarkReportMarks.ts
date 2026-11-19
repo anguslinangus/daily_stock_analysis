@@ -1,6 +1,6 @@
 import type { Parent, Root, RootContent, Text } from 'mdast';
 import remarkGfm from 'remark-gfm';
-import { splitStatusEmoji, type StatusMarkState } from './reportMarks';
+import { LEADING_NATIVE_MARK_PATTERN, NATIVE_MARKS, splitStatusEmoji, type StatusMarkState } from './reportMarks';
 
 /** The hast attribute `ReportMarkdownBody` and `ChatPage` look for to render a `StatusMark`. */
 export const STATUS_MARK_ATTRIBUTE = 'data-status-mark';
@@ -34,7 +34,38 @@ const rewriteText = (node: Text): RootContent[] | null => {
   ));
 };
 
+// Wrappers a native mark may sit inside while still starting the paragraph (`- **■ 通過** …`).
+const LEADING_WRAPPERS = new Set(['strong', 'emphasis']);
+
+/**
+ * A native mark (■ □ ◆) becomes a status mark only when it starts a paragraph (a list item's text is a
+ * paragraph too); anywhere else the character stays as text. The mark goes before any bold wrapper.
+ */
+const convertLeadingNativeMark = (paragraph: Parent): void => {
+  let container: Parent = paragraph;
+  let first = paragraph.children[0] as RootContent | undefined;
+  while (first && LEADING_WRAPPERS.has(first.type) && 'children' in first) {
+    container = first as Parent;
+    first = container.children[0] as RootContent | undefined;
+  }
+  if (first?.type !== 'text') {
+    return;
+  }
+  const match = LEADING_NATIVE_MARK_PATTERN.exec(first.value);
+  if (!match) {
+    return;
+  }
+  first.value = first.value.slice(match[0].length);
+  if (first.value === '') {
+    container.children.shift();
+  }
+  paragraph.children.unshift(statusMarkNode(NATIVE_MARKS[match[1]]) as unknown as Parent['children'][number]);
+};
+
 const visit = (parent: Parent): void => {
+  if (parent.type === 'paragraph') {
+    convertLeadingNativeMark(parent);
+  }
   let changed = false;
   const next: RootContent[] = [];
   for (const child of parent.children as RootContent[]) {
@@ -72,7 +103,8 @@ const visit = (parent: Parent): void => {
 };
 
 /**
- * Remark plugin for report and chat Markdown: status emoji (U+2705, U+26A0, U+274C …) become `statusMark` nodes that
+ * Remark plugin for report and chat Markdown: status emoji (U+2705, U+26A0, U+274C …) and a native mark
+ * (U+25A0, U+25A1, U+25C6) that starts a paragraph or list item become `statusMark` nodes that
  * render as `<span data-status-mark="pass|check|fail">`, every other emoji is removed. Copy and download
  * actions keep using the raw Markdown, so only the rendered view changes.
  */

@@ -5,7 +5,7 @@ import unittest
 
 from src.report_language import (
     SUPPORTED_REPORT_LANGUAGES,
-    get_bias_status_emoji,
+    get_bias_status_mark,
     get_localized_stock_name,
     get_report_labels,
     get_sentiment_label,
@@ -20,27 +20,27 @@ from src.report_language import (
 
 class ReportLanguageTestCase(unittest.TestCase):
     def test_get_signal_level_handles_compound_sell_advice(self) -> None:
-        signal_text, emoji, signal_tag = get_signal_level("卖出/观望", 60, "zh")
+        signal_text, badge, signal_tag = get_signal_level("卖出/观望", 60, "zh")
 
         self.assertEqual(signal_text, "卖出")
-        self.assertEqual(emoji, "🔴")
+        self.assertEqual(badge, "【卖出】")
         self.assertEqual(signal_tag, "sell")
 
     def test_get_signal_level_handles_compound_buy_advice_in_english(self) -> None:
-        signal_text, emoji, signal_tag = get_signal_level("Buy / Watch", 40, "en")
+        signal_text, badge, signal_tag = get_signal_level("Buy / Watch", 40, "en")
 
         self.assertEqual(signal_text, "Buy")
-        self.assertEqual(emoji, "🟢")
+        self.assertEqual(badge, "【Buy】")
         self.assertEqual(signal_tag, "buy")
 
     def test_get_signal_level_score_fallback_uses_canonical_scale(self) -> None:
-        self.assertEqual(get_signal_level("", 28, "zh"), ("减仓", "🟠", "reduce"))
-        self.assertEqual(get_signal_level("", 38, "zh"), ("减仓", "🟠", "reduce"))
-        self.assertEqual(get_signal_level("", 42, "zh"), ("观望", "⚪", "watch"))
-        self.assertEqual(get_signal_level("", 55, "zh"), ("观望", "⚪", "watch"))
-        self.assertEqual(get_signal_level("", 60, "zh"), ("买入", "🟢", "buy"))
-        self.assertEqual(get_signal_level("", 66, "zh"), ("买入", "🟢", "buy"))
-        self.assertEqual(get_signal_level("", 72, "zh"), ("买入", "🟢", "buy"))
+        self.assertEqual(get_signal_level("", 28, "zh"), ("减仓", "【减仓】", "reduce"))
+        self.assertEqual(get_signal_level("", 38, "zh"), ("减仓", "【减仓】", "reduce"))
+        self.assertEqual(get_signal_level("", 42, "zh"), ("观望", "【观望】", "watch"))
+        self.assertEqual(get_signal_level("", 55, "zh"), ("观望", "【观望】", "watch"))
+        self.assertEqual(get_signal_level("", 60, "zh"), ("买入", "【买入】", "buy"))
+        self.assertEqual(get_signal_level("", 66, "zh"), ("买入", "【买入】", "buy"))
+        self.assertEqual(get_signal_level("", 72, "zh"), ("买入", "【买入】", "buy"))
 
     def test_get_localized_stock_name_replaces_placeholder_for_english(self) -> None:
         self.assertEqual(
@@ -65,8 +65,10 @@ class ReportLanguageTestCase(unittest.TestCase):
     def test_bias_status_helpers_support_english_values(self) -> None:
         self.assertEqual(localize_bias_status("Safe", "en"), "Safe")
         self.assertEqual(localize_bias_status("警戒", "en"), "Caution")
-        self.assertEqual(get_bias_status_emoji("Safe"), "✅")
-        self.assertEqual(get_bias_status_emoji("Caution"), "⚠️")
+        self.assertEqual(get_bias_status_mark("Safe"), "■")
+        self.assertEqual(get_bias_status_mark("Caution"), "□")
+        self.assertEqual(get_bias_status_mark("危险"), "◆")
+        self.assertEqual(get_bias_status_mark("N/A"), "")
 
     def test_infer_decision_type_from_advice_matches_chinese_phrases(self) -> None:
         self.assertEqual(infer_decision_type_from_advice("建议买入"), "buy")
@@ -142,8 +144,8 @@ class KoreanReportLanguageTestCase(unittest.TestCase):
         self.assertEqual(infer_decision_type_from_advice("관망"), "hold")
 
     def test_korean_advice_resolves_signal_level(self) -> None:
-        self.assertEqual(get_signal_level("매수", 72, "ko"), ("매수", "🟢", "buy"))
-        self.assertEqual(get_signal_level("매도", 30, "ko"), ("매도", "🔴", "sell"))
+        self.assertEqual(get_signal_level("매수", 72, "ko"), ("매수", "【매수】", "buy"))
+        self.assertEqual(get_signal_level("매도", 30, "ko"), ("매도", "【매도】", "sell"))
 
     def test_korean_values_canonicalize_back_for_other_languages(self) -> None:
         self.assertEqual(localize_trend_prediction("상승", "en"), "Bullish")

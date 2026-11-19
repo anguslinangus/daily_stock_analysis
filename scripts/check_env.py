@@ -99,25 +99,25 @@ def check_config():
     print(f"  调试模式: {config.debug}")
     
     print_section("API 配置")
-    print(f"  Tushare Token: {'已配置 ✓' if config.tushare_token else '未配置 ✗'}")
+    print(f"  Tushare Token: {'已配置' if config.tushare_token else '未配置'}")
     if config.tushare_token:
         print(f"    Token 前8位: {config.tushare_token[:8]}...")
     
-    print(f"  Gemini API Key: {'已配置 ✓' if config.gemini_api_key else '未配置 ✗'}")
+    print(f"  Gemini API Key: {'已配置' if config.gemini_api_key else '未配置'}")
     if config.gemini_api_key:
         print(f"    Key 前8位: {config.gemini_api_key[:8]}...")
     print(f"  Gemini 主模型: {config.gemini_model}")
     print(f"  Gemini 备选模型: {config.gemini_model_fallback}")
     
-    print(f"  企业微信 Webhook: {'已配置 ✓' if config.wechat_webhook_url else '未配置 ✗'}")
+    print(f"  企业微信 Webhook: {'已配置' if config.wechat_webhook_url else '未配置'}")
     
     print_section("配置验证")
     issues = config.validate_structured()
-    _prefix = {"error": "  ✗", "warning": "  ⚠", "info": "  ·"}
+    _prefix = {"error": "  错误", "warning": "  警告", "info": "  信息"}
     for issue in issues:
-        print(f"{_prefix.get(issue.severity, '  ?')} [{issue.severity.upper()}] {issue.message}")
+        print(f"{_prefix.get(issue.severity, '  ' + issue.severity)}：{issue.message}")
     if not any(i.severity in ("error", "warning") for i in issues):
-        print("  ✓ 关键配置项验证通过")
+        print("  关键配置项验证通过")
     
     return True
 
@@ -132,7 +132,7 @@ def view_database():
     db = get_db()
     
     print_section("数据库连接")
-    print(f"  ✓ 连接成功")
+    print(f"  连接成功")
     
     # 使用独立的 session 查询
     session = db.get_session()
@@ -221,7 +221,7 @@ def check_data_fetch(stock_code: str = "600519"):
     try:
         df, source = manager.get_daily_data(stock_code, days=5)
         
-        print(f"  ✓ 获取成功")
+        print(f"  获取成功")
         print(f"    数据源: {source}")
         print(f"    记录数: {len(df)}")
         
@@ -234,7 +234,7 @@ def check_data_fetch(stock_code: str = "600519"):
         return True
         
     except Exception as e:
-        print(f"  ✗ 获取失败: {e}")
+        print(f"  错误：获取失败: {e}")
         return False
 
 
@@ -258,9 +258,9 @@ def check_llm():
         import socket
         socket.setdefaulttimeout(10)
         socket.socket(socket.AF_INET, socket.SOCK_STREAM).connect(("generativelanguage.googleapis.com", 443))
-        print(f"  ✓ 可以连接到 Google API 服务器")
+        print(f"  可以连接到 Google API 服务器")
     except Exception as e:
-        print(f"  ✗ 无法连接到 Google API 服务器: {e}")
+        print(f"  错误：无法连接到 Google API 服务器: {e}")
         print(f"  提示: 请检查网络连接或配置代理")
         print(f"  提示: 可以设置环境变量 HTTPS_PROXY=http://your-proxy:port")
         return False
@@ -269,9 +269,9 @@ def check_llm():
     
     print_section("模型初始化")
     if analyzer.is_available():
-        print(f"  ✓ 模型初始化成功")
+        print(f"  模型初始化成功")
     else:
-        print(f"  ✗ 模型初始化失败（请检查 API Key）")
+        print(f"  错误：模型初始化失败（请检查 API Key）")
         return False
     
     # 构造测试上下文
@@ -291,7 +291,7 @@ def check_llm():
             'ma20': 1410.0,
             'volume_ratio': 1.1,
         },
-        'ma_status': '多头排列 📈',
+        'ma_status': '多头排列',
         'volume_change_ratio': 1.05,
         'price_change_ratio': 0.56,
     }
@@ -306,7 +306,7 @@ def check_llm():
         result = analyzer.analyze(test_context)
         
         elapsed = time.time() - start_time
-        print(f"\n  ✓ API 调用成功 (耗时: {elapsed:.2f}秒)")
+        print(f"\n  API 调用成功 (耗时: {elapsed:.2f}秒)")
         
         print_section("分析结果")
         print(f"  情绪评分: {result.sentiment_score}/100")
@@ -317,13 +317,13 @@ def check_llm():
         print(f"  综合摘要: {result.analysis_summary}")
         
         if not result.success:
-            print(f"\n  ⚠ 注意: {result.error_message}")
+            print(f"\n  警告：{result.error_message}")
         
         return result.success
         
     except Exception as e:
         elapsed = time.time() - start_time
-        print(f"\n  ✗ API 调用失败 (耗时: {elapsed:.2f}秒)")
+        print(f"\n  错误：API 调用失败 (耗时: {elapsed:.2f}秒)")
         print(f"  错误: {e}")
         
         # 提供更详细的错误提示
@@ -353,23 +353,23 @@ def check_notification():
     
     print_section("配置检查")
     if service.is_available():
-        print(f"  ✓ 企业微信 Webhook 已配置")
+        print(f"  企业微信 Webhook 已配置")
         webhook_preview = config.wechat_webhook_url[:50] + "..." if len(config.wechat_webhook_url) > 50 else config.wechat_webhook_url
         print(f"    URL: {webhook_preview}")
     else:
-        print(f"  ✗ 企业微信 Webhook 未配置")
+        print(f"  错误：企业微信 Webhook 未配置")
         return False
     
     print_section("发送测试消息")
     
-    test_message = f"""## 🧪 系统测试消息
+    test_message = f"""## 系统测试消息
 
 这是一条来自 **A股自选股智能分析系统** 的测试消息。
 
 - 测试时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
 - 测试目的: 验证企业微信 Webhook 配置
 
-如果您收到此消息，说明通知功能配置正确 ✓"""
+如果您收到此消息，说明通知功能配置正确"""
     
     print(f"  正在发送...")
     
@@ -377,23 +377,23 @@ def check_notification():
         success = service.send_to_wechat(test_message)
         
         if success:
-            print(f"  ✓ 消息发送成功，请检查企业微信")
+            print(f"  消息发送成功，请检查企业微信")
         else:
-            print(f"  ✗ 消息发送失败")
+            print(f"  错误：消息发送失败")
         
         return success
         
     except Exception as e:
-        print(f"  ✗ 发送异常: {e}")
+        print(f"  错误：发送异常: {e}")
         return False
 
 
 def run_all_tests():
     """运行所有测试"""
-    print("\n" + "🚀" * 20)
+    print("\n" + "=" * 60)
     print("  A股自选股智能分析系统 - 环境验证")
     print("  " + datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
-    print("🚀" * 20)
+    print("=" * 60)
     
     results = {}
     
@@ -401,14 +401,14 @@ def run_all_tests():
     try:
         results['配置加载'] = check_config()
     except Exception as e:
-        print(f"  ✗ 配置测试失败: {e}")
+        print(f"  错误：配置测试失败: {e}")
         results['配置加载'] = False
     
     # 2. 数据库查看
     try:
         results['数据库'] = view_database()
     except Exception as e:
-        print(f"  ✗ 数据库测试失败: {e}")
+        print(f"  错误：数据库测试失败: {e}")
         results['数据库'] = False
     
     # 3. 数据获取（跳过，避免太慢）
@@ -420,7 +420,7 @@ def run_all_tests():
     # 汇总
     print_header("测试结果汇总")
     for name, passed in results.items():
-        status = "✓ 通过" if passed else "✗ 失败"
+        status = "通过" if passed else "失败"
         print(f"  {status}: {name}")
     
     print(f"\n提示: 使用 --llm 参数单独测试 LLM 调用")

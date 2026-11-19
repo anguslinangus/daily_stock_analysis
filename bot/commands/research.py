@@ -15,6 +15,7 @@ from typing import List, Optional
 
 from bot.commands.base import BotCommand
 from bot.models import BotMessage, BotResponse
+from bot.report_text import to_plain_reply_text
 from src.config import get_config
 
 logger = logging.getLogger(__name__)
@@ -62,7 +63,7 @@ class ResearchCommand(BotCommand):
 
         if not config.agent_mode:
             return BotResponse.text_response(
-                "⚠️ Agent 模式未开启，无法使用深度研究功能。\n请在配置中设置 `AGENT_MODE=true`。"
+                "Agent 模式未开启，无法使用深度研究功能。\n请在配置中设置 `AGENT_MODE=true`。"
             )
 
         # Parse arguments — first arg may be stock code, rest is the question
@@ -115,19 +116,19 @@ class ResearchCommand(BotCommand):
             if getattr(result, "timed_out", False):
                 logger.warning("[ResearchCommand] Deep research timed out after %ss", duration)
                 return BotResponse.text_response(
-                    f"⏳ 深度研究超时（{duration}s / {research_timeout}s），请稍后重试或缩小研究范围。"
+                    f"深度研究超时（{duration}s / {research_timeout}s），请稍后重试或缩小研究范围。"
                 )
 
             if result.success:
                 # Build rich response
-                header = f"🔬 **Deep Research Report**\n"
+                header = f"**Deep Research Report**\n"
                 if stock_code:
                     header += f"Stock: {stock_code}\n"
                 header += f"Sub-questions: {len(result.sub_questions)} | Sources: {result.findings_count}\n"
                 header += f"Time: {duration}s | Tokens: {result.total_tokens:,}\n"
                 header += "─" * 40 + "\n\n"
 
-                report = header + result.report
+                report = header + to_plain_reply_text(result.report)
 
                 # Truncate if too long for bot message
                 max_len = 4000
@@ -137,11 +138,11 @@ class ResearchCommand(BotCommand):
                 return BotResponse.markdown_response(report)
             else:
                 return BotResponse.text_response(
-                    f"⚠️ Research did not complete successfully.\n"
+                    f"Research did not complete successfully.\n"
                     f"Partial results: {result.findings_count} findings collected.\n"
                     f"Time: {duration}s"
                 )
 
         except Exception as exc:
             logger.error("[ResearchCommand] Error: %s", exc, exc_info=True)
-            return BotResponse.text_response(f"❌ Research failed: {exc}")
+            return BotResponse.text_response(f"Research failed: {exc}")

@@ -793,7 +793,7 @@ class TestWorkerSuccessPath(unittest.TestCase):
 
         exit_code, output = self._run_worker_with_service(
             _FakeService(),
-            response=BotResponse(text="❌ 错误：提交分析任务失败: boom"),
+            response=BotResponse(text="错误：提交分析任务失败: boom"),
         )
         self.assertEqual(exit_code, 1)
         events = [

@@ -395,14 +395,6 @@ class MarketAnalyzer:
             return f"{amount_raw / 1e8:.0f}"
         return f"{amount_raw:.0f}"
 
-    def _get_index_change_arrow(self, change_pct: float) -> str:
-        if change_pct == 0:
-            return "⚪"
-        color_scheme = getattr(getattr(self, "config", None), "market_review_color_scheme", "green_up")
-        if color_scheme == "red_up":
-            return "🔴" if change_pct > 0 else "🟢"
-        return "🟢" if change_pct > 0 else "🔴"
-
     def _get_review_title(self, date: str) -> str:
         if self._get_review_language() == "en":
             market_names = {
@@ -1498,11 +1490,10 @@ Focus on index trend, liquidity, and sector rotation to shape the next-session t
                 "|------|------|--------|------|------|------|------|-----------|",
             ]
         for idx in overview.indices:
-            arrow = self._get_index_change_arrow(idx.change_pct)
             amount_raw = idx.amount or 0.0
             amount_str = self._format_turnover_value(amount_raw)
             lines.append(
-                f"| {idx.name} | {idx.current:.2f} | {arrow} {idx.change_pct:+.2f}% | "
+                f"| {idx.name} | {idx.current:.2f} | {idx.change_pct:+.2f}% | "
                 f"{self._format_optional_number(idx.open)} | {self._format_optional_number(idx.high)} | "
                 f"{self._format_optional_number(idx.low)} | {self._format_optional_pct(idx.amplitude)} | {amount_str} |"
             )
@@ -1924,7 +1915,7 @@ Concept lagging: {bottom_concepts_text if bottom_concepts_text else "N/A"}"""
 - Output pure Markdown only
 - No JSON
 - No code blocks
-- Use emoji sparingly in headings (at most one per heading)
+- Do not use emoji or decorative symbols in headings or body text
 - The entire fixed shell, headings, guidance, and conclusion must be in {shell_language_label}
 {data_boundary_requirement}
 
@@ -1977,7 +1968,7 @@ Output the report content directly, no extra commentary.
 - 必须输出纯 Markdown 文本格式
 - 禁止输出 JSON 格式
 - 禁止输出代码块
-- emoji 仅在标题处少量使用（每个标题最多1个）
+- 标题与正文不使用 emoji 或装饰符号
 - {workflow_hint}
 - 不要重复列出已由系统注入的表格数据；正文负责解释表格背后的含义
 {data_boundary_requirement}
@@ -2058,8 +2049,7 @@ Output the report content directly, no extra commentary.
         # 指数行情（简洁格式）
         indices_text = ""
         for idx in overview.indices[:4]:
-            marker = self._get_index_change_arrow(idx.change_pct)
-            indices_text += f"- **{idx.name}**: {idx.current:.2f} ({marker} {idx.change_pct:+.2f}%)\n"
+            indices_text += f"- **{idx.name}**: {idx.current:.2f} ({idx.change_pct:+.2f}%)\n"
         
         # 板块信息
         separator = ", " if template_language == "en" else "、"

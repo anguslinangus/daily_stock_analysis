@@ -117,10 +117,38 @@ const CHECKLIST_PREFIX_PATTERN = /^(?:检查项|檢查項|Check)\s*\d+\s*[：:]\
 // Models sometimes wrap an item as a Markdown bullet or bold run (`- **<emoji> 检查项1：…**`).
 const CHECKLIST_WRAPPER_PATTERN = /^(?:[-*•]\s+)?(?:\*\*)?/;
 
+/** Native marks the backend now writes instead of emoji: black square, white square, black diamond. */
+export const NATIVE_MARKS: Readonly<Record<string, Exclude<StatusMarkState, 'none'>>> = {
+  '\u{25A0}': 'pass',
+  '\u{25A1}': 'check',
+  '\u{25C6}': 'fail',
+};
+
+/** A native mark at the start of the text, with an optional selector and the spaces after it. */
+export const LEADING_NATIVE_MARK_PATTERN = /^([\u{25A0}\u{25A1}\u{25C6}])[\u{FE0E}\u{FE0F}]?[ \t\u{3000}]*/u;
+
+const STATE_WORDS: Readonly<Record<string, Exclude<StatusMarkState, 'none'>>> = {
+  通过: 'pass',
+  通過: 'pass',
+  Pass: 'pass',
+  待查: 'check',
+  Check: 'check',
+  不符: 'fail',
+  Fail: 'fail',
+};
+
+// One rule shared with the backend (src/report_marks.py), locked by tests/fixtures/checklist_prefix_cases.json:
+// state words are case-sensitive and never the "Check N:" item number (digit lookahead). Right after a
+// native mark or status emoji a state word may end with a colon, a space or the text; with no mark it
+// counts only when a colon follows, so a sentence such as "Check volume above average" stays unknown.
+const STATE_WORD_PATTERN = /^(通过|通過|待查|不符|Pass|Check|Fail)(?!\s*\d+\s*[：:])\s*[：:]\s*/;
+const STATE_WORD_AFTER_MARK_PATTERN = /^(通过|通過|待查|不符|Pass|Check|Fail)(?!\s*\d+\s*[：:])(?:\s*[：:]\s*|\s+|$)/;
+
 /**
- * Leading U+2705 / U+2713 → pass, U+26A0 (with or without U+FE0F) → check, U+274C / U+2717 / U+1F6A8 /
- * U+2757 → fail, anything else → unknown. The emoji, a leading bullet or bold marker and a
- * 檢查項N： / Check N: prefix are removed from the text.
+ * Leading ■ / U+2705 / U+2713 → pass, □ / U+26A0 (with or without U+FE0F) → check, ◆ / U+274C / U+2717 /
+ * U+1F6A8 / U+2757 → fail, a bare 通過／待查／不符 (Pass／Check／Fail) word prefix → that state,
+ * anything else → unknown. The mark, a label word after a native mark, a leading bullet or bold
+ * marker and a 檢查項N： / Check N: prefix are removed from the text.
  */
 export function parseChecklistItem(text: string): ChecklistItem {
   let trimmed = text.trim();
@@ -131,10 +159,29 @@ export function parseChecklistItem(text: string): ChecklistItem {
       trimmed = trimmed.replace(/\*\*/g, '');
     }
   }
-  const leading = LEADING_EMOJI_PATTERN.exec(trimmed);
-  const status = leading ? statusOfEmoji(leading[0].trim(), { checklist: true }) : null;
-  const state: ChecklistState = status ?? 'unknown';
-  const rest = leading ? trimmed.slice(leading[0].length) : trimmed;
+  let state: ChecklistState = 'unknown';
+  let rest = trimmed;
+  const native = LEADING_NATIVE_MARK_PATTERN.exec(trimmed);
+  const leading = native ? null : LEADING_EMOJI_PATTERN.exec(trimmed);
+  if (native) {
+    state = NATIVE_MARKS[native[1]];
+    rest = trimmed.slice(native[0].length);
+  } else if (leading) {
+    state = statusOfEmoji(leading[0].trim(), { checklist: true }) ?? 'unknown';
+    rest = dropStraySelectors(trimmed.slice(leading[0].length));
+  }
+  if (state !== 'unknown') {
+    const label = STATE_WORD_AFTER_MARK_PATTERN.exec(rest);
+    if (label) {
+      rest = rest.slice(label[0].length);
+    }
+  } else if (!leading) {
+    const word = STATE_WORD_PATTERN.exec(rest);
+    if (word) {
+      state = STATE_WORDS[word[1]];
+      rest = rest.slice(word[0].length);
+    }
+  }
   return { state, text: dropStraySelectors(rest).trim().replace(CHECKLIST_PREFIX_PATTERN, '').trim() };
 }
 

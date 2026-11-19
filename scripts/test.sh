@@ -192,12 +192,12 @@ for code, exp_hk, exp_us, desc in test_cases:
     is_us = _is_us_code(code)
     hk_ok = is_hk == exp_hk
     us_ok = is_us == exp_us
-    status = "✅" if (hk_ok and us_ok) else "❌"
+    status = "PASS" if (hk_ok and us_ok) else "FAIL"
     all_pass = all_pass and hk_ok and us_ok
     print(f"{status} {code:10} | HK:{is_hk:5} US:{is_us:5} | {desc}")
 
 print("-" * 60)
-print(f"{'✅ 所有测试通过!' if all_pass else '❌ 有测试失败!'}")
+print(f"{'PASS 所有测试通过!' if all_pass else 'FAIL 有测试失败!'}")
 sys.exit(0 if all_pass else 1)
 PYTEST
 
@@ -232,12 +232,12 @@ print("-" * 60)
 all_pass = True
 for input_code, expected, desc in test_cases:
     result = fetcher._convert_stock_code(input_code)
-    status = "✅" if result == expected else "❌"
+    status = "PASS" if result == expected else "FAIL"
     all_pass = all_pass and (result == expected)
     print(f"{status} {input_code:10} -> {result:12} (期望: {expected:12}) | {desc}")
 
 print("-" * 60)
-print(f"{'✅ 所有测试通过!' if all_pass else '❌ 有测试失败!'}")
+print(f"{'PASS 所有测试通过!' if all_pass else 'FAIL 有测试失败!'}")
 sys.exit(0 if all_pass else 1)
 PYTEST
 

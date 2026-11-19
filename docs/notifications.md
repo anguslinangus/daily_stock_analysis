@@ -54,6 +54,38 @@ Telegram 文本消息遇到 HTTP 429 时，优先按 [Bot API 的 `parameters.re
 
 关联板块渲染保持报告正文生成阶段处理：没有行业/概念涨跌榜信号时，推送报告沿用原有单行样式，例如 `通信线缆及配套 / 通信设备 / 通信 / 江苏板块 / 科技风格`，不额外展示“类型”列。只有命中 `fundamental_context.boards.data` / `sector_rankings` 或 `fundamental_context.concept_boards.data` / `concept_rankings` 的领涨/领跌信号时，才使用表格展示“板块 / 类型 / 板块表现 / 板块涨跌幅”，其中“类型”列用于标明“行业板块”或“概念板块”。该逻辑仅影响报告展示，不改变 provider/model/Base URL、LiteLLM 路由、模型保存、迁移或清理逻辑。
 
+## 推送格式与状态记号
+
+所有推送（单股、聚合日报、仪表盘、企业微信摘要、精简报告、模板渲染、大盘复盘、合并推送、价格提醒与系统提醒）全文不含 emoji，状态与信号改用固定的文字记号，与 Web `StatusMark` 的形状一一对应（语汇表见 `docs/web-design-system.md`「文字管道记号」）。版面结构（段落顺序、字段、截断长度）不变，只更换记号与标题文字。以下节选自黄金档 `tests/fixtures/push_golden/template_markdown.zh.md`：
+
+```markdown
+> 共分析 **1** 只股票 | 买入 0 · 观望 0 · 卖出 1
+
+**贵州茅台(600519)**: 【减仓】 | 评分 38 | 看空
+
+| 乖离率(MA5) | -1.32% ■ 安全 |
+
+**检查清单**
+
+- ◆ 不符 多头排列
+
+- ■ 通过 乖离率合理
+
+- □ 待查 量能配合
+```
+
+- 信号徽章：`【减仓】` 这类全形括号文字（英文报告同样使用全形括号，如 `【Reduce】`，Telegram 等 Markdown 管道无需转义），取代原先的彩色圆点。
+- 统计行：`买入 N · 观望 N · 卖出 N`，以 ` · ` 分隔。
+- 检查清单：每行为 `{记号} {标签} {内容}`，`■ 通过`、`□ 待查`、`◆ 不符`（en `Pass`／`Check`／`Fail`，ko `통과`／`확인 필요`／`불일치`）；无状态的条目只写内容。乖离率栏同样写成 `{记号} {乖离状态}`。
+- 涨跌幅：带正负号的数字（如 `+0.85%`），不再加色点。
+- 标题：Markdown 标题或粗体，不加前缀符号。
+- 分页标记：超长消息分条发送时，每条末尾为 `(i/n)`。
+- 飞书引用：飞书不支持的 `> ` 引用改写为 `「…」`。
+- 渠道标题：邮件主旨、Pushover／ntfy／Gotify／PushPlus／Server酱标题与自定义 Webhook 内容使用 `股票智能分析报告 - {日期}` 这类纯文字标题；飞书文件标头同样不带符号。
+- `MARKET_REVIEW_COLOR_SCHEME` 只影响有颜色的出口（Web、分享图片），对推送文字没有可见效果；推送中的涨跌一律以正负号表示。
+
+**行为变更**：若你的下游程序从 Webhook 载荷中解析绿／黄／红圆点信号（`U+1F7E2`／`U+1F7E1`／`U+1F534`）或勾、警示、叉清单前缀（`U+2705`／`U+26A0`／`U+274C`），需要改为识别 `■`／`□`／`◆` 记号，或识别 `通过`／`待查`／`不符`、`【买入】` 等文字。数据库中已保存的 LLM 原文与历史大盘复盘 Markdown 不会回写。
+
 ## GitHub Actions 映射
 
 仓库自带 `.github/workflows/00-daily-analysis.yml` 只显式导入固定变量名。P0/P3/P4/P6 已把 Body 模板、安全项、PushPlus topic、路由、降噪、ntfy 和 Gotify 等通知 key 纳入默认 workflow。下面的表格由 `scripts/generate_notification_actions_env_table.py` 从 workflow `env:` 和通知诊断元数据生成，避免手写对照表和真实 Actions 映射继续漂移。

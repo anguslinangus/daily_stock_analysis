@@ -52,7 +52,7 @@ class MarketCommand(BotCommand):
         config = self._get_config()
         lock_token = self._try_acquire_market_review_lock(config)
         if lock_token is None:
-            return BotResponse.markdown_response("⚠️ 大盘复盘正在执行中，请稍后再试。")
+            return BotResponse.markdown_response("大盘复盘正在执行中，请稍后再试。")
 
         thread = threading.Thread(
             target=self._run_market_review,
@@ -72,7 +72,7 @@ class MarketCommand(BotCommand):
             )
 
         return BotResponse.markdown_response(
-            "✅ **大盘复盘任务已启动**\n\n"
+            "**大盘复盘任务已启动**\n\n"
             "正在分析：\n"
             "• 主要指数表现\n"
             "• 板块热点分析\n"
@@ -127,7 +127,7 @@ class MarketCommand(BotCommand):
                 logger.info("[MarketCommand] 今日相关市场休市，跳过大盘复盘")
                 if notifier.is_available():
                     notifier.send(
-                        "🎯 大盘复盘\n\n今日相关市场休市，已跳过大盘复盘。",
+                        "大盘复盘\n\n今日相关市场休市，已跳过大盘复盘。",
                         email_send_to_all=True,
                         route_type="report",
                     )

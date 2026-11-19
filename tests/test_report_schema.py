@@ -196,7 +196,7 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
             "dashboard": {
                 "core_conclusion": {
                     "one_sentence": "先观察",
-                    "signal_type": "🟡持有观望",
+                    "signal_type": "持有观望",
                 },
                 "decision_stability": {
                     "applied": True,

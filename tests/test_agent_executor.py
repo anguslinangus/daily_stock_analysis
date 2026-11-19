@@ -199,7 +199,7 @@ SAMPLE_DASHBOARD = {
     "dashboard": {
         "core_conclusion": {
             "one_sentence": "茅台近期震荡走强",
-            "signal_type": "🟡持有观望",
+            "signal_type": "持有观望",
         },
     },
     "analysis_summary": "Overall bullish trend",

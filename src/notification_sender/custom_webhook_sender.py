@@ -124,7 +124,7 @@ class CustomWebhookSender:
             try:
                 if self._is_discord_webhook(url):
                     files = {"file": ("report.png", image_bytes, "image/png")}
-                    data = {"content": "📈 股票智能分析报告"}
+                    data = {"content": "股票智能分析报告"}
                     headers = {"User-Agent": "StockAnalysis/1.0"}
                     if self._custom_webhook_bearer_token:
                         headers["Authorization"] = (
@@ -388,7 +388,7 @@ class CustomWebhookSender:
         ok = 0
 
         for idx, chunk in enumerate(chunks):
-            marker = f"\n\n📄 *({idx+1}/{total})*" if total > 1 else ""
+            marker = f"\n\n({idx+1}/{total})" if total > 1 else ""
             payload = {
                 "msgtype": "markdown",
                 "markdown": {

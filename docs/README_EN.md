@@ -18,14 +18,14 @@
 
 Analyze your watchlist daily -> generate a decision dashboard -> push to Telegram / Discord / Slack / Email / WeChat Work / Feishu.
 
-[**Product Preview**](#-product-preview) · [**Key Features**](#-key-features) · [**Quick Start**](#-quick-start) · [**Sample Output**](#-sample-output) · [**Documentation Index**](./INDEX_EN.md) · [**Full Guide**](./full-guide_EN.md)
+[**Product Preview**](#product-preview) · [**Key Features**](#key-features) · [**Quick Start**](#quick-start) · [**Sample Output**](#sample-output) · [**Documentation Index**](./INDEX_EN.md) · [**Full Guide**](./full-guide_EN.md)
 
 English | [简体中文](../README.md) | [繁體中文](README_CHT.md)
 
 </div>
 
 <details open>
-<summary><strong>💖 Sponsors</strong></summary>
+<summary><strong>Sponsors</strong></summary>
 <table>
   <tr><td align="center"><a href="https://modelflare.dev/sign-up?utm_source=github&amp;utm_campaign=daily_stock_analysis"><img src="assets/modelflare_banner_en.png" alt="Modelflare" width="720"></a><br>Thanks to <strong>Modelflare</strong> for sponsoring this project! Operated by US-based Havenbyte LLC, it offers full-strength, stable GPT, Claude, Gemini, Grok and 40+ image/video models at lower cost. Selected OpenAI groups offer <strong>65% / 75% / 85% daily cache-hit guarantees</strong>; a single <strong>US$20 top-up unlocks GPT at 0.015x</strong>, and <strong>US$50 unlocks Claude at 0.03x</strong>. <a href="https://modelflare.dev/sign-up?utm_source=github&amp;utm_campaign=daily_stock_analysis">Register via this exclusive link</a></td></tr>
   <tr><td align="center"><a href="https://console.x6pro.io/register?code=zJ2qSdns"><img src="./assets/x6ai_banner.png" alt="x6.ai" width="720" height="187"></a><br>100+ models from $5/month. Claude 81% off, GPT 91% off, DeepSeek 42% off, plus 20% off your first top-up. <a href="https://console.x6pro.io/register?code=zJ2qSdns">Register</a></td></tr>
@@ -33,14 +33,14 @@ English | [简体中文](../README.md) | [繁體中文](README_CHT.md)
 </table>
 </details>
 
-## 🖥️ Product Preview
+## Product Preview
 
 <p align="center">
   <a href="assets/readme_workspace_tour_20260510.gif"><img src="assets/readme_workspace_preview.gif" alt="DSA Web workspace demo" width="640"></a><br>
   <sub>Click the GIF to view the full demo</sub>
 </p>
 
-## ✨ Key Features
+## Key Features
 
 | Capability | Coverage |
 |------------|----------|
@@ -64,7 +64,7 @@ English | [简体中文](../README.md) | [繁體中文](README_CHT.md)
 
 > The project includes free market-data sources such as AkShare, Baostock, and YFinance and can run without extra data-source credentials. These free sources can be rate-limited, change upstream contracts, or fluctuate by network condition, so stability is not guaranteed. For scheduled runs, batch analysis, or steadier quotes, configure token-based sources such as Tushare or Longbridge; market coverage, Actions mappings, and fallback rules are documented in [Data Source Configuration](./full-guide_EN.md#data-source-configuration).
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Option 1: GitHub Actions (Recommended)
 
@@ -111,7 +111,7 @@ More channels, signatures, email groups, and Markdown-to-image settings are in [
 
 | Secret Name | Description | Required |
 |-------------|-------------|:--------:|
-| `STOCK_LIST` | Watchlist codes, such as `600519,hk00700,AAPL,7203.T,005930.KS,2330.TW`; registered-index explicit codes (e.g. `sh000016`, `930606.CSI`) are supported via the one-shot `--stocks` argument or the GitHub Actions entry — see [Index watchlist configuration](./full-guide_EN.md#index-watchlist-configuration) | ✅ |
+| `STOCK_LIST` | Watchlist codes, such as `600519,hk00700,AAPL,7203.T,005930.KS,2330.TW`; registered-index explicit codes (e.g. `sh000016`, `930606.CSI`) are supported via the one-shot `--stocks` argument or the GitHub Actions entry — see [Index watchlist configuration](./full-guide_EN.md#index-watchlist-configuration) | Yes |
 
 **News sources (recommended)**
 
@@ -183,24 +183,24 @@ python main.py --serve-only
 
 > Docker deployment, scheduling, and cloud-server WebUI access are documented in the [Full Guide](./full-guide_EN.md).
 
-## 📱 Sample Output
+## Sample Output
 
 ### Decision Dashboard
 
 ```markdown
-🎯 2026-02-08 Decision Dashboard
-Analyzed 3 stocks | 🟢 Buy:0 🟡 Watch:2 🔴 Sell:1
+2026-02-08 Decision Dashboard
+Analyzed 3 stocks | Buy 0 · Watch 2 · Sell 1
 
-📊 Summary
-🟡 000657: Watch | Score 65 | Bullish
-🟡 600105: Watch | Score 48 | Range-bound
-🔴 300260: Sell | Score 35 | Bearish
+Summary
+000657: 【Watch】 | Score 65 | Bullish
+600105: 【Watch】 | Score 48 | Range-bound
+300260: 【Sell】 | Score 35 | Bearish
 
-🚨 Risk Alerts:
+Risk Alerts:
 Risk 1: Main-force funds showed notable outflow.
 Risk 2: Chip concentration suggests short-term resistance.
 
-✨ Positive Catalysts:
+Positive Catalysts:
 Catalyst 1: AI-server supply-chain exposure remains a market focus.
 Catalyst 2: Recent earnings growth provides fundamental support.
 ```
@@ -208,26 +208,26 @@ Catalyst 2: Recent earnings growth provides fundamental support.
 ### Market Review
 
 ```markdown
-🎯 2026-01-10 Market Review
+2026-01-10 Market Review
 
-📊 Major Indices
-- SSE Composite: 3250.12 (🟢+0.85%)
-- SZSE Component: 10521.36 (🟢+1.02%)
-- ChiNext: 2156.78 (🟢+1.35%)
+Major Indices
+- SSE Composite: 3250.12 (+0.85%)
+- SZSE Component: 10521.36 (+1.02%)
+- ChiNext: 2156.78 (+1.35%)
 
-📈 Market Breadth
+Market Breadth
 Up: 3920 | Down: 1349 | Limit up: 155 | Limit down: 3
 
-🔥 Sector Performance
+Sector Performance
 Leading: Internet Services, Media & Entertainment, Minor Metals
 Lagging: Insurance, Airlines & Airports, Solar Equipment
 ```
 
-## ⚙️ Configuration
+## Configuration
 
 Full environment variables, model routing, notification channels, data-source priority, trading rules, fundamental P0 semantics, and deployment details are in the [Full Guide](./full-guide_EN.md).
 
-## 🖥️ Web UI
+## Web UI
 
 The Web workspace supports settings, task monitoring, manual analysis, history reports, full Markdown reports, Agent strategy chat, backtest, portfolio management, smart import, and light/dark themes.
 
@@ -238,7 +238,7 @@ python main.py --webui-only
 
 Visit `http://127.0.0.1:8000`. Authentication, smart import, autocomplete, report copying, and cloud-server access are documented in [Local WebUI Management](./full-guide_EN.md#local-webui-management-interface).
 
-## 🤖 Agent Strategy Chat
+## Agent Strategy Chat
 
 After configuring any available AI API key, the Web `/chat` page can use strategy chat. Set `AGENT_MODE=false` only if you want to disable it explicitly.
 
@@ -249,7 +249,7 @@ After configuring any available AI API key, the Web `/chat` page can use strateg
 
 > Agent parameters, `skill` naming compatibility, multi-agent mode, and budget guards are covered in the [Full Guide](./full-guide_EN.md#local-webui-management-interface) and [LLM Config Guide](./LLM_CONFIG_GUIDE_EN.md).
 
-## 🧩 Related Projects
+## Related Projects
 
 > DSA focuses on daily analysis reports. Its screening implementation references AlphaSift, while AlphaEvo covers strategy validation and evolution.
 
@@ -258,7 +258,7 @@ After configuring any available AI API key, the Web `/chat` page can use strateg
 | [AlphaSift](https://github.com/ZhuLinsen/alphasift) | Reference project for DSA's screening implementation |
 | [AlphaEvo](https://github.com/ZhuLinsen/alphaevo) | Strategy backtesting and self-evolution experiments for validating rules and iteratively exploring strategy parameters and combinations |
 
-## 📞 Contact
+## Contact
 
 <table>
   <tr>
@@ -282,12 +282,12 @@ After configuring any available AI API key, the Web `/chat` page can use strateg
   </tr>
 </table>
 
-## 📄 License
+## License
 
 [MIT License](../LICENSE) © 2026 ZhuLinsen
 
 If you use or build on this project, attribution with a link back to this repository is appreciated.
 
-## ⚠️ Disclaimer
+## Disclaimer
 
 This project is for informational and educational purposes only. AI-generated analysis is not investment advice. Stock market investing involves risk; do your own research and consult a licensed financial advisor when needed.

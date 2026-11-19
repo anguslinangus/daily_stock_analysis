@@ -787,9 +787,9 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
     def test_signal_metadata_uses_resolved_eight_state_action(self):
         service = NotificationService()
         cases = [
-            ("avoid", "Avoid", 90, ("Avoid", "🟡", "hold")),
-            ("add", "Add", 50, ("Add", "🟢", "buy")),
-            ("alert", "Alert", 85, ("Alert", "🔴", "sell")),
+            ("avoid", "Avoid", 90, ("Avoid", "【Avoid】", "hold")),
+            ("add", "Add", 50, ("Add", "【Add】", "buy")),
+            ("alert", "Alert", 85, ("Alert", "【Alert】", "sell")),
         ]
 
         for action, action_label, score, expected in cases:
@@ -843,9 +843,9 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
             ]
         )
 
-        self.assertIn("🟡 Avoid Corp(AVOID): Avoid | Score 90", summary)
-        self.assertIn("🔴 Alert Corp(ALERT): Alert | Score 85", summary)
-        self.assertIn("🟢 Add Corp(ADD): Add | Score 50", summary)
+        self.assertIn("Avoid Corp(AVOID): 【Avoid】 | Score 90", summary)
+        self.assertIn("Alert Corp(ALERT): 【Alert】 | Score 85", summary)
+        self.assertIn("Add Corp(ADD): 【Add】 | Score 50", summary)
         self.assertNotIn("Buy | Score 50", summary)
         self.assertNotIn("Strong Buy", summary)
 
@@ -867,8 +867,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
 
         out = service.generate_brief_report([result], report_date="2026-07-11")
 
-        self.assertIn("🟢1 🟡0 🔴0", out)
-        self.assertIn("Buy | Score 72", out)
+        self.assertIn("Buy 1 · Watch 0 · Sell 0", out)
+        self.assertIn("【Buy】 | Score 72", out)
         self.assertNotIn("Hold | Score 72", out)
 
     @mock.patch("src.notification.get_config")
@@ -1008,8 +1008,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         self.assertEqual(render.call_count, 2)
         self.assertEqual(dashboard.count("daily:AlphaFetcher"), 1)
         self.assertEqual(brief.count("daily:AlphaFetcher"), 1)
-        self.assertIn("*📋 数据来源：daily:AlphaFetcher*", dashboard)
-        self.assertIn("*📋 数据来源：daily:AlphaFetcher*", brief)
+        self.assertIn("*数据来源：daily:AlphaFetcher*", dashboard)
+        self.assertIn("*数据来源：daily:AlphaFetcher*", brief)
 
     @mock.patch("src.notification.get_config")
     def test_source_labels_render_in_all_supported_languages(
@@ -1042,7 +1042,7 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
                         )
 
                         self.assertIn(
-                            f"*📋 {expected_label}：daily:AlphaFetcher*",
+                            f"*{expected_label}：daily:AlphaFetcher*",
                             out,
                         )
 
@@ -1085,7 +1085,7 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         out = service.generate_daily_report([result], report_date="2026-08-27")
 
         self.assertEqual(
-            out.count("*📋 数据来源：agent:a,daily:AlphaFetcher*"),
+            out.count("*数据来源：agent:a,daily:AlphaFetcher*"),
             1,
         )
 

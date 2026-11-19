@@ -16,10 +16,12 @@ from typing import Any, Dict, List, Optional
 from src.analyzer import AnalysisResult
 from src.config import get_config
 from src.market_phase_summary import format_public_market_status_line, format_public_phase_pack_excerpt
+from src.report_marks import parse_checklist_item, render_checklist_item, strip_emoji
 from src.report_language import (
     get_localized_stock_name,
     get_report_labels,
-    get_signal_level,
+    format_signal_badge,
+    get_bias_status_mark,
     get_chip_unavailable_reason,
     is_chip_structure_unavailable,
     localize_chip_health,
@@ -161,13 +163,12 @@ def render(
             "avoid": "hold",
             "alert": "sell",
         }.get(display_action, display_action)
-        _, se, _ = get_signal_level(signal_action or display_advice, r.sentiment_score, report_language)
         rn = get_localized_stock_name(r.name, r.code, report_language)
         sorted_enriched.append({
             "result": r,
             "empty_news_disclosure": empty_news_disclosure(r, report_language),
             "signal_text": display_advice,
-            "signal_emoji": se,
+            "signal_badge": format_signal_badge(display_advice, report_language),
             "stock_name": _escape_md(rn),
             "localized_operation_advice": display_advice,
             "localized_trend_prediction": localize_trend_prediction(r.trend_prediction, report_language),
@@ -191,8 +192,19 @@ def render(
 
     report_timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
+    def checklist_lines(checklist: List[str]) -> List[str]:
+        return [render_checklist_item(str(c), report_language) for c in (checklist or [])]
+
     def failed_checks(checklist: List[str]) -> List[str]:
-        return [c for c in (checklist or []) if c.startswith("❌") or c.startswith("⚠️")]
+        return [
+            render_checklist_item(str(c), report_language)
+            for c in (checklist or [])
+            if parse_checklist_item(str(c))[0] in ("fail", "check")
+        ]
+
+    def bias_cell(status: Any) -> str:
+        mark = get_bias_status_mark(status)
+        return f"{mark} {status}" if mark else str(status)
 
     def phase_pack_excerpt(result: AnalysisResult) -> str:
         return format_public_phase_pack_excerpt(
@@ -256,6 +268,8 @@ def render(
         "escape_md": _escape_md,
         "clean_sniper": clean_sniper,
         "failed_checks": failed_checks,
+        "checklist_lines": checklist_lines,
+        "bias_cell": bias_cell,
         "phase_pack_excerpt": phase_pack_excerpt,
         "history_by_code": {},
         "get_chip_unavailable_reason": get_chip_unavailable_reason,
@@ -287,7 +301,7 @@ def render(
             autoescape=select_autoescape(default=False),
         )
         template = env.get_template(template_name)
-        return template.render(**context)
+        return strip_emoji(template.render(**context))
     except Exception as e:
         logger.warning("Report render failed for %s: %s", template_name, e)
         return None

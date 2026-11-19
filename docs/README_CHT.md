@@ -18,14 +18,14 @@
 
 每日自動分析自選股 -> 生成決策儀表盤 -> 推送到 Telegram / Discord / Slack / 郵件 / 企業微信 / 飛書。
 
-[**產品預覽**](#-產品預覽) · [**功能特性**](#-功能特性) · [**快速開始**](#-快速開始) · [**推送效果**](#-推送效果) · [**文檔中心**](./INDEX.md) · [**完整指南**](./full-guide.md)
+[**產品預覽**](#產品預覽) · [**功能特性**](#功能特性) · [**快速開始**](#快速開始) · [**推送效果**](#推送效果) · [**文檔中心**](./INDEX.md) · [**完整指南**](./full-guide.md)
 
 繁體中文 | [English](README_EN.md) | [简体中文](../README.md)
 
 </div>
 
 <details open>
-<summary><strong>💖 贊助商 (Sponsors)</strong></summary>
+<summary><strong>贊助商 (Sponsors)</strong></summary>
 <table>
   <tr><td align="center"><a href="https://modelflare.dev/sign-up?utm_source=github&amp;utm_campaign=daily_stock_analysis"><img src="assets/modelflare_banner_cht.png" alt="Modelflare" width="720"></a><br>感謝 <strong>Modelflare</strong> 贊助本項目！由美國 Havenbyte LLC 營運，滿血穩定不摻水，低成本接入 GPT、Claude、Gemini、Grok 及 40+ 圖片/影片模型。指定 OpenAI 分組提供 <strong>65% / 75% / 85% 每日快取命中率保障</strong>；單筆儲值 <strong>US$20 解鎖 GPT 0.015x</strong>，<strong>US$50 解鎖 Claude 0.03x</strong>。<a href="https://modelflare.dev/sign-up?utm_source=github&amp;utm_campaign=daily_stock_analysis">專屬連結註冊</a></td></tr>
   <tr><td align="center"><a href="https://console.x6pro.io/register?code=zJ2qSdns"><img src="./assets/x6ai_banner.png" alt="x6.ai" width="720" height="187"></a><br>100+ 模型 $5 包月，Claude 1.9 折、GPT 0.9 折、DeepSeek 5.8 折，首充立減 20%。<a href="https://console.x6pro.io/register?code=zJ2qSdns">專屬連結註冊</a></td></tr>
@@ -33,14 +33,14 @@
 </table>
 </details>
 
-## 🖥️ 產品預覽
+## 產品預覽
 
 <p align="center">
   <a href="assets/readme_workspace_tour_20260510.gif"><img src="assets/readme_workspace_preview.gif" alt="DSA Web 工作台演示" width="640"></a><br>
   <sub>點擊動圖查看完整演示</sub>
 </p>
 
-## ✨ 功能特性
+## 功能特性
 
 | 能力 | 覆蓋內容 |
 |------|------|
@@ -64,7 +64,7 @@
 
 > 專案預設內建 AkShare、Baostock、YFinance 等免費行情源，可零配置執行；免費源受上游限流、介面變動和網路波動影響，穩定性不保證。長期定時、批量分析或更穩定行情建議配置 Tushare、Longbridge 等 token 型數據源，適用市場、Actions 映射和 fallback 規則見 [數據源配置](./full-guide.md#数据源配置)。
 
-## 🚀 快速開始
+## 快速開始
 
 ### 方式一：[GitHub Actions（推薦）](https://www.bilibili.com/video/BV11FEb66EXG/)
 
@@ -111,7 +111,7 @@
 
 | Secret 名稱 | 說明 | 必填 |
 |-------------|------|:----:|
-| `STOCK_LIST` | 自選股代碼，如 `600519,hk00700,AAPL,7203.T,005930.KS,2330.TW`；已登記指數顯式代碼（如 `sh000016`、`930606.CSI`）經一次性 `--stocks` 或 GitHub Actions 入口支持，規則見 [指數自選股配置](./full-guide.md#指数自选股配置) | ✅ |
+| `STOCK_LIST` | 自選股代碼，如 `600519,hk00700,AAPL,7203.T,005930.KS,2330.TW`；已登記指數顯式代碼（如 `sh000016`、`930606.CSI`）經一次性 `--stocks` 或 GitHub Actions 入口支持，規則見 [指數自選股配置](./full-guide.md#指数自选股配置) | 是 |
 
 **新聞源配置（推薦）**
 
@@ -182,24 +182,24 @@ python main.py --serve-only
 
 > Docker 部署、定時任務、雲端伺服器訪問請參考 [完整指南](./full-guide.md)；桌面客戶端打包請參考 [桌面端打包說明](./desktop-package.md)。
 
-## 📱 推送效果
+## 推送效果
 
 ### 決策儀表盤
 
 ```markdown
-🎯 2026-02-08 決策儀表盤
-共分析3隻股票 | 🟢買入:0 🟡觀望:2 🔴賣出:1
+2026-02-08 決策儀表盤
+共分析3隻股票 | 買入 0 · 觀望 2 · 賣出 1
 
-📊 分析結果摘要
-🟡 中鎢高新(000657): 觀望 | 評分 65 | 看多
-🟡 永鼎股份(600105): 觀望 | 評分 48 | 震盪
-🔴 新萊應材(300260): 賣出 | 評分 35 | 看空
+分析結果摘要
+中鎢高新(000657): 【觀望】 | 評分 65 | 看多
+永鼎股份(600105): 【觀望】 | 評分 48 | 震盪
+新萊應材(300260): 【賣出】 | 評分 35 | 看空
 
-🚨 風險警報:
+風險警報:
 風險點1：主力資金出現明顯流出，需警惕短期拋壓。
 風險點2：籌碼集中度偏高，拉升阻力可能較大。
 
-✨ 利好催化:
+利好催化:
 利好1：公司被市場定位為 AI 供應鏈核心標的。
 利好2：近期業績增長為股價提供基本面支撐。
 ```
@@ -207,26 +207,26 @@ python main.py --serve-only
 ### 大盤復盤
 
 ```markdown
-🎯 2026-01-10 大盤復盤
+2026-01-10 大盤復盤
 
-📊 主要指數
-- 上證指數: 3250.12 (🟢+0.85%)
-- 深證成指: 10521.36 (🟢+1.02%)
-- 創業板指: 2156.78 (🟢+1.35%)
+主要指數
+- 上證指數: 3250.12 (+0.85%)
+- 深證成指: 10521.36 (+1.02%)
+- 創業板指: 2156.78 (+1.35%)
 
-📈 市場概況
+市場概況
 上漲: 3920 | 下跌: 1349 | 漲停: 155 | 跌停: 3
 
-🔥 板塊表現
+板塊表現
 領漲: 互聯網服務、文化傳媒、小金屬
 領跌: 保險、航空機場、光伏設備
 ```
 
-## ⚙️ 配置說明
+## 配置說明
 
 完整環境變數、模型渠道、通知渠道、數據源優先級、交易紀律、基本面 P0 語義和部署說明請參考 [完整配置指南](./full-guide.md)。
 
-## 🖥️ Web 介面
+## Web 介面
 
 Web 工作台提供配置管理、任務監控、手動分析、歷史報告、完整 Markdown 報告、Agent 問股、回測、持倉管理、智能匯入和淺色 / 深色主題。啟動方式：
 
@@ -237,7 +237,7 @@ python main.py --webui-only
 
 訪問 `http://127.0.0.1:8000` 即可使用。認證、智能匯入、搜尋補全、歷史報告複製、雲端伺服器訪問等細節見 [本地 WebUI 管理介面](./full-guide.md#本地-webui-管理界面)。
 
-## 🤖 Agent 策略問股
+## Agent 策略問股
 
 配置任意可用 AI API Key 後，Web `/chat` 頁面即可使用策略問股；如需顯式關閉可設定 `AGENT_MODE=false`。
 
@@ -248,7 +248,7 @@ python main.py --webui-only
 
 > Agent 具體參數、`skill` 命名兼容、多 Agent 模式和預算護欄見 [完整指南](./full-guide.md#本地-webui-管理界面) 與 [LLM 配置指南](./LLM_CONFIG_GUIDE.md)。
 
-## 🧩 相關項目 (Related Projects)
+## 相關項目 (Related Projects)
 
 > DSA 聚焦日常分析報告；內建選股實作參考 AlphaSift，AlphaEvo 用於策略驗證與進化。
 
@@ -257,7 +257,7 @@ python main.py --webui-only
 | [AlphaSift](https://github.com/ZhuLinsen/alphasift) | DSA 內建選股引擎的參考專案 |
 | [AlphaEvo](https://github.com/ZhuLinsen/alphaevo) | 策略回測與自我進化，用於驗證策略規則，並透過迭代探索策略參數與組合 |
 
-## 📬 聯繫與合作
+## 聯繫與合作
 
 <table>
   <tr>
@@ -281,12 +281,12 @@ python main.py --webui-only
   </tr>
 </table>
 
-## 📄 License
+## License
 
 [MIT License](../LICENSE) © 2026 ZhuLinsen
 
 如果你在項目中使用或基於本項目進行二次開發，非常歡迎在 README 或文檔中註明來源並附上本倉庫鏈接。
 
-## ⚠️ 免責聲明
+## 免責聲明
 
 本項目僅供學習和研究使用，不構成任何投資建議。股市有風險，投資需謹慎。作者不對使用本項目產生的任何損失負責。

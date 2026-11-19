@@ -289,7 +289,7 @@ class EventMonitor:
                 return TriggeredAlert(
                     rule=rule,
                     current_value=current_price,
-                    message=f"🔔 {rule.stock_code} price {rule.direction} {rule.price}: "
+                    message=f"{rule.stock_code} price {rule.direction} {rule.price}: "
                             f"current = {current_price}",
                 )
         except Exception as exc:
@@ -325,7 +325,7 @@ class EventMonitor:
                 return TriggeredAlert(
                     rule=rule,
                     current_value=current_change_pct,
-                    message=f"🔔 {rule.stock_code} change {direction} {threshold:.2f}%: "
+                    message=f"{rule.stock_code} change {direction} {threshold:.2f}%: "
                             f"current = {current_change_pct:+.2f}%",
                 )
         except Exception as exc:
@@ -356,7 +356,7 @@ class EventMonitor:
                 return TriggeredAlert(
                     rule=rule,
                     current_value=latest_vol,
-                    message=f"📊 {rule.stock_code} volume spike: "
+                    message=f"{rule.stock_code} volume spike: "
                             f"{latest_vol:,.0f} ({latest_vol / avg_vol:.1f}× avg)",
                 )
         except Exception as exc:

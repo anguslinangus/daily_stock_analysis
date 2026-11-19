@@ -157,8 +157,8 @@ class EnglishStockPromptTemplateTestCase(unittest.TestCase):
                     )
                     self.assertEqual(_cjk_chars(prompt), "")
                     self.assertIn("# Decision Dashboard Analysis Request", prompt)
-                    self.assertIn("## 📈 Technical Data", prompt)
-                    self.assertIn("## 📰 News Intelligence", prompt)
+                    self.assertIn("## Technical Data", prompt)
+                    self.assertIn("## News Intelligence", prompt)
                     self.assertIn("### Output language requirements (highest priority)", prompt)
                     self.assertIn("123.46M shares", prompt)
                     if news:
@@ -199,7 +199,7 @@ class EnglishStockPromptTemplateTestCase(unittest.TestCase):
         system_prompt = analyzer._get_analysis_system_prompt("zh", stock_code="600519")
 
         self.assertIn("# 决策仪表盘分析请求", prompt)
-        self.assertIn("## 📈 技术面数据", prompt)
+        self.assertIn("## 技术面数据", prompt)
         self.assertIn("1.23 亿股", prompt)
         self.assertIn("专注于趋势交易", system_prompt)
         self.assertNotIn("Decision Dashboard", system_prompt)
@@ -216,8 +216,8 @@ class EnglishStockPromptTemplateTestCase(unittest.TestCase):
                 analysis_context_pack_summary=None,
             )
         }
-        self.assertEqual(markers["quote"], "## 📈 Technical Data")
-        self.assertEqual(markers["news_context"], "## 📰 News Intelligence")
+        self.assertEqual(markers["quote"], "## Technical Data")
+        self.assertEqual(markers["news_context"], "## News Intelligence")
 
 
 class EnglishAnalyzeMessagesTestCase(unittest.TestCase):

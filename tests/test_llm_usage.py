@@ -1245,13 +1245,13 @@ class TestLegacyMessageStabilityAudit(unittest.TestCase):
                 "role": "user",
                 "content": (
                     "# 决策仪表盘分析请求\n\n"
-                    "## 📊 股票基础信息\n"
+                    "## 股票基础信息\n"
                     "| 股票代码 | **600519** |\n"
                     "| 股票名称 | **贵州茅台** |\n"
                     "| 分析日期 | 2026-06-19 |\n\n"
-                    "## 📈 技术面数据\n"
+                    "## 技术面数据\n"
                     "收盘价 1500 元\n\n"
-                    "## 📰 舆情情报\n"
+                    "## 舆情情报\n"
                     "IMPORTANT_NEWS_TEXT\n"
                 ),
             },
@@ -1274,7 +1274,7 @@ class TestLegacyMessageStabilityAudit(unittest.TestCase):
                 {"marker_name": "stock_code", "message_role": "user", "text": "600519"},
                 {"marker_name": "stock_name", "message_role": "user", "text": "贵州茅台"},
                 {"marker_name": "analysis_date", "message_role": "user", "text": "2026-06-19"},
-                {"marker_name": "quote", "message_role": "user", "text": "## 📈 技术面数据"},
+                {"marker_name": "quote", "message_role": "user", "text": "## 技术面数据"},
                 {"marker_name": "news_context", "message_role": "user", "text": "IMPORTANT_NEWS_TEXT"},
                 {"marker_name": "raw-header", "message_role": "user", "text": "Authorization: Bearer token"},
             ],

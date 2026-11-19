@@ -291,7 +291,7 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         (``task_id`` + ``stock_code``) for transport-independent consumers."""
         response, stub = self._dispatch("/analyze sh000016")
         expected_text = (
-            "✅ **分析任务已提交**\n\n"
+            "**分析任务已提交**\n\n"
             "• 标的: `sh000016`\n"
             "• 报告类型: 精简报告\n"
             "• 任务 ID: `task-1234567890abcde...`\n\n"

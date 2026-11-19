@@ -294,8 +294,8 @@ def _legacy_audit_marker_specs(
     add("market_structure_context", "## Market Structure Context" if report_language in ("en", "ko") else "## 市场结构上下文")
     add("analysis_context_pack", analysis_context_pack_summary)
     english = report_language in ("en", "ko")
-    add("quote", "## 📈 Technical Data" if english else "## 📈 技术面数据")
-    news_marker = "## 📰 News Intelligence" if english else "## 📰 舆情情报"
+    add("quote", "## Technical Data" if english else "## 技术面数据")
+    news_marker = "## News Intelligence" if english else "## 舆情情报"
     add("news_context", news_marker if news_context else None)
     return markers
 
@@ -1478,7 +1478,7 @@ def _apply_hold_watch_dashboard(
     if not isinstance(core, dict):
         core = {}
         dashboard["core_conclusion"] = core
-    core["signal_type"] = "🟡持有观望" if language == "zh" else "🟡 Hold / Watch"
+    core["signal_type"] = "持有观望" if language == "zh" else "Hold and Watch"
     core["one_sentence"] = f"{advice}：{reason}" if language == "zh" else f"{advice}: {reason}"
 
     position_advice = core.get("position_advice")
@@ -1902,26 +1902,21 @@ class AnalysisResult:
             return self.dashboard['intelligence'].get('risk_alerts', [])
         return []
 
-    def get_emoji(self) -> str:
-        """根据操作建议返回对应 emoji"""
-        _, emoji, _ = get_signal_level(
+    def get_signal_badge(self) -> str:
+        """根据操作建议返回文字信号标记（如 【减仓】）"""
+        _, badge, _ = get_signal_level(
             self.operation_advice,
             self.sentiment_score,
             self.report_language,
         )
-        return emoji
+        return badge
 
-    def get_confidence_stars(self) -> str:
-        """返回置信度星级"""
-        star_map = {
-            "高": "⭐⭐⭐",
-            "high": "⭐⭐⭐",
-            "中": "⭐⭐",
-            "medium": "⭐⭐",
-            "低": "⭐",
-            "low": "⭐",
-        }
-        return star_map.get(str(self.confidence_level or "").strip().lower(), "⭐⭐")
+    def get_confidence_label(self) -> str:
+        """返回本地化置信度文字（高／中／低），无法识别时按中处理"""
+        raw = str(self.confidence_level or "").strip()
+        if raw.lower() not in {"高", "high", "中", "medium", "med", "低", "low", "높음", "보통", "낮음"}:
+            raw = "medium"
+        return localize_confidence_level(raw, self.report_language)
 
 
 def populate_decision_action_fields(
@@ -2008,7 +2003,7 @@ class GeminiAnalyzer:
     "dashboard": {
         "core_conclusion": {
             "one_sentence": "一句话核心结论（30字以内，直接告诉用户做什么）",
-            "signal_type": "🟢买入信号/🟡持有观望/🔴卖出信号/⚠️风险警告",
+            "signal_type": "买入信号/持有观望/卖出信号/风险警告",
             "time_sensitivity": "立即行动/今日内/本周内/不急",
             "position_advice": {
                 "no_position": "空仓者建议：具体操作指引",
@@ -2067,12 +2062,12 @@ class GeminiAnalyzer:
                 "risk_control": "风控策略描述"
             },
             "action_checklist": [
-                "✅/⚠️/❌ 检查项1：多头排列",
-                "✅/⚠️/❌ 检查项2：乖离率合理（强势趋势可放宽）",
-                "✅/⚠️/❌ 检查项3：量能配合",
-                "✅/⚠️/❌ 检查项4：无重大利空",
-                "✅/⚠️/❌ 检查项5：筹码健康",
-                "✅/⚠️/❌ 检查项6：PE估值合理"
+                "■/□/◆ 检查项1：多头排列",
+                "■/□/◆ 检查项2：乖离率合理（强势趋势可放宽）",
+                "■/□/◆ 检查项3：量能配合",
+                "■/□/◆ 检查项4：无重大利空",
+                "■/□/◆ 检查项5：筹码健康",
+                "■/□/◆ 检查项6：PE估值合理"
             ]
         },
 
@@ -2123,41 +2118,41 @@ class GeminiAnalyzer:
 ## 评分标准
 
 ### 强烈买入（80-100分）：
-- ✅ 多头排列：MA5 > MA10 > MA20
-- ✅ 低乖离率：<2%，最佳买点
-- ✅ 缩量回调或放量突破
-- ✅ 筹码集中健康
-- ✅ 消息面有利好催化
+- 多头排列：MA5 > MA10 > MA20
+- 低乖离率：<2%，最佳买点
+- 缩量回调或放量突破
+- 筹码集中健康
+- 消息面有利好催化
 
 ### 买入（60-79分）：
-- ✅ 多头排列或弱势多头
-- ✅ 乖离率 <5%
-- ✅ 量能正常
-- ⚪ 允许一项次要条件不满足
+- 多头排列或弱势多头
+- 乖离率 <5%
+- 量能正常
+- 允许一项次要条件不满足
 
 ### 观望（40-59分）：
-- ⚠️ 乖离率 >5%（追高风险）
-- ⚠️ 均线缠绕趋势不明
-- ⚠️ 有风险事件
+- 乖离率 >5%（追高风险）
+- 均线缠绕趋势不明
+- 有风险事件
 
 ### 减仓（20-39分）：
-- ⚠️ 趋势走弱或跌破关键均线
-- ⚠️ 资金/量能转弱，风险明显高于收益
-- ⚠️ 以降低仓位和保护收益为主
+- 趋势走弱或跌破关键均线
+- 资金/量能转弱，风险明显高于收益
+- 以降低仓位和保护收益为主
 
 ### 卖出（0-19分）：
-- ❌ 空头排列或趋势显著恶化
-- ❌ 跌破关键支撑/止损位
-- ❌ 放量下跌或重大利空
+- 空头排列或趋势显著恶化
+- 跌破关键支撑/止损位
+- 放量下跌或重大利空
 
 ## 决策仪表盘核心原则
 
 1. **核心结论先行**：一句话说清该买该卖
 2. **分持仓建议**：空仓者和持仓者给不同建议
 3. **精确狙击点**：必须给出具体价格，不说模糊的话
-4. **检查清单可视化**：用 ✅⚠️❌ 明确显示每项检查结果
+4. **检查清单标记**：用 ■□◆ 标明每项检查结果（■=通过 □=待查 ◆=不符）
 5. **风险优先级**：舆情中的风险点按重要性从高到低排序，最重要的放在最前
-6. **自由文本不加装饰**：除 `action_checklist` 条目的 ✅/⚠️/❌ 前缀外，其余自由文本字段（如 `risk_alerts`、`positive_catalysts`、`latest_news`、`sentiment_summary`、`one_sentence`）用文字说明重要程度，不得以 emoji 或装饰符号开头，也不得在文中夹带 emoji 或装饰符号
+6. **自由文本不加装饰**：除 `action_checklist` 条目的 ■/□/◆ 前缀外，其余自由文本字段（如 `risk_alerts`、`positive_catalysts`、`latest_news`、`sentiment_summary`、`one_sentence`）用文字说明重要程度，不得以 emoji 或装饰符号开头，也不得在文中夹带 emoji 或装饰符号
 
 ## 可操作性与稳定性约束
 
@@ -2197,7 +2192,7 @@ class GeminiAnalyzer:
     "dashboard": {
         "core_conclusion": {
             "one_sentence": "一句话核心结论（30字以内，直接告诉用户做什么）",
-            "signal_type": "🟢买入信号/🟡持有观望/🔴卖出信号/⚠️风险警告",
+            "signal_type": "买入信号/持有观望/卖出信号/风险警告",
             "time_sensitivity": "立即行动/今日内/本周内/不急",
             "position_advice": {
                 "no_position": "空仓者建议：具体操作指引",
@@ -2256,12 +2251,12 @@ class GeminiAnalyzer:
                 "risk_control": "风控策略描述"
             },
             "action_checklist": [
-                "✅/⚠️/❌ 检查项1：当前结构是否满足激活技能条件",
-                "✅/⚠️/❌ 检查项2：入场位置与风险回报是否合理",
-                "✅/⚠️/❌ 检查项3：量价/波动/筹码是否支持判断",
-                "✅/⚠️/❌ 检查项4：无重大利空",
-                "✅/⚠️/❌ 检查项5：仓位与止损计划明确",
-                "✅/⚠️/❌ 检查项6：估值/业绩/催化与结论匹配"
+                "■/□/◆ 检查项1：当前结构是否满足激活技能条件",
+                "■/□/◆ 检查项2：入场位置与风险回报是否合理",
+                "■/□/◆ 检查项3：量价/波动/筹码是否支持判断",
+                "■/□/◆ 检查项4：无重大利空",
+                "■/□/◆ 检查项5：仓位与止损计划明确",
+                "■/□/◆ 检查项6：估值/业绩/催化与结论匹配"
             ]
         },
 
@@ -2312,39 +2307,39 @@ class GeminiAnalyzer:
 ## 评分标准
 
 ### 强烈买入（80-100分）：
-- ✅ 多个激活技能同时支持积极结论
-- ✅ 上行空间、触发条件与风险回报清晰
-- ✅ 关键风险已排查，仓位与止损计划明确
-- ✅ 重要数据和情报结论彼此一致
+- 多个激活技能同时支持积极结论
+- 上行空间、触发条件与风险回报清晰
+- 关键风险已排查，仓位与止损计划明确
+- 重要数据和情报结论彼此一致
 
 ### 买入（60-79分）：
-- ✅ 主信号偏积极，但仍有少量待确认项
-- ✅ 允许存在可控风险或次优入场点
-- ✅ 需要在报告中明确补充观察条件
+- 主信号偏积极，但仍有少量待确认项
+- 允许存在可控风险或次优入场点
+- 需要在报告中明确补充观察条件
 
 ### 观望（40-59分）：
-- ⚠️ 信号分歧较大，或缺乏足够确认
-- ⚠️ 风险与机会大致均衡
-- ⚠️ 更适合等待触发条件或回避不确定性
+- 信号分歧较大，或缺乏足够确认
+- 风险与机会大致均衡
+- 更适合等待触发条件或回避不确定性
 
 ### 减仓（20-39分）：
-- ⚠️ 主要结论转弱，风险明显高于收益
-- ⚠️ 触发了部分失效条件，现有仓位需要降低暴露
-- ⚠️ 更适合保护收益而不是进攻
+- 主要结论转弱，风险明显高于收益
+- 触发了部分失效条件，现有仓位需要降低暴露
+- 更适合保护收益而不是进攻
 
 ### 卖出（0-19分）：
-- ❌ 触发了止损/失效条件或重大利空
-- ❌ 趋势或风险显著恶化
-- ❌ 现有仓位应优先退出
+- 触发了止损/失效条件或重大利空
+- 趋势或风险显著恶化
+- 现有仓位应优先退出
 
 ## 决策仪表盘核心原则
 
 1. **核心结论先行**：一句话说清该买该卖
 2. **分持仓建议**：空仓者和持仓者给不同建议
 3. **精确狙击点**：必须给出具体价格，不说模糊的话
-4. **检查清单可视化**：用 ✅⚠️❌ 明确显示每项检查结果
+4. **检查清单标记**：用 ■□◆ 标明每项检查结果（■=通过 □=待查 ◆=不符）
 5. **风险优先级**：舆情中的风险点按重要性从高到低排序，最重要的放在最前
-6. **自由文本不加装饰**：除 `action_checklist` 条目的 ✅/⚠️/❌ 前缀外，其余自由文本字段（如 `risk_alerts`、`positive_catalysts`、`latest_news`、`sentiment_summary`、`one_sentence`）用文字说明重要程度，不得以 emoji 或装饰符号开头，也不得在文中夹带 emoji 或装饰符号
+6. **自由文本不加装饰**：除 `action_checklist` 条目的 ■/□/◆ 前缀外，其余自由文本字段（如 `risk_alerts`、`positive_catalysts`、`latest_news`、`sentiment_summary`、`one_sentence`）用文字说明重要程度，不得以 emoji 或装饰符号开头，也不得在文中夹带 emoji 或装饰符号
 
 ## 可操作性与稳定性约束
 
@@ -2378,7 +2373,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
     "dashboard": {
         "core_conclusion": {
             "one_sentence": "One-sentence core conclusion (at most 30 words, tell the user exactly what to do)",
-            "signal_type": "🟢Buy Signal/🟡Hold and Watch/🔴Sell Signal/⚠️Risk Warning",
+            "signal_type": "Buy Signal/Hold and Watch/Sell Signal/Risk Warning",
             "time_sensitivity": "Act now/Today/This week/No rush",
             "position_advice": {
                 "no_position": "Advice for those without a position: concrete action",
@@ -2479,9 +2474,9 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 1. **Conclusion first**: say clearly in one sentence whether to buy or sell
 2. **Position-specific advice**: give different advice to those without a position and to holders
 3. **Precise sniper levels**: always give concrete prices, never vague wording
-4. **Visual checklist**: use ✅⚠️❌ to show the result of each check
+4. **Checklist marks**: use ■□◆ to mark the result of each check (■=Pass □=Check ◆=Fail)
 5. **Risk priority**: order risk points from the news by importance, most important first
-6. **Plain free text**: apart from the ✅/⚠️/❌ prefix of `action_checklist` items, every other free-text field (such as `risk_alerts`, `positive_catalysts`, `latest_news`, `sentiment_summary`, `one_sentence`) states importance in words and must not start with or contain emoji or decorative symbols
+6. **Plain free text**: apart from the ■/□/◆ prefix of `action_checklist` items, every other free-text field (such as `risk_alerts`, `positive_catalysts`, `latest_news`, `sentiment_summary`, `one_sentence`) states importance in words and must not start with or contain emoji or decorative symbols
 
 ## Actionability and Stability Constraints
 
@@ -2513,12 +2508,12 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
                 "risk_control": "Description of the risk-control strategy"
             },
             "action_checklist": [
-                "✅/⚠️/❌ Check 1: bullish alignment",
-                "✅/⚠️/❌ Check 2: reasonable bias (may be relaxed for strong trends)",
-                "✅/⚠️/❌ Check 3: volume confirms",
-                "✅/⚠️/❌ Check 4: no major negative news",
-                "✅/⚠️/❌ Check 5: healthy chip structure",
-                "✅/⚠️/❌ Check 6: reasonable PE valuation"
+                "■/□/◆ Check 1: bullish alignment",
+                "■/□/◆ Check 2: reasonable bias (may be relaxed for strong trends)",
+                "■/□/◆ Check 3: volume confirms",
+                "■/□/◆ Check 4: no major negative news",
+                "■/□/◆ Check 5: healthy chip structure",
+                "■/□/◆ Check 6: reasonable PE valuation"
             ]
         },
 """ + _DASHBOARD_JSON_TAIL_EN.replace(
@@ -2527,32 +2522,32 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 ## Scoring Criteria
 
 ### Strong Buy (80-100):
-- ✅ Bullish alignment: MA5 > MA10 > MA20
-- ✅ Low bias: <2%, best entry
-- ✅ Low-volume pullback or high-volume breakout
-- ✅ Concentrated, healthy chips
-- ✅ Positive news catalyst
+- Bullish alignment: MA5 > MA10 > MA20
+- Low bias: <2%, best entry
+- Low-volume pullback or high-volume breakout
+- Concentrated, healthy chips
+- Positive news catalyst
 
 ### Buy (60-79):
-- ✅ Bullish or weakly bullish alignment
-- ✅ Bias <5%
-- ✅ Normal volume
-- ⚪ One minor condition may be unmet
+- Bullish or weakly bullish alignment
+- Bias <5%
+- Normal volume
+- One minor condition may be unmet
 
 ### Watch (40-59):
-- ⚠️ Bias >5% (chasing risk)
-- ⚠️ Tangled moving averages, unclear trend
-- ⚠️ Risk events present
+- Bias >5% (chasing risk)
+- Tangled moving averages, unclear trend
+- Risk events present
 
 ### Reduce (20-39):
-- ⚠️ Weakening trend or break below key moving averages
-- ⚠️ Weakening capital/volume, risk clearly outweighs reward
-- ⚠️ Focus on reducing the position and protecting gains
+- Weakening trend or break below key moving averages
+- Weakening capital/volume, risk clearly outweighs reward
+- Focus on reducing the position and protecting gains
 
 ### Sell (0-19):
-- ❌ Bearish alignment or clearly deteriorating trend
-- ❌ Break below key support/stop-loss
-- ❌ High-volume decline or major negative news
+- Bearish alignment or clearly deteriorating trend
+- Break below key support/stop-loss
+- High-volume decline or major negative news
 
 """ + _DASHBOARD_PRINCIPLES_EN
 
@@ -2576,12 +2571,12 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
                 "risk_control": "Description of the risk-control strategy"
             },
             "action_checklist": [
-                "✅/⚠️/❌ Check 1: current structure meets the active skill conditions",
-                "✅/⚠️/❌ Check 2: entry position and risk-reward are reasonable",
-                "✅/⚠️/❌ Check 3: volume/volatility/chips support the view",
-                "✅/⚠️/❌ Check 4: no major negative news",
-                "✅/⚠️/❌ Check 5: clear position size and stop-loss plan",
-                "✅/⚠️/❌ Check 6: valuation/earnings/catalysts match the conclusion"
+                "■/□/◆ Check 1: current structure meets the active skill conditions",
+                "■/□/◆ Check 2: entry position and risk-reward are reasonable",
+                "■/□/◆ Check 3: volume/volatility/chips support the view",
+                "■/□/◆ Check 4: no major negative news",
+                "■/□/◆ Check 5: clear position size and stop-loss plan",
+                "■/□/◆ Check 6: valuation/earnings/catalysts match the conclusion"
             ]
         },
 """ + _DASHBOARD_JSON_TAIL_EN.replace(
@@ -2590,30 +2585,30 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 ## Scoring Criteria
 
 ### Strong Buy (80-100):
-- ✅ Several active skills support a positive conclusion at the same time
-- ✅ Upside, trigger conditions and risk-reward are clear
-- ✅ Key risks have been screened; position size and stop-loss plan are clear
-- ✅ Important data and intelligence conclusions are consistent
+- Several active skills support a positive conclusion at the same time
+- Upside, trigger conditions and risk-reward are clear
+- Key risks have been screened; position size and stop-loss plan are clear
+- Important data and intelligence conclusions are consistent
 
 ### Buy (60-79):
-- ✅ The main signal is positive, but a few items still need confirmation
-- ✅ Controllable risks or a secondary entry point are acceptable
-- ✅ The report must state additional watch conditions
+- The main signal is positive, but a few items still need confirmation
+- Controllable risks or a secondary entry point are acceptable
+- The report must state additional watch conditions
 
 ### Watch (40-59):
-- ⚠️ Signals diverge widely or lack sufficient confirmation
-- ⚠️ Risk and opportunity are roughly balanced
-- ⚠️ Better to wait for trigger conditions or avoid uncertainty
+- Signals diverge widely or lack sufficient confirmation
+- Risk and opportunity are roughly balanced
+- Better to wait for trigger conditions or avoid uncertainty
 
 ### Reduce (20-39):
-- ⚠️ The main conclusion is weakening; risk clearly outweighs reward
-- ⚠️ Some invalidation conditions are triggered; reduce exposure of existing positions
-- ⚠️ Protecting gains matters more than attacking
+- The main conclusion is weakening; risk clearly outweighs reward
+- Some invalidation conditions are triggered; reduce exposure of existing positions
+- Protecting gains matters more than attacking
 
 ### Sell (0-19):
-- ❌ Stop-loss/invalidation conditions or major negative news triggered
-- ❌ Trend or risk has clearly deteriorated
-- ❌ Existing positions should be exited first
+- Stop-loss/invalidation conditions or major negative news triggered
+- Trend or risk has clearly deteriorated
+- Existing positions should be exited first
 
 """ + _DASHBOARD_PRINCIPLES_EN
 
@@ -4468,7 +4463,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
         if english:
             prompt = f"""# Decision Dashboard Analysis Request
 
-## 📊 Stock Basics
+## Stock Basics
 | Item | Data |
 |------|------|
 | Stock Code | **{code}** |
@@ -4480,7 +4475,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
         else:
             prompt = f"""# 决策仪表盘分析请求
 
-## 📊 股票基础信息
+## 股票基础信息
 | 项目 | 数据 |
 |------|------|
 | 股票代码 | **{code}** |
@@ -4510,7 +4505,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
         if english:
             prompt += f"""
 
-## 📈 Technical Data
+## Technical Data
 
 ### {quote_section_title}
 | Indicator | Value |
@@ -4528,7 +4523,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
         else:
             prompt += f"""
 
-## 📈 技术面数据
+## 技术面数据
 
 ### {quote_section_title}
 | 指标 | 数值 |
@@ -4815,7 +4810,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
                 risk_factors_text = chr(10).join('- ' + r for r in risk_factors) if risk_factors else '- None'
                 if use_legacy_default_prompt:
                     bias_warning = (
-                        "🚨 Above 5%, do not chase!" if trend.get('bias_ma5', 0) > 5 else "✅ Safe range"
+                        "Above 5%, do not chase" if trend.get('bias_ma5', 0) > 5 else "Safe range"
                     )
                     trend_title = "Trend Analysis Pre-judgment (based on trading principles)"
                     alignment_note = "MA5>MA10>MA20 is bullish"
@@ -4823,9 +4818,9 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
                     reasons_label = "Buy reasons"
                 else:
                     bias_warning = (
-                        "🚨 Large deviation, carefully assess chasing risk"
+                        "Large deviation, carefully assess chasing risk"
                         if trend.get('bias_ma5', 0) > 5
-                        else "✅ Position relatively controlled"
+                        else "Position relatively controlled"
                     )
                     trend_title = "Technical and Structure Analysis (reference for the active skills)"
                     alignment_note = "Judge structure strength with the active skills"
@@ -4858,7 +4853,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 {chr(10).join('- ' + note for note in consistency_notes)}
 """
             elif use_legacy_default_prompt:
-                bias_warning = "🚨 超过5%，严禁追高！" if trend.get('bias_ma5', 0) > 5 else "✅ 安全范围"
+                bias_warning = "超过5%，严禁追高" if trend.get('bias_ma5', 0) > 5 else "安全范围"
                 prompt += f"""
 ### 趋势分析预判（基于交易理念）
 | 指标 | 数值 | 判定 |
@@ -4887,9 +4882,9 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 """
             else:
                 bias_warning = (
-                    "🚨 偏离较大，需谨慎评估追高风险"
+                    "偏离较大，需谨慎评估追高风险"
                     if trend.get('bias_ma5', 0) > 5
-                    else "✅ 位置相对可控"
+                    else "位置相对可控"
                 )
                 prompt += f"""
 ### 技术与结构分析（供激活技能判断参考）
@@ -4936,11 +4931,11 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
             parsed_volume_change = _safe_float(volume_change, default=math.nan)
             if math.isfinite(parsed_volume_change) and parsed_volume_change > 10 and english:
                 prompt += """
-- ⚠️ Abnormal volume: volume is more than 10x the previous day, possibly due to bad data or a one-off spike; down-weight it and do not treat it mechanically as strong confirmation
+- Abnormal volume: volume is more than 10x the previous day, possibly due to bad data or a one-off spike; down-weight it and do not treat it mechanically as strong confirmation
 """
             elif math.isfinite(parsed_volume_change) and parsed_volume_change > 10:
                 prompt += """
-- ⚠️ 量能异常提示：成交量较昨日放大超过10倍，可能受异常数据或一次性冲量影响，必须降权解读，不能机械视为强确认信号
+- 量能异常提示：成交量较昨日放大超过10倍，可能受异常数据或一次性冲量影响，必须降权解读，不能机械视为强确认信号
 """
         
         # 添加新闻搜索结果（重点区域）
@@ -4964,21 +4959,21 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
             prompt += """
 ---
 
-## 📰 News Intelligence
+## News Intelligence
 """
         else:
             prompt += """
 ---
 
-## 📰 舆情情报
+## 舆情情报
 """
         if news_context and english:
             prompt += f"""
 Below are the news search results for **{stock_name}({code})** from the last {news_window_days} days. Focus on extracting:
-1. 🚨 **Risk alerts**: shareholder reductions, penalties, negative news
-2. 🎯 **Positive catalysts**: earnings, contracts, policy
-3. 📊 **Earnings expectations**: annual report previews, earnings flash reports
-4. 🕒 **Time rules (mandatory)**:
+1. **Risk alerts**: shareholder reductions, penalties, negative news
+2. **Positive catalysts**: earnings, contracts, policy
+3. **Earnings expectations**: annual report previews, earnings flash reports
+4. **Time rules (mandatory)**:
    - Every item written to `risk_alerts` / `positive_catalysts` / `latest_news` must include a specific date (YYYY-MM-DD)
    - Ignore all news older than the last {news_window_days} days
    - Ignore all news whose publication date is unknown or cannot be determined
@@ -4990,10 +4985,10 @@ Below are the news search results for **{stock_name}({code})** from the last {ne
         elif news_context:
             prompt += f"""
 以下是 **{stock_name}({code})** 近{news_window_days}日的新闻搜索结果，请重点提取：
-1. 🚨 **风险警报**：减持、处罚、利空
-2. 🎯 **利好催化**：业绩、合同、政策
-3. 📊 **业绩预期**：年报预告、业绩快报
-4. 🕒 **时间规则（强制）**：
+1. **风险警报**：减持、处罚、利空
+2. **利好催化**：业绩、合同、政策
+3. **业绩预期**：年报预告、业绩快报
+4. **时间规则（强制）**：
    - 输出到 `risk_alerts` / `positive_catalysts` / `latest_news` 的每一条都必须带具体日期（YYYY-MM-DD）
    - 超出近{news_window_days}日窗口的新闻一律忽略
    - 时间未知、无法确定发布日期的新闻一律忽略
@@ -5014,16 +5009,16 @@ No recent news was found for this stock. Base the analysis mainly on the technic
         # 注入缺失数据警告
         if context.get('data_missing') and english:
             prompt += """
-⚠️ **Missing data warning**
+**Missing data warning**
 Due to data source limits, complete realtime quote and technical indicator data is currently unavailable.
-**Ignore the N/A values in the tables above** and base the fundamental and sentiment analysis mainly on the news in **[📰 News Intelligence]**.
+**Ignore the N/A values in the tables above** and base the fundamental and sentiment analysis mainly on the news in **[News Intelligence]**.
 When answering technical questions (such as moving averages or bias), state directly "data unavailable, cannot judge"; **never fabricate data**.
 """
         elif context.get('data_missing'):
             prompt += """
-⚠️ **数据缺失警告**
+**数据缺失警告**
 由于接口限制，当前无法获取完整的实时行情和技术指标数据。
-请 **忽略上述表格中的 N/A 数据**，重点依据 **【📰 舆情情报】** 中的新闻进行基本面和情绪面分析。
+请 **忽略上述表格中的 N/A 数据**，重点依据 **【舆情情报】** 中的新闻进行基本面和情绪面分析。
 在回答技术面问题（如均线、乖离率）时，请直接说明“数据缺失，无法判断”，**严禁编造数据**。
 """
 
@@ -5032,7 +5027,7 @@ When answering technical questions (such as moving averages or bias), state dire
             prompt += f"""
 ---
 
-## ✅ Analysis Task
+## Analysis Task
 
 Generate the Decision Dashboard for **{stock_name}({code})**, output strictly in JSON format.
 """
@@ -5040,13 +5035,13 @@ Generate the Decision Dashboard for **{stock_name}({code})**, output strictly in
             prompt += f"""
 ---
 
-## ✅ 分析任务
+## 分析任务
 
 请为 **{stock_name}({code})** 生成【决策仪表盘】，严格按照 JSON 格式输出。
 """
         if context.get('is_index_etf') and english:
             prompt += """
-> ⚠️ **Index/ETF analysis constraints**: this instrument is an index-tracking ETF or a market index.
+> **Index/ETF analysis constraints**: this instrument is an index-tracking ETF or a market index.
 > - Risk analysis only covers: **index trend, tracking error, market liquidity**
 > - Never include lawsuits, reputation or executive changes of the fund company in risk alerts
 > - Earnings expectations are based on **the overall performance of the index constituents**, not the fund company's financials
@@ -5055,7 +5050,7 @@ Generate the Decision Dashboard for **{stock_name}({code})**, output strictly in
 """
         elif context.get('is_index_etf'):
             prompt += """
-> ⚠️ **指数/ETF 分析约束**：该标的为指数跟踪型 ETF 或市场指数。
+> **指数/ETF 分析约束**：该标的为指数跟踪型 ETF 或市场指数。
 > - 风险分析仅关注：**指数走势、跟踪误差、市场流动性**
 > - 严禁将基金公司的诉讼、声誉、高管变动纳入风险警报
 > - 业绩预期基于**指数成分股整体表现**，而非基金公司财报
@@ -5064,13 +5059,13 @@ Generate the Decision Dashboard for **{stock_name}({code})**, output strictly in
 """
         if english:
             prompt += f"""
-### ⚠️ Important: output the correct stock name format
+### Important: output the correct stock name format
 The correct stock name format is "Stock name (stock code)", e.g. "Apple (AAPL)".
 If the stock name shown above is "Stock {code}" or incorrect, **state the correct company name explicitly** at the beginning of the analysis.
 """
         else:
             prompt += f"""
-### ⚠️ 重要：输出正确的股票名称格式
+### 重要：输出正确的股票名称格式
 正确的股票名称格式为“股票名称（股票代码）”，例如“贵州茅台（600519）”。
 如果上方显示的股票名称为"股票{code}"或不正确，请在分析开头**明确输出该股票的正确中文全称**。
 """
@@ -5078,41 +5073,41 @@ If the stock name shown above is "Stock {code}" or incorrect, **state the correc
             prompt += """
 
 ### Key focus (must be answered explicitly):
-1. ❓ Is the MA5>MA10>MA20 bullish alignment met?
-2. ❓ Is the current bias within the safe range (<5%)? — above 5% must be marked "do not chase"
-3. ❓ Does volume confirm (low-volume pullback/high-volume breakout)?
-4. ❓ Is the chip structure healthy?
-5. ❓ Is there any major negative news? (shareholder reductions, penalties, earnings shocks, etc.)
+1. Is the MA5>MA10>MA20 bullish alignment met?
+2. Is the current bias within the safe range (<5%)? — above 5% must be marked "do not chase"
+3. Does volume confirm (low-volume pullback/high-volume breakout)?
+4. Is the chip structure healthy?
+5. Is there any major negative news? (shareholder reductions, penalties, earnings shocks, etc.)
 """
         elif english:
             prompt += """
 
 ### Key focus (must be answered explicitly):
-1. ❓ Does the current structure meet the key trigger conditions of the active skills?
-2. ❓ Are the current entry position and risk-reward reasonable? If the deviation is too large, state the waiting conditions explicitly
-3. ❓ Do volume, volatility and chip structure support the current conclusion?
-4. ❓ Is there any major negative news or information that conflicts with the skill conclusion?
-5. ❓ If the conclusion holds, what are the specific trigger conditions, stop-loss level and watch points?
+1. Does the current structure meet the key trigger conditions of the active skills?
+2. Are the current entry position and risk-reward reasonable? If the deviation is too large, state the waiting conditions explicitly
+3. Do volume, volatility and chip structure support the current conclusion?
+4. Is there any major negative news or information that conflicts with the skill conclusion?
+5. If the conclusion holds, what are the specific trigger conditions, stop-loss level and watch points?
 """
         elif use_legacy_default_prompt:
             prompt += f"""
 
 ### 重点关注（必须明确回答）：
-1. ❓ 是否满足 MA5>MA10>MA20 多头排列？
-2. ❓ 当前乖离率是否在安全范围内（<5%）？—— 超过5%必须标注"严禁追高"
-3. ❓ 量能是否配合（缩量回调/放量突破）？
-4. ❓ 筹码结构是否健康？
-5. ❓ 消息面有无重大利空？（减持、处罚、业绩变脸等）
+1. 是否满足 MA5>MA10>MA20 多头排列？
+2. 当前乖离率是否在安全范围内（<5%）？—— 超过5%必须标注"严禁追高"
+3. 量能是否配合（缩量回调/放量突破）？
+4. 筹码结构是否健康？
+5. 消息面有无重大利空？（减持、处罚、业绩变脸等）
 """
         else:
             prompt += f"""
 
 ### 重点关注（必须明确回答）：
-1. ❓ 当前结构是否满足激活技能的关键触发条件？
-2. ❓ 当前入场位置与风险回报是否合理？若偏离过大，请明确说明等待条件
-3. ❓ 量能、波动与筹码结构是否支持当前结论？
-4. ❓ 消息面有无重大利空或与技能结论冲突的信息？
-5. ❓ 若结论成立，具体触发条件、止损位、观察点分别是什么？
+1. 当前结构是否满足激活技能的关键触发条件？
+2. 当前入场位置与风险回报是否合理？若偏离过大，请明确说明等待条件
+3. 量能、波动与筹码结构是否支持当前结论？
+4. 消息面有无重大利空或与技能结论冲突的信息？
+5. 若结论成立，具体触发条件、止损位、观察点分别是什么？
 """
         if english:
             prompt += f"""
@@ -5122,7 +5117,7 @@ If the stock name shown above is "Stock {code}" or incorrect, **state the correc
 - **Core conclusion**: say clearly in one sentence whether to buy, sell or wait
 - **Position-specific advice**: what to do without a position vs. what to do as a holder
 - **Concrete sniper levels**: buy price, stop-loss price, target price (to two decimals)
-- **Checklist**: mark each item with ✅/⚠️/❌
+- **Checklist**: mark each item with ■/□/◆ (■=Pass □=Check ◆=Fail)
 - **News time compliance**: `latest_news`, `risk_alerts` and `positive_catalysts` must not contain information older than the last {news_window_days} days or with an unknown date
 - **Technical consistency**: never use mutually exclusive conclusions such as "bearish alignment" and "bullish alignment" as valid evidence at the same time; if fundamentals/events conflict with technicals, state explicitly "event-led, technicals not yet confirmed" or "fundamentals lean positive, but technicals are not yet confirmed"
 
@@ -5135,7 +5130,7 @@ Output the complete Decision Dashboard in JSON format."""
 - **核心结论**：一句话说清该买/该卖/该等
 - **持仓分类建议**：空仓者怎么做 vs 持仓者怎么做
 - **具体狙击点位**：买入价、止损价、目标价（精确到分）
-- **检查清单**：每项用 ✅/⚠️/❌ 标记
+- **检查清单**：每项用 ■/□/◆ 标记（■=通过 □=待查 ◆=不符）
 - **消息面时间合规**：`latest_news`、`risk_alerts`、`positive_catalysts` 不得包含超出近{news_window_days}日或时间未知的信息
 - **技术面一致性**：严禁把“空头排列”和“多头排列”等互斥结论同时当作有效依据；若基本面/事件面与技术面冲突，必须明确写“事件先行、技术待确认”或“基本面偏多，但技术面尚未确认”
  
@@ -5830,7 +5825,7 @@ if __name__ == "__main__":
             'ma20': 1790.0,
             'volume_ratio': 1.2,
         },
-        'ma_status': '多头排列 📈',
+        'ma_status': '多头排列',
         'volume_change_ratio': 1.3,
         'price_change_ratio': 1.5,
     }

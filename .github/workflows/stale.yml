@@ -16,11 +16,11 @@ permissions:
 
 jobs:
   stale:
-    name: 🧹 清理过期 Issues/PRs
+    name: 清理过期 Issues/PRs
     runs-on: ubuntu-latest
     
     steps:
-      - name: 🏷️ 标记并关闭过期内容
+      - name: 标记并关闭过期内容
         uses: actions/stale@v10
         with:
           # ===== Issue 配置 =====
@@ -28,14 +28,14 @@ jobs:
           days-before-issue-close: 7
           stale-issue-label: 'stale'
           stale-issue-message: |
-            👋 这个 Issue 已经 **7 天** 没有活动了。
+            这个 Issue 已经 **7 天** 没有活动了。
             
             如果问题仍然存在，请回复说明最新情况，我们会继续跟进。
             如果问题已解决或不再需要，可以直接关闭此 Issue。
             
             **如果 7 天内没有回复，此 Issue 将自动关闭。**
           close-issue-message: |
-            🔒 由于长时间没有活动，此 Issue 已自动关闭。
+            由于长时间没有活动，此 Issue 已自动关闭。
             
             如果问题仍然存在，欢迎重新打开或创建新的 Issue。
           
@@ -44,7 +44,7 @@ jobs:
           days-before-pr-close: 14
           stale-pr-label: 'stale'
           stale-pr-message: |
-            👋 这个 PR 已经 **21 天** 没有活动了。
+            这个 PR 已经 **21 天** 没有活动了。
             
             请检查是否需要：
             - 解决合并冲突
@@ -53,7 +53,7 @@ jobs:
             
             **如果 14 天内没有更新，此 PR 将自动关闭。**
           close-pr-message: |
-            🔒 由于长时间没有活动，此 PR 已自动关闭。
+            由于长时间没有活动，此 PR 已自动关闭。
             
             如果您仍希望合入这些更改，请重新打开或创建新的 PR。
           

@@ -527,7 +527,7 @@ class FeishuSender:
             return False
 
         file_label = self._guess_mime_for_webhook(path)
-        header = f"**📄 {file_label} 文件内容: {display_name or path.name}**\n\n"
+        header = f"**{file_label} 文件内容: {display_name or path.name}**\n\n"
         content = header + strip_hidden_markdown_metadata(text).strip()
         # Delegate to the existing webhook send path.
         return self._send_via_webhook(content)

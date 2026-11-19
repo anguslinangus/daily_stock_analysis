@@ -114,3 +114,33 @@ describe('parseChecklistItem (review D2 / L6)', () => {
     expect(parseChecklistItem(text)).toEqual({ state, text: rest });
   });
 });
+
+describe('parseChecklistItem (spec: Native mark prefixes are parsed like status emoji)', () => {
+  it.each([
+    ['\u{25A0} 檢查項1：多頭排列', 'pass', '多頭排列'],
+    ['\u{25A1} 检查项2：量能配合', 'check', '量能配合'],
+    ['\u{25C6} 檢查項3：乖離率合理', 'fail', '乖離率合理'],
+    ['\u{25C6} 不符 檢查項2：乖離率合理', 'fail', '乖離率合理'],
+    ['\u{25A0} 通过 检查项1：多头排列', 'pass', '多头排列'],
+    ['\u{25A1} 待查：量能', 'check', '量能'],
+    ['\u{25A1} Check 3: volume confirms', 'check', 'volume confirms'],
+    ['\u{25A0} Pass Check 1: trend', 'pass', 'trend'],
+    ['- **\u{25C6} Fail** 檢查項4：利空', 'fail', '利空'],
+    ['通過：籌碼健康', 'pass', '籌碼健康'],
+    ['通过 筹码健康', 'unknown', '通过 筹码健康'],
+    ['待查: 量能', 'check', '量能'],
+    ['不符：跌破均線', 'fail', '跌破均線'],
+    ['Pass: trend intact', 'pass', 'trend intact'],
+    ['Check volume first', 'unknown', 'Check volume first'],
+    ['Fail: below MA20', 'fail', 'below MA20'],
+    ['Check 3: volume confirms', 'unknown', 'volume confirms'],
+    ['Passive inflow', 'unknown', 'Passive inflow'],
+    ['Checklist done', 'unknown', 'Checklist done'],
+    ['通过率偏低', 'unknown', '通过率偏低'],
+    ['估值合理', 'unknown', '估值合理'],
+    ['乖離 \u{25A0} 收斂', 'unknown', '乖離 \u{25A0} 收斂'],
+  ])('%s', (text, state, rest) => {
+    expect(parseChecklistItem(text)).toEqual({ state, text: rest });
+  });
+});
+

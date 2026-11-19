@@ -266,12 +266,12 @@ Work through the following 5 checkpoints in order:
    Verify it is listening: `curl http://localhost:11434` should return `Ollama is running`.
 
 2. **Is `OLLAMA_API_BASE` set correctly?**
-   - ✅ Correct: `OLLAMA_API_BASE=http://localhost:11434`
-   - ❌ Wrong: Putting the Ollama address in `OPENAI_BASE_URL` causes the URL path to be mangled (e.g. `…/api/generate/api/show`).
+   - Correct: `OLLAMA_API_BASE=http://localhost:11434`
+   - Wrong: Putting the Ollama address in `OPENAI_BASE_URL` causes the URL path to be mangled (e.g. `…/api/generate/api/show`).
 
 3. **Does the model name include the `ollama/` prefix?**
-   - ✅ Correct: `LITELLM_MODEL=ollama/qwen3:8b`
-   - ❌ Wrong: `LITELLM_MODEL=qwen3:8b` (missing prefix — litellm cannot route to Ollama)
+   - Correct: `LITELLM_MODEL=ollama/qwen3:8b`
+   - Wrong: `LITELLM_MODEL=qwen3:8b` (missing prefix — litellm cannot route to Ollama)
 
 4. **Has the model been pulled locally?**
    ```bash

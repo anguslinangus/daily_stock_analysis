@@ -19,6 +19,8 @@ from src.formatters import (
     markdown_tables_to_key_value_rows,
     slice_at_max_bytes,
     TRUNCATION_SUFFIX,
+    PAGE_MARKER_SAFE_BYTES,
+    PAGE_MARKER_SAFE_LEN,
     MIN_MAX_WORDS,
     MIN_MAX_BYTES,
     _slice_at_effective_len,
@@ -126,6 +128,24 @@ class TestChunkContentByMaxBytes(unittest.TestCase):
     def test_empty_string_returns_single_empty_chunk(self):
         result = chunk_content_by_max_bytes("", 500)
         self.assertEqual(result, [""])
+
+    def test_page_marker_budget_three_parts_stay_within_byte_limit(self):
+        """Page marker budget: 3 parts end with (i/3) and never exceed the limit."""
+        max_bytes = 300
+        sections = ["甲" * 90, "乙" * 90, "丙" * 90]  # 270 bytes each
+        text = "\n---\n".join(sections)
+
+        result = chunk_content_by_max_bytes(text, max_bytes, add_page_marker=True)
+
+        self.assertEqual(len(result), 3)
+        for idx, chunk in enumerate(result):
+            self.assertTrue(chunk.endswith(f"\n\n({idx + 1}/3)"), chunk[-20:])
+            self.assertLessEqual(len(chunk.encode("utf-8")), max_bytes)
+
+    def test_page_marker_safe_size_reserves_longest_marker(self):
+        longest = "\n\n(9999/9999)"
+        self.assertEqual(PAGE_MARKER_SAFE_BYTES, len(longest.encode("utf-8")))
+        self.assertEqual(PAGE_MARKER_SAFE_LEN, len(longest))
 
     def test_short_content_fits_in_one_chunk(self):
         text = "Short message."
@@ -413,7 +433,7 @@ class TestNotificationMarkdownFormatters(unittest.TestCase):
         result = format_feishu_markdown(text)
 
         self.assertIn("**日报**", result)
-        self.assertIn("💬 风险提示", result)
+        self.assertIn("「风险提示」", result)
         self.assertIn("• 股票：600519 | 信号：强势", result)
         self.assertIn("• 关注量能", result)
 

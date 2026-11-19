@@ -390,7 +390,7 @@ def build_report(
 
     lines = [f"# ETF 轮动信号 {as_of:%Y-%m-%d}", ""]
     if notes:
-        lines += ["## ⚠️ 数据告警", ""] + [f"- {note}" for note in notes] + [""]
+        lines += ["## 数据告警", ""] + [f"- {note}" for note in notes] + [""]
     conclusion = _signal_conclusion(changed, rebalance_day, params.rebalance)
     backtest_blocks = (
         (_render_metrics(result), _render_annual(result), _render_sweep(sweep, params.lookback_days),

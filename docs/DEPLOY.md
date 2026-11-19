@@ -1,12 +1,12 @@
-# 🚀 部署指南
+# 部署指南
 
 本文档介绍如何将 A股自选股智能分析系统部署到服务器。
 
-## 📋 部署方案对比
+## 部署方案对比
 
 | 方案 | 优点 | 缺点 | 推荐场景 |
 |------|------|------|----------|
-| **Docker Compose** ⭐ | 一键部署、环境隔离、易迁移、易升级 | 需要安装 Docker | **推荐**：大多数场景 |
+| **Docker Compose** | 一键部署、环境隔离、易迁移、易升级 | 需要安装 Docker | **推荐**：大多数场景 |
 | **直接部署** | 简单直接、无额外依赖 | 环境依赖、迁移麻烦 | 临时测试 |
 | **Systemd 服务** | 系统级管理、开机自启 | 配置繁琐 | 长期稳定运行 |
 | **Supervisor** | 进程管理、自动重启 | 需要额外安装 | 多进程管理 |
@@ -15,7 +15,7 @@
 
 ---
 
-## 🐳 方案一：Docker Compose 部署（推荐）
+## 方案一：Docker Compose 部署（推荐）
 
 ### 1. 安装 Docker
 
@@ -115,7 +115,7 @@ Docker 镜像启动入口会自动创建并修复 `./data`、`./logs`、`./repor
 
 ---
 
-## 🖥️ 方案二：直接部署
+## 方案二：直接部署
 
 ### 1. 安装 Python 环境
 
@@ -166,7 +166,7 @@ python main.py --webui
 
 ---
 
-## 🔧 方案三：Systemd 服务
+## 方案三：Systemd 服务
 
 创建 systemd 服务文件实现开机自启和自动重启：
 
@@ -216,7 +216,7 @@ journalctl -u stock-analyzer -f
 
 ---
 
-## ⚙️ 配置说明
+## 配置说明
 
 ### 必须配置项
 
@@ -241,7 +241,7 @@ journalctl -u stock-analyzer -f
 
 ---
 
-## 🌐 代理配置
+## 代理配置
 
 如果服务器在国内，访问 Gemini API 需要代理：
 
@@ -264,7 +264,7 @@ os.environ["https_proxy"] = "http://your-proxy:port"
 
 ---
 
-## 📊 监控与维护
+## 监控与维护
 
 ### 日志查看
 
@@ -298,7 +298,7 @@ find /opt/stock-analyzer/reports -mtime +30 -delete
 
 ---
 
-## ❓ 常见问题
+## 常见问题
 
 ### 1. Docker 构建失败
 
@@ -375,7 +375,7 @@ deploy:
 
 ---
 
-## 🔄 快速迁移
+## 快速迁移
 
 从一台服务器迁移到另一台：
 
@@ -394,20 +394,20 @@ docker-compose -f ./docker/docker-compose.yml up -d
 
 ---
 
-## ☁️ 方案四：GitHub Actions 部署（免服务器）
+## 方案四：GitHub Actions 部署（免服务器）
 
 **最简单的方案！** 无需服务器，利用 GitHub 免费计算资源。
 
 ### 优势
-- ✅ **完全免费**（每月 2000 分钟）
-- ✅ **无需服务器**
-- ✅ **自动定时执行**
-- ✅ **零维护成本**
+- **完全免费**（每月 2000 分钟）
+- **无需服务器**
+- **自动定时执行**
+- **零维护成本**
 
 ### 限制
-- ⚠️ 无状态（每次运行是新环境）
-- ⚠️ 定时可能有几分钟延迟
-- ⚠️ 无法提供 HTTP API
+- 无状态（每次运行是新环境）
+- 定时可能有几分钟延迟
+- 无法提供 HTTP API
 
 ### 部署步骤
 
@@ -448,7 +448,7 @@ git push -u origin main
 | `EMAIL_PASSWORD` | 邮箱授权码 | 可选* |
 | `SERVERCHAN3_SENDKEY` | Server酱³ Sendkey | 可选* |
 | `CUSTOM_WEBHOOK_URLS` | 自定义 Webhook（多个逗号分隔） | 可选* |
-| `STOCK_LIST` | 自选股列表，如 `600519,300750` | ✅ |
+| `STOCK_LIST` | 自选股列表，如 `600519,300750` | 是 |
 | `SERPAPI_API_KEYS` | SerpAPI Key | 推荐 |
 | `ANSPIRE_API_KEYS` | [Anspire](https://open.anspire.cn/dsa?share_code=QFBC0FYC) API Key（可选，模型与搜索共用；可用性以账号权限为准） | 可选 |
 | `TAVILY_API_KEYS` | Tavily 搜索 API Key | 可选 |
@@ -532,7 +532,7 @@ A: 每次运行约 2-5 分钟，一个月 22 个工作日 = 44-110 分钟，远�
 
 ---
 
-## 🌐 云服务器上部署了，但不知道怎么用浏览器访问？
+## 云服务器上部署了，但不知道怎么用浏览器访问？
 
 详见 → [云服务器 Web 界面访问指南](deploy-webui-cloud.md)
 
@@ -540,4 +540,4 @@ A: 每次运行约 2-5 分钟，一个月 22 个工作日 = 44-110 分钟，远�
 
 ---
 
-**祝部署顺利！🎉**
+**祝部署顺利！**

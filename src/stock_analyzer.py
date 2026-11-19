@@ -519,25 +519,25 @@ class StockTrendAnalyzer:
         # 判断 MACD 状态
         if is_golden_cross and curr_zero > 0:
             result.macd_status = MACDStatus.GOLDEN_CROSS_ZERO
-            result.macd_signal = "⭐ 零轴上金叉，强烈买入信号！"
+            result.macd_signal = "零轴上金叉，强烈买入信号！"
         elif is_crossing_up:
             result.macd_status = MACDStatus.CROSSING_UP
-            result.macd_signal = "⚡ DIF上穿零轴，趋势转强"
+            result.macd_signal = "DIF上穿零轴，趋势转强"
         elif is_golden_cross:
             result.macd_status = MACDStatus.GOLDEN_CROSS
-            result.macd_signal = "✅ 金叉，趋势向上"
+            result.macd_signal = "金叉，趋势向上"
         elif is_death_cross:
             result.macd_status = MACDStatus.DEATH_CROSS
-            result.macd_signal = "❌ 死叉，趋势向下"
+            result.macd_signal = "死叉，趋势向下"
         elif is_crossing_down:
             result.macd_status = MACDStatus.CROSSING_DOWN
-            result.macd_signal = "⚠️ DIF下穿零轴，趋势转弱"
+            result.macd_signal = "DIF下穿零轴，趋势转弱"
         elif result.macd_dif > 0 and result.macd_dea > 0:
             result.macd_status = MACDStatus.BULLISH
-            result.macd_signal = "✓ 多头排列，持续上涨"
+            result.macd_signal = "多头排列，持续上涨"
         elif result.macd_dif < 0 and result.macd_dea < 0:
             result.macd_status = MACDStatus.BEARISH
-            result.macd_signal = "⚠ 空头排列，持续下跌"
+            result.macd_signal = "空头排列，持续下跌"
         else:
             result.macd_status = MACDStatus.BULLISH
             result.macd_signal = " MACD 中性区域"
@@ -568,19 +568,19 @@ class StockTrendAnalyzer:
         # 判断 RSI 状态
         if rsi_mid > self.RSI_OVERBOUGHT:
             result.rsi_status = RSIStatus.OVERBOUGHT
-            result.rsi_signal = f"⚠️ RSI超买({rsi_mid:.1f}>70)，短期回调风险高"
+            result.rsi_signal = f"RSI超买({rsi_mid:.1f}>70)，短期回调风险高"
         elif rsi_mid > 60:
             result.rsi_status = RSIStatus.STRONG_BUY
-            result.rsi_signal = f"✅ RSI强势({rsi_mid:.1f})，多头力量充足"
+            result.rsi_signal = f"RSI强势({rsi_mid:.1f})，多头力量充足"
         elif rsi_mid >= 40:
             result.rsi_status = RSIStatus.NEUTRAL
             result.rsi_signal = f" RSI中性({rsi_mid:.1f})，震荡整理中"
         elif rsi_mid >= self.RSI_OVERSOLD:
             result.rsi_status = RSIStatus.WEAK
-            result.rsi_signal = f"⚡ RSI弱势({rsi_mid:.1f})，关注反弹"
+            result.rsi_signal = f"RSI弱势({rsi_mid:.1f})，关注反弹"
         else:
             result.rsi_status = RSIStatus.OVERSOLD
-            result.rsi_signal = f"⭐ RSI超卖({rsi_mid:.1f}<30)，反弹机会大"
+            result.rsi_signal = f"RSI超卖({rsi_mid:.1f}<30)，反弹机会大"
 
     def _generate_signal(self, result: TrendAnalysisResult) -> None:
         """
@@ -612,9 +612,9 @@ class StockTrendAnalyzer:
         score += trend_score
 
         if result.trend_status in [TrendStatus.STRONG_BULL, TrendStatus.BULL]:
-            reasons.append(f"✅ {result.trend_status.value}，顺势做多")
+            reasons.append(f"{result.trend_status.value}，顺势做多")
         elif result.trend_status in [TrendStatus.BEAR, TrendStatus.STRONG_BEAR]:
-            risks.append(f"⚠️ {result.trend_status.value}，不宜做多")
+            risks.append(f"{result.trend_status.value}，不宜做多")
 
         # === 乖离率评分（20分，强势趋势补偿）===
         bias = result.bias_ma5
@@ -635,33 +635,33 @@ class StockTrendAnalyzer:
             # Price below MA5 (pullback)
             if bias > -3:
                 score += 20
-                reasons.append(f"✅ 价格略低于MA5({bias:.1f}%)，回踩买点")
+                reasons.append(f"价格略低于MA5({bias:.1f}%)，回踩买点")
             elif bias > -5:
                 score += 16
-                reasons.append(f"✅ 价格回踩MA5({bias:.1f}%)，观察支撑")
+                reasons.append(f"价格回踩MA5({bias:.1f}%)，观察支撑")
             else:
                 score += 8
-                risks.append(f"⚠️ 乖离率过大({bias:.1f}%)，可能破位")
+                risks.append(f"乖离率过大({bias:.1f}%)，可能破位")
         elif bias < 2:
             score += 18
-            reasons.append(f"✅ 价格贴近MA5({bias:.1f}%)，介入好时机")
+            reasons.append(f"价格贴近MA5({bias:.1f}%)，介入好时机")
         elif bias < base_threshold:
             score += 14
-            reasons.append(f"⚡ 价格略高于MA5({bias:.1f}%)，可小仓介入")
+            reasons.append(f"价格略高于MA5({bias:.1f}%)，可小仓介入")
         elif bias > effective_threshold:
             score += 4
             risks.append(
-                f"❌ 乖离率过高({bias:.1f}%>{effective_threshold:.1f}%)，严禁追高！"
+                f"乖离率过高({bias:.1f}%>{effective_threshold:.1f}%)，严禁追高！"
             )
         elif bias > base_threshold and is_strong_trend:
             score += 10
             reasons.append(
-                f"⚡ 强势趋势中乖离率偏高({bias:.1f}%)，可轻仓追踪"
+                f"强势趋势中乖离率偏高({bias:.1f}%)，可轻仓追踪"
             )
         else:
             score += 4
             risks.append(
-                f"❌ 乖离率过高({bias:.1f}%>{base_threshold:.1f}%)，严禁追高！"
+                f"乖离率过高({bias:.1f}%>{base_threshold:.1f}%)，严禁追高！"
             )
 
         # === 量能评分（15分）===
@@ -676,17 +676,17 @@ class StockTrendAnalyzer:
         score += vol_score
 
         if result.volume_status == VolumeStatus.SHRINK_VOLUME_DOWN:
-            reasons.append("✅ 缩量回调，主力洗盘")
+            reasons.append("缩量回调，主力洗盘")
         elif result.volume_status == VolumeStatus.HEAVY_VOLUME_DOWN:
-            risks.append("⚠️ 放量下跌，注意风险")
+            risks.append("放量下跌，注意风险")
 
         # === 支撑评分（10分）===
         if result.support_ma5:
             score += 5
-            reasons.append("✅ MA5支撑有效")
+            reasons.append("MA5支撑有效")
         if result.support_ma10:
             score += 5
-            reasons.append("✅ MA10支撑有效")
+            reasons.append("MA10支撑有效")
 
         # === MACD 评分（15分）===
         macd_scores = {
@@ -702,9 +702,9 @@ class StockTrendAnalyzer:
         score += macd_score
 
         if result.macd_status in [MACDStatus.GOLDEN_CROSS_ZERO, MACDStatus.GOLDEN_CROSS]:
-            reasons.append(f"✅ {result.macd_signal}")
+            reasons.append(result.macd_signal)
         elif result.macd_status in [MACDStatus.DEATH_CROSS, MACDStatus.CROSSING_DOWN]:
-            risks.append(f"⚠️ {result.macd_signal}")
+            risks.append(result.macd_signal)
         else:
             reasons.append(result.macd_signal)
 
@@ -720,9 +720,9 @@ class StockTrendAnalyzer:
         score += rsi_score
 
         if result.rsi_status in [RSIStatus.OVERSOLD, RSIStatus.STRONG_BUY]:
-            reasons.append(f"✅ {result.rsi_signal}")
+            reasons.append(result.rsi_signal)
         elif result.rsi_status == RSIStatus.OVERBOUGHT:
-            risks.append(f"⚠️ {result.rsi_signal}")
+            risks.append(result.rsi_signal)
         else:
             reasons.append(result.rsi_signal)
 
@@ -766,45 +766,45 @@ class StockTrendAnalyzer:
         lines = [
             f"=== {result.code} 趋势分析 ===",
             f"",
-            f"📊 趋势判断: {result.trend_status.value}",
+            f"趋势判断: {result.trend_status.value}",
             f"   均线排列: {result.ma_alignment}",
             f"   趋势强度: {result.trend_strength}/100",
             f"",
-            f"📈 均线数据:",
+            f"均线数据:",
             f"   现价: {result.current_price:.2f}",
             f"   MA5:  {result.ma5:.2f} (乖离 {result.bias_ma5:+.2f}%)",
             f"   MA10: {result.ma10:.2f} (乖离 {result.bias_ma10:+.2f}%)",
             f"   MA20: {result.ma20:.2f} (乖离 {result.bias_ma20:+.2f}%)",
             f"",
-            f"📊 量能分析: {result.volume_status.value}",
+            f"量能分析: {result.volume_status.value}",
             f"   量比(vs5日): {result.volume_ratio_5d:.2f}",
             f"   量能趋势: {result.volume_trend}",
             f"",
-            f"📈 MACD指标: {result.macd_status.value}",
+            f"MACD指标: {result.macd_status.value}",
             f"   DIF: {result.macd_dif:.4f}",
             f"   DEA: {result.macd_dea:.4f}",
             f"   MACD: {result.macd_bar:.4f}",
             f"   信号: {result.macd_signal}",
             f"",
-            f"📊 RSI指标: {result.rsi_status.value}",
+            f"RSI指标: {result.rsi_status.value}",
             f"   RSI(6): {result.rsi_6:.1f}",
             f"   RSI(12): {result.rsi_12:.1f}",
             f"   RSI(24): {result.rsi_24:.1f}",
             f"   信号: {result.rsi_signal}",
             f"",
-            f"🎯 操作建议: {result.buy_signal.value}",
+            f"操作建议: {result.buy_signal.value}",
             f"   综合评分: {result.signal_score}/100",
         ]
 
         if result.signal_reasons:
             lines.append(f"")
-            lines.append(f"✅ 买入理由:")
+            lines.append(f"买入理由:")
             for reason in result.signal_reasons:
                 lines.append(f"   {reason}")
 
         if result.risk_factors:
             lines.append(f"")
-            lines.append(f"⚠️ 风险因素:")
+            lines.append(f"风险因素:")
             for risk in result.risk_factors:
                 lines.append(f"   {risk}")
 

@@ -210,8 +210,8 @@ class TestAnalyzerGenerateText:
         assert zh_by_name["market_phase"]["text"] == "## 市场阶段上下文"
         assert zh_by_name["daily_market_context"]["text"] == "## 大盘环境摘要"
         assert zh_by_name["analysis_context_pack"]["text"] == "pack summary"
-        assert zh_by_name["quote"]["text"] == "## 📈 技术面数据"
-        assert zh_by_name["news_context"]["text"] == "## 📰 舆情情报"
+        assert zh_by_name["quote"]["text"] == "## 技术面数据"
+        assert zh_by_name["news_context"]["text"] == "## 舆情情报"
         assert {marker["message_role"] for marker in zh_markers} == {"user"}
 
         en_markers = _legacy_audit_marker_specs(
@@ -1196,13 +1196,13 @@ class TestAnalyzerGenerateText:
             "analysis_mode": "stock_analysis",
             "dynamic_markers": [
                 {"marker_name": "stock_code", "message_role": "user", "text": "600519"},
-                {"marker_name": "quote", "message_role": "user", "text": "## 📈 技术面数据"},
+                {"marker_name": "quote", "message_role": "user", "text": "## 技术面数据"},
             ],
         }
 
         with patch.object(analyzer, "_dispatch_litellm_completion", return_value=stream_response()):
             text, model, usage = analyzer._call_litellm(
-                "## 📊 股票基础信息\n| 股票代码 | **600519** |\n\n## 📈 技术面数据\n",
+                "## 股票基础信息\n| 股票代码 | **600519** |\n\n## 技术面数据\n",
                 {"max_tokens": 128, "temperature": 0.2},
                 system_prompt="system prompt",
                 stream=True,
@@ -2218,10 +2218,10 @@ class TestAnalyzerGenerateText:
             "| 股票代码 | **600519** |\n"
             "| 股票名称 | **贵州茅台** |\n"
             "| 分析日期 | 2026-06-19 |\n\n"
-            "## ✅ 分析任务\n"
+            "## 分析任务\n"
             "请输出 JSON。"
         )
-        fixed_rules_offset = prompt.index("## ✅ 分析任务")
+        fixed_rules_offset = prompt.index("## 分析任务")
         audit_context = {
             "language": "zh",
             "market_group": "cn",
@@ -4217,7 +4217,7 @@ Sector text.
         assert "盘面温度" not in result
         assert "| 上涨/下跌/平盘 | 3200 / 1800 / 100 |" in result
         assert "| 指数 | 最新 | 涨跌幅 | 开盘 | 最高 | 最低 | 振幅 | 成交额(亿) |" in result
-        assert "| 上证指数 | 3300.00 | 🟢 +0.36% | 3288.00 | 3312.00 | 3276.00 | 1.10% | 1450 |" in result
+        assert "| 上证指数 | 3300.00 | +0.36% | 3288.00 | 3312.00 | 3276.00 | 1.10% | 1450 |" in result
         assert "#### 行业板块领涨 Top 5" in result
         assert "| 1 | AI算力 | +3.25% |" in result
         assert "#### 近三日市场线索" not in result
@@ -4355,8 +4355,8 @@ Index text.
 
         result = ma._generate_template_review(overview, [])
 
-        assert "- **S&P 500**: 5000.00 (🔴 +0.80%)" in result
-        assert "- **Nasdaq**: 18000.00 (🟢 -0.20%)" in result
+        assert "- **S&P 500**: 5000.00 (+0.80%)" in result
+        assert "- **Nasdaq**: 18000.00 (-0.20%)" in result
 
     def test_market_review_payload_sections_skip_top_report_title(self):
         from src.market_analyzer import MarketAnalyzer
@@ -4955,9 +4955,9 @@ Index text.
 
         result = ma._build_indices_block(overview)
 
-        assert "| 上证指数 | 3200.00 | 🔴 +0.68% |" in result
-        assert "| 深证成指 | 9800.00 | 🟢 -0.42% |" in result
-        assert "| 创业板指 | 2100.00 | ⚪ +0.00% |" in result
+        assert "| 上证指数 | 3200.00 | +0.68% |" in result
+        assert "| 深证成指 | 9800.00 | -0.42% |" in result
+        assert "| 创业板指 | 2100.00 | +0.00% |" in result
 
     def test_indices_block_keeps_green_up_default_color_scheme(self):
         from src.market_analyzer import MarketOverview, MarketIndex
@@ -4973,8 +4973,8 @@ Index text.
 
         result = ma._build_indices_block(overview)
 
-        assert "| 上证指数 | 3200.00 | 🟢 +0.68% |" in result
-        assert "| 深证成指 | 9800.00 | 🔴 -0.42% |" in result
+        assert "| 上证指数 | 3200.00 | +0.68% |" in result
+        assert "| 深证成指 | 9800.00 | -0.42% |" in result
 
     def test_no_private_attribute_access_in_market_analyzer_source(self):
         """Static guard: market_analyzer.py must not access private analyzer attrs."""

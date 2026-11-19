@@ -108,3 +108,30 @@ describe('remarkReportMarks (spec: Report Markdown renders without emoji)', () =
     expect(link.data?.hProperties?.['aria-label']).toBe('\u{1F517}');
   });
 });
+
+describe('remarkReportMarks (spec: Native mark prefixes are parsed like status emoji)', () => {
+  it.each([
+    ['\u{25A0} 通過 多頭排列', '[pass]通過 多頭排列'],
+    ['\u{25A1} 量能配合', '[check]量能配合'],
+    ['\u{25C6} 乖離過大', '[fail]乖離過大'],
+    ['- \u{25A0} 檢查項1：多頭排列', '[pass]檢查項1：多頭排列'],
+    ['- **\u{25C6} 不符** 乖離', '[fail]不符 乖離'],
+  ])('%s → %s', (markdown, expected) => {
+    expect(flatten(transform(markdown))).toBe(expected);
+  });
+
+  it('keeps a native mark in the middle of a sentence (句中的 ■ 保留)', () => {
+    expect(flatten(transform('句中的 \u{25A0} 保留'))).toBe('句中的 \u{25A0} 保留');
+    expect(flatten(transform('- 項目 \u{25C6} 中段'))).toBe('項目 \u{25C6} 中段');
+    expect(flatten(transform('## \u{25A0} 標題'))).toBe('\u{25A0} 標題');
+    expect(flatten(transform('| A |\n| --- |\n| \u{25A1} 格 |'))).toBe('A\u{25A1} 格');
+  });
+
+  it('puts the mark first in the list item paragraph', () => {
+    const tree = transform('- \u{25A1} 量能配合\n- \u{2705} 多頭');
+    const paragraph = findFirst(findFirst(tree, 'listItem') as AnyNode, 'paragraph');
+    expect(paragraph?.children?.[0]?.type).toBe('statusMark');
+    expect(paragraph?.children?.[1]).toMatchObject({ type: 'text', value: '量能配合' });
+    expect(flatten(tree)).toBe('[check]量能配合[pass]多頭');
+  });
+});

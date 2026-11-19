@@ -578,7 +578,6 @@ tests:
   - apps/dsa-web/src/components/common/__tests__/StatusMark.test.tsx
   - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
-  - tests/test_notification_output_unchanged.py
   - apps/dsa-web/src/components/report/__tests__/ReportMarkdownDrawer.test.tsx
 -->
 
@@ -2067,7 +2066,6 @@ tests:
   - apps/dsa-web/src/components/common/__tests__/StatusMark.test.tsx
   - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
-  - tests/test_notification_output_unchanged.py
   - apps/dsa-web/src/components/report/__tests__/ReportMarkdownDrawer.test.tsx
 -->
 
@@ -2135,7 +2133,6 @@ tests:
   - apps/dsa-web/src/components/common/__tests__/StatusMark.test.tsx
   - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
-  - tests/test_notification_output_unchanged.py
   - apps/dsa-web/src/components/report/__tests__/ReportMarkdownDrawer.test.tsx
 -->
 
@@ -2198,7 +2195,6 @@ tests:
   - apps/dsa-web/src/components/common/__tests__/StatusMark.test.tsx
   - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
-  - tests/test_notification_output_unchanged.py
   - apps/dsa-web/src/components/report/__tests__/ReportMarkdownDrawer.test.tsx
 -->
 
@@ -2281,7 +2277,6 @@ tests:
   - apps/dsa-web/src/components/common/__tests__/StatusMark.test.tsx
   - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
-  - tests/test_notification_output_unchanged.py
   - apps/dsa-web/src/components/report/__tests__/ReportMarkdownDrawer.test.tsx
 -->
 
@@ -2348,6 +2343,327 @@ tests:
   - apps/dsa-web/src/components/common/__tests__/StatusMark.test.tsx
   - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
-  - tests/test_notification_output_unchanged.py
   - apps/dsa-web/src/components/report/__tests__/ReportMarkdownDrawer.test.tsx
+-->
+
+---
+### Requirement: Native mark prefixes are parsed like status emoji
+
+The web checklist parser `parseChecklistItem` and the Markdown plugin `remarkReportMarks` in `apps/dsa-web/src/utils/` SHALL treat a leading `■`, `□`, or `◆` (written as `\u{25A0}`, `\u{25A1}`, `\u{25C6}` escapes in source), optionally followed by the label 通过/通過/待查/不符/Pass/Check/Fail, as the states pass, check, and fail, exactly as they treat ✅, ⚠️, and ❌, and SHALL also accept the word prefixes alone. In Markdown, a native mark SHALL become a `StatusMark` only when it starts a list item or paragraph; elsewhere the character is kept as text. The decision signal view (`DecisionSignalDisplay`) SHALL render watch conditions through the same parser, showing a labelled `StatusMark` and the stripped body, so neither legacy emoji nor native mark characters are printed raw.
+
+#### Scenario: New-format checklist on the plan tab
+
+- **WHEN** the selected report's checklist is `["◆ 檢查項1：多頭排列", "■ 檢查項2：乖離率合理", "□ 檢查項3：量能配合"]`
+- **THEN** the plan tab shows 不符 多頭排列, 通過 乖離率合理, 待查 量能配合 with `data-status` fail, pass, check, and no ■, □, or ◆ character is visible
+
+#### Scenario: Decision signal watch conditions
+
+- **WHEN** a decision signal's watch conditions are `["✅ 检查项1：多头排列", "□ 检查项2：量能配合"]`
+- **THEN** the view shows a pass mark with 多头排列 and a check mark with 量能配合, and its text contains no ✅ or □
+
+
+<!-- @trace
+source: project-native-marks
+updated: 2026-11-19
+code:
+  - src/report_language_zh_tw.py
+  - src/analyzer.py
+  - README.md
+  - src/notification_sender/email_sender.py
+  - tests/fixtures/push_golden/template_markdown.en.md
+  - bot/commands/analyze.py
+  - templates/report_brief.j2
+  - data_provider/tushare_fetcher.py
+  - tests/fixtures/push_golden/telegram.zh.md
+  - docs/full-guide_EN.md
+  - src/notification_sender/gotify_sender.py
+  - apps/dsa-web/src/utils/reportMarks.ts
+  - bot/commands/chat.py
+  - src/agent/agents/decision_agent.py
+  - .github/workflows/network-smoke.yml
+  - scripts/generate_stock_index.py
+  - tests/fixtures/checklist_prefix_cases.json
+  - src/notification.py
+  - bot/report_text.py
+  - docs/notifications.md
+  - src/notification_sender/ntfy_sender.py
+  - scripts/check_env.py
+  - src/services/empty_news.py
+  - .github/workflows/00-daily-analysis.yml
+  - src/services/report_renderer.py
+  - scripts/fetch_tushare_stock_list.py
+  - tests/fixtures/push_samples.py
+  - bot/models.py
+  - docs/README_CHT.md
+  - src/share_image.py
+  - .github/scripts/ai_review.py
+  - tests/fixtures/push_golden/dashboard_report.md
+  - scripts/generate_index_from_csv.py
+  - src/agent/executor.py
+  - src/services/etf_rotation_service.py
+  - templates/_macros.j2
+  - docs/CONTRIBUTING_EN.md
+  - tests/fixtures/push_golden/telegram.en.md
+  - docs/FAQ.md
+  - src/core/pipeline.py
+  - src/notification_sender/custom_webhook_sender.py
+  - src/notification_sender/serverchan3_sender.py
+  - docs/full-guide.md
+  - docs/share-images.md
+  - src/report_language.py
+  - tests/fixtures/push_golden/wechat_summary.md
+  - src/agent/events.py
+  - .github/ISSUE_TEMPLATE/bug_report.md
+  - bot/commands/help.py
+  - main.py
+  - src/services/social_sentiment_service.py
+  - docs/DEPLOY_EN.md
+  - templates/report_wechat.j2
+  - tests/fixtures/push_golden/single_stock_report.md
+  - tests/fixtures/push_golden/daily_report.md
+  - apps/dsa-web/src/components/decision-signals/DecisionSignalDisplay.tsx
+  - docs/FAQ_EN.md
+  - docs/web-design-system.md
+  - src/notification_sender/feishu_sender.py
+  - templates/report_markdown.j2
+  - docs/DEPLOY.md
+  - bot/commands/ask.py
+  - src/market_analyzer.py
+  - src/stock_analyzer.py
+  - tests/fixtures/push_golden/template_brief.md
+  - bot/commands/market.py
+  - .github/ISSUE_TEMPLATE/config.yml
+  - docs/TUSHARE_STOCK_LIST_GUIDE.md
+  - .github/workflows/pr-review.yml
+  - docs/data-source-stability.md
+  - src/storage.py
+  - src/report_marks.py
+  - .github/workflows/ci.yml
+  - apps/dsa-web/src/utils/remarkReportMarks.ts
+  - .github/release.yml
+  - src/formatters.py
+  - bot/commands/history.py
+  - scripts/test.sh
+  - src/notification_sender/pushover_sender.py
+  - bot/commands/strategies.py
+  - docs/CHANGELOG.md
+  - docs/README_EN.md
+  - bot/commands/research.py
+  - strategies/emotion_cycle.yaml
+  - tests/fixtures/push_golden/brief_report.md
+  - src/agent/orchestrator.py
+  - bot/commands/status.py
+  - tests/fixtures/push_golden/template_markdown.zh.md
+  - src/agent/agents/portfolio_agent.py
+  - src/notification_sender/pushplus_sender.py
+  - tests/fixtures/push_golden/template_wechat.md
+  - bot/commands/batch.py
+  - tests/fixtures/push_golden/wechat_dashboard.md
+  - data_provider/__init__.py
+  - api/v1/schemas/history.py
+  - .github/workflows/stale.yml
+  - docs/CONTRIBUTING.md
+  - src/search_service.py
+  - .agents/skills/spectra-archive/SKILL.md
+  - tests/fixtures/push_golden/template_markdown.zh-TW.md
+  - src/core/market_review.py
+tests:
+  - tests/test_main_portfolio.py
+  - tests/test_multi_agent.py
+  - tests/test_decision_stability.py
+  - tests/test_analyzer_prompt_language.py
+  - tests/test_report_renderer.py
+  - tests/test_llm_usage.py
+  - apps/dsa-web/tests/checklist_prefix_cases.test.ts
+  - tests/test_analysis_history.py
+  - tests/test_report_marks.py
+  - tests/agent/test_runtime_facts.py
+  - tests/test_notification_empty_news_disclosure.py
+  - tests/test_notification.py
+  - tests/test_bot_market_command.py
+  - tests/test_ci_workflow_contract.py
+  - apps/dsa-web/src/utils/__tests__/remarkReportMarks.test.ts
+  - tests/test_formatters.py
+  - tests/test_ask_command.py
+  - tests/test_smoke_bot_index_entry.py
+  - tests/test_analyzer_prompt_plain_text.py
+  - apps/dsa-web/src/components/report/__tests__/ReportPlanPanel.test.tsx
+  - tests/test_market_review.py
+  - tests/test_report_language.py
+  - tests/test_pipeline_index_targets.py
+  - tests/test_no_emoji_governance.py
+  - tests/test_agent_executor.py
+  - tests/test_market_analyzer_generate_text.py
+  - tests/test_report_language_fallbacks_ko.py
+  - tests/test_check_env_output.py
+  - tests/test_feishu_stream.py
+  - apps/dsa-web/src/components/decision-signals/__tests__/DecisionSignalDisplay.test.tsx
+  - tests/test_notification_sender.py
+  - tests/test_analysis_api_contract.py
+  - tests/test_main_schedule_mode.py
+  - tests/test_market_review_plain_text.py
+  - tests/test_push_golden_output.py
+  - apps/dsa-web/src/utils/__tests__/reportMarks.test.ts
+  - tests/test_bot_status_command.py
+  - tests/test_report_schema.py
+  - tests/test_bot_analyze_command.py
+  - tests/test_share_image.py
+-->
+
+---
+### Requirement: Share poster carries no glyph icons or emoji
+
+The share poster HTML built by `src/share_image.py` SHALL render section headings as text only, without the glyph icons ◎, ▥, ⌁, ✓, ✦, or !. Checklist and plan items SHALL have their leading state removed through `parse_checklist_item`. Market index colors SHALL be derived from the sign of the change and `MARKET_REVIEW_COLOR_SCHEME`; legacy 🟢/🔴 markers in stored market review Markdown SHALL still be honoured, matched through escape sequences.
+
+#### Scenario: Poster without markers
+
+- **WHEN** a poster is built from a market review whose index row reads `+1.23%` with no colored marker under `MARKET_REVIEW_COLOR_SCHEME=green_up`
+- **THEN** the index value uses the positive (green) tone and the poster HTML contains no character matched by `EMOJI_RE` and no section icon element
+
+<!-- @trace
+source: project-native-marks
+updated: 2026-11-19
+code:
+  - src/report_language_zh_tw.py
+  - src/analyzer.py
+  - README.md
+  - src/notification_sender/email_sender.py
+  - tests/fixtures/push_golden/template_markdown.en.md
+  - bot/commands/analyze.py
+  - templates/report_brief.j2
+  - data_provider/tushare_fetcher.py
+  - tests/fixtures/push_golden/telegram.zh.md
+  - docs/full-guide_EN.md
+  - src/notification_sender/gotify_sender.py
+  - apps/dsa-web/src/utils/reportMarks.ts
+  - bot/commands/chat.py
+  - src/agent/agents/decision_agent.py
+  - .github/workflows/network-smoke.yml
+  - scripts/generate_stock_index.py
+  - tests/fixtures/checklist_prefix_cases.json
+  - src/notification.py
+  - bot/report_text.py
+  - docs/notifications.md
+  - src/notification_sender/ntfy_sender.py
+  - scripts/check_env.py
+  - src/services/empty_news.py
+  - .github/workflows/00-daily-analysis.yml
+  - src/services/report_renderer.py
+  - scripts/fetch_tushare_stock_list.py
+  - tests/fixtures/push_samples.py
+  - bot/models.py
+  - docs/README_CHT.md
+  - src/share_image.py
+  - .github/scripts/ai_review.py
+  - tests/fixtures/push_golden/dashboard_report.md
+  - scripts/generate_index_from_csv.py
+  - src/agent/executor.py
+  - src/services/etf_rotation_service.py
+  - templates/_macros.j2
+  - docs/CONTRIBUTING_EN.md
+  - tests/fixtures/push_golden/telegram.en.md
+  - docs/FAQ.md
+  - src/core/pipeline.py
+  - src/notification_sender/custom_webhook_sender.py
+  - src/notification_sender/serverchan3_sender.py
+  - docs/full-guide.md
+  - docs/share-images.md
+  - src/report_language.py
+  - tests/fixtures/push_golden/wechat_summary.md
+  - src/agent/events.py
+  - .github/ISSUE_TEMPLATE/bug_report.md
+  - bot/commands/help.py
+  - main.py
+  - src/services/social_sentiment_service.py
+  - docs/DEPLOY_EN.md
+  - templates/report_wechat.j2
+  - tests/fixtures/push_golden/single_stock_report.md
+  - tests/fixtures/push_golden/daily_report.md
+  - apps/dsa-web/src/components/decision-signals/DecisionSignalDisplay.tsx
+  - docs/FAQ_EN.md
+  - docs/web-design-system.md
+  - src/notification_sender/feishu_sender.py
+  - templates/report_markdown.j2
+  - docs/DEPLOY.md
+  - bot/commands/ask.py
+  - src/market_analyzer.py
+  - src/stock_analyzer.py
+  - tests/fixtures/push_golden/template_brief.md
+  - bot/commands/market.py
+  - .github/ISSUE_TEMPLATE/config.yml
+  - docs/TUSHARE_STOCK_LIST_GUIDE.md
+  - .github/workflows/pr-review.yml
+  - docs/data-source-stability.md
+  - src/storage.py
+  - src/report_marks.py
+  - .github/workflows/ci.yml
+  - apps/dsa-web/src/utils/remarkReportMarks.ts
+  - .github/release.yml
+  - src/formatters.py
+  - bot/commands/history.py
+  - scripts/test.sh
+  - src/notification_sender/pushover_sender.py
+  - bot/commands/strategies.py
+  - docs/CHANGELOG.md
+  - docs/README_EN.md
+  - bot/commands/research.py
+  - strategies/emotion_cycle.yaml
+  - tests/fixtures/push_golden/brief_report.md
+  - src/agent/orchestrator.py
+  - bot/commands/status.py
+  - tests/fixtures/push_golden/template_markdown.zh.md
+  - src/agent/agents/portfolio_agent.py
+  - src/notification_sender/pushplus_sender.py
+  - tests/fixtures/push_golden/template_wechat.md
+  - bot/commands/batch.py
+  - tests/fixtures/push_golden/wechat_dashboard.md
+  - data_provider/__init__.py
+  - api/v1/schemas/history.py
+  - .github/workflows/stale.yml
+  - docs/CONTRIBUTING.md
+  - src/search_service.py
+  - .agents/skills/spectra-archive/SKILL.md
+  - tests/fixtures/push_golden/template_markdown.zh-TW.md
+  - src/core/market_review.py
+tests:
+  - tests/test_main_portfolio.py
+  - tests/test_multi_agent.py
+  - tests/test_decision_stability.py
+  - tests/test_analyzer_prompt_language.py
+  - tests/test_report_renderer.py
+  - tests/test_llm_usage.py
+  - apps/dsa-web/tests/checklist_prefix_cases.test.ts
+  - tests/test_analysis_history.py
+  - tests/test_report_marks.py
+  - tests/agent/test_runtime_facts.py
+  - tests/test_notification_empty_news_disclosure.py
+  - tests/test_notification.py
+  - tests/test_bot_market_command.py
+  - tests/test_ci_workflow_contract.py
+  - apps/dsa-web/src/utils/__tests__/remarkReportMarks.test.ts
+  - tests/test_formatters.py
+  - tests/test_ask_command.py
+  - tests/test_smoke_bot_index_entry.py
+  - tests/test_analyzer_prompt_plain_text.py
+  - apps/dsa-web/src/components/report/__tests__/ReportPlanPanel.test.tsx
+  - tests/test_market_review.py
+  - tests/test_report_language.py
+  - tests/test_pipeline_index_targets.py
+  - tests/test_no_emoji_governance.py
+  - tests/test_agent_executor.py
+  - tests/test_market_analyzer_generate_text.py
+  - tests/test_report_language_fallbacks_ko.py
+  - tests/test_check_env_output.py
+  - tests/test_feishu_stream.py
+  - apps/dsa-web/src/components/decision-signals/__tests__/DecisionSignalDisplay.test.tsx
+  - tests/test_notification_sender.py
+  - tests/test_analysis_api_contract.py
+  - tests/test_main_schedule_mode.py
+  - tests/test_market_review_plain_text.py
+  - tests/test_push_golden_output.py
+  - apps/dsa-web/src/utils/__tests__/reportMarks.test.ts
+  - tests/test_bot_status_command.py
+  - tests/test_report_schema.py
+  - tests/test_bot_analyze_command.py
+  - tests/test_share_image.py
 -->

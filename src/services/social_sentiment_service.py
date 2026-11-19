@@ -259,12 +259,12 @@ class SocialSentimentService:
         poly_entry: Optional[Dict],
     ) -> str:
         """Format social sentiment data as a prompt-ready text block."""
-        lines = [f"📱 Social Sentiment Intelligence for {ticker} (Reddit / X / Polymarket)"]
+        lines = [f"Social Sentiment Intelligence for {ticker} (Reddit / X / Polymarket)"]
         lines.append("=" * 60)
 
         # --- Reddit ---
         if reddit_data:
-            lines.append("\n🔴 Reddit Community Sentiment:")
+            lines.append("\nReddit Community Sentiment:")
             report = reddit_data.get("report", reddit_data)
 
             # Buzz score
@@ -326,11 +326,11 @@ class SocialSentimentService:
                     )
                     lines.append(f"    {day}: {day_mentions} mentions, avg sentiment {day_sentiment}")
         else:
-            lines.append("\n🔴 Reddit: No data available")
+            lines.append("\nReddit: No data available")
 
         # --- X / Twitter ---
         if x_entry:
-            lines.append("\n🐦 X (Twitter) Sentiment:")
+            lines.append("\nX (Twitter) Sentiment:")
             x_buzz = SocialSentimentService._coalesce(x_entry.get("buzz_score"), x_entry.get("buzz"))
             x_sentiment = SocialSentimentService._coalesce(x_entry.get("sentiment_score"), x_entry.get("sentiment"))
             x_mentions = SocialSentimentService._coalesce(x_entry.get("total_mentions"), x_entry.get("mentions"))
@@ -343,11 +343,11 @@ class SocialSentimentService:
             if x_mentions is not None:
                 lines.append(f"  Mentions: {x_mentions} (7-day)")
         else:
-            lines.append("\n🐦 X (Twitter): No data available")
+            lines.append("\nX (Twitter): No data available")
 
         # --- Polymarket ---
         if poly_entry:
-            lines.append("\n🔮 Polymarket (Prediction Markets):")
+            lines.append("\nPolymarket (Prediction Markets):")
             poly_buzz = SocialSentimentService._coalesce(poly_entry.get("buzz_score"), poly_entry.get("buzz"))
             poly_sentiment = SocialSentimentService._coalesce(poly_entry.get("sentiment_score"), poly_entry.get("sentiment"))
             poly_trades = SocialSentimentService._coalesce(poly_entry.get("trade_count"), poly_entry.get("trades"))
@@ -358,7 +358,7 @@ class SocialSentimentService:
             if poly_trades is not None:
                 lines.append(f"  Trade Count: {poly_trades}")
         else:
-            lines.append("\n🔮 Polymarket: No active prediction markets found")
+            lines.append("\nPolymarket: No active prediction markets found")
 
         lines.append("")
         lines.append("Source: api.adanos.org — Real-time social sentiment aggregation")

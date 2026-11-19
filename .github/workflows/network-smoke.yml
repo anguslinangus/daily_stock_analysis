@@ -15,34 +15,34 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: 📥 Checkout
+      - name: Checkout
         uses: actions/checkout@v5
 
-      - name: 🐍 Setup Python
+      - name: Setup Python
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           cache: 'pip'
 
-      - name: 📦 Install dependencies
+      - name: Install dependencies
         run: |
           pip install --upgrade pip
           pip install -r requirements.txt
           pip install pytest
 
-      - name: 🌐 Run pytest network smoke (non-blocking)
+      - name: Run pytest network smoke (non-blocking)
         continue-on-error: true
         run: |
           set -o pipefail
           python -m pytest -m network -q | tee pytest-network.log
 
-      - name: 🚀 Run quick smoke (non-blocking)
+      - name: Run quick smoke (non-blocking)
         continue-on-error: true
         run: |
           set -o pipefail
           ./scripts/test.sh quick --no-notify | tee quick-smoke.log
 
-      - name: 📤 Upload smoke logs
+      - name: Upload smoke logs
         if: always()
         uses: actions/upload-artifact@v6
         with:

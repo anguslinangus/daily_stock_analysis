@@ -1,0 +1,130 @@
+{
+ "_comment": "Shared checklist prefix cases: tests/test_report_marks.py and apps/dsa-web/src/utils/__tests__/reportMarks.test.ts both read this file. state 'none' is 'unknown' on the web.",
+ "cases": [
+  [
+   "■ 检查项1：多头排列",
+   "pass",
+   "多头排列"
+  ],
+  [
+   "■ 通过 检查项1：多头排列",
+   "pass",
+   "多头排列"
+  ],
+  [
+   "◆ 不符 檢查項2：乖離率合理",
+   "fail",
+   "乖離率合理"
+  ],
+  [
+   "□ Check 3: volume confirms",
+   "check",
+   "volume confirms"
+  ],
+  [
+   "□ Check: volume confirms",
+   "check",
+   "volume confirms"
+  ],
+  [
+   "■ Pass",
+   "pass",
+   ""
+  ],
+  [
+   "✅ 检查项1：多头排列",
+   "pass",
+   "多头排列"
+  ],
+  [
+   "✅ 通过：多头排列",
+   "pass",
+   "多头排列"
+  ],
+  [
+   "⚠️ 检查项3：量能配合",
+   "check",
+   "量能配合"
+  ],
+  [
+   "- **❌ 检查项4：无重大利空**",
+   "fail",
+   "无重大利空"
+  ],
+  [
+   "🚨 检查项5：跌破止损",
+   "fail",
+   "跌破止损"
+  ],
+  [
+   "通過：籌碼健康",
+   "pass",
+   "籌碼健康"
+  ],
+  [
+   "待查：量能配合",
+   "check",
+   "量能配合"
+  ],
+  [
+   "Check: volume above average",
+   "check",
+   "volume above average"
+  ],
+  [
+   "Fail: breaks MA20",
+   "fail",
+   "breaks MA20"
+  ],
+  [
+   "Check 2: trend intact",
+   "none",
+   "trend intact"
+  ],
+  [
+   "估值合理",
+   "none",
+   "估值合理"
+  ],
+  [
+   "不符合预期的放量",
+   "none",
+   "不符合预期的放量"
+  ],
+  [
+   "待查 量能",
+   "none",
+   "待查 量能"
+  ],
+  [
+   "check whether MA aligned",
+   "none",
+   "check whether MA aligned"
+  ],
+  [
+   "Pass 5-day MA",
+   "none",
+   "Pass 5-day MA"
+  ],
+  [
+   "Check volume above 20-day average",
+   "none",
+   "Check volume above 20-day average"
+  ],
+  [
+   "Fail to hold MA20 support",
+   "none",
+   "Fail to hold MA20 support"
+  ],
+  [
+   "pass: lowercase is not a state word",
+   "none",
+   "pass: lowercase is not a state word"
+  ],
+  [
+   "",
+   "none",
+   ""
+  ]
+ ]
+}

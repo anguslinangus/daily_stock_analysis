@@ -10,34 +10,34 @@ changelog:
       - dependabot
       - github-actions[bot]
   categories:
-    - title: "🚀 New Features"
+    - title: "New Features"
       labels:
         - enhancement
-    - title: "🤖 AI & Analysis"
+    - title: "AI & Analysis"
       labels:
         - ai
-    - title: "🐛 Bug Fixes"
+    - title: "Bug Fixes"
       labels:
         - bug
-    - title: "📡 Data Sources"
+    - title: "Data Sources"
       labels:
         - data-source
-    - title: "🔔 Notifications"
+    - title: "Notifications"
       labels:
         - notification
         - feishu
-    - title: "⚙️ Configuration"
+    - title: "Configuration"
       labels:
         - configuration
-    - title: "🧪 Testing"
+    - title: "Testing"
       labels:
         - testing
-    - title: "🔧 CI/CD & Maintenance"
+    - title: "CI/CD & Maintenance"
       labels:
         - ci/cd
-    - title: "📝 Documentation"
+    - title: "Documentation"
       labels:
         - documentation
-    - title: "🔀 Other Changes"
+    - title: "Other Changes"
       labels:
         - "*"

@@ -2,19 +2,19 @@
 
 Thank you for your interest in contributing! All kinds of contributions are welcome.
 
-## 🐛 Reporting Bugs
+## Reporting Bugs
 
 1. Search [Issues](https://github.com/ZhuLinsen/daily_stock_analysis/issues) first to check if it has already been reported.
 2. Create a new Issue using the **Bug Report** template.
 3. Provide detailed reproduction steps and environment information.
 
-## 💡 Suggesting Features
+## Suggesting Features
 
 1. Search Issues to make sure the suggestion hasn't already been raised.
 2. Create a new Issue using the **Feature Request** template.
 3. Describe your use case and expected behavior in detail.
 
-## 🔧 Submitting Code
+## Submitting Code
 
 ### Setting Up the Development Environment
 
@@ -82,10 +82,10 @@ PRs that only change ordinary `docs/**`, non-governance Markdown, or `LICENSE` k
 
 | Check | Description | Required |
 |-------|-------------|:--------:|
-| `backend-gate` | `scripts/ci_gate.sh` — py_compile + flake8 critical errors + `./scripts/test.sh code` + `./scripts/test.sh yfinance` + offline pytest | ✅ |
-| `docker-build` | Docker image build and key module import smoke test | ✅ |
-| `web-gate` | `npm run lint` + `npm run build` (triggered when `apps/dsa-web/` changes) | ✅ (when triggered) |
-| `pr-review` | Automatic PR triggering is temporarily paused. Maintainers can still run it by PR number through `workflow_dispatch`; it reads PR metadata and diff through the GitHub API and never checks out or executes fork PR code. | ❌ (advisory) |
+| `backend-gate` | `scripts/ci_gate.sh` — py_compile + flake8 critical errors + `./scripts/test.sh code` + `./scripts/test.sh yfinance` + offline pytest | Yes |
+| `docker-build` | Docker image build and key module import smoke test | Yes |
+| `web-gate` | `npm run lint` + `npm run build` (triggered when `apps/dsa-web/` changes) | Yes (when triggered) |
+| `pr-review` | Automatic PR triggering is temporarily paused. Maintainers can still run it by PR number through `workflow_dispatch`; it reads PR metadata and diff through the GitHub API and never checks out or executes fork PR code. | No (advisory) |
 
 Separately, the repository also has a non-blocking `network-smoke` workflow in `.github/workflows/network-smoke.yml`, but it is only triggered by `schedule` and `workflow_dispatch`, not by pull requests.
 
@@ -108,18 +108,18 @@ npm run build
 
 When modifying a Chinese-language core document (e.g., `docs/full-guide.md`), your PR description **must state** whether the corresponding English document has been updated. If not updated, explain why.
 
-## 📋 Priority Areas for Contribution
+## Priority Areas for Contribution
 
-- 🔔 New notification channels (e.g., Slack, Matrix)
-- 🤖 New AI model integrations
-- 📊 New data source adapters
-- 🐛 Bug fixes and performance improvements
-- 📖 Documentation improvements and translations
+- New notification channels (e.g., Slack, Matrix)
+- New AI model integrations
+- New data source adapters
+- Bug fixes and performance improvements
+- Documentation improvements and translations
 
-## ❓ Questions
+## Questions
 
 Feel free to:
 - Open an Issue for discussion.
 - Browse existing Issues and Discussions.
 
-Thank you for contributing! 🎉
+Thank you for contributing!

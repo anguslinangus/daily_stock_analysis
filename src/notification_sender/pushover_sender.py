@@ -80,7 +80,7 @@ class PushoverSender:
         # 处理消息标题
         if title is None:
             date_str = datetime.now().strftime('%Y-%m-%d')
-            title = f"📈 股票分析报告 - {date_str}"
+            title = f"股票分析报告 - {date_str}"
         
         # Pushover 消息限制 1024 字符
         max_length = 1024

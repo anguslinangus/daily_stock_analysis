@@ -2319,11 +2319,11 @@ def _signal_to_operation(signal: str) -> str:
 
 def _signal_to_signal_type(signal: str) -> str:
     mapping = {
-        "buy": "🟢买入信号",
-        "hold": "🟡持有观望",
-        "sell": "🔴卖出信号",
+        "buy": "买入信号",
+        "hold": "持有观望",
+        "sell": "卖出信号",
     }
-    return mapping.get(signal, "⚠️风险警告")
+    return mapping.get(signal, "风险警告")
 
 
 def _default_position_advice(signal: str) -> Dict[str, str]:

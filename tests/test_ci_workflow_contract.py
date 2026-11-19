@@ -136,13 +136,13 @@ def test_heavy_ci_jobs_are_path_filtered_and_backend_tests_are_sharded() -> None
     install_step = next(
         step
         for step in backend_tests_job["steps"]
-        if step["name"] == "📦 Install dependencies"
+        if step["name"] == "Install dependencies"
     )
     assert "python -m pip install -r .github/requirements-ci.txt" in install_step["run"]
     shard_step = next(
         step
         for step in backend_tests_job["steps"]
-        if step["name"] == "✅ Offline test suite shard ${{ matrix.shard }}/3"
+        if step["name"] == "Offline test suite shard ${{ matrix.shard }}/3"
     )
     assert shard_step["env"] == {
         "PYTEST_SPLITS": "3",

@@ -69,16 +69,34 @@
 
 ## 6.1 狀態記號與 emoji
 
-報告、問股與設定畫面不顯示 emoji，也不用字元（▶、✕、✓）當圖示；狀態用 `components/common/StatusMark.tsx`，圖示用 lucide。推播通知（`src/notification.py`、`templates/*.j2`）是純文字媒介，不在此範圍。
+報告、問股與設定畫面不顯示 emoji，也不用字元（▶、U+2715、U+2713）當圖示；狀態用 `components/common/StatusMark.tsx`，圖示用 lucide。本節以碼位（`U+2705` 等）指稱 emoji，文件本身不寫 emoji 字面值。推播、機器人等純文字管道的寫法見下方「文字管道記號」。
 
 | 規則 | 寫法 | 守門測試 |
 | --- | --- | --- |
 | 狀態記號 | `StatusMark` 以 CSS 畫 6px 形狀、直角、無陰影與底色方塊：`pass` 實心方塊 `--success`、`check` 1px `--warning` 空心方塊、`fail` 旋轉 45° 的實心方塊 `--destructive`、`none` 為 `--muted-text` 的 em dash。三種形狀在灰階下可分辨。根元素帶 `data-status`；面板列傳 `showLabel`，顯示 12px 500 同色標籤（通過／待查／不符），形狀 `aria-hidden`；Markdown 中畫面只有形狀，狀態字改為 `sr-only` 給螢幕閱讀器。每列一個記號，`flex-none whitespace-nowrap`。 | `StatusMark.test.tsx`「labelled %s mark: shape, label color and accessible text」「check is an unfilled outline, pass and fail are filled; only fail is rotated」 |
-| 檢查清單 | 進場檢查與作戰計畫共用 `ChecklistRows`：`parseChecklistItem` 把開頭的 ✅ ✓ → 通過、⚠️ → 待查、❌ ✗ 🚨 ❗ → 不符，容許前面有 `- ` 或 `**`，並剝掉 `檢查項N：`／`检查项N：`／`Check N:` 前綴。狀態只用狀態色，不用漲跌色。 | `DeskPanels.test.tsx`「maps ✅／⚠️／❌ to 通過／待查／不符」；`ReportPlanPanel.test.tsx` |
+| 檢查清單 | 進場檢查與作戰計畫共用 `ChecklistRows`：`parseChecklistItem` 把開頭的 `U+2705` `U+2713` → 通過、`U+26A0` → 待查、`U+274C` `U+2717` `U+1F6A8` `U+2757` → 不符，容許前面有 `- ` 或 `**`，並剝掉 `檢查項N：`／`检查项N：`／`Check N:` 前綴。狀態只用狀態色，不用漲跌色。 | `DeskPanels.test.tsx`「maps `U+2705`／`U+26A0`／`U+274C` to 通過／待查／不符」（測試名本身寫字面 emoji）；`ReportPlanPanel.test.tsx` |
 | 判讀格 | 不可點的結論（操作建議、趨勢預測）寫成一個面板內的「標籤＋值」：12px 句首大寫 `--secondary-text` 標籤（無字距、不轉大寫）在上，16px 600 值在下；只有動作字依 `getDecisionActionTone` 上狀態色，其餘中性。沒有圖示、彩色底、側邊色條或 hover。 | `ReportOverview.test.tsx`「verdict cells」 |
-| Markdown 清理 | 報告 Markdown（`ReportMarkdownBody`）與問股回答都套 `REPORT_REMARK_PLUGINS`（`utils/remarkReportMarks.ts`）：✅ ✔️ ☑️ ✓ → `pass`、❌ ✖️ ✗ → `fail`、⚠️ ⚠ → `check`；🚨 ❗（清單外屬裝飾，例「🚨 風險警報」）、🟢🟡🟠🔴⚪ 與 📈📉（不同來源代表訊號或漲跌，意義不一）、國旗與其他 emoji 連同後隨空白移除；1️⃣ 這類鍵帽留下數字；`code`／`inlineCode` 原樣保留；只剩 emoji 的連結以原字元作 `aria-label`。「複製 Markdown」與下載仍給原文。 | `remarkReportMarks.test.ts`「%s → %s」「keeps emoji inside inline code and code blocks」；`ReportMarkdownBody.test.tsx`「renders the historical report body without emoji」 |
+| Markdown 清理 | 報告 Markdown（`ReportMarkdownBody`）與問股回答都套 `REPORT_REMARK_PLUGINS`（`utils/remarkReportMarks.ts`）：`U+2705` `U+2714` `U+2611` `U+2713` → `pass`、`U+274C` `U+2716` `U+2717` → `fail`、`U+26A0`（含或不含 `U+FE0F`）→ `check`；`U+1F6A8` `U+2757`（清單外屬裝飾，例「`U+1F6A8` 風險警報」）、`U+1F7E2` `U+1F7E1` `U+1F7E0` `U+1F534` `U+26AA` 與 `U+1F4C8` `U+1F4C9`（不同來源代表訊號或漲跌，意義不一）、國旗與其他 emoji 連同後隨空白移除；數字鍵帽（例 `U+0031 U+FE0F U+20E3`）留下數字；`code`／`inlineCode` 原樣保留；只剩 emoji 的連結以原字元作 `aria-label`。「複製 Markdown」與下載仍給原文。 | `remarkReportMarks.test.ts`「%s → %s」「keeps emoji inside inline code and code blocks」；`ReportMarkdownBody.test.tsx`「renders the historical report body without emoji」 |
 | 比對碼 | 需要辨認後端／LLM 文字中 emoji 的程式，一律以 `\u{…}` 跳脫寫在 `utils/reportMarks.ts`（`STATUS_EMOJI`、`EMOJI_PATTERN`）；字元集為 `\p{Extended_Pictographic}` 加 Dingbats U+2700–U+27BF 與國旗，保留當文字用的符號（©®™、箭頭區、①–➓、U+2794–U+27BF、‼ ℹ ⌚ ▶ ⬅ 〰 ㊗ 等），其後的 U+FE0F 一併去掉。守門測試直接引用同一個 `EMOJI_PATTERN`。 | `reportMarks.test.ts`「keeps ©, ®, ™ and arrows as text」 |
 | 全站禁令 | `src` 下非測試的 `.ts`／`.tsx`（含 `uiText.ts`、`locales/*.ts`、`*.generated.ts`）與 `index.css` 不得出現 emoji 字面值，`utils/reportMarks.ts` 以外也不得出現 emoji 跳脫碼；不得出現圖示方塊：同一個 `className={…}`／`cn(…)`（可跨行）組出固定正方尺寸（`h-N w-N` 同值、含任意值，或 `size-N`）＋置中（`items-center justify-center` 或 `place-items-center`）＋無前綴的狀態／選取色半透明底（`bg-success/10`、`bg-danger/[0.12]`、`bg-[hsl(var(--success)/.1)]` 等）。`hover:`／`active:` 前綴屬互動回饋，不在此規則內（但互動回饋本身仍用第 9 節的中性 `--hover`）。不設例外清單。 | `ui_governance.test.ts`「finds no emoji literal in any application source」「finds no icon tile in any application source」及故意違規案例 |
+
+### 文字管道記號
+
+推播（`src/notification.py`、`templates/*.j2`）、機器人、命令列、日誌與文件是純文字管道，不能用 CSS 畫形狀，改用下列固定語彙。推播不再是例外：上述管道一律不出現 emoji，由 `tests/test_no_emoji_governance.py` 守門。
+
+| 項目 | 寫法 | 範例 |
+| --- | --- | --- |
+| 通過 | `■`（U+25A0）＋標籤 | zh `■ 通过`、zh-TW `■ 通過`、en `■ Pass`、ko `■ 통과` |
+| 待查 | `□`（U+25A1）＋標籤 | zh `□ 待查`、zh-TW `□ 待查`、en `□ Check`、ko `□ 확인 필요` |
+| 不符 | `◆`（U+25C6）＋標籤 | zh `◆ 不符`、zh-TW `◆ 不符`、en `◆ Fail`、ko `◆ 불일치` |
+| 無狀態 | 不加記號 | 只寫內容 |
+| 訊號 | 全形括號包動作字（英文同樣用全形括號，Telegram 不需轉義） | `【减仓】`、`【Reduce】` |
+| 計數列 | 動作字＋數字，以 ` · ` 分隔 | `买入 N · 观望 N · 卖出 N` |
+| 漲跌幅 | 帶正負號的數字，不加色點 | `+1.23%`、`-0.85%` |
+| 標題 | 不加前綴符號 | `## 分析结果摘要` |
+| 是／否 | 寫成文字 | `多头排列: 否` |
+
+`■ □ ◆` 只用於上表的狀態語彙，不當裝飾符號；這三個字元不在 `src/report_marks.py` 的 `EMOJI_RE` 範圍內。
 
 ## 7. 導覽與頁名
 

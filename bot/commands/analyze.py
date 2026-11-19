@@ -104,7 +104,7 @@ class AnalyzeCommand(BotCommand):
                 # ``extra`` 仅供内部任务 identity 透传（transport-independent
                 # 消费者，如 E2E smoke），文本保持既有契约不变，平台适配器可忽略。
                 response = BotResponse.markdown_response(
-                    f"✅ **分析任务已提交**\n\n"
+                    f"**分析任务已提交**\n\n"
                     f"• 标的: `{code}`\n"
                     f"• 报告类型: {ReportType.from_str(report_type).display_name}\n"
                     f"• 任务 ID: `{task_id[:20]}...`\n\n"

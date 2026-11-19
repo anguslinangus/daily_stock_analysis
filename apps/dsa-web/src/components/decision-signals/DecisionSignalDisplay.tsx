@@ -1,5 +1,6 @@
 import type React from 'react';
-import { Badge, Card, JsonViewer } from '../common';
+import { Badge, Card, JsonViewer, StatusMark } from '../common';
+import { ChecklistRows } from '../report/EntryChecklistPanel';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { UiTextKey } from '../../i18n/uiText';
 import type {
@@ -10,6 +11,7 @@ import type {
   DecisionSignalOutcomeValue,
 } from '../../types/decisionSignals';
 import { cn } from '../../utils/cn';
+import { checklistMarkState, parseChecklistItem, stripEmoji, type ChecklistItem } from '../../utils/reportMarks';
 import { MISSING_FIGURE } from '../../utils/signedNumber';
 import { getDecisionSignalProfileLabel } from '../../utils/decisionSignalProfile';
 import {
@@ -52,6 +54,51 @@ function formatJsonish(value: unknown): string | null {
   }
 }
 
+/**
+ * Watch conditions arrive as a JSON array string (the backend serialises the list) or as plain text.
+ * Each condition goes through the checklist parser, so emoji and native marks never print raw.
+ * Plain text with no recognised mark stays as plain text.
+ */
+function parseWatchConditions(value: string | null | undefined): ChecklistItem[] | null {
+  const text = value?.trim();
+  if (!text) return null;
+  let lines: string[] | null = null;
+  if (text.startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (Array.isArray(parsed)) {
+        lines = parsed.map((entry) => String(entry ?? '').trim()).filter(Boolean);
+      }
+    } catch {
+      lines = null;
+    }
+  }
+  const fromList = lines !== null;
+  const items = (lines ?? text.split('\n').map((line) => line.trim()).filter(Boolean)).map(parseChecklistItem);
+  if (items.length === 0) return null;
+  return fromList || items.some((item) => item.state !== 'unknown') ? items : null;
+}
+
+/**
+ * Signal text fields (reason, catalysts, risks, invalidation) may arrive as a JSON array string of
+ * LLM sentences that start with decorative emoji. Show one sentence per line, without emoji.
+ */
+function plainSignalText(value: string | null | undefined): string | null {
+  const text = value?.trim();
+  if (!text) return null;
+  let lines: string[] = text.split('\n');
+  if (text.startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (Array.isArray(parsed)) lines = parsed.map((entry) => String(entry ?? ''));
+    } catch {
+      // Not JSON: keep the text as written.
+    }
+  }
+  const cleaned = lines.map((line) => stripEmoji(line)).filter(Boolean).join('\n');
+  return cleaned || null;
+}
+
 function asJsonViewerData(value: unknown): Record<string, unknown> | unknown[] | null {
   if (Array.isArray(value)) return value;
   if (value && typeof value === 'object') return value as Record<string, unknown>;
@@ -87,7 +134,7 @@ type SignalTextBlockProps = {
 };
 
 const SignalTextBlock: React.FC<SignalTextBlockProps> = ({ label, value, tone = 'default', clamp = true }) => {
-  const normalized = value?.trim();
+  const normalized = plainSignalText(value);
   if (!normalized) return null;
   return (
     <div className={cn('rounded-[var(--radius)] border px-3 py-2.5', textToneClass[tone])}>
@@ -95,6 +142,19 @@ const SignalTextBlock: React.FC<SignalTextBlockProps> = ({ label, value, tone = 
       <p className={cn('mt-1 text-sm leading-5 text-foreground', clamp ? 'line-clamp-2' : 'whitespace-pre-wrap')}>
         {normalized}
       </p>
+    </div>
+  );
+};
+
+const WatchConditionsBlock: React.FC<{ label: string; value?: string | null }> = ({ label, value }) => {
+  const items = parseWatchConditions(value);
+  if (!items) return <SignalTextBlock label={label} value={value} clamp={false} />;
+  return (
+    <div className={cn('rounded-[var(--radius)] border px-3 py-2.5', textToneClass.default)} data-testid="signal-watch-conditions">
+      <p className="text-[11px] font-medium text-secondary-text">{label}</p>
+      <div className="mt-1 text-sm">
+        <ChecklistRows items={items} framed={false} />
+      </div>
     </div>
   );
 };
@@ -192,7 +252,7 @@ export const DecisionSignalDetails: React.FC<DecisionSignalDetailsProps> = ({
         <div className="grid gap-3">
           <SignalTextBlock label={t('decisionSignals.reason')} value={formatJsonish(item.reason)} clamp={false} />
           <SignalTextBlock label={t('decisionSignals.catalystSummary')} value={formatJsonish(item.catalystSummary)} tone="info" clamp={false} />
-          <SignalTextBlock label={t('decisionSignals.watchConditions')} value={formatJsonish(item.watchConditions)} clamp={false} />
+          <WatchConditionsBlock label={t('decisionSignals.watchConditions')} value={formatJsonish(item.watchConditions)} />
           <SignalTextBlock label={t('decisionSignals.riskSummary')} value={formatJsonish(item.riskSummary)} tone="warning" clamp={false} />
           <SignalTextBlock label={t('decisionSignals.invalidation')} value={formatJsonish(item.invalidation)} tone="danger" clamp={false} />
         </div>
@@ -302,14 +362,24 @@ export const PortfolioSignalSummary: React.FC<PortfolioSignalSummaryProps> = ({ 
     return <span className="text-xs text-muted-text">{t('decisionSignals.portfolioEmpty')}</span>;
   }
   const actionLabel = getActionLabel(item, t);
+  const watchItems = parseWatchConditions(item.watchConditions);
   return (
     <div className={cn('max-w-[18rem] text-left', align === 'end' && 'min-w-[11rem]')}>
       <div className={cn('flex flex-wrap items-center gap-1.5', align === 'end' ? 'justify-end' : 'justify-start')}>
         <Badge variant={getActionVariant(item)}>{actionLabel}</Badge>
         {item.horizon ? <span className="text-[11px] text-secondary-text">{getDecisionSignalHorizonLabel(item.horizon, t)}</span> : null}
       </div>
-      {item.riskSummary ? <p className="mt-1 line-clamp-2 text-[11px] text-warning">{item.riskSummary}</p> : null}
-      {item.watchConditions ? <p className="mt-1 line-clamp-2 text-[11px] text-secondary-text">{item.watchConditions}</p> : null}
+      {item.riskSummary ? <p className="mt-1 line-clamp-2 text-[11px] text-warning">{plainSignalText(item.riskSummary)}</p> : null}
+      {watchItems ? (
+        <p className="mt-1 line-clamp-2 text-[11px] text-secondary-text">
+          {watchItems.map((watch, index) => (
+            <span key={`${index}-${watch.text}`} className="mr-2">
+              {watch.state !== 'unknown' ? <StatusMark state={checklistMarkState(watch.state)} className="mr-1 align-middle" /> : null}
+              {watch.text}
+            </span>
+          ))}
+        </p>
+      ) : item.watchConditions ? <p className="mt-1 line-clamp-2 text-[11px] text-secondary-text">{plainSignalText(item.watchConditions)}</p> : null}
     </div>
   );
 };

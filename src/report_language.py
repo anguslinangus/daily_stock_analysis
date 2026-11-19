@@ -421,6 +421,16 @@ _REPORT_LABELS: Dict[str, Dict[str, str]] = {
         "bullish_alignment_label": "多头排列",
         "yes_label": "是",
         "no_label": "否",
+        "mark_pass_label": "通过",
+        "mark_check_label": "待查",
+        "mark_fail_label": "不符",
+        "reason_label": "操作理由",
+        "key_points_label": "核心看点",
+        "risk_warning_label": "风险提示",
+        "alert_info_label": "【提醒】",
+        "alert_warning_label": "【注意】",
+        "alert_error_label": "【错误】",
+        "alert_success_label": "【完成】",
         "none_label": "无",
         "trend_strength_label": "趋势强度",
         "price_metrics_label": "价格指标",
@@ -556,6 +566,16 @@ _REPORT_LABELS: Dict[str, Dict[str, str]] = {
         "bullish_alignment_label": "Bullish Alignment",
         "yes_label": "Yes",
         "no_label": "No",
+        "mark_pass_label": "Pass",
+        "mark_check_label": "Check",
+        "mark_fail_label": "Fail",
+        "reason_label": "Rationale",
+        "key_points_label": "Key Points",
+        "risk_warning_label": "Risk Warning",
+        "alert_info_label": "【Info】",
+        "alert_warning_label": "【Warning】",
+        "alert_error_label": "【Error】",
+        "alert_success_label": "【Done】",
         "none_label": "None",
         "trend_strength_label": "Trend Strength",
         "price_metrics_label": "Price Metrics",
@@ -691,6 +711,16 @@ _REPORT_LABELS: Dict[str, Dict[str, str]] = {
         "bullish_alignment_label": "정배열",
         "yes_label": "예",
         "no_label": "아니오",
+        "mark_pass_label": "통과",
+        "mark_check_label": "확인 필요",
+        "mark_fail_label": "불일치",
+        "reason_label": "판단 근거",
+        "key_points_label": "핵심 포인트",
+        "risk_warning_label": "리스크 경고",
+        "alert_info_label": "【알림】",
+        "alert_warning_label": "【주의】",
+        "alert_error_label": "【오류】",
+        "alert_success_label": "【완료】",
         "none_label": "없음",
         "trend_strength_label": "추세 강도",
         "price_metrics_label": "가격 지표",
@@ -1446,14 +1476,29 @@ def localize_bias_status(value: Any, language: Optional[str]) -> str:
     )
 
 
-def get_bias_status_emoji(value: Any) -> str:
-    """Return the stable alert emoji for a localized or canonical bias status."""
+def get_bias_status_mark(value: Any) -> str:
+    """Return the native status mark (pass/check/fail square or diamond) for a bias status."""
+    from src.report_marks import MARKS
+
     canonical = _canonicalize_lookup_value(value, _BIAS_STATUS_CANONICAL_MAP)
     if canonical == "safe":
-        return "✅"
+        return MARKS["pass"]
     if canonical == "caution":
-        return "⚠️"
-    return "🚨"
+        return MARKS["check"]
+    if canonical is None:
+        return ""
+    return MARKS["fail"]
+
+
+def format_signal_badge(text: Any, language: Optional[str]) -> str:
+    """Wrap a signal word in full-width brackets (every language).
+
+    ASCII brackets are avoided on purpose: Telegram legacy Markdown escapes them as ``\\[`` and shows the
+    backslash, while the full-width brackets need no escaping on any channel.
+    """
+    del language  # same badge shape in every report language
+    word = str(text or "").strip()
+    return f"\u3010{word}\u3011" if word else ""
 
 
 def _scan_operation_advice_text(normalized_text: str) -> Optional[str]:
@@ -1497,22 +1542,27 @@ def infer_decision_type_from_advice(value: Any, default: str = "hold") -> str:
     return default
 
 
+def _signal_triple(advice_key: str, tag: str, language: str) -> tuple[str, str, str]:
+    text = _OPERATION_ADVICE_TRANSLATIONS[advice_key][language]
+    return (text, format_signal_badge(text, language), tag)
+
+
 def get_signal_level(advice: Any, score: Any, language: Optional[str]) -> tuple[str, str, str]:
-    """Return localized signal text, emoji, and stable color tag."""
+    """Return localized signal text, its text badge (e.g. 【减仓】), and stable color tag."""
     normalized_language = normalize_report_language(language)
     canonical = _canonicalize_lookup_value(advice, _OPERATION_ADVICE_CANONICAL_MAP)
     if canonical == "strong_buy":
-        return (_OPERATION_ADVICE_TRANSLATIONS["strong_buy"][normalized_language], "💚", "strong_buy")
+        return _signal_triple("strong_buy", "strong_buy", normalized_language)
     if canonical == "buy":
-        return (_OPERATION_ADVICE_TRANSLATIONS["buy"][normalized_language], "🟢", "buy")
+        return _signal_triple("buy", "buy", normalized_language)
     if canonical == "hold":
-        return (_OPERATION_ADVICE_TRANSLATIONS["hold"][normalized_language], "🟡", "hold")
+        return _signal_triple("hold", "hold", normalized_language)
     if canonical == "watch":
-        return (_OPERATION_ADVICE_TRANSLATIONS["watch"][normalized_language], "⚪", "watch")
+        return _signal_triple("watch", "watch", normalized_language)
     if canonical == "reduce":
-        return (_OPERATION_ADVICE_TRANSLATIONS["reduce"][normalized_language], "🟠", "reduce")
+        return _signal_triple("reduce", "reduce", normalized_language)
     if canonical in {"sell", "strong_sell"}:
-        return (_OPERATION_ADVICE_TRANSLATIONS["sell"][normalized_language], "🔴", "sell")
+        return _signal_triple("sell", "sell", normalized_language)
 
     try:
         numeric_score = int(float(score))
@@ -1521,14 +1571,14 @@ def get_signal_level(advice: Any, score: Any, language: Optional[str]) -> tuple[
 
     score_signal = signal_key_for_score(numeric_score)
     if score_signal == "strong_buy":
-        return (_OPERATION_ADVICE_TRANSLATIONS["strong_buy"][normalized_language], "💚", "strong_buy")
+        return _signal_triple("strong_buy", "strong_buy", normalized_language)
     if score_signal == "buy":
-        return (_OPERATION_ADVICE_TRANSLATIONS["buy"][normalized_language], "🟢", "buy")
+        return _signal_triple("buy", "buy", normalized_language)
     if score_signal == "watch":
-        return (_OPERATION_ADVICE_TRANSLATIONS["watch"][normalized_language], "⚪", "watch")
+        return _signal_triple("watch", "watch", normalized_language)
     if score_signal == "reduce":
-        return (_OPERATION_ADVICE_TRANSLATIONS["reduce"][normalized_language], "🟠", "reduce")
-    return (_OPERATION_ADVICE_TRANSLATIONS["sell"][normalized_language], "🔴", "sell")
+        return _signal_triple("reduce", "reduce", normalized_language)
+    return _signal_triple("sell", "sell", normalized_language)
 
 
 def get_localized_stock_name(value: Any, code: Any, language: Optional[str]) -> str:

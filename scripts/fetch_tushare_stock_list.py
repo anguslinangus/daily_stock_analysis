@@ -76,7 +76,7 @@ def get_tushare_api() -> Optional[ts.pro_api]:
         api = ts.pro_api(TUSHARE_TOKEN)
         # 测试连接
         api.trade_cal(exchange='SSE', start_date='20240101', end_date='20240101')
-        print("✓ Tushare API 连接成功")
+        print("Tushare API 连接成功")
         return api
     except Exception as e:
         print(f"[错误] Tushare API 连接失败: {e}")
@@ -95,7 +95,7 @@ def random_sleep(min_seconds: int = SLEEP_MIN, max_seconds: int = SLEEP_MAX):
         max_seconds: 最大睡眠时间
     """
     sleep_time = random.uniform(min_seconds, max_seconds)
-    print(f"  ⏱  休息 {sleep_time:.1f} 秒...")
+    print(f"  休息 {sleep_time:.1f} 秒...")
     time.sleep(sleep_time)
 
 
@@ -123,7 +123,7 @@ def fetch_a_stock_list(api: ts.pro_api) -> Optional[pd.DataFrame]:
         )
 
         if df is not None and len(df) > 0:
-            print(f"✓ A股列表获取成功，共 {len(df)} 只股票")
+            print(f"A股列表获取成功，共 {len(df)} 只股票")
             print("  - 交易所分布：")
             for exchange, count in df['exchange'].value_counts().items():
                 print(f"    {exchange}: {count} 只")
@@ -253,7 +253,7 @@ def fix_a_stock_names_with_rt_k(api: ts.pro_api, df: pd.DataFrame) -> pd.DataFra
         if old_name != new_name:
             fixed_df.loc[match_index[0], "name"] = new_name
             fixed_count += 1
-            print(f"  ✓ {code}: {old_name} -> {new_name}")
+            print(f"  {code}: {old_name} -> {new_name}")
 
     print(f"[rt_k] A 股名称修正完成，共修正 {fixed_count} 只股票")
     return fixed_df
@@ -281,7 +281,7 @@ def fetch_hk_stock_list(api: ts.pro_api) -> Optional[pd.DataFrame]:
         )
 
         if df is not None and len(df) > 0:
-            print(f"✓ 港股列表获取成功，共 {len(df)} 只股票")
+            print(f"港股列表获取成功，共 {len(df)} 只股票")
             return df
         else:
             print("[错误] 港股数据为空")
@@ -321,11 +321,11 @@ def fetch_us_stock_list(api: ts.pro_api) -> Optional[pd.DataFrame]:
             )
 
             if df is None or len(df) == 0:
-                print(f"  ✓ 第 {page} 页无数据，读取完成")
+                print(f"  第 {page} 页无数据，读取完成")
                 break
 
             all_data.append(df)
-            print(f"  ✓ 第 {page} 页获取 {len(df)} 只股票")
+            print(f"  第 {page} 页获取 {len(df)} 只股票")
 
             # 如果返回数据少于页大小，说明已经到最后一页
             if len(df) < PAGE_SIZE:
@@ -339,7 +339,7 @@ def fetch_us_stock_list(api: ts.pro_api) -> Optional[pd.DataFrame]:
 
         if all_data:
             result_df = pd.concat(all_data, ignore_index=True)
-            print(f"✓ 美股列表获取成功，共 {len(result_df)} 只股票（{page} 页）")
+            print(f"美股列表获取成功，共 {len(result_df)} 只股票（{page} 页）")
 
             # 按分类统计
             if 'classify' in result_df.columns:
@@ -380,7 +380,7 @@ def save_to_csv(df: pd.DataFrame, filename: str, market_name: str) -> bool:
         df.to_csv(output_path, index=False, encoding='utf-8-sig')
 
         file_size = output_path.stat().st_size / 1024  # KB
-        print(f"✓ {market_name} 数据已保存：{output_path} ({file_size:.2f} KB)")
+        print(f"{market_name} 数据已保存：{output_path} ({file_size:.2f} KB)")
         return True
 
     except Exception as e:
@@ -580,7 +580,7 @@ us_stocks = pd.read_csv('data/stock_list_us.csv')
     try:
         with open(doc_path, 'w', encoding='utf-8') as f:
             f.write(content)
-        print(f"✓ 数据说明文档已生成：{doc_path}")
+        print(f"数据说明文档已生成：{doc_path}")
     except Exception as e:
         print(f"[错误] 生成说明文档失败: {e}")
 
@@ -650,13 +650,13 @@ def main(argv: Optional[List[str]] = None):
     total_count = 0
     if a_df is not None:
         total_count += len(a_df)
-        print(f"  ✓ A股：{len(a_df)} 只")
+        print(f"  A股：{len(a_df)} 只")
     if hk_df is not None:
         total_count += len(hk_df)
-        print(f"  ✓ 港股：{len(hk_df)} 只")
+        print(f"  港股：{len(hk_df)} 只")
     if us_df is not None:
         total_count += len(us_df)
-        print(f"  ✓ 美股：{len(us_df)} 只")
+        print(f"  美股：{len(us_df)} 只")
 
     print(f"\n总计：{total_count} 只股票")
     print(f"输出目录：{OUTPUT_DIR}")

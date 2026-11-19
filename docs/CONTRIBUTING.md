@@ -2,19 +2,19 @@
 
 感谢你对本项目的关注！欢迎任何形式的贡献。
 
-## 🐛 报告 Bug
+## 报告 Bug
 
 1. 先搜索 [Issues](https://github.com/ZhuLinsen/daily_stock_analysis/issues) 确认问题未被报告
 2. 使用 Bug Report 模板创建新 Issue
 3. 提供详细的复现步骤和环境信息
 
-## 💡 功能建议
+## 功能建议
 
 1. 先搜索 Issues 确认建议未被提出
 2. 使用 Feature Request 模板创建新 Issue
 3. 详细描述你的使用场景和期望功能
 
-## 🔧 提交代码
+## 提交代码
 
 ### 开发环境
 
@@ -80,11 +80,11 @@ docs: 更新 README 部署说明
 
 | 检查项 | 说明 | 必须通过 |
 |--------|------|:--------:|
-| backend-gate | `scripts/ci_gate.sh`（py_compile + flake8 严重错误 + 本地核心脚本 + offline pytest） | ✅ |
-| docker-build | Docker 镜像构建与关键模块导入 smoke | ✅ |
-| web-gate | 前端变更时执行 `npm run lint` + `npm run build` | ✅（触发时） |
-| pr-review | 暂停 PR 自动触发，仅保留维护者通过 `workflow_dispatch` 按 PR 编号手动运行；通过 GitHub API 读取 PR 元数据和 diff，不检出或执行 fork PR 代码 | ❌（辅助项） |
-| network-smoke | 定时/手动执行 `pytest -m network` + `scripts/test.sh quick`（非阻断） | ❌（观测项） |
+| backend-gate | `scripts/ci_gate.sh`（py_compile + flake8 严重错误 + 本地核心脚本 + offline pytest） | 是 |
+| docker-build | Docker 镜像构建与关键模块导入 smoke | 是 |
+| web-gate | 前端变更时执行 `npm run lint` + `npm run build` | 是（触发时） |
+| pr-review | 暂停 PR 自动触发，仅保留维护者通过 `workflow_dispatch` 按 PR 编号手动运行；通过 GitHub API 读取 PR 元数据和 diff，不检出或执行 fork PR 代码 | 否（辅助项） |
+| network-smoke | 定时/手动执行 `pytest -m network` + `scripts/test.sh quick`（非阻断） | 否（观测项） |
 
 **本地运行检查：**
 
@@ -101,20 +101,20 @@ npm run lint
 npm run build
 ```
 
-## 📋 优先贡献方向
+## 优先贡献方向
 
 查看 [README](../README.md) 了解项目当前的核心能力与主要入口：
 
-- 🔔 新通知渠道（钉钉、飞书、Telegram）
-- 🤖 新 AI 模型支持（GPT-4、Claude）
-- 📊 新数据源接入
-- 🐛 Bug 修复和性能优化
-- 📖 文档完善和翻译
+- 新通知渠道（钉钉、飞书、Telegram）
+- 新 AI 模型支持（GPT-4、Claude）
+- 新数据源接入
+- Bug 修复和性能优化
+- 文档完善和翻译
 
-## ❓ 问题解答
+## 问题解答
 
 如有任何问题，欢迎：
 - 创建 Issue 讨论
 - 查看已有 Issue 和 Discussion
 
-再次感谢你的贡献！ 🎉
+再次感谢你的贡献！

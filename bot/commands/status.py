@@ -144,20 +144,20 @@ class StatusCommand(BotCommand):
     
     def _format_status(self, status: dict, platform: str) -> str:
         """格式化状态信息"""
-        # 状态图标
+        # 状态文字
         def icon(enabled: bool) -> str:
-            return "✅" if enabled else "❌"
+            return "已启用" if enabled else "未启用"
         
         lines = [
-            "📊 **股票分析助手 - 系统状态**",
+            "**股票分析助手 - 系统状态**",
             "",
-            f"🕐 时间: {status['timestamp']}",
-            f"🐍 Python: {status['python_version']}",
-            f"💻 平台: {status['platform']}",
+            f"时间: {status['timestamp']}",
+            f"Python: {status['python_version']}",
+            f"平台: {status['platform']}",
             "",
             "---",
             "",
-            "**📈 自选股配置**",
+            "**自选股配置**",
             f"• 股票数量: {status['stock_count']} 只",
         ]
         
@@ -169,18 +169,19 @@ class StatusCommand(BotCommand):
         
         lines.extend([
             "",
-            "**🤖 AI 分析服务**",
+            "**AI 分析服务**",
+            f"• AI 服务: {icon(status['ai_available'])}",
             f"• 主模型: {status['ai_primary_model'] or '未配置'}",
             f"• Agent 模型: {status['ai_agent_model'] or '未配置'}",
             f"• LLM 渠道: {', '.join(status['ai_channels']) if status['ai_channels'] else '未配置'}",
             f"• LiteLLM YAML: {icon(status['ai_yaml'])}",
             "• Legacy Key: "
             + ", ".join(
-                f"{name}{icon(enabled)}"
+                f"{name} {icon(enabled)}"
                 for name, enabled in status["ai_legacy_keys"].items()
             ),
             "",
-            "**🔍 搜索服务**",
+            "**搜索服务**",
             f"• Bocha: {icon(status['search_bocha'])}",
             f"• Tavily: {icon(status['search_tavily'])}",
             f"• Brave: {icon(status['search_brave'])}",
@@ -188,7 +189,7 @@ class StatusCommand(BotCommand):
             f"• MiniMax: {icon(status['search_minimax'])}",
             f"• SearXNG: {icon(status['search_searxng'])}",
             "",
-            "**📢 通知渠道**",
+            "**通知渠道**",
             f"• 企业微信: {icon(status['notify_wechat'])}",
             f"• 飞书: {icon(status['notify_feishu'])}",
             f"• Telegram: {icon(status['notify_telegram'])}",
@@ -204,13 +205,13 @@ class StatusCommand(BotCommand):
             lines.extend([
                 "",
                 "---",
-                "✅ **系统就绪，可以开始分析！**",
+                "**系统就绪，可以开始分析！**",
             ])
         else:
             lines.extend([
                 "",
                 "---",
-                "⚠️ **AI 服务未配置，分析功能不可用**",
+                "**AI 服务未配置，分析功能不可用**",
                 "请配置 LITELLM_MODEL、LLM_CHANNELS、LITELLM_CONFIG 或任一 provider API Key",
             ])
         

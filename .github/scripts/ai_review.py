@@ -40,7 +40,7 @@ GITHUB_API_MAX_PAGES = 30
 def run_git(args):
     result = subprocess.run(args, capture_output=True, text=True)
     if result.returncode != 0:
-        print(f"⚠️ git command failed: {' '.join(args)}")
+        print(f"Note: git command failed: {' '.join(args)}")
         print(result.stderr.strip())
         return ''
     return result.stdout.strip()
@@ -60,7 +60,7 @@ def _event_payload():
     if not event_path:
         return {}
     if not os.path.exists(event_path):
-        print(f"⚠️ GITHUB_EVENT_PATH 指向的文件不存在: {event_path}，事件载荷降级为空对象")
+        print(f"注意：GITHUB_EVENT_PATH 指向的文件不存在: {event_path}，事件载荷降级为空对象")
         return {}
     try:
         with open(event_path, 'r', encoding='utf-8') as f:
@@ -69,13 +69,13 @@ def _event_payload():
         # 文件可读但字节序列不是合法 UTF-8(open 默认会抛 UnicodeDecodeError,
         # 它是 ValueError 子类但既不是 OSError 也不是 json.JSONDecodeError,
         # 旧 (OSError, ValueError) 接口接住了它,新分支需显式补充避免回归)。
-        print(f"⚠️ 事件载荷非 UTF-8 ({type(exc).__name__}): {event_path}，降级为空对象")
+        print(f"注意：事件载荷非 UTF-8 ({type(exc).__name__}): {event_path}，降级为空对象")
         return {}
     except OSError as exc:
-        print(f"⚠️ 事件载荷读取失败 ({type(exc).__name__}): {event_path}，降级为空对象")
+        print(f"注意：事件载荷读取失败 ({type(exc).__name__}): {event_path}，降级为空对象")
         return {}
     except json.JSONDecodeError as exc:
-        print(f"⚠️ 事件载荷 JSON 解析失败 ({type(exc).__name__}): {event_path}，降级为空对象")
+        print(f"注意：事件载荷 JSON 解析失败 ({type(exc).__name__}): {event_path}，降级为空对象")
         return {}
 
 
@@ -236,14 +236,14 @@ def _build_ci_context():
     if not auto_check_result:
         return """
 ## CI 检查状态
-> ⚠️ 未获取到 CI 检查结果。审查时不得假设 CI 已通过，验证相关判断应标注为"无法确认"。
+> 注意：未获取到 CI 检查结果。审查时不得假设 CI 已通过，验证相关判断应标注为"无法确认"。
 """
 
     lines = ["\n## CI 检查状态（来自本次 PR 的自动化流水线）"]
-    lines.append(f"- 静态检查总体结果: **{'✅ 通过' if auto_check_result == 'success' else '❌ 失败'}**")
+    lines.append(f"- 静态检查总体结果: **{'通过' if auto_check_result == 'success' else '失败'}**")
     if has_py == 'true':
-        lines.append(f"- Python 语法检查 (py_compile): **{'✅ 通过' if syntax_ok == 'true' else '❌ 失败' if syntax_ok == 'false' else '⏭️ 未执行'}**")
-        lines.append("- Flake8 严重错误检查 (E9/F63/F7/F82): **✅ 通过**（若未通过则静态检查总体会失败）")
+        lines.append(f"- Python 语法检查 (py_compile): **{'通过' if syntax_ok == 'true' else '失败' if syntax_ok == 'false' else '未执行'}**")
+        lines.append("- Flake8 严重错误检查 (E9/F63/F7/F82): **通过**（若未通过则静态检查总体会失败）")
     else:
         lines.append("- Python 文件: 无变更，语法检查已跳过")
     lines.append("")
@@ -256,7 +256,7 @@ def build_prompt(diff_content, files, truncated, pr_title, pr_body):
     """Build AI review prompt aligned with AGENTS.md requirements."""
     truncate_notice = ''
     if truncated:
-        truncate_notice = "\n\n> ⚠️ 注意：diff 过长已截断，请基于可见内容审查并标注不确定点。\n"
+        truncate_notice = "\n\n> 注意：diff 过长已截断，请基于可见内容审查并标注不确定点。\n"
 
     py_files, doc_files, frontend_files, ci_files, config_files = classify_files(files)
     ci_context = _build_ci_context()
@@ -327,10 +327,10 @@ def review_with_gemini(prompt):
     model = os.environ.get('GEMINI_MODEL') or os.environ.get('GEMINI_MODEL_FALLBACK') or 'gemini-3.6-flash'
 
     if not api_key:
-        print("❌ Gemini API Key 未配置（检查 GitHub Secrets: GEMINI_API_KEY）")
+        print("Gemini API Key 未配置（检查 GitHub Secrets: GEMINI_API_KEY）")
         return None
 
-    print(f"🤖 使用模型: {model}")
+    print(f"使用模型: {model}")
 
     try:
         from google import genai
@@ -339,14 +339,14 @@ def review_with_gemini(prompt):
             model=model,
             contents=prompt
         )
-        print(f"✅ Gemini ({model}) 审查成功")
+        print(f"Gemini ({model}) 审查成功")
         return response.text
     except ImportError as e:
-        print(f"❌ Gemini 依赖未安装: {e}")
+        print(f"Gemini 依赖未安装: {e}")
         print("   请确保安装了 google-genai: pip install google-genai")
         return None
     except Exception as e:
-        print(f"❌ Gemini 审查失败: {e}")
+        print(f"Gemini 审查失败: {e}")
         traceback.print_exc()
         return None
 
@@ -358,11 +358,11 @@ def review_with_openai(prompt):
     model = os.environ.get('OPENAI_MODEL', 'gpt-6.1-sol')
 
     if not api_key:
-        print("❌ OpenAI API Key 未配置（检查 GitHub Secrets: OPENAI_API_KEY）")
+        print("OpenAI API Key 未配置（检查 GitHub Secrets: OPENAI_API_KEY）")
         return None
 
-    print(f"🌐 Base URL: {base_url}")
-    print(f"🤖 使用模型: {model}")
+    print(f"Base URL: {base_url}")
+    print(f"使用模型: {model}")
 
     try:
         from openai import OpenAI
@@ -373,14 +373,14 @@ def review_with_openai(prompt):
             max_tokens=2000,
             temperature=0.3
         )
-        print(f"✅ OpenAI 兼容接口 ({model}) 审查成功")
+        print(f"OpenAI 兼容接口 ({model}) 审查成功")
         return response.choices[0].message.content
     except ImportError as e:
-        print(f"❌ OpenAI 依赖未安装: {e}")
+        print(f"OpenAI 依赖未安装: {e}")
         print("   请确保安装了 openai: pip install openai")
         return None
     except Exception as e:
-        print(f"❌ OpenAI 兼容接口审查失败: {e}")
+        print(f"OpenAI 兼容接口审查失败: {e}")
         traceback.print_exc()
         return None
 
@@ -410,12 +410,12 @@ def main():
         summary_file = os.environ.get('GITHUB_STEP_SUMMARY')
         if summary_file:
             with open(summary_file, 'a', encoding='utf-8') as f:
-                f.write("## 🤖 AI 代码审查\n\n✅ 没有可审查变更\n")
+                f.write("## AI 代码审查\n\n没有可审查变更\n")
         return
 
     print(f"审查文件: {files}")
     if truncated:
-        print(f"⚠️ Diff 内容已截断至 {MAX_DIFF_LENGTH} 字符")
+        print(f"注意：Diff 内容已截断至 {MAX_DIFF_LENGTH} 字符")
 
     review = ai_review(diff, files, truncated)
 
@@ -426,17 +426,17 @@ def main():
     if review:
         if summary_file:
             with open(summary_file, 'a', encoding='utf-8') as f:
-                f.write(f"## 🤖 AI 代码审查\n\n{review}\n")
+                f.write(f"## AI 代码审查\n\n{review}\n")
 
         with open('ai_review_result.txt', 'w', encoding='utf-8') as f:
             f.write(review)
 
         print("AI 审查完成")
     else:
-        print("⚠️ 所有 AI 接口都不可用")
+        print("注意：所有 AI 接口都不可用")
         if summary_file:
             with open(summary_file, 'a', encoding='utf-8') as f:
-                f.write("## 🤖 AI 代码审查\n\n⚠️ AI 接口不可用，请检查配置\n")
+                f.write("## AI 代码审查\n\n注意：AI 接口不可用，请检查配置\n")
         if strict_mode:
             raise SystemExit("AI_REVIEW_STRICT=true and no AI review result is available")
 

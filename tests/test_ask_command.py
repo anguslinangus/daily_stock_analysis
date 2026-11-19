@@ -248,7 +248,7 @@ class TestAskCommandMultiStock(unittest.TestCase):
                     response = command._analyze_multi(config, message, ["600519", "000858"], None, "")
 
         self.assertIn("600519 自由文本分析", response.text)
-        self.assertNotIn("⚠️ 分析失败: Failed to parse dashboard JSON", response.text)
+        self.assertNotIn("分析失败: Failed to parse dashboard JSON", response.text)
 
     def test_analyze_multi_persists_formatted_history_instead_of_raw_json(self):
         command = AskCommand()

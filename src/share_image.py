@@ -22,6 +22,10 @@ from typing import Any, Iterable, Mapping, Optional
 
 import markdown2
 
+from src.report_marks import EMOJI_RE, strip_emoji
+
+_LEADING_MARK_RE = re.compile(f"^(?:(?:[\\u25A0\\u25A1\\u25C6]|{EMOJI_RE.pattern})[\\uFE0E\\uFE0F]?\\s*)+")
+
 
 PROJECT_URL = "https://github.com/ZhuLinsen/daily_stock_analysis"
 PROJECT_REPOSITORY = "ZhuLinsen/daily_stock_analysis"
@@ -317,7 +321,9 @@ def _compact_text(value: object, *, limit: int = 46) -> str:
     """Keep poster copy scannable without changing the underlying report."""
 
     text = _clean_value(value, limit=max(limit * 2, 90))
-    text = re.sub(r"^[✅⚠️❌🔴🟢🟡]+\s*", "", text)
+    # Poster copy is prose (plan, reasons, catalysts), not checklist data: drop a leading status
+    # symbol only, never a leading word such as "Fail to hold ...".
+    text = strip_emoji(_LEADING_MARK_RE.sub("", text))
     text = re.sub(r"\s+", " ", text).strip(" ，,；;。")
     if len(text) <= limit:
         return text
@@ -743,11 +749,38 @@ def _opposite_color(color: str) -> str:
     return ""
 
 
+# Market reviews saved before project-native-marks colored index changes with
+# green / red circle emoji; those markers still decide the tone when present.
+_LEGACY_GREEN_MARKER = "\U0001F7E2"
+_LEGACY_RED_MARKER = "\U0001F534"
+_LEGACY_MARKERS_RE = re.compile("[\U0001F7E2\U0001F534\u26AA\s]")
+
+
 def _marker_color(raw_change: str) -> str:
-    if "🟢" in (raw_change or ""):
+    if _LEGACY_GREEN_MARKER in (raw_change or ""):
         return "green"
-    if "🔴" in (raw_change or ""):
+    if _LEGACY_RED_MARKER in (raw_change or ""):
         return "red"
+    return ""
+
+
+def _configured_positive_color() -> str:
+    """Tone for a rising index under ``MARKET_REVIEW_COLOR_SCHEME`` (green_up by default)."""
+    try:
+        from src.config import get_config
+
+        scheme = str(getattr(get_config(), "market_review_color_scheme", "") or "").strip().lower()
+    except Exception:
+        scheme = ""
+    return "red" if scheme == "red_up" else "green"
+
+
+def _sign_color(change: str, positive_color: str) -> str:
+    normalized = _LEGACY_MARKERS_RE.sub("", change or "")
+    if normalized.startswith(("-", "\u2193")):
+        return _opposite_color(positive_color)
+    if normalized.startswith(("+", "\u2191")):
+        return positive_color
     return ""
 
 
@@ -755,7 +788,7 @@ def _positive_color_from_change(raw_change: str, change: str) -> str:
     marker_color = _marker_color(raw_change)
     if not marker_color:
         return ""
-    normalized_change = re.sub(r"[🟢🔴⚪\s]", "", change or "")
+    normalized_change = _LEGACY_MARKERS_RE.sub("", change or "")
     return _opposite_color(marker_color) if normalized_change.startswith("-") else marker_color
 
 
@@ -1349,9 +1382,7 @@ def _parse_index_bullets(index_section: str) -> list[tuple[str, str, str, str]]:
         change = re.sub(r"\s+", " ", match.group("change")).strip()
         if not (name and current and change):
             continue
-        color = _marker_color(change)
-        if not color:
-            color = "green" if any(marker in change for marker in ("↑", "+")) else "red" if any(marker in change for marker in ("↓", "-")) else ""
+        color = _marker_color(change) or _sign_color(change, _configured_positive_color())
         indices.append((name, current, change, color))
         if len(indices) >= 4:
             break
@@ -1445,7 +1476,7 @@ def _market_data(markdown_text: str, generated_on: date) -> MarketPoster:
         or _find_table(index_section, "index", "change")
         or _find_table(index_section, "지수", "등락률")
     )
-    positive_color = "green"
+    positive_color = _configured_positive_color()
     if index_table:
         headers = [header.lower() for header in index_table.headers]
         name_i = next((i for i, value in enumerate(headers) if "指数" in value or "index" in value or "지수" in value), 0)
@@ -1459,9 +1490,9 @@ def _market_data(markdown_text: str, generated_on: date) -> MarketPoster:
                     and len(index_table.raw_rows[row_index]) > change_i
                     else row[change_i]
                 )
-                color = _marker_color(raw_change)
-                if not color:
-                    color = "red" if row[change_i].strip().startswith("-") else "green"
+                color = _marker_color(raw_change) or (
+                    _opposite_color(positive_color) if row[change_i].strip().startswith("-") else positive_color
+                )
                 positive_color = _positive_color_from_change(raw_change, row[change_i]) or positive_color
                 poster.indices.append((row[name_i], row[current_i], row[change_i], color))
     if not poster.indices:
@@ -1811,10 +1842,10 @@ def _list_html(items: Iterable[str], empty: str = "") -> str:
     return "<ul>" + "".join(f"<li>{_escape(value)}</li>" for value in values) + "</ul>"
 
 
-def _section_html(title: str, icon: str, content: str, class_name: str = "") -> str:
+def _section_html(title: str, content: str, class_name: str = "") -> str:
     if not content:
         return ""
-    return f'<section class="poster-section {class_name}"><h2><b>{_escape(icon)}</b>{_escape(title)}</h2>{content}</section>'
+    return f'<section class="poster-section {class_name}"><h2>{_escape(title)}</h2>{content}</section>'
 
 
 def _render_markdown_fragment(markdown_text: str) -> str:
@@ -1835,13 +1866,12 @@ def _stock_body(data: StockPoster, fallback_html: str) -> str:
     trend = f'<div class="signal-trend {trend_tone}"><span>{_escape(_poster_text(language, "trend"))}</span><strong>{_escape(data.trend)}</strong>{confidence}</div>' if data.trend else ""
     action = f'<div class="action-chip {tone}">{_escape(data.action)}</div>' if data.action else ""
     signal_row = f'<div class="signal-row">{action}{score}{trend}</div>' if action or score or trend else ""
-    conclusion = _section_html(_poster_text(language, "core"), "◎", f'<div class="conclusion">{_escape(data.conclusion)}</div>') if data.conclusion else ""
-    snapshot = _section_html(_poster_text(language, "snapshot"), "▥", f'<div class="metric-grid snapshot-grid">{_metric_cards(data.snapshot, language=language)}</div>') if data.snapshot else ""
-    sniper = _section_html(_poster_text(language, "execution"), "◎", f'<div class="metric-grid sniper-grid sniper-table">{_metric_cards(data.sniper, "sniper", language=language)}</div>') if data.sniper else ""
-    technical = _section_html(_poster_text(language, "technical"), "⌁", f'<div class="metric-grid technical-grid">{_metric_cards(data.technical, language=language)}</div>') if data.technical else ""
+    conclusion = _section_html(_poster_text(language, "core"), f'<div class="conclusion">{_escape(data.conclusion)}</div>') if data.conclusion else ""
+    snapshot = _section_html(_poster_text(language, "snapshot"), f'<div class="metric-grid snapshot-grid">{_metric_cards(data.snapshot, language=language)}</div>') if data.snapshot else ""
+    sniper = _section_html(_poster_text(language, "execution"), f'<div class="metric-grid sniper-grid sniper-table">{_metric_cards(data.sniper, "sniper", language=language)}</div>') if data.sniper else ""
+    technical = _section_html(_poster_text(language, "technical"), f'<div class="metric-grid technical-grid">{_metric_cards(data.technical, language=language)}</div>') if data.technical else ""
     watch = _section_html(
         _poster_text(language, "next_watch"),
-        "✓",
         '<div class="watch-grid">' + "".join(
             f'<div class="watch-card {tone_name}"><span>{_escape(_poster_label(language, label))}</span><p>{_escape(value)}</p></div>'
             for label, value, tone_name in data.watch_items
@@ -1852,7 +1882,7 @@ def _stock_body(data: StockPoster, fallback_html: str) -> str:
         insight_cards += f'<div class="insight positive"><h3>{_escape(_poster_text(language, "positive_catalysts"))}</h3>{_list_html(data.catalysts)}</div>'
     if data.risks:
         insight_cards += f'<div class="insight negative"><h3>{_escape(_poster_text(language, "risk_alerts"))}</h3>{_list_html(data.risks)}</div>'
-    insights = _section_html(_poster_text(language, "catalysts_risks"), "!", f'<div class="two-column">{insight_cards}</div>') if insight_cards else ""
+    insights = _section_html(_poster_text(language, "catalysts_risks"), f'<div class="two-column">{insight_cards}</div>') if insight_cards else ""
     position_rows = ""
     for label, value, tone_name in (
         (_poster_text(language, "no_position"), data.no_position, "primary"),
@@ -1865,7 +1895,7 @@ def _stock_body(data: StockPoster, fallback_html: str) -> str:
         position_rows += f'<div class="position-row"><span class="pill primary">{_escape(_poster_text(language, "entry"))}</span><p>{_escape(data.entry_plan)}</p></div>'
     if data.risk_control:
         position_rows += f'<div class="position-row"><span class="pill negative">{_escape(_poster_text(language, "risk_control"))}</span><p>{_escape(data.risk_control)}</p></div>'
-    positions = _section_html(_poster_text(language, "position_advice"), "▣", f'<div class="position-box">{position_rows}</div>') if position_rows else ""
+    positions = _section_html(_poster_text(language, "position_advice"), f'<div class="position-box">{position_rows}</div>') if position_rows else ""
     structured = any((signal_row, conclusion, snapshot, sniper, technical, watch, insights, positions))
     fallback = f'<section class="report-fallback"><article class="report-content">{fallback_html}</article></section>' if not structured else ""
     return f"{signal_row}{conclusion}{snapshot}{sniper}{technical}{watch}{insights}{positions}{fallback}"
@@ -1892,7 +1922,6 @@ def _market_body(data: MarketPoster, fallback_html: str, markdown_text: str) -> 
             overview_parts.append(_list_html(data.reasons))
         signal = _section_html(
             _poster_text(language, "today_conclusion"),
-            "◎",
             "".join(overview_parts),
         )
     indices = ""
@@ -1901,10 +1930,9 @@ def _market_body(data: MarketPoster, fallback_html: str, markdown_text: str) -> 
         for name, current, change, color in data.indices:
             cards.append(f'<div class="index-card"><span>{_escape(name)}</span><strong class="{color}">{_escape(change)}</strong><small>{_escape(current)}</small></div>')
         indices = f'<div class="index-grid">{"".join(cards)}</div>'
-    breadth = _section_html(_poster_text(language, "breadth"), "↕", f'<div class="metric-grid breadth-grid">{_metric_cards(data.breadth, language=language)}</div>') if data.breadth else ""
+    breadth = _section_html(_poster_text(language, "breadth"), f'<div class="metric-grid breadth-grid">{_metric_cards(data.breadth, language=language)}</div>') if data.breadth else ""
     dimensions = _section_html(
         _poster_text(language, "dimensions"),
-        "◫",
         f'<div class="metric-grid dimension-grid">{_metric_cards(data.dimensions, language=language)}</div>',
     ) if data.dimensions else ""
     sector_rows = "".join(
@@ -1915,8 +1943,8 @@ def _market_body(data: MarketPoster, fallback_html: str, markdown_text: str) -> 
         f'<div class="ranking-row lagging"><b>{index:02d}</b><span>{_escape(name)}</span><strong class="{_escape(tone)}">{_escape(change)}</strong></div>'
         for index, (name, change, tone) in enumerate(data.laggards, 1)
     )
-    sectors = _section_html(_poster_text(language, "leaders"), "◆", f'<div class="ranking">{sector_rows}</div>') if sector_rows else ""
-    laggards = _section_html(_poster_text(language, "laggards"), "◇", f'<div class="ranking">{laggard_rows}</div>') if laggard_rows else ""
+    sectors = _section_html(_poster_text(language, "leaders"), f'<div class="ranking">{sector_rows}</div>') if sector_rows else ""
+    laggards = _section_html(_poster_text(language, "laggards"), f'<div class="ranking">{laggard_rows}</div>') if laggard_rows else ""
     sector_dual = (
         f'<div class="market-two-column"><div class="market-left">{sectors}</div>'
         f'<div class="market-right">{laggards}</div></div>'
@@ -1933,8 +1961,8 @@ def _market_body(data: MarketPoster, fallback_html: str, markdown_text: str) -> 
         f'<div class="fund-row {_escape(tone)}"><span>{_escape(_poster_label(language, label))}</span><strong>{_escape(value)}</strong></div>'
         for label, value, tone in data.funds
     )
-    focus = _section_html(_poster_text(language, "focus"), "◎", f'<div class="focus-list">{focus_rows}</div>') if focus_rows else ""
-    funds = _section_html(_poster_text(language, "funds"), "↗", f'<div class="fund-list">{fund_rows}</div>') if fund_rows else ""
+    focus = _section_html(_poster_text(language, "focus"), f'<div class="focus-list">{focus_rows}</div>') if focus_rows else ""
+    funds = _section_html(_poster_text(language, "funds"), f'<div class="fund-list">{fund_rows}</div>') if fund_rows else ""
     detail_dual = (
         f'<div class="market-two-column market-details"><div class="market-left">{focus}</div>'
         f'<div class="market-right">{funds}</div></div>'
@@ -1942,11 +1970,10 @@ def _market_body(data: MarketPoster, fallback_html: str, markdown_text: str) -> 
     )
     catalysts = _section_html(
         _poster_text(language, "positive_catalysts"),
-        "✦",
         _list_html(data.catalysts),
     ) if data.catalysts else ""
-    plan = _section_html(_poster_text(language, "strategy"), "✓", _list_html(data.plan), "strategy-strip") if data.plan else ""
-    risks = _section_html(_poster_text(language, "risks"), "!", _list_html(data.risks), "risk-strip") if data.risks else ""
+    plan = _section_html(_poster_text(language, "strategy"), _list_html(data.plan), "strategy-strip") if data.plan else ""
+    risks = _section_html(_poster_text(language, "risks"), _list_html(data.risks), "risk-strip") if data.risks else ""
     structured = any((signal, indices, breadth, dimensions, sector_dual, detail_dual, catalysts, plan, risks))
     keep_fallback = not structured or _should_keep_market_fallback(markdown_text, data)
     fallback = f'<section class="report-fallback"><article class="report-content">{fallback_html}</article></section>' if keep_fallback else ""
@@ -1998,7 +2025,7 @@ def _multi_market_body(
         )
         title = data.title or segment.title
         blocks.append(
-            f'<section class="poster-section market-region-title"><h2><b>◎</b>{_escape(title)}</h2></section>'
+            f'<section class="poster-section market-region-title"><h2>{_escape(title)}</h2></section>'
             f"{_market_body(data, fallback_html, segment.markdown)}"
         )
     return "".join(blocks)
@@ -2148,7 +2175,7 @@ def build_share_image_html(
     .meta {{ text-align:right; color:#3e506c; font-size:21px; }} .date-chip {{ display:inline-block; padding:10px 17px; border:1px solid #aec4e7; border-radius:16px; background:rgba(255,255,255,.85); }}
     .hero {{ min-height: 145px; margin-bottom: 24px; padding: 10px 10px 20px; }} .hero h1 {{ margin:0 0 8px; max-width:820px; font-size:68px; line-height:1.15; letter-spacing:-3px; }} .hero .code {{ margin-left:18px; color:#1768e8; font-size:38px; letter-spacing:0; white-space:nowrap; }} .hero p {{ margin:0; max-width:810px; color:#3c4f70; font-size:24px; }}
     .signal-row {{ display:table; width:100%; margin:0 0 26px; border-spacing:14px 0; table-layout:fixed; }} .signal-row>div {{ display:table-cell; height:88px; padding:14px 20px; border:1px solid #cad8ec; border-radius:16px; vertical-align:middle; background:rgba(255,255,255,.92); }} .signal-row .action-chip {{ width:24%; color:#fff; text-align:center; font-size:38px; font-weight:850; background:#1974ed; box-shadow:0 10px 24px rgba(25,116,237,.22); }} .signal-row .action-chip.positive{{background:linear-gradient(135deg,#118a55,#19b66f)}} .signal-row .action-chip.negative{{background:linear-gradient(135deg,#e63b45,#ff5a52)}} .signal-score span,.signal-trend span{{margin-right:14px;font-weight:750}} .signal-score strong{{color:#0da15d;font-size:41px}} .signal-score.warning strong{{color:#f59e0b}} .signal-score.negative strong{{color:#ed343d}} .signal-score small{{color:#53627b;font-size:20px}} .signal-trend strong{{color:#1768e8;font-size:30px}} .signal-trend>small{{display:block;margin-top:3px;color:#64748b;font-size:15px}} .signal-trend.positive strong{{color:#0a9c58}} .signal-trend.negative strong{{color:#ed343d}}
-    .poster-section {{ margin:0 10px 25px; }} .poster-section h2 {{ margin:0 0 12px; font-size:29px; line-height:1.3; }} .poster-section h2 b {{ display:inline-block; width:34px; color:#176ff2; font-family:Arial,sans-serif; }}
+    .poster-section {{ margin:0 10px 25px; }} .poster-section h2 {{ margin:0 0 12px; font-size:29px; line-height:1.3; }}
     .conclusion {{ padding:16px 24px; border:1.5px solid #72a8ff; border-radius:14px; color:#13294e; background:linear-gradient(90deg,#f9fcff,#eff6ff); font-size:25px; font-weight:600; }}
     .metric-grid {{ display:table; width:100%; border-spacing:12px 0; table-layout:fixed; }} .metric {{ display:table-cell; height:112px; padding:14px 12px; border:1px solid #d0dced; border-radius:16px; text-align:center; vertical-align:middle; background:rgba(255,255,255,.92); }} .metric span {{ display:block; margin-bottom:5px; color:#233653; font-weight:700; }} .metric strong {{ display:block; color:#10254b; font-size:31px; line-height:1.25; overflow-wrap:break-word; word-break:normal; }} .metric.primary strong{{color:#1768e8}} .metric.up strong,.metric.positive strong,.metric.buy strong,.metric.green strong{{color:#0a9c58}} .metric.down strong,.metric.negative strong,.metric.stop strong,.metric.red strong{{color:#ed343d}} .metric.hot strong{{color:#ff4a36}} .metric.secondary strong{{color:#1768e8}} .metric.target strong{{color:#ff8a00}} .sniper-grid .metric{{height:112px}} .sniper-grid .metric strong{{font-size:29px}} .technical-grid .metric strong{{font-size:26px}}
     .watch-grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}} .watch-card{{min-height:78px;padding:12px 16px;border:1px solid #d2deef;border-left:4px solid #1768e8;border-radius:13px;background:linear-gradient(145deg,#f7faff,#fff)}} .watch-card.warning{{border-left-color:#f59e0b}} .watch-card.secondary{{border-left-color:#6d5dfc}} .watch-card span{{display:block;color:#52647f;font-size:16px;font-weight:750}} .watch-card p{{margin:4px 0 0;color:#152a4d;font-size:18px;font-weight:650;line-height:1.35}} .two-column {{ display:table; width:100%; border-spacing:12px 0; table-layout:fixed; }} .insight {{ display:table-cell; width:50%; padding:15px 20px; border:1px solid #d5e1f0; border-radius:15px; background:#fff; vertical-align:top; }} .insight.positive{{background:linear-gradient(145deg,#f1fff7,#fff)}} .insight.negative{{background:linear-gradient(145deg,#fff4f4,#fff)}} .insight h3{{margin:0 0 6px;color:#0a9c58;font-size:23px}} .insight.negative h3{{color:#ed343d}} .insight ul{{font-size:19px}} ul{{margin:4px 0;padding-left:25px}} li{{margin:5px 0}}

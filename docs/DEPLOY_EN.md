@@ -6,7 +6,7 @@ This document explains how to deploy the AI Stock Analysis System to a server.
 
 | Option | Pros | Cons | Recommended For |
 |------|------|------|----------|
-| **Docker Compose** ⭐ | One-click deploy, isolated environment, easy migration, easy upgrade | Requires Docker installation | **Recommended**: Most scenarios |
+| **Docker Compose** | One-click deploy, isolated environment, easy migration, easy upgrade | Requires Docker installation | **Recommended**: Most scenarios |
 | **Direct Deployment** | Simple, no extra dependencies | Environment dependencies, migration difficulties | Temporary testing |
 | **Systemd Service** | System-level management, auto-start on boot | Complex configuration | Long-term stable operation |
 | **Supervisor** | Process management, auto-restart | Requires additional installation | Multi-process management |
@@ -357,15 +357,15 @@ docker-compose -f ./docker/docker-compose.yml up -d
 **The simplest option!** No server needed, leverages GitHub's free compute resources.
 
 ### Advantages
-- ✅ **Completely free** (2000 minutes/month)
-- ✅ **No server needed**
-- ✅ **Auto-scheduled execution**
-- ✅ **Zero maintenance cost**
+- **Completely free** (2000 minutes/month)
+- **No server needed**
+- **Auto-scheduled execution**
+- **Zero maintenance cost**
 
 ### Limitations
-- ⚠️ Stateless (fresh environment each run)
-- ⚠️ Scheduled timing may have few minutes delay
-- ⚠️ Cannot provide HTTP API
+- Stateless (fresh environment each run)
+- Scheduled timing may have few minutes delay
+- Cannot provide HTTP API
 
 ### Deployment Steps
 
@@ -406,7 +406,7 @@ Add these Secrets:
 | `EMAIL_PASSWORD` | Email authorization code | Optional* |
 | `SERVERCHAN3_SENDKEY` | ServerChan v3 Sendkey | Optional* |
 | `CUSTOM_WEBHOOK_URLS` | Custom Webhook (comma-separated for multiple) | Optional* |
-| `STOCK_LIST` | Watchlist, e.g., `600519,300750` | ✅ |
+| `STOCK_LIST` | Watchlist, e.g., `600519,300750` | Yes |
 | `SERPAPI_API_KEYS` | SerpAPI Key | Recommended |
 | `ANSPIRE_API_KEYS` | [Anspire](https://open.anspire.cn/dsa?share_code=QFBC0FYC) API key (optional; shared by LLM and search; availability depends on account permissions) | Optional |
 | `TAVILY_API_KEYS` | Tavily Search API Key | Optional |

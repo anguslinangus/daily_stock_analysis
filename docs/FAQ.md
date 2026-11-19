@@ -1,10 +1,10 @@
-# ❓ 常见问题解答 (FAQ)
+# 常见问题解答 (FAQ)
 
 本文档整理了用户在使用过程中遇到的常见问题及解决方案。
 
 ---
 
-## 📊 数据相关
+## 数据相关
 
 ### Q1: 美股代码（如 AMD, AAPL）分析时价格显示不正确？
 
@@ -20,7 +20,7 @@
    ```
    这将优先使用 Yahoo Finance 数据源获取美股数据
 
-> 📌 相关 Issue: [#153](https://github.com/ZhuLinsen/daily_stock_analysis/issues/153)
+> 相关 Issue: [#153](https://github.com/ZhuLinsen/daily_stock_analysis/issues/153)
 
 ---
 
@@ -38,7 +38,7 @@
    ```
 3. 系统已内置 5 日均量计算作为兜底逻辑
 
-> 📌 相关 Issue: [#155](https://github.com/ZhuLinsen/daily_stock_analysis/issues/155)
+> 相关 Issue: [#155](https://github.com/ZhuLinsen/daily_stock_analysis/issues/155)
 
 ---
 
@@ -68,7 +68,7 @@
 
 ---
 
-## ⚙️ 配置相关
+## 配置相关
 
 ### Q5: GitHub Actions 运行失败，提示找不到环境变量？
 
@@ -126,7 +126,7 @@ PROXY_HOST=127.0.0.1
 PROXY_PORT=10809
 ```
 
-> ⚠️ 注意：代理配置仅对本地运行生效，GitHub Actions 环境无需配置代理。
+> 注意：代理配置仅对本地运行生效，GitHub Actions 环境无需配置代理。
 
 ---
 
@@ -152,7 +152,7 @@ PROXY_PORT=10809
 
 ---
 
-## 📱 推送相关
+## 推送相关
 
 ### Q8: 机器人推送失败，提示消息过长？
 
@@ -207,7 +207,7 @@ PROXY_PORT=10809
 
 ---
 
-## 🤖 AI 模型相关
+## AI 模型相关
 
 ### Q11: Gemini API 返回 429 错误（请求过多）？
 
@@ -268,12 +268,12 @@ OPENAI_MODEL=deepseek-v4-flash
    确认服务正在监听：`curl http://localhost:11434`，应返回 `Ollama is running`。
 
 2. **`OLLAMA_API_BASE` 是否配置正确**
-   - ✅ 正确：`OLLAMA_API_BASE=http://localhost:11434`
-   - ❌ 错误：把 Ollama 地址填到 `OPENAI_BASE_URL`，会导致 URL 路径拼错（如 `…/api/generate/api/show`）。
+   - 正确：`OLLAMA_API_BASE=http://localhost:11434`
+   - 错误：把 Ollama 地址填到 `OPENAI_BASE_URL`，会导致 URL 路径拼错（如 `…/api/generate/api/show`）。
 
 3. **模型名称是否加了 `ollama/` 前缀**
-   - ✅ 正确：`LITELLM_MODEL=ollama/qwen3:8b`
-   - ❌ 错误：`LITELLM_MODEL=qwen3:8b`（缺少前缀，litellm 无法路由到 Ollama）
+   - 正确：`LITELLM_MODEL=ollama/qwen3:8b`
+   - 错误：`LITELLM_MODEL=qwen3:8b`（缺少前缀，litellm 无法路由到 Ollama）
 
 4. **模型是否已下载到本地**
    ```bash
@@ -289,7 +289,7 @@ OPENAI_MODEL=deepseek-v4-flash
 
 ---
 
-## 🐳 Docker 相关
+## Docker 相关
 
 ### Q13: Docker 容器启动后立即退出？
 
@@ -336,7 +336,7 @@ OPENAI_MODEL=deepseek-v4-flash
 
 2. **改用 host 网络模式**：若上述仍无效，可在 `server` 服务下添加 `network_mode: host`，并移除 `ports` 映射。使用 host 模式时，`ports` 无效，**端口由 `command` 中的 `--port` 指定**。若宿主机默认端口已占用，可修改为其他端口（如 `.env` 中设置 `API_PORT=8080`），访问对应 `http://localhost:8080`。
 
-> 📌 相关 Issue: [#372](https://github.com/ZhuLinsen/daily_stock_analysis/issues/372)
+> 相关 Issue: [#372](https://github.com/ZhuLinsen/daily_stock_analysis/issues/372)
 
 ---
 
@@ -359,7 +359,7 @@ OPENAI_MODEL=deepseek-v4-flash
 
 ---
 
-## 🖥️ 桌面端相关
+## 桌面端相关
 
 ### Q15: macOS 提示“应用已损坏”或无法打开桌面端？
 
@@ -378,11 +378,11 @@ OPENAI_MODEL=deepseek-v4-flash
 
 如果应用不在 `/Applications`，请替换为实际 `.app` 路径。不要对整个 `/Applications` 目录执行 `xattr`。该命令只是临时放行受信任的 unsigned 应用，不等同于签名或公证；完整排查说明见 [桌面端打包与发布](desktop-package.md#macos-提示应用已损坏无法打开)。
 
-> 📌 相关 Issue: [#2113](https://github.com/ZhuLinsen/daily_stock_analysis/issues/2113)
+> 相关 Issue: [#2113](https://github.com/ZhuLinsen/daily_stock_analysis/issues/2113)
 
 ---
 
-## 🔧 其他问题
+## 其他问题
 
 ### Q16: 如何只运行大盘复盘，不分析个股？
 
@@ -424,7 +424,7 @@ python main.py --market-only
 
 ---
 
-## 💬 还有问题？
+## 还有问题？
 
 如果以上内容没有解决你的问题，欢迎：
 1. 查看 [完整配置指南](full-guide.md)

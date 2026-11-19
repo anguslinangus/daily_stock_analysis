@@ -107,7 +107,7 @@ Use the active conversation language for user-visible analysis, questions, label
 **Change:** <change-name>
 **Schema:** <schema-name>
 **Archived to:** <archived_path returned by archive>
-**Specs:** ✓ Applied once by core archive
+**Specs:** Applied once by core archive
 
 All artifacts complete. All tasks complete.
 ```

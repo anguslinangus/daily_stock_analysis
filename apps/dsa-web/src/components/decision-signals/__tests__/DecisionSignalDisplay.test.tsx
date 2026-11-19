@@ -176,3 +176,69 @@ describe('DecisionSignalDetails', () => {
     expect(screen.queryByText('10d')).not.toBeInTheDocument();
   });
 });
+
+describe('DecisionSignalDetails watch conditions (spec: Decision signal watch conditions)', () => {
+  const watchConditions = JSON.stringify(['✅ 检查项1：多头排列', '□ 检查项2：量能配合']);
+
+  it('renders each watch condition as a labelled status mark with the stripped body', () => {
+    window.localStorage.setItem('dsa.uiLanguage', 'zh');
+    render(
+      <UiLanguageProvider>
+        <DecisionSignalDetails item={{ ...signal, watchConditions }} />
+      </UiLanguageProvider>,
+    );
+
+    const block = screen.getByTestId('signal-watch-conditions');
+    const rows = Array.from(block.querySelectorAll('li'));
+    expect(rows.map((row) => row.querySelector('[data-status]')?.getAttribute('data-status'))).toEqual(['pass', 'check']);
+    expect(rows[0]).toHaveTextContent('多头排列');
+    expect(rows[1]).toHaveTextContent('量能配合');
+    expect(block.textContent).not.toMatch(/[✅□]/u);
+    expect(block.textContent).not.toContain('检查项');
+  });
+
+  it('keeps plain watch conditions as plain text', () => {
+    window.localStorage.setItem('dsa.uiLanguage', 'zh');
+    render(
+      <UiLanguageProvider>
+        <DecisionSignalDetails item={signal} />
+      </UiLanguageProvider>,
+    );
+    expect(screen.getByText('观察成交量')).toBeInTheDocument();
+    expect(screen.queryByTestId('signal-watch-conditions')).not.toBeInTheDocument();
+  });
+
+  it('shows marks instead of raw characters in the portfolio summary', () => {
+    window.localStorage.setItem('dsa.uiLanguage', 'zh');
+    const { container } = render(
+      <UiLanguageProvider>
+        <PortfolioSignalSummary item={{ ...signal, watchConditions }} />
+      </UiLanguageProvider>,
+    );
+    expect(container.querySelectorAll('[data-status]')).toHaveLength(2);
+    expect(container.textContent).toContain('多头排列');
+    expect(container.textContent).not.toMatch(/[✅□[\]"]/u);
+  });
+});
+
+describe('DecisionSignalDetails text fields with JSON-array LLM sentences', () => {
+  it('shows catalysts and risks one per line without emoji or JSON brackets', () => {
+    window.localStorage.setItem('dsa.uiLanguage', 'zh');
+    const { container } = render(
+      <UiLanguageProvider>
+        <DecisionSignalDetails
+          item={{
+            ...signal,
+            catalystSummary: JSON.stringify(['✅ 新品发布', '✅ 评级上调']),
+            riskSummary: JSON.stringify(['⚠️ 诉讼进展', '⚠️ 技术面走弱']),
+          }}
+        />
+      </UiLanguageProvider>,
+    );
+    const text = container.textContent ?? '';
+    expect(text).toContain('新品发布');
+    expect(text).toContain('诉讼进展');
+    expect(text).not.toMatch(/[✅⚠]/u);
+    expect(text).not.toContain('["');
+  });
+});

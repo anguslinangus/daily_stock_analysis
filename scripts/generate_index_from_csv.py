@@ -153,7 +153,7 @@ def load_tushare_data(data_dir: Path) -> List[Dict[str, Any]]:
                 file_stocks = [item for item, _priority in selected_us_stocks.values()]
                 all_stocks.extend(file_stocks)
 
-            print(f"    ✓ {market_name} 市场读取完成：{len(file_stocks)} 只股票")
+            print(f"    {market_name} 市场读取完成：{len(file_stocks)} 只股票")
 
         except Exception as e:
             print(f"    [Error] 读取 {csv_file.name} 失败：{e}")
@@ -232,7 +232,7 @@ def load_akshare_data(logs_dir: Path) -> List[Dict[str, Any]]:
                 'list_date': row.get('list_date', ''),
             })
 
-    print(f"    ✓ 共读取 {len(stocks)} 只股票")
+    print(f"    共读取 {len(stocks)} 只股票")
     return stocks
 
 

@@ -423,7 +423,8 @@ class TestFeishuSender(unittest.TestCase):
         cfg = _config(
             feishu_webhook_url="https://feishu.example/hook",
             feishu_webhook_keyword="abcd",
-            feishu_max_bytes=60,
+            # 57 - len('abcd\n') = 52 < MIN_MAX_BYTES(40) + PAGE_MARKER_SAFE_BYTES(13)
+            feishu_max_bytes=57,
         )
         sender = FeishuSender(cfg)
 
@@ -776,7 +777,7 @@ class TestFeishuSender(unittest.TestCase):
         mock_post.assert_called_once()
         payload = mock_post.call_args.kwargs["json"]
         rendered = payload["card"]["elements"][0]["text"]["content"]
-        self.assertIn("📄 Markdown 文件内容: report_20260705.md", rendered)
+        self.assertIn("Markdown 文件内容: report_20260705.md", rendered)
         self.assertIn("**Test Report**", rendered)
 
     @mock.patch("src.notification_sender.feishu_sender.Path")
@@ -2318,6 +2319,98 @@ class TestTelegramSender(unittest.TestCase):
 
         self.assertFalse(result)
         self.assertEqual(mock_post.call_count, 2)
+
+
+class TestSenderTitlesArePlainText(unittest.TestCase):
+    """Default titles and subjects carry no emoji (Sender titles scenario)."""
+
+    FIXED_NOW = __import__("datetime").datetime(2026, 1, 2, 9, 30)
+
+    def _patch_now(self, module: str):
+        patcher = mock.patch(f"src.notification_sender.{module}.datetime")
+        fake = patcher.start()
+        self.addCleanup(patcher.stop)
+        fake.now.return_value = self.FIXED_NOW
+        return fake
+
+    def test_http_sender_default_titles_are_plain_text(self):
+        from src.report_marks import EMOJI_RE
+
+        cases = [
+            (
+                "gotify_sender",
+                lambda: GotifySender(_config(gotify_url="https://gotify.example", gotify_token="T")).send_to_gotify("body"),
+                lambda call: call.kwargs["json"]["title"],
+                {},
+            ),
+            (
+                "ntfy_sender",
+                lambda: NtfySender(_config(ntfy_url="https://ntfy.sh/dsa-topic")).send_to_ntfy("body"),
+                lambda call: json.loads(call.kwargs["data"].decode("utf-8"))["title"],
+                {},
+            ),
+            (
+                "pushover_sender",
+                lambda: PushoverSender(_config(pushover_user_key="U", pushover_api_token="T")).send_to_pushover("body"),
+                lambda call: call.kwargs["data"]["title"],
+                {"status": 1},
+            ),
+            (
+                "pushplus_sender",
+                lambda: PushplusSender(_config(pushplus_token="TOKEN")).send_to_pushplus("body"),
+                lambda call: call.kwargs["json"]["title"],
+                {"code": 200},
+            ),
+            (
+                "serverchan3_sender",
+                lambda: Serverchan3Sender(_config(serverchan3_sendkey="SCT123")).send_to_serverchan3("body"),
+                lambda call: call.kwargs["json"]["title"],
+                {"code": 0},
+            ),
+        ]
+        for module, send, extract_title, json_body in cases:
+            with self.subTest(sender=module):
+                self._patch_now(module)
+                with mock.patch(f"src.notification_sender.{module}.requests.post") as mock_post:
+                    mock_post.return_value = _response(200, json_body)
+                    self.assertTrue(send())
+                    title = extract_title(mock_post.call_args)
+                self.assertEqual(title, "股票分析报告 - 2026-01-02")
+                self.assertIsNone(EMOJI_RE.search(title))
+
+    @mock.patch("smtplib.SMTP_SSL")
+    def test_email_default_subject_is_plain_text(self, mock_smtp_ssl):
+        self._patch_now("email_sender")
+        cfg = _config(email_sender="a@qq.com", email_password="p", email_receivers=["b@qq.com"])
+
+        self.assertTrue(EmailSender(cfg).send_to_email("body"))
+
+        msg = mock_smtp_ssl.return_value.send_message.call_args[0][0]
+        subject = str(make_header(decode_header(msg["Subject"])))
+        self.assertEqual(subject, "股票智能分析报告 - 2026-01-02")
+
+    @mock.patch("time.sleep")
+    def test_custom_webhook_dingtalk_title_and_page_marker_are_plain_text(self, _mock_sleep):
+        from src.report_marks import EMOJI_RE
+
+        sender = CustomWebhookSender(
+            _config(custom_webhook_urls=["https://oapi.dingtalk.com/robot/send?access_token=t"])
+        )
+        content = "\n\n".join(["甲" * 800, "乙" * 800, "丙" * 800])
+        with mock.patch.object(sender, "_post_custom_webhook", return_value=True) as mock_post:
+            self.assertTrue(
+                sender._send_dingtalk_chunked(
+                    "https://oapi.dingtalk.com/robot/send?access_token=t", content, max_bytes=3000
+                )
+            )
+
+        payloads = [call.args[1] for call in mock_post.call_args_list]
+        self.assertGreater(len(payloads), 1)
+        total = len(payloads)
+        for idx, payload in enumerate(payloads):
+            self.assertEqual(payload["markdown"]["title"], "股票分析报告")
+            self.assertTrue(payload["markdown"]["text"].endswith(f"\n\n({idx + 1}/{total})"))
+            self.assertIsNone(EMOJI_RE.search(payload["markdown"]["text"]))
 
 
 if __name__ == "__main__":

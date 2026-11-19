@@ -305,7 +305,7 @@ def main():
             for i, item in enumerate(index[:10]):
                 print(f"  {i + 1}. {item['canonicalCode']} - {item['nameZh']} ({item['market']})")
 
-        print("\n✓ 测试通过，数据格式正确")
+        print("\n测试通过，数据格式正确")
         return 0
 
     # 输出路径

@@ -70,7 +70,7 @@ class HelpCommand(BotCommand):
     def _format_help_list(self, commands: List[BotCommand], prefix: str) -> str:
         """格式化命令列表"""
         lines = [
-            "📚 **股票分析助手 - 命令帮助**",
+            "**股票分析助手 - 命令帮助**",
             "",
             "可用命令：",
             "",
@@ -91,7 +91,7 @@ class HelpCommand(BotCommand):
         lines.extend([
             "",
             "---",
-            f"💡 输入 {prefix}help <命令名> 查看详细用法",
+            f"输入 {prefix}help <命令名> 查看详细用法",
             "",
             "**示例：**",
             "",
@@ -107,7 +107,7 @@ class HelpCommand(BotCommand):
     def _format_command_help(self, command: BotCommand, prefix: str) -> str:
         """格式化单个命令的详细帮助"""
         lines = [
-            f"📖 **{prefix}{command.name}** - {command.description}",
+            f"**{prefix}{command.name}** - {command.description}",
             "",
             f"**用法：** `{command.usage}`",
             "",
@@ -121,7 +121,7 @@ class HelpCommand(BotCommand):
         
         # 权限
         if command.admin_only:
-            lines.append("⚠️ **需要管理员权限**")
+            lines.append("**需要管理员权限**")
             lines.append("")
         
         return "\n".join(lines)

@@ -3026,7 +3026,7 @@ class TestRiskOverride(unittest.TestCase):
             "dashboard": {
                 "core_conclusion": {
                     "one_sentence": "可以参与",
-                    "signal_type": "🟢买入信号",
+                    "signal_type": "买入信号",
                     "position_advice": {
                         "no_position": "分批买入",
                         "has_position": "继续持有",

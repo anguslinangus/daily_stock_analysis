@@ -126,7 +126,7 @@ class PortfolioAgent(BaseAgent):
         if ctx.risk_flags:
             parts.append("\n### Risk Flags from Individual Analysis:")
             for flag in ctx.risk_flags:
-                parts.append(f"- ⚠️ {flag}")
+                parts.append(f"- {flag}")
 
         if ctx.query:
             parts.append(f"\nUser request: {ctx.query}")

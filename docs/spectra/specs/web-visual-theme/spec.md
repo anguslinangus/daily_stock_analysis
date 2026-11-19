@@ -3086,6 +3086,5 @@ tests:
   - apps/dsa-web/src/components/common/__tests__/StatusMark.test.tsx
   - apps/dsa-web/src/components/home/__tests__/HomeReportCenter.test.tsx
   - apps/dsa-web/tests/ui_governance.test.ts
-  - tests/test_notification_output_unchanged.py
   - apps/dsa-web/src/components/report/__tests__/ReportMarkdownDrawer.test.tsx
 -->

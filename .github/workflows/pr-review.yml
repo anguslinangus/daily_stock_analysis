@@ -21,7 +21,7 @@ permissions:
 jobs:
   # ==================== 安全检查（仅通过 API 读取 PR 元数据）====================
   security-check:
-    name: 🔒 安全检查
+    name: 安全检查
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -33,7 +33,7 @@ jobs:
       has_reviewable_changes: ${{ steps.check_sensitive.outputs.has_reviewable_changes }}
 
     steps:
-      - name: 🔒 检查敏感文件修改
+      - name: 检查敏感文件修改
         id: check_sensitive
         uses: actions/github-script@v8
         env:
@@ -78,17 +78,17 @@ jobs:
 
             if (sensitive.length) {
               await core.summary
-                .addHeading('⚠️ 检测到敏感文件修改，需要人工审核！', 2)
+                .addHeading('检测到敏感文件修改，需要人工审核！', 2)
                 .addCodeBlock(sensitive.join('\n'))
                 .addRaw('已标记为敏感变更；后续流程只通过 GitHub API 把 PR diff 当作数据读取，不检出或执行 PR 代码。')
                 .write();
             } else {
-              await core.summary.addRaw('✅ 未检测到敏感文件修改').write();
+              await core.summary.addRaw('未检测到敏感文件修改').write();
             }
 
   # ==================== AI 代码审查（只运行 base 分支脚本）====================
   ai-review:
-    name: 🤖 AI 代码审查
+    name: AI 代码审查
     runs-on: ubuntu-latest
     needs: [security-check]
     if: |
@@ -100,7 +100,7 @@ jobs:
       pull-requests: read
 
     steps:
-      - name: 📥 检出可信主分支脚本
+      - name: 检出可信主分支脚本
         uses: actions/checkout@v5
         with:
           ref: ${{ github.event.repository.default_branch }}
@@ -110,15 +110,15 @@ jobs:
           path: main-scripts
           persist-credentials: false
 
-      - name: 🐍 设置 Python
+      - name: 设置 Python
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
-      - name: 📦 安装 AI 客户端依赖
+      - name: 安装 AI 客户端依赖
         run: pip install google-genai openai httpx
 
-      - name: 🤖 AI 审查代码变更
+      - name: AI 审查代码变更
         env:
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
           AI_REVIEW_SOURCE: github_api
@@ -134,7 +134,7 @@ jobs:
           CI_HAS_PY_CHANGES: ${{ needs.security-check.outputs.has_py_changes }}
         run: python main-scripts/.github/scripts/ai_review.py
 
-      - name: 📤 上传审查结果
+      - name: 上传审查结果
         uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -145,7 +145,7 @@ jobs:
 
   # ==================== PR 标签自动分类（仅 GitHub API）====================
   labeler:
-    name: 🏷️ 自动标签
+    name: 自动标签
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -153,7 +153,7 @@ jobs:
       issues: write
 
     steps:
-      - name: 🏷️ 添加标签
+      - name: 添加标签
         uses: actions/github-script@v8
         env:
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
@@ -207,7 +207,7 @@ jobs:
 
   # ==================== 自动评论检查结果（仅 GitHub API）====================
   comment:
-    name: 💬 审查报告
+    name: 审查报告
     runs-on: ubuntu-latest
     needs: [security-check, ai-review]
     if: always() && needs.security-check.outputs.safe_to_run == 'true'
@@ -218,7 +218,7 @@ jobs:
       issues: write
 
     steps:
-      - name: 📥 下载 AI 审查结果
+      - name: 下载 AI 审查结果
         uses: actions/download-artifact@v7
         if: needs.ai-review.result == 'success'
         continue-on-error: true
@@ -226,7 +226,7 @@ jobs:
           name: ai-review-result
           path: .
 
-      - name: 💬 生成审查报告
+      - name: 生成审查报告
         uses: actions/github-script@v8
         env:
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
@@ -263,27 +263,27 @@ jobs:
               per_page: 100
             });
             const botComment = comments.find(comment =>
-              comment.user.type === 'Bot' && comment.body.includes('## 🤖 自动审查报告')
+              comment.user.type === 'Bot' && comment.body.includes('自动审查报告')
             );
 
-            const aiStatus = process.env.AI_REVIEW_RESULT === 'success' ? '✅ 已完成' :
-              process.env.AI_REVIEW_RESULT === 'skipped' ? '⏭️ 跳过' : '⚠️ 失败';
-            let report = `## 🤖 自动审查报告
+            const aiStatus = process.env.AI_REVIEW_RESULT === 'success' ? '已完成' :
+              process.env.AI_REVIEW_RESULT === 'skipped' ? '跳过' : '失败';
+            let report = `## 自动审查报告
 
             | 项目 | 结果 |
             |------|------|
-            | 📊 变更文件 | ${files.length} 个 |
-            | ➕ 新增行数 | ${additions} 行 |
-            | ➖ 删除行数 | ${deletions} 行 |
-            | 🔍 代码检查 | 由独立 \`pull_request\` CI / \`backend-gate\` 执行 |
-            | 🧠 AI 审查 | ${aiStatus} |
+            | 变更文件 | ${files.length} 个 |
+            | 新增行数 | ${additions} 行 |
+            | 删除行数 | ${deletions} 行 |
+            | 代码检查 | 由独立 \`pull_request\` CI / \`backend-gate\` 执行 |
+            | AI 审查 | ${aiStatus} |
 
-            ### 📁 修改的文件
+            ### 修改的文件
 
             `;
 
             for (const file of files.slice(0, 20)) {
-              const status = file.status === 'added' ? '🆕' : file.status === 'removed' ? '🗑️' : '📝';
+              const status = file.status === 'added' ? '新增' : file.status === 'removed' ? '删除' : '修改';
               report += `- ${status} \`${file.filename}\` (+${file.additions}/-${file.deletions})\n`;
             }
             if (files.length > 20) report += `\n... 还有 ${files.length - 20} 个文件\n`;
@@ -291,7 +291,7 @@ jobs:
               report += `
             ---
 
-            ### 🧠 AI 代码审查意见
+            ### AI 代码审查意见
 
             ${aiReview}
             `;
@@ -299,7 +299,7 @@ jobs:
             report += `
             ---
 
-            > 💡 **提示**: 请同时核对独立 CI 结果，并遵循项目代码规范。
+            > **提示**: 请同时核对独立 CI 结果，并遵循项目代码规范。
             `;
 
             if (botComment) {

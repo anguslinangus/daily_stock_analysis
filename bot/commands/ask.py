@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from bot.commands.base import BotCommand
 from bot.models import BotMessage, BotResponse
+from bot.report_text import to_plain_reply_text
 from data_provider.base import canonical_stock_code
 from src.config import get_config
 from src.storage import get_db
@@ -209,7 +210,7 @@ class AskCommand(BotCommand):
 
         if not config.agent_mode:
             return BotResponse.text_response(
-                "⚠️ Agent 模式未开启，无法使用问股功能。\n请在配置中设置 `AGENT_MODE=true`。"
+                "Agent 模式未开启，无法使用问股功能。\n请在配置中设置 `AGENT_MODE=true`。"
             )
 
         raw_code_str, remaining_args = self._merge_code_args(args)
@@ -247,14 +248,14 @@ class AskCommand(BotCommand):
 
             if result.success:
                 skill_name = self._resolve_skill_name(skill_id)
-                header = f"📊 {code} | 技能: {skill_name}\n{'─' * 30}\n"
-                return BotResponse.text_response(header + result.content)
-            return BotResponse.text_response(f"⚠️ 分析失败: {result.error}")
+                header = f"{code} | 技能: {skill_name}\n{'─' * 30}\n"
+                return BotResponse.text_response(header + to_plain_reply_text(result.content))
+            return BotResponse.text_response(f"分析失败: {result.error}")
 
         except Exception as exc:
             logger.error("Ask command failed: %s", exc)
             logger.exception("Ask error details:")
-            return BotResponse.text_response(f"⚠️ 问股执行出错: {str(exc)}")
+            return BotResponse.text_response(f"问股执行出错: {str(exc)}")
 
     def _analyze_multi(
         self,
@@ -353,7 +354,7 @@ class AskCommand(BotCommand):
             if code not in results and code not in errors:
                 errors[code] = "分析超时"
 
-        parts = [f"📊 **多股对比分析** | 技能: {skill_name}", f"{'─' * 30}", ""]
+        parts = [f"**多股对比分析** | 技能: {skill_name}", f"{'─' * 30}", ""]
 
         remaining_timeout_s = max(0.0, overall_timeout_s - (time.monotonic() - started_at))
         portfolio_section = self._build_portfolio_section(
@@ -378,17 +379,17 @@ class AskCommand(BotCommand):
                     summary_line = str(item.get("summary") or "分析完成").replace("|", "/")[:80]
                     parts.append(f"| {code} | {signal} | {confidence_text} | {summary_line} |")
                 elif code in errors:
-                    parts.append(f"| {code} | error | - | ⚠️ {errors[code][:40]} |")
+                    parts.append(f"| {code} | error | - | 分析失败: {errors[code][:40]} |")
             parts.append("")
 
         for code in codes:
             if code in results:
                 parts.append(f"### {code}")
-                parts.append(results[code]["markdown"])
+                parts.append(to_plain_reply_text(results[code]["markdown"]))
                 parts.append("")
             elif code in errors:
                 parts.append(f"### {code}")
-                parts.append(f"⚠️ 分析失败: {errors[code]}")
+                parts.append(f"分析失败: {errors[code]}")
                 parts.append("")
 
         return BotResponse.markdown_response("\n".join(parts))

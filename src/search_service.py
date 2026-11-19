@@ -4652,12 +4652,12 @@ class SearchService:
         display_order = ['latest_news', 'announcements', 'market_analysis', 'risk_check', 'earnings', 'industry']
 
         dim_labels = {
-            'latest_news': '📰 最新消息',
-            'announcements': '📋 公司公告',
-            'market_analysis': '📈 机构分析',
-            'risk_check': '⚠️ 风险排查',
-            'earnings': '📊 业绩预期',
-            'industry': '🏭 行业分析',
+            'latest_news': '最新消息',
+            'announcements': '公司公告',
+            'market_analysis': '机构分析',
+            'risk_check': '风险排查',
+            'earnings': '业绩预期',
+            'industry': '行业分析',
         }
 
         for dim_name in display_order:
@@ -4887,7 +4887,7 @@ class SearchService:
         
         lines = [
             f"【股价走势搜索结果】（来源: {response.provider}）",
-            "⚠️ 注意：以下信息来自网络搜索，仅供参考，可能存在延迟或不准确。",
+            "注意：以下信息来自网络搜索，仅供参考，可能存在延迟或不准确。",
             ""
         ]
         

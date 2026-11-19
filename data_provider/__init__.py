@@ -11,7 +11,7 @@
 
 数据源优先级（动态调整）：
 【配置了 TUSHARE_TOKEN 时】
-1. TushareFetcher (Priority 0) - 🔥 最高优先级（动态提升）
+1. TushareFetcher (Priority 0) - 最高优先级（动态提升）
 2. EfinanceFetcher (Priority 0) - 同优先级
 3. AkshareFetcher (Priority 1) - 来自 akshare 库
 4. PytdxFetcher (Priority 2) - 来自 pytdx 库（通达信）

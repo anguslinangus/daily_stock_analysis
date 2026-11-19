@@ -67,7 +67,7 @@ class Serverchan3Sender:
         # 处理消息标题
         if title is None:
             date_str = datetime.now().strftime('%Y-%m-%d')
-            title = f"📈 股票分析报告 - {date_str}"
+            title = f"股票分析报告 - {date_str}"
         sanitized_content = strip_hidden_markdown_metadata(content).strip()
 
         try:

@@ -2024,3 +2024,55 @@ def test_japanese_market_share_image_uses_korean_report_font_contract():
     assert 'html[lang="ko"] body' in html
     assert '"Noto Sans CJK KR"' in html
     assert "日経平均株価" in html
+
+
+_PLAIN_MARKET_REVIEW = """# A股大盘复盘
+
+## 2026-01-02 大盘复盘
+
+### 一、盘面总览
+指数普涨。
+
+### 二、指数结构
+| 指数 | 最新 | 涨跌幅 |
+|------|------|--------|
+| 上证指数 | 3300.00 | +1.23% |
+| 深证成指 | 10500.00 | -0.45% |
+"""
+
+
+@pytest.mark.parametrize("scheme,up_tone,down_tone", [("green_up", "green", "red"), ("red_up", "red", "green")])
+def test_market_poster_without_markers_uses_sign_and_color_scheme(scheme, up_tone, down_tone):
+    from unittest import mock
+
+    from src.report_marks import EMOJI_RE
+
+    with mock.patch("src.config.get_config", return_value=mock.MagicMock(market_review_color_scheme=scheme)):
+        html = build_share_image_html(_PLAIN_MARKET_REVIEW, generated_on=date(2026, 1, 2))
+
+    assert f'<strong class="{up_tone}">+1.23%' in html
+    assert f'<strong class="{down_tone}">-0.45%' in html
+    assert EMOJI_RE.findall(html) == []
+    assert "<h2><b>" not in html
+
+
+def test_legacy_market_markers_still_set_tone():
+    legacy = _PLAIN_MARKET_REVIEW.replace("| +1.23% |", "| \U0001F534 +1.23% |")
+    html = build_share_image_html(legacy, generated_on=date(2026, 1, 2))
+    assert '<strong class="red">+1.23%' in html
+
+
+@pytest.mark.parametrize(
+    "item,expected",
+    [
+        ("\u25c6 跌破止损", "跌破止损"),
+        ("\u274c 跌破止损", "跌破止损"),
+        ("\u26a0\ufe0f \u25a1 量能不足", "量能不足"),
+        ("Fail to hold MA20 support", "Fail to hold MA20 support"),
+        ("不符合预期的放量", "不符合预期的放量"),
+    ],
+)
+def test_poster_copy_drops_only_a_leading_status_symbol(item, expected):
+    from src.share_image import _compact_text
+
+    assert _compact_text(item) == expected

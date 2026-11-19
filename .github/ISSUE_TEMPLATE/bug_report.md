@@ -8,10 +8,10 @@ assignees: ''
 
 <!--
 中文用户请直接填写下方表单。
-English users: fill in the English fields below (marked with 🌐).
+English users: fill in the English fields below.
 -->
 
-## ⚠️ 提交前必读 / Before You Submit
+## 提交前必读 / Before You Submit
 
 请确认已更新到最新版本后再提交 Issue，避免重复报告已修复的问题。  
 Please confirm you are on the latest version before filing, to avoid duplicate reports of already-fixed issues.
