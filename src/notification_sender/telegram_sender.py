@@ -15,7 +15,7 @@ import re
 from src.config import Config
 from src.formatters import (
     _custom_unit_to_index,
-    _escape_telegram_non_link_markdown_chars,
+    escape_telegram_non_link_markdown_chars,
     strip_hidden_markdown_metadata,
     utf16_len,
 )
@@ -404,6 +404,4 @@ class TelegramSender:
         result = re.sub(r'\*\*(.+?)\*\*', r'*\1*', result)
 
         # Escape the lone [ outside links (shared with the report formatter)
-        result = _escape_telegram_non_link_markdown_chars(result)
-
-        return result
+        return escape_telegram_non_link_markdown_chars(result)

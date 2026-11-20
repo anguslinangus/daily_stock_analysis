@@ -870,31 +870,27 @@ def _format_telegram_markdown_unprotected(content: str) -> str:
     result = re.sub(r'^#{1,6}\s+(.+)$', r'*\1*', result, flags=re.MULTILINE)
     result = re.sub(r'\*\*(.+?)\*\*', r'*\1*', result)
     result = re.sub(r'^\s*---+\s*$', '────────', result, flags=re.MULTILINE)
-    result = _escape_telegram_non_link_markdown_chars(result)
+    result = escape_telegram_non_link_markdown_chars(result)
     return result.strip()
 
 
-def _escape_telegram_non_link_markdown_chars(content: str) -> str:
+def escape_telegram_non_link_markdown_chars(content: str) -> str:
     """Escape ``[`` outside valid links for Telegram legacy Markdown.
 
     Legacy Markdown only accepts backslash escapes before ``_ * ` [``; escaping
     ``]``, ``(`` or ``)`` makes Telegram render the backslash literally, e.g.
     ``贵州茅台\\(600519\\)``. A lone ``[`` is the only bracket that can open
     an entity, so it is the only one escaped here.
+
+    Single-pass regex (upstream #2550): valid ``[text](url)`` links are matched
+    and kept verbatim, so no placeholder can collide with report text.
     """
+    return re.sub(
+        r'(?P<link>\[[^\]]+\]\([^)]+\))|\[',
+        lambda match: match.group("link") or "\\[",
+        content,
+    )
 
-    links: list[str] = []
-
-    def _save_link(match: re.Match) -> str:
-        links.append(match.group(0))
-        return f"@@DSA_TELEGRAM_LINK_{len(links) - 1}@@"
-
-    result = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', _save_link, content)
-    result = result.replace("[", "\\[")
-
-    for index, link in enumerate(links):
-        result = result.replace(f"@@DSA_TELEGRAM_LINK_{index}@@", link)
-    return result
 
 
 def format_telegram_markdown(content: str) -> str:
