@@ -302,7 +302,6 @@ def test_strategies_reply_marks_active_with_text():
     config = SimpleNamespace(agent_skills=["ma_trend"])
 
     with mock.patch("src.agent.factory.get_skill_manager", return_value=manager), \
-            mock.patch("src.agent.factory.DEFAULT_AGENT_SKILLS", [], create=True), \
             mock.patch("src.config.get_config", return_value=config):
         text = StrategiesCommand().execute(_plain_message(), []).text
 
@@ -310,6 +309,51 @@ def test_strategies_reply_marks_active_with_text():
     assert "`box` — 箱体\n" in text
     assert "**趋势类**" in text
     assert EMOJI_RE.search(text) is None
+
+
+def test_strategies_without_configured_skills_marks_the_analysis_default():
+    """No AGENT_SKILLS configured: the listing marks the same default an analysis run activates."""
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from bot.commands.strategies import StrategiesCommand
+    from src.agent.factory import get_skill_manager
+    from src.agent.skills.defaults import get_default_active_skill_ids
+
+    config = SimpleNamespace(agent_skills=[], agent_skill_dir=None)
+    catalog = list(get_skill_manager(config).list_skills())
+    expected_default = get_default_active_skill_ids(catalog)
+    assert expected_default, "builtin strategies should provide a default skill"
+
+    with mock.patch("src.config.get_config", return_value=config):
+        text = StrategiesCommand().execute(_plain_message(), []).text
+
+    assert not text.startswith("获取策略列表失败"), text
+    assert f"`{expected_default[0]}` — " in text
+    assert text.count("（启用中）") == len(expected_default)
+    assert f"已激活 {len(expected_default)} 个" in text
+
+
+def test_strategies_active_filter_expands_all():
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from bot.commands.strategies import StrategiesCommand
+
+    skills = [
+        SimpleNamespace(name="ma_trend", display_name="均线趋势", description="d1", category="trend", source="builtin"),
+        SimpleNamespace(name="box", display_name="箱体", description="d2", category="pattern", source="builtin"),
+    ]
+    manager = SimpleNamespace(list_skills=lambda: skills)
+    config = SimpleNamespace(agent_skills=["all"])
+
+    with mock.patch("src.agent.factory.get_skill_manager", return_value=manager), \
+            mock.patch("src.config.get_config", return_value=config):
+        text = StrategiesCommand().execute(_plain_message(), ["active"]).text
+
+    assert "`ma_trend` — 均线趋势（启用中）" in text
+    assert "`box` — 箱体（启用中）" in text
+    assert "已激活 2 个" in text
 
 
 def test_history_detail_uses_role_words():

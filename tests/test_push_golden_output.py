@@ -46,8 +46,12 @@ class _MissingFx:
         return FxQuote(from_currency, to_currency, None, "missing")
 
 
+# Compact run dates such as reports/report_20261119.md come from datetime.now().
+_COMPACT_DATE_RE = re.compile(r"(?<!\d)20\d{6}(?!\d)")
+
+
 def _normalize(text: str) -> str:
-    return _TIMESTAMP_RE.sub("<TS>", text)
+    return _COMPACT_DATE_RE.sub("<DATE>", _TIMESTAMP_RE.sub("<TS>", text))
 
 
 def render_outputs(checklist=None) -> dict:

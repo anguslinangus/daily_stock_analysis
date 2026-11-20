@@ -7,4 +7,4 @@
 
 ---
 *AI生成，仅供参考，不构成投资建议*
-*详细报告见 reports/report_20261119.md*
+*详细报告见 reports/report_<DATE>.md*

@@ -2193,8 +2193,15 @@ class TestTelegramSender(unittest.TestCase):
         self.assertTrue(result)
         first_payload = mock_post.call_args_list[0][1]["json"]
         second_payload = mock_post.call_args_list[1][1]["json"]
-        self.assertEqual(first_payload["text"], "关注 *AAPL* \\(未闭合\\)")
+        self.assertEqual(first_payload["text"], "关注 *AAPL* (未闭合)")
         self.assertEqual(second_payload["text"], content)
+
+    def test_convert_to_telegram_markdown_keeps_stock_code_parentheses_bare(self):
+        sender = TelegramSender(_config(telegram_bot_token="BOT", telegram_chat_id="CHAT"))
+        text = sender._convert_to_telegram_markdown(
+            "**贵州茅台(600519)**: 【减仓】 [详情](https://example.com/r) [P4]"
+        )
+        self.assertEqual(text, "*贵州茅台(600519)*: 【减仓】 [详情](https://example.com/r) \\[P4]")
 
     @mock.patch("src.notification_sender.telegram_sender.requests.post")
     def test_send_uses_legacy_telegram_report_formatter(self, mock_post):
@@ -2276,7 +2283,8 @@ class TestTelegramSender(unittest.TestCase):
         mock_post.return_value = _response(200, {"ok": True})
         cfg = _config(telegram_bot_token="BOT", telegram_chat_id="CHAT")
         sender = TelegramSender(cfg)
-        content = "(" * 4090
+        # "[" is the one bracket still escaped, so 4090 of them exceed 4096 only after escaping.
+        content = "[" * 4090
 
         result = sender.send_to_telegram(content)
 

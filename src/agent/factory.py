@@ -493,20 +493,15 @@ def get_skill_manager(config=None):
     return copy.deepcopy(_SKILL_MANAGER_PROTOTYPE)
 
 
-def resolve_skill_prompt_state(config=None, skills: Optional[List[str]] = None) -> SkillPromptState:
-    """Resolve active skills and prompt fragments for analyzer / agent entrypoints."""
-    if config is None:
-        from src.config import get_config
-        config = get_config()
+def _select_skill_ids(
+    config,
+    skill_catalog: List[object],
+    *,
+    requested_skills: Optional[List[str]] = None,
+) -> tuple[List[str], bool]:
+    """Pick the skill ids an agent run would activate, without touching a SkillManager."""
+    from src.agent.skills.defaults import get_default_active_skill_ids
 
-    from src.agent.skills.defaults import (
-        get_default_active_skill_ids,
-        get_default_technical_skill_policy,
-        get_default_trading_skill_policy,
-    )
-
-    skill_manager = get_skill_manager(config)
-    skill_catalog = list(skill_manager.list_skills())
     available_skill_ids = {
         str(getattr(skill, "name", "")).strip()
         for skill in skill_catalog
@@ -519,11 +514,46 @@ def resolve_skill_prompt_state(config=None, skills: Optional[List[str]] = None) 
         skill_catalog,
         available_skill_ids=available_skill_ids or None,
     )
-    skills_to_activate, explicit_skill_selection = _resolve_selected_skill_ids(
-        requested_skills=skills,
+    return _resolve_selected_skill_ids(
+        requested_skills=requested_skills,
         configured_skills=configured_skills,
         default_skills=default_skills,
         available_skill_ids=available_skill_ids,
+    )
+
+
+def resolve_active_skill_ids(config, skill_catalog: List[object]) -> set[str]:
+    """Return the configured-or-default skill ids an analysis run activates (read-only).
+
+    ``"all"`` expands to every skill in ``skill_catalog``.
+    """
+    selected, _ = _select_skill_ids(config, skill_catalog)
+    if "all" in selected:
+        return {
+            str(getattr(skill, "name", "")).strip()
+            for skill in skill_catalog
+            if str(getattr(skill, "name", "")).strip()
+        }
+    return set(selected)
+
+
+def resolve_skill_prompt_state(config=None, skills: Optional[List[str]] = None) -> SkillPromptState:
+    """Resolve active skills and prompt fragments for analyzer / agent entrypoints."""
+    if config is None:
+        from src.config import get_config
+        config = get_config()
+
+    from src.agent.skills.defaults import (
+        get_default_technical_skill_policy,
+        get_default_trading_skill_policy,
+    )
+
+    skill_manager = get_skill_manager(config)
+    skill_catalog = list(skill_manager.list_skills())
+    skills_to_activate, explicit_skill_selection = _select_skill_ids(
+        config,
+        skill_catalog,
+        requested_skills=skills,
     )
 
     use_legacy_default_prompt = _should_use_legacy_default_prompt(

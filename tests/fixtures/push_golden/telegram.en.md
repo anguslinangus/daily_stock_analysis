@@ -4,11 +4,11 @@
 
 Summary
 
-*贵州茅台\(600519\)*: 【Reduce】 | Score 38 | Bearish
+*贵州茅台(600519)*: 【Reduce】 | Score 38 | Bearish
 
 ---
 
-贵州茅台 \(600519\)
+贵州茅台 (600519)
 
 Key Updates
 
@@ -47,11 +47,11 @@ Data View
 | MA5 | 1520.0 |
 | MA10 | 1540.0 |
 | MA20 | 1560.0 |
-| Bias \(MA5\) | -1.32% ■ 安全 |
+| Bias (MA5) | -1.32% ■ 安全 |
 | Support | 1480.0 |
 | Resistance | 1560.0 |
 
-*Volume*: Volume Ratio 1.4 \(放量\) | Turnover Rate 0.8%
+*Volume*: Volume Ratio 1.4 (放量) | Turnover Rate 0.8%
 *放量下跌，抛压较重*
 
 *Chip Structure*: 45% | 1530.0 | 12% Average

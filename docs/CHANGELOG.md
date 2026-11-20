@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [修复] Telegram 推送不再显示 `贵州茅台\(600519\)` 这类多余反斜线：旧版 Markdown 只接受下划线、星号、反引号与左方括号的转义，现仅在链接外转义 `[`（推送器与报告格式化共用同一函数）
+- [修复] 机器人 `/strategies`（`/skills`、`策略`）不再因导入已移除的 `DEFAULT_AGENT_SKILLS` 而失败；启用标记改用与分析流程相同的「配置或默认策略」规则，`AGENT_SKILLS=all` 视为全部启用
 - [改进] 推送、机器人、命令行、提示词、分享图与文档统一去除 emoji，状态改用 ■ 通过 / □ 待查 / ◆ 不符 与【信号】文字（推送格式为行为变更，详见 docs/notifications.md）
 - [改进] Web 报告去 emoji 与图标方块：新增共用 `StatusMark`（通过＝实心方块、待查＝空心方块、不符＝菱形，走状态色而非涨跌色），进场检查与作战计划清单改用它并去掉「检查项N：」「Check N:」前缀；报告分页的操作建议／趋势预测改为一个面板内的「标签＋值」判读格（动作字依决策语气上色，无图标方块与 hover）；完整报告、大盘复盘与问股回答渲染时把 ✅⚠️❌ 等状态 emoji 换成状态记号、其余 emoji 移除（复制与下载仍为原文）；网页单股报告 Markdown（`get_markdown_report`，含分享图与历史记录）不再输出产生器自带的 emoji；决策仪表盘提示词要求清单以外的自由文本不加 emoji、风险按重要性排序；三个报告载入失败改用 `EmptyState`；AI 通道设置的 ▶／✕ 字符改为图标；新增全站 emoji 与图标方块治理测试并更新 `docs/web-design-system.md`。推送通知（Telegram／企业微信等）与模板输出不变
 - [改进] 新增 BASE_CURRENCY 基准币别：持仓汇总/风险、报告约当值、选股门槛与大盘成交额按基准币别呈现，汇率缺失显式标示；首页「关键价位」附约当值，美股报告不再标「元」，日/韩/台股账户默认币别修正为 JPY/KRW/TWD

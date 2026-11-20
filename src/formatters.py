@@ -875,7 +875,13 @@ def _format_telegram_markdown_unprotected(content: str) -> str:
 
 
 def _escape_telegram_non_link_markdown_chars(content: str) -> str:
-    """Escape Telegram Markdown link metacharacters outside valid links."""
+    """Escape ``[`` outside valid links for Telegram legacy Markdown.
+
+    Legacy Markdown only accepts backslash escapes before ``_ * ` [``; escaping
+    ``]``, ``(`` or ``)`` makes Telegram render the backslash literally, e.g.
+    ``贵州茅台\\(600519\\)``. A lone ``[`` is the only bracket that can open
+    an entity, so it is the only one escaped here.
+    """
 
     links: list[str] = []
 
@@ -884,8 +890,7 @@ def _escape_telegram_non_link_markdown_chars(content: str) -> str:
         return f"@@DSA_TELEGRAM_LINK_{len(links) - 1}@@"
 
     result = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', _save_link, content)
-    for char in ("[", "]", "(", ")"):
-        result = result.replace(char, f"\\{char}")
+    result = result.replace("[", "\\[")
 
     for index, link in enumerate(links):
         result = result.replace(f"@@DSA_TELEGRAM_LINK_{index}@@", link)

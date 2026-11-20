@@ -44,20 +44,19 @@ class StrategiesCommand(BotCommand):
         show_active_only = bool(args and args[0].lower() in ("active", "激活", "已激活"))
 
         try:
-            from src.agent.factory import get_skill_manager
+            from src.agent.factory import get_skill_manager, resolve_active_skill_ids
             from src.config import get_config
 
             config = get_config()
             sm = get_skill_manager(config)
-            from src.agent.factory import DEFAULT_AGENT_SKILLS
-
-            # Derive activation status from config without mutating the skill
-            # manager — this is a read-only listing command.
-            configured_active: set = set(config.agent_skills or DEFAULT_AGENT_SKILLS)
 
             all_skills = sm.list_skills()
             if not all_skills:
                 return BotResponse.text_response("暂无可用策略。请检查 strategies/ 目录。")
+
+            # Same configured-or-default rule as an analysis run; read-only, so
+            # the skill manager is never activated here.
+            configured_active = resolve_active_skill_ids(config, list(all_skills))
 
             skills = all_skills
             if show_active_only:
@@ -93,7 +92,7 @@ class StrategiesCommand(BotCommand):
             active_count = sum(1 for s in all_skills if s.name in configured_active)
             total_count = len(all_skills)
             lines.append(f"共 {total_count} 个策略，已激活 {active_count} 个")
-            lines.append(f"\n使用 `/ask <股票代码> <策略名>` 指定策略分析")
+            lines.append("\n使用 `/ask <股票代码> <策略名>` 指定策略分析")
 
             return BotResponse.markdown_response("\n".join(lines))
 
