@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - [修复] Tushare 日线接口权限拒绝不再累计整源故障，避免 ETF 与 A 股接口互相误伤；保留网络故障计数和半开探测恢复行为。
 - [修复] 修复 Telegram 报告包含 11 个及以上 Markdown 链接时，后续来源被替换为较早链接的问题。
 - [修复] 修复多市场持仓汇率回退与狙击点位解析问题（Fixes #2773，部分移植）：汇率换算在正向缓存过期时优先选用新鲜反向报价（`FxService` 统一处理），汇率刷新纳入现金分红币种，失败时以最佳缓存报价（含反向）标记为过期回存；风险回撤回填早于首次报价的历史快照时采用首个后续有效快照汇率，避免 `1:1` 回退造成假回撤告警；日/韩/台省略币种的买卖与公司行动兼容既有旧 `CNY` 持仓；狙击点位解析排除百分比、指标周期、盈亏比与现价上下文。回测 v1.2 指标口径与 Web 价格图改动未移植。
+- [修复] IBKR 账本同步：同日冲突检查与整批成交写入现在共享同一个写事务，并发的 API/手工成交无法在检查与写入之间插入，从机制上排除同日成交按 `id` 而非成交时刻重放导致的 FIFO/盈亏错误。
+- [修复] IBKR 账本同步：若目标账户在待导入日期上已有该标的的账本成交，同步会显式报错拒绝写入（`(trade_date, id)` 重放无法保证同日成交顺序），而不是按错误的顺序入账；纯重复导入仍保持幂等。
+- [修复] IBKR 账本同步：CashTransactions 的 `Date/Time`（或 `Report Date`）改为 fail-closed 必填，缺少时直接报错而不是把每笔存取款静默记为 bad date 后仍报成功；Trades 的 `Date/Time` 解析兼容 Flex 可配置的逗号/空格/无分隔符格式，避免整批成交被当作 bad time 跳过。
+- [修复] IBKR 账本同步：Trades 的 `Date/Time` 改为必填字段并按成交时刻排序入账，不再用 `tradeID` 排序同日成交；`tradeID` 不是时间序列，之前先卖后买会被判为超卖并阻断该标的，导致真实成交永久漏导。
+- [新功能] 新增 `python -m src.brokers.ibkr.sync`：把 IBKR Flex 报表同步进持仓账本（成交按 `tradeID` 去重，存取款按现金流水新增的 `source_uid` 去重；外汇、分红、税费、公司行为与不支持市场的持仓记录日志后跳过）。
+- [新功能] 新增 `--portfolio ibkr`：通过 IBKR Flex Web Service（`IBKR_FLEX_TOKEN` / `IBKR_FLEX_QUERY_ID`，只读报表）读取 Open Positions 中的美股 / 港股 / 日股 LONG 正股持仓作为分析列表，其他交易所持仓记录日志后跳过；Futu 与 IBKR 持仓错误统一继承 `BrokerPortfolioError`。
 
 - [修复] Tushare 权限熔断仅规范化网关 URL 的协议和主机名，保留路径与查询参数大小写，避免不同路由共享拒绝缓存；切换地址后恢复 Fetcher、选股快照及日线优先源尝试，格式错误的地址仍按原有链路回退备用源。
 - [新功能] 新增 x6.ai 赞助展示与模型渠道预设，同步模型发现、OpenAI 网关路由、MiniMax 折扣模型选择及 Actions 配置。

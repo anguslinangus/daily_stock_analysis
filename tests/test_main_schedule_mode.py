@@ -1446,7 +1446,8 @@ class MainScheduleModeTestCase(unittest.TestCase):
         run_with_lock.assert_called_once_with(config, args, None, None)
         start_bots.assert_called_once_with(config)
         exception_log.assert_any_call(
-            "Futu 持仓导入失败，Web/API 服务继续运行: %s",
+            "%s 持仓导入失败，Web/API 服务继续运行: %s",
+            "Futu",
             error,
         )
 
