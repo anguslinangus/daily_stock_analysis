@@ -2,6 +2,12 @@
 
 set -euo pipefail
 
+if ! command -v python >/dev/null 2>&1; then
+  python() {
+    python3 "$@"
+  }
+fi
+
 syntax_check() {
   echo "==> backend-gate: Python syntax check"
   python -m py_compile main.py src/config.py src/auth.py src/analyzer.py src/notification.py
