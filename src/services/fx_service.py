@@ -120,13 +120,32 @@ class FxService:
         return fetcher(from_currency=from_currency, to_currency=to_currency, as_of_date=as_of)
 
     def _lookup(self, from_currency: str, to_currency: str, as_of: date) -> Optional[Tuple[float, Any, bool]]:
+        """Best cached quote across the direct and inverse pairs.
+
+        Prefers a non-stale row, then the later ``rate_date``, then the direct pair, so an
+        expired direct quote never shadows a fresher inverse one (upstream #2775).
+        """
+        candidates = []
         direct = self.repo.get_latest_fx_rate(from_currency=from_currency, to_currency=to_currency, as_of=as_of)
         if direct is not None and float(direct.rate or 0.0) > 0:
-            return float(direct.rate), direct, False
+            candidates.append(((direct, 1), float(direct.rate), False))
         inverse = self.repo.get_latest_fx_rate(from_currency=to_currency, to_currency=from_currency, as_of=as_of)
         if inverse is not None and float(inverse.rate or 0.0) > 0:
-            return 1.0 / float(inverse.rate), inverse, True
-        return None
+            candidates.append(((inverse, 0), 1.0 / float(inverse.rate), True))
+        if not candidates:
+            return None
+
+        def _rank(item: Any) -> Tuple[bool, date, int]:
+            (row, direct_bonus), _, _ = item
+            row_date = getattr(row, "rate_date", None)
+            return (
+                not bool(getattr(row, "is_stale", False)),
+                row_date if isinstance(row_date, date) else date.min,
+                direct_bonus,
+            )
+
+        (row, _), rate, inverse_flag = max(candidates, key=_rank)
+        return rate, row, inverse_flag
 
     def _try_online(self, from_currency: str, to_currency: str, as_of: date) -> bool:
         """Fetch once per process for (pair, as_of); concurrent callers wait for that fetch.
