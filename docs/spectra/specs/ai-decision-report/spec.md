@@ -8,12 +8,17 @@
 
 ### Requirement: 決策儀表盤結構
 
-每份個股分析結果 SHALL 包含：`sentiment_score`（0–100）、`trend_prediction`、`operation_advice`、`decision_type`（buy/hold/sell）、`confidence_level`，以及 `dashboard` 物件，含 `core_conclusion`（一句話結論、信號類型、持倉/空倉建議）、`data_perspective`（趨勢、價位、量能、籌碼）、`intelligence`（最新消息、`risk_alerts[]`、`positive_catalysts[]`）、`battle_plan`（`sniper_points`：理想買點、次佳買點、停損、停利；倉位策略；操作檢查清單）。
+Every stock analysis result SHALL contain `sentiment_score` (0–100), `trend_prediction`, `operation_advice`, `decision_type` (buy/hold/sell), `confidence_level`, and a `dashboard` object with `core_conclusion` (one-line conclusion, signal type, holding/flat advice), `data_perspective` (trend, price levels, volume), `intelligence` (latest news, `risk_alerts[]`, `positive_catalysts[]`), and `battle_plan` (`sniper_points`: ideal buy, secondary buy, stop loss, take profit; position strategy; action checklist). New results SHALL NOT contain `data_perspective.chip_structure`; the field SHALL stay optional in the schema so stored results that have it still parse and render.
 
 #### Scenario: 產出完整報告
 
-- **WHEN** LLM 成功回傳有效 JSON
-- **THEN** 結果包含上述全部欄位並存入 `analysis_history`，含四個點位
+- **WHEN** the LLM returns valid JSON
+- **THEN** the result contains all the fields above, including the four price levels, and is stored in `analysis_history`
+
+#### Scenario: Stored chip section still renders
+
+- **WHEN** a stored result whose `data_perspective` has `chip_structure` is opened in history
+- **THEN** it parses without error and its chip section is shown as stored
 
 ---
 ### Requirement: 完整性檢查與重試
@@ -43,12 +48,12 @@
 ---
 ### Requirement: 決策護欄後處理
 
-系統 SHALL 在解析 LLM 回應後依序套用：籌碼可用性正規化、價位補齊、結構穩定化、階段決策護欄、每日大盤情境護欄。
+After parsing the LLM response the system SHALL apply, in order: price-level completion, structure stabilisation, phase decision guardrail, and daily market context guardrail. Chip availability normalisation SHALL NOT run.
 
 #### Scenario: 護欄調整
 
-- **WHEN** LLM 建議與技術結構或大盤情境明顯衝突
-- **THEN** 護欄依規則調整決策並保留原因
+- **WHEN** the LLM advice clearly conflicts with the technical structure or the market context
+- **THEN** the guardrail adjusts the decision by its rules and keeps the reason
 
 ---
 ### Requirement: 報告渲染
@@ -299,7 +304,6 @@ code:
   - tests/fixtures/push_golden/template_markdown.en.md
   - bot/commands/analyze.py
   - templates/report_brief.j2
-  - data_provider/tushare_fetcher.py
   - tests/fixtures/push_golden/telegram.zh.md
   - docs/full-guide_EN.md
   - src/notification_sender/gotify_sender.py
@@ -317,7 +321,6 @@ code:
   - src/services/empty_news.py
   - .github/workflows/00-daily-analysis.yml
   - src/services/report_renderer.py
-  - scripts/fetch_tushare_stock_list.py
   - tests/fixtures/push_samples.py
   - bot/models.py
   - docs/README_CHT.md
@@ -326,7 +329,6 @@ code:
   - tests/fixtures/push_golden/dashboard_report.md
   - scripts/generate_index_from_csv.py
   - src/agent/executor.py
-  - src/services/etf_rotation_service.py
   - templates/_macros.j2
   - docs/CONTRIBUTING_EN.md
   - tests/fixtures/push_golden/telegram.en.md
@@ -359,7 +361,6 @@ code:
   - tests/fixtures/push_golden/template_brief.md
   - bot/commands/market.py
   - .github/ISSUE_TEMPLATE/config.yml
-  - docs/TUSHARE_STOCK_LIST_GUIDE.md
   - .github/workflows/pr-review.yml
   - docs/data-source-stability.md
   - src/storage.py
@@ -375,7 +376,6 @@ code:
   - docs/CHANGELOG.md
   - docs/README_EN.md
   - bot/commands/research.py
-  - strategies/emotion_cycle.yaml
   - tests/fixtures/push_golden/brief_report.md
   - src/agent/orchestrator.py
   - bot/commands/status.py
@@ -470,7 +470,6 @@ code:
   - tests/fixtures/push_golden/template_markdown.en.md
   - bot/commands/analyze.py
   - templates/report_brief.j2
-  - data_provider/tushare_fetcher.py
   - tests/fixtures/push_golden/telegram.zh.md
   - docs/full-guide_EN.md
   - src/notification_sender/gotify_sender.py
@@ -488,7 +487,6 @@ code:
   - src/services/empty_news.py
   - .github/workflows/00-daily-analysis.yml
   - src/services/report_renderer.py
-  - scripts/fetch_tushare_stock_list.py
   - tests/fixtures/push_samples.py
   - bot/models.py
   - docs/README_CHT.md
@@ -497,7 +495,6 @@ code:
   - tests/fixtures/push_golden/dashboard_report.md
   - scripts/generate_index_from_csv.py
   - src/agent/executor.py
-  - src/services/etf_rotation_service.py
   - templates/_macros.j2
   - docs/CONTRIBUTING_EN.md
   - tests/fixtures/push_golden/telegram.en.md
@@ -530,7 +527,6 @@ code:
   - tests/fixtures/push_golden/template_brief.md
   - bot/commands/market.py
   - .github/ISSUE_TEMPLATE/config.yml
-  - docs/TUSHARE_STOCK_LIST_GUIDE.md
   - .github/workflows/pr-review.yml
   - docs/data-source-stability.md
   - src/storage.py
@@ -546,7 +542,6 @@ code:
   - docs/CHANGELOG.md
   - docs/README_EN.md
   - bot/commands/research.py
-  - strategies/emotion_cycle.yaml
   - tests/fixtures/push_golden/brief_report.md
   - src/agent/orchestrator.py
   - bot/commands/status.py

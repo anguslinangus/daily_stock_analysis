@@ -121,96 +121,18 @@ Wherever a report renders a sniper point price (notification Markdown, Jinja rep
 
 ##### Example: sniper rendering
 
-| Stock | Raw value | FX CNY/USD or HKD/USD | Rendered |
-| ----- | --------- | --------------------- | -------- |
-| `600519` | `理想买入点：18.50元（在MA5附近）` | fresh 0.1384 | `18.50元（在MA5附近）（≈ $2.56）` |
-| `600519` | `18.50元` | stale 0.1384 | `18.50元（≈ $2.56，汇率过期）` |
+| Stock | Raw value | FX HKD/USD | Rendered |
+| ----- | --------- | ---------- | -------- |
+| `hk00700` | `理想买入点：HK$320.40（在MA5附近）` | fresh 0.1282 | `HK$320.40（在MA5附近）（≈ $41.08）` |
+| `hk00700` | `HK$320.40` | stale 0.1282 | `HK$320.40（≈ $41.08，汇率过期）` |
 | `hk00700` | `HK$320.40` | missing | `HK$320.40（无汇率）` |
 | `AAPL` | `$185.20` | n/a | `$185.20` |
-| `600519` | `N/A` | fresh | `N/A` |
+| `hk00700` | `N/A` | fresh | `N/A` |
 
-#### Scenario: Default base currency leaves A-share reports unchanged
+#### Scenario: Default base currency leaves US reports unchanged
 
-- **WHEN** `BASE_CURRENCY` is unset and a Chinese report for `600519` is rendered
-- **THEN** the sniper values and quote table text equal the output produced before this change
-
-
-<!-- @trace
-source: usd-base-currency
-updated: 2026-11-19
-code:
-  - apps/dsa-web/src/locales/featureText.ts
-  - api/v1/endpoints/history.py
-  - apps/dsa-web/src/api/screening.ts
-  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
-  - src/services/screening_service.py
-  - apps/dsa-web/src/utils/portfolioFormat.ts
-  - src/core/config_registry.py
-  - src/services/portfolio_service.py
-  - apps/dsa-web/src/types/portfolio.ts
-  - apps/dsa-web/src/locales/settingsHelp.ts
-  - docs/portfolio-risk-exposure-dashboard.md
-  - src/services/history_service.py
-  - src/services/screening/strategy.py
-  - src/services/screening/models.py
-  - docs/full-guide.md
-  - src/services/screening/pipeline.py
-  - .env.example
-  - apps/dsa-web/src/types/analysis.ts
-  - api/v1/endpoints/screening.py
-  - api/v1/endpoints/analysis.py
-  - src/analyzer.py
-  - src/notification.py
-  - tests/conftest.py
-  - apps/dsa-web/src/locales/screening.ts
-  - apps/dsa-web/src/pages/PortfolioPage.tsx
-  - templates/report_markdown.j2
-  - apps/dsa-web/src/utils/systemConfigI18n.ts
-  - src/services/report_currency.py
-  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
-  - apps/dsa-web/src/pages/StockScreeningPage.tsx
-  - src/config.py
-  - docs/full-guide_EN.md
-  - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
-  - api/v1/schemas/portfolio.py
-  - src/services/fx_service.py
-  - api/v1/schemas/history.py
-  - src/services/portfolio_risk_service.py
-  - docs/CHANGELOG.md
-  - src/utils/currency.py
-  - apps/dsa-web/src/locales/settingsHelp.zhTW.generated.ts
-  - apps/dsa-web/src/utils/currencyFormat.ts
-  - apps/dsa-web/src/locales/screening.zhTW.generated.ts
-  - src/market_analyzer.py
-  - apps/dsa-web/src/utils/systemConfigI18n.zhTW.generated.ts
-  - src/services/report_renderer.py
-  - apps/dsa-web/src/pages/HomePage.tsx
-tests:
-  - tests/test_currency_utils.py
-  - tests/test_notification.py
-  - tests/test_config_registry.py
-  - tests/test_system_config_service.py
-  - tests/test_tw_report_consumption.py
-  - tests/test_report_renderer.py
-  - apps/dsa-web/src/utils/__tests__/currencyFormat.test.ts
-  - apps/dsa-web/tests/fixtures/configRegistrySnapshot.json
-  - apps/dsa-web/src/utils/__tests__/portfolioFormat.test.ts
-  - apps/dsa-web/src/pages/__tests__/StockScreeningPage.test.tsx
-  - tests/test_report_currency.py
-  - tests/test_fx_service.py
-  - tests/test_sniper_points_parser.py
-  - tests/test_analyzer_prompt_language.py
-  - tests/test_portfolio_api.py
-  - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
-  - tests/test_portfolio_pr2.py
-  - tests/test_builtin_screening_engine.py
-  - tests/test_portfolio_service.py
-  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
-  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
-  - tests/test_screening_api.py
-  - tests/test_market_review.py
-  - tests/test_analysis_history.py
--->
+- **WHEN** `BASE_CURRENCY` is unset and a Chinese report for `AAPL` is rendered
+- **THEN** the sniper values and quote table text carry no equivalent suffix
 
 ---
 ### Requirement: Sniper price parsing without 元
@@ -313,100 +235,27 @@ tests:
 ---
 ### Requirement: Screening thresholds carry a currency
 
-A screening strategy SHALL accept an optional `screening.threshold_currency` whose value is one of `USD`, `CNY`, `HKD`, `TWD`, `JPY`, `KRW`; when omitted it SHALL be `CNY`, and any other value SHALL fail strategy loading with a `ValueError`. Before hard filters are applied, `amount_min`, `market_cap_min`, and `market_cap_max` SHALL be converted from the threshold currency to the native currency of the screened market (`cn` → CNY, `us` → USD) with the shared FX service, allowing an online fetch. A stale rate SHALL be used and SHALL add a degradation entry naming the pair and rate date. A missing rate SHALL stop the run with an error naming the pair. The hard-filter check endpoint SHALL apply the same conversion. The strategy list SHALL expose `threshold_currency` and, for each active amount threshold, its key, value, and currency.
+A screening strategy SHALL accept an optional `screening.threshold_currency` whose value is one of `USD`, `CNY`, `HKD`, `TWD`, `JPY`, `KRW`; when omitted it SHALL be `USD`, and any other value SHALL fail strategy loading with a `ValueError`. Before hard filters are applied, `amount_min`, `market_cap_min`, and `market_cap_max` SHALL be converted from the threshold currency to the native currency of the screened market (`us` → USD) with the shared FX service, allowing an online fetch. A stale rate SHALL be used and SHALL add a degradation entry naming the pair and rate date. A missing rate SHALL stop the run with an error naming the pair. The hard-filter check endpoint SHALL apply the same conversion. The strategy list SHALL expose `threshold_currency` and, for each active amount threshold, its key, value, and currency. Screening SHALL accept only market `us`.
 
-#### Scenario: USD thresholds on A-shares
+#### Scenario: Built-in strategies use USD
 
-- **WHEN** a strategy with `threshold_currency: USD` and `amount_min: 10000000` screens market `cn` with a fresh USD/CNY rate of 7.2
-- **THEN** stocks whose `amount` is below 72000000 are filtered out and stocks at or above it remain
+- **WHEN** a built-in strategy screens market `us`
+- **THEN** its `threshold_currency` is `USD`, its thresholds are applied unconverted, and no FX lookup is made
 
-#### Scenario: Built-in strategies unchanged
+#### Scenario: Foreign-currency thresholds are converted
 
-- **WHEN** a built-in strategy without `threshold_currency` screens market `cn`
-- **THEN** its thresholds are applied unconverted and no FX lookup is made
+- **WHEN** a strategy with `threshold_currency: HKD` and `amount_min: 78000000` screens market `us` with a fresh HKD/USD rate of 0.1282
+- **THEN** stocks whose `amount` is below 9999600 are filtered out and stocks at or above it remain
 
 #### Scenario: Missing rate stops the run
 
-- **WHEN** a strategy with `threshold_currency: USD` screens market `cn` and no USD/CNY rate can be obtained
-- **THEN** the run fails with an error message containing `USD/CNY` and no candidates are returned
+- **WHEN** a strategy with `threshold_currency: HKD` screens market `us` and no HKD/USD rate can be obtained
+- **THEN** the run fails with an error message containing `HKD/USD` and no candidates are returned
 
+#### Scenario: cn market rejected
 
-<!-- @trace
-source: usd-base-currency
-updated: 2026-11-19
-code:
-  - apps/dsa-web/src/locales/featureText.ts
-  - api/v1/endpoints/history.py
-  - apps/dsa-web/src/api/screening.ts
-  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
-  - src/services/screening_service.py
-  - apps/dsa-web/src/utils/portfolioFormat.ts
-  - src/core/config_registry.py
-  - src/services/portfolio_service.py
-  - apps/dsa-web/src/types/portfolio.ts
-  - apps/dsa-web/src/locales/settingsHelp.ts
-  - docs/portfolio-risk-exposure-dashboard.md
-  - src/services/history_service.py
-  - src/services/screening/strategy.py
-  - src/services/screening/models.py
-  - docs/full-guide.md
-  - src/services/screening/pipeline.py
-  - .env.example
-  - apps/dsa-web/src/types/analysis.ts
-  - api/v1/endpoints/screening.py
-  - api/v1/endpoints/analysis.py
-  - src/analyzer.py
-  - src/notification.py
-  - tests/conftest.py
-  - apps/dsa-web/src/locales/screening.ts
-  - apps/dsa-web/src/pages/PortfolioPage.tsx
-  - templates/report_markdown.j2
-  - apps/dsa-web/src/utils/systemConfigI18n.ts
-  - src/services/report_currency.py
-  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
-  - apps/dsa-web/src/pages/StockScreeningPage.tsx
-  - src/config.py
-  - docs/full-guide_EN.md
-  - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
-  - api/v1/schemas/portfolio.py
-  - src/services/fx_service.py
-  - api/v1/schemas/history.py
-  - src/services/portfolio_risk_service.py
-  - docs/CHANGELOG.md
-  - src/utils/currency.py
-  - apps/dsa-web/src/locales/settingsHelp.zhTW.generated.ts
-  - apps/dsa-web/src/utils/currencyFormat.ts
-  - apps/dsa-web/src/locales/screening.zhTW.generated.ts
-  - src/market_analyzer.py
-  - apps/dsa-web/src/utils/systemConfigI18n.zhTW.generated.ts
-  - src/services/report_renderer.py
-  - apps/dsa-web/src/pages/HomePage.tsx
-tests:
-  - tests/test_currency_utils.py
-  - tests/test_notification.py
-  - tests/test_config_registry.py
-  - tests/test_system_config_service.py
-  - tests/test_tw_report_consumption.py
-  - tests/test_report_renderer.py
-  - apps/dsa-web/src/utils/__tests__/currencyFormat.test.ts
-  - apps/dsa-web/tests/fixtures/configRegistrySnapshot.json
-  - apps/dsa-web/src/utils/__tests__/portfolioFormat.test.ts
-  - apps/dsa-web/src/pages/__tests__/StockScreeningPage.test.tsx
-  - tests/test_report_currency.py
-  - tests/test_fx_service.py
-  - tests/test_sniper_points_parser.py
-  - tests/test_analyzer_prompt_language.py
-  - tests/test_portfolio_api.py
-  - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
-  - tests/test_portfolio_pr2.py
-  - tests/test_builtin_screening_engine.py
-  - tests/test_portfolio_service.py
-  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
-  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
-  - tests/test_screening_api.py
-  - tests/test_market_review.py
-  - tests/test_analysis_history.py
--->
+- **WHEN** a screening run is requested with market `cn`
+- **THEN** the response is HTTP 422
 
 ---
 ### Requirement: Screening amounts show native and base equivalent
@@ -597,12 +446,12 @@ tests:
 ---
 ### Requirement: Key price levels show base equivalent
 
-The stock report detail response SHALL include `meta.currency_context` with the native currency of the stock, the base currency, the native-to-base rate, its FX status, and its rate date, computed with the shared FX service using the report date as the as-of date and allowing an online fetch only when the report date is today; an FX failure SHALL leave the field null without failing the response. The home page key price levels panel SHALL show, under each level that has a price (including the current price row), the base currency equivalent in the same form as reports (`≈ $2.56`, the stale marker, or the FX missing marker without a number) when the native currency differs from the base currency. When the native currency equals the base currency, or `currency_context` is absent, the panel SHALL render as before.
+The stock report detail response SHALL include `meta.currency_context` with the native currency of the stock, the base currency, the native-to-base rate, its FX status, and its rate date, computed with the shared FX service using the report date as the as-of date and allowing an online fetch only when the report date is today; an FX failure SHALL leave the field null without failing the response. The home page key price levels panel SHALL show, under each level that has a price (including the current price row), the base currency equivalent in the same form as reports (`≈ $41.08`, the stale marker, or the FX missing marker without a number) when the native currency differs from the base currency. When the native currency equals the base currency, or `currency_context` is absent, the panel SHALL render as before.
 
-#### Scenario: A-share levels with USD base
+#### Scenario: HK levels with USD base
 
-- **WHEN** the report mock for `600519` has ideal buy `18.50` and `currencyContext` `{nativeCurrency: "CNY", baseCurrency: "USD", rate: 0.1384, fxStatus: "fresh"}`
-- **THEN** the ideal buy row shows `18.50` with `≈ $2.56` beneath it
+- **WHEN** the report mock for `hk00700` has ideal buy `320.40` and `currencyContext` `{nativeCurrency: "HKD", baseCurrency: "USD", rate: 0.1282, fxStatus: "fresh"}`
+- **THEN** the ideal buy row shows `320.40` with `≈ $41.08` beneath it
 
 #### Scenario: US stock levels unchanged
 
@@ -611,174 +460,8 @@ The stock report detail response SHALL include `meta.currency_context` with the 
 
 #### Scenario: Missing rate on key levels
 
-- **WHEN** the report mock for `600519` has `fxStatus` `missing` and `rate` null
+- **WHEN** the report mock for `hk00700` has `fxStatus` `missing` and `rate` null
 - **THEN** each priced row shows the FX missing marker and no `$` value
-
-
-<!-- @trace
-source: usd-base-currency
-updated: 2026-11-19
-code:
-  - apps/dsa-web/src/locales/featureText.ts
-  - api/v1/endpoints/history.py
-  - apps/dsa-web/src/api/screening.ts
-  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
-  - src/services/screening_service.py
-  - apps/dsa-web/src/utils/portfolioFormat.ts
-  - src/core/config_registry.py
-  - src/services/portfolio_service.py
-  - apps/dsa-web/src/types/portfolio.ts
-  - apps/dsa-web/src/locales/settingsHelp.ts
-  - docs/portfolio-risk-exposure-dashboard.md
-  - src/services/history_service.py
-  - src/services/screening/strategy.py
-  - src/services/screening/models.py
-  - docs/full-guide.md
-  - src/services/screening/pipeline.py
-  - .env.example
-  - apps/dsa-web/src/types/analysis.ts
-  - api/v1/endpoints/screening.py
-  - api/v1/endpoints/analysis.py
-  - src/analyzer.py
-  - src/notification.py
-  - tests/conftest.py
-  - apps/dsa-web/src/locales/screening.ts
-  - apps/dsa-web/src/pages/PortfolioPage.tsx
-  - templates/report_markdown.j2
-  - apps/dsa-web/src/utils/systemConfigI18n.ts
-  - src/services/report_currency.py
-  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
-  - apps/dsa-web/src/pages/StockScreeningPage.tsx
-  - src/config.py
-  - docs/full-guide_EN.md
-  - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
-  - api/v1/schemas/portfolio.py
-  - src/services/fx_service.py
-  - api/v1/schemas/history.py
-  - src/services/portfolio_risk_service.py
-  - docs/CHANGELOG.md
-  - src/utils/currency.py
-  - apps/dsa-web/src/locales/settingsHelp.zhTW.generated.ts
-  - apps/dsa-web/src/utils/currencyFormat.ts
-  - apps/dsa-web/src/locales/screening.zhTW.generated.ts
-  - src/market_analyzer.py
-  - apps/dsa-web/src/utils/systemConfigI18n.zhTW.generated.ts
-  - src/services/report_renderer.py
-  - apps/dsa-web/src/pages/HomePage.tsx
-tests:
-  - tests/test_currency_utils.py
-  - tests/test_notification.py
-  - tests/test_config_registry.py
-  - tests/test_system_config_service.py
-  - tests/test_tw_report_consumption.py
-  - tests/test_report_renderer.py
-  - apps/dsa-web/src/utils/__tests__/currencyFormat.test.ts
-  - apps/dsa-web/tests/fixtures/configRegistrySnapshot.json
-  - apps/dsa-web/src/utils/__tests__/portfolioFormat.test.ts
-  - apps/dsa-web/src/pages/__tests__/StockScreeningPage.test.tsx
-  - tests/test_report_currency.py
-  - tests/test_fx_service.py
-  - tests/test_sniper_points_parser.py
-  - tests/test_analyzer_prompt_language.py
-  - tests/test_portfolio_api.py
-  - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
-  - tests/test_portfolio_pr2.py
-  - tests/test_builtin_screening_engine.py
-  - tests/test_portfolio_service.py
-  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
-  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
-  - tests/test_screening_api.py
-  - tests/test_market_review.py
-  - tests/test_analysis_history.py
--->
-
----
-### Requirement: Market review turnover equivalent
-
-The market review SHALL show the aggregate turnover in the native currency of the reviewed region followed by the base currency equivalent in the same form as reports, in the Markdown summary row, in the summary reasons sentence, and in the Web market review panel. The breadth payload SHALL add `total_amount_base` (the base currency amount, or null when the rate is missing), `base_currency`, and `fx_status`, while keeping `total_amount` and `turnover_unit` unchanged. When the native and base currencies are equal no equivalent SHALL be shown. The per-index turnover column SHALL stay native only.
-
-#### Scenario: A-share turnover with USD base
-
-- **WHEN** a `cn` market review with `BASE_CURRENCY` `USD` has `total_amount` 12345 (亿) and a fresh CNY/USD rate of 0.1389
-- **THEN** the Markdown row reads `12345 亿（≈ $171.5B）` and the payload carries `total_amount_base` 171472050000, `base_currency` `USD`, and `fx_status` `fresh`
-
-
-<!-- @trace
-source: usd-base-currency
-updated: 2026-11-19
-code:
-  - apps/dsa-web/src/locales/featureText.ts
-  - api/v1/endpoints/history.py
-  - apps/dsa-web/src/api/screening.ts
-  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
-  - src/services/screening_service.py
-  - apps/dsa-web/src/utils/portfolioFormat.ts
-  - src/core/config_registry.py
-  - src/services/portfolio_service.py
-  - apps/dsa-web/src/types/portfolio.ts
-  - apps/dsa-web/src/locales/settingsHelp.ts
-  - docs/portfolio-risk-exposure-dashboard.md
-  - src/services/history_service.py
-  - src/services/screening/strategy.py
-  - src/services/screening/models.py
-  - docs/full-guide.md
-  - src/services/screening/pipeline.py
-  - .env.example
-  - apps/dsa-web/src/types/analysis.ts
-  - api/v1/endpoints/screening.py
-  - api/v1/endpoints/analysis.py
-  - src/analyzer.py
-  - src/notification.py
-  - tests/conftest.py
-  - apps/dsa-web/src/locales/screening.ts
-  - apps/dsa-web/src/pages/PortfolioPage.tsx
-  - templates/report_markdown.j2
-  - apps/dsa-web/src/utils/systemConfigI18n.ts
-  - src/services/report_currency.py
-  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
-  - apps/dsa-web/src/pages/StockScreeningPage.tsx
-  - src/config.py
-  - docs/full-guide_EN.md
-  - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
-  - api/v1/schemas/portfolio.py
-  - src/services/fx_service.py
-  - api/v1/schemas/history.py
-  - src/services/portfolio_risk_service.py
-  - docs/CHANGELOG.md
-  - src/utils/currency.py
-  - apps/dsa-web/src/locales/settingsHelp.zhTW.generated.ts
-  - apps/dsa-web/src/utils/currencyFormat.ts
-  - apps/dsa-web/src/locales/screening.zhTW.generated.ts
-  - src/market_analyzer.py
-  - apps/dsa-web/src/utils/systemConfigI18n.zhTW.generated.ts
-  - src/services/report_renderer.py
-  - apps/dsa-web/src/pages/HomePage.tsx
-tests:
-  - tests/test_currency_utils.py
-  - tests/test_notification.py
-  - tests/test_config_registry.py
-  - tests/test_system_config_service.py
-  - tests/test_tw_report_consumption.py
-  - tests/test_report_renderer.py
-  - apps/dsa-web/src/utils/__tests__/currencyFormat.test.ts
-  - apps/dsa-web/tests/fixtures/configRegistrySnapshot.json
-  - apps/dsa-web/src/utils/__tests__/portfolioFormat.test.ts
-  - apps/dsa-web/src/pages/__tests__/StockScreeningPage.test.tsx
-  - tests/test_report_currency.py
-  - tests/test_fx_service.py
-  - tests/test_sniper_points_parser.py
-  - tests/test_analyzer_prompt_language.py
-  - tests/test_portfolio_api.py
-  - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
-  - tests/test_portfolio_pr2.py
-  - tests/test_builtin_screening_engine.py
-  - tests/test_portfolio_service.py
-  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
-  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
-  - tests/test_screening_api.py
-  - tests/test_market_review.py
-  - tests/test_analysis_history.py
--->
 
 ---
 ### Requirement: USD large-number units

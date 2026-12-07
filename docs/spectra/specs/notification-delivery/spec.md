@@ -117,7 +117,6 @@ code:
   - tests/fixtures/push_golden/template_markdown.en.md
   - bot/commands/analyze.py
   - templates/report_brief.j2
-  - data_provider/tushare_fetcher.py
   - tests/fixtures/push_golden/telegram.zh.md
   - docs/full-guide_EN.md
   - src/notification_sender/gotify_sender.py
@@ -135,7 +134,6 @@ code:
   - src/services/empty_news.py
   - .github/workflows/00-daily-analysis.yml
   - src/services/report_renderer.py
-  - scripts/fetch_tushare_stock_list.py
   - tests/fixtures/push_samples.py
   - bot/models.py
   - docs/README_CHT.md
@@ -144,7 +142,6 @@ code:
   - tests/fixtures/push_golden/dashboard_report.md
   - scripts/generate_index_from_csv.py
   - src/agent/executor.py
-  - src/services/etf_rotation_service.py
   - templates/_macros.j2
   - docs/CONTRIBUTING_EN.md
   - tests/fixtures/push_golden/telegram.en.md
@@ -177,7 +174,6 @@ code:
   - tests/fixtures/push_golden/template_brief.md
   - bot/commands/market.py
   - .github/ISSUE_TEMPLATE/config.yml
-  - docs/TUSHARE_STOCK_LIST_GUIDE.md
   - .github/workflows/pr-review.yml
   - docs/data-source-stability.md
   - src/storage.py
@@ -193,7 +189,6 @@ code:
   - docs/CHANGELOG.md
   - docs/README_EN.md
   - bot/commands/research.py
-  - strategies/emotion_cycle.yaml
   - tests/fixtures/push_golden/brief_report.md
   - src/agent/orchestrator.py
   - bot/commands/status.py
@@ -275,7 +270,6 @@ code:
   - tests/fixtures/push_golden/template_markdown.en.md
   - bot/commands/analyze.py
   - templates/report_brief.j2
-  - data_provider/tushare_fetcher.py
   - tests/fixtures/push_golden/telegram.zh.md
   - docs/full-guide_EN.md
   - src/notification_sender/gotify_sender.py
@@ -293,7 +287,6 @@ code:
   - src/services/empty_news.py
   - .github/workflows/00-daily-analysis.yml
   - src/services/report_renderer.py
-  - scripts/fetch_tushare_stock_list.py
   - tests/fixtures/push_samples.py
   - bot/models.py
   - docs/README_CHT.md
@@ -302,7 +295,6 @@ code:
   - tests/fixtures/push_golden/dashboard_report.md
   - scripts/generate_index_from_csv.py
   - src/agent/executor.py
-  - src/services/etf_rotation_service.py
   - templates/_macros.j2
   - docs/CONTRIBUTING_EN.md
   - tests/fixtures/push_golden/telegram.en.md
@@ -335,7 +327,6 @@ code:
   - tests/fixtures/push_golden/template_brief.md
   - bot/commands/market.py
   - .github/ISSUE_TEMPLATE/config.yml
-  - docs/TUSHARE_STOCK_LIST_GUIDE.md
   - .github/workflows/pr-review.yml
   - docs/data-source-stability.md
   - src/storage.py
@@ -351,7 +342,6 @@ code:
   - docs/CHANGELOG.md
   - docs/README_EN.md
   - bot/commands/research.py
-  - strategies/emotion_cycle.yaml
   - tests/fixtures/push_golden/brief_report.md
   - src/agent/orchestrator.py
   - bot/commands/status.py
@@ -433,7 +423,6 @@ code:
   - tests/fixtures/push_golden/template_markdown.en.md
   - bot/commands/analyze.py
   - templates/report_brief.j2
-  - data_provider/tushare_fetcher.py
   - tests/fixtures/push_golden/telegram.zh.md
   - docs/full-guide_EN.md
   - src/notification_sender/gotify_sender.py
@@ -451,7 +440,6 @@ code:
   - src/services/empty_news.py
   - .github/workflows/00-daily-analysis.yml
   - src/services/report_renderer.py
-  - scripts/fetch_tushare_stock_list.py
   - tests/fixtures/push_samples.py
   - bot/models.py
   - docs/README_CHT.md
@@ -460,7 +448,6 @@ code:
   - tests/fixtures/push_golden/dashboard_report.md
   - scripts/generate_index_from_csv.py
   - src/agent/executor.py
-  - src/services/etf_rotation_service.py
   - templates/_macros.j2
   - docs/CONTRIBUTING_EN.md
   - tests/fixtures/push_golden/telegram.en.md
@@ -493,7 +480,6 @@ code:
   - tests/fixtures/push_golden/template_brief.md
   - bot/commands/market.py
   - .github/ISSUE_TEMPLATE/config.yml
-  - docs/TUSHARE_STOCK_LIST_GUIDE.md
   - .github/workflows/pr-review.yml
   - docs/data-source-stability.md
   - src/storage.py
@@ -509,7 +495,6 @@ code:
   - docs/CHANGELOG.md
   - docs/README_EN.md
   - bot/commands/research.py
-  - strategies/emotion_cycle.yaml
   - tests/fixtures/push_golden/brief_report.md
   - src/agent/orchestrator.py
   - bot/commands/status.py

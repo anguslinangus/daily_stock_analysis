@@ -8,98 +8,98 @@
 
 ### Requirement: 股票代碼正規化與市場判定
 
-系統 SHALL 將使用者輸入的股票代碼正規化（`normalize_stock_code`），並判定所屬市場（cn / hk / us / jp / kr / tw）。判定順序為 us → hk → jp/kr/tw（僅依後綴）→ 其餘預設為 cn。
-
-#### Scenario: A 股前後綴被移除
-
-- **WHEN** 輸入 `SH600519`、`600519.SH` 或 `600519`
-- **THEN** 系統視為同一支 A 股 `600519`，市場為 cn
+The system SHALL normalise user-entered stock codes (`normalize_stock_code`) and determine their market as one of `hk`, `us`, `jp`, `kr`, or `tw`. Detection order SHALL be us → hk → jp/kr/tw (suffix only). A code that matches none of these SHALL be treated as unsupported; the system SHALL NOT fall back to a `cn` market, and market detection helpers (`detect_market`, `_market_tag`, `get_market_for_stock`) SHALL NOT return `cn`.
 
 #### Scenario: 港股代碼補零
 
-- **WHEN** 輸入 `hk1810` 或 `1810.HK`
-- **THEN** 系統正規化為 `HK01810`，市場為 hk
+- **WHEN** the input is `hk1810` or `1810.HK`
+- **THEN** the system normalises it to `HK01810` with market `hk`
 
 #### Scenario: 日韓台股需後綴
 
-- **WHEN** 輸入 `7203.T`、`005930.KS` 或 `2330.TW`
-- **THEN** 系統保留原樣並分別判定為 jp、kr、tw
+- **WHEN** the input is `7203.T`, `005930.KS`, or `2330.TW`
+- **THEN** the system keeps it as entered and detects `jp`, `kr`, and `tw` respectively
 
 #### Scenario: 裸台股代碼不會被判為台股
 
-- **WHEN** 輸入不帶 `.TW` / `.TWO` 後綴的純數字台股代碼
-- **THEN** 系統 SHALL NOT 將其判定為 tw 市場
+- **WHEN** the input is an all-digit Taiwan code without a `.TW` or `.TWO` suffix
+- **THEN** the system SHALL NOT detect it as market `tw`
 
 #### Scenario: 不支援的標的
 
-- **WHEN** 輸入無法解析為任何支援標的的代碼
-- **THEN** `get_daily_data` 拋出 `DataFetchError`
+- **WHEN** the input cannot be resolved to any supported instrument
+- **THEN** `get_daily_data` raises `DataFetchError`
+
+#### Scenario: Empty input has no market
+
+- **WHEN** `detect_market` receives an empty string or `None`
+- **THEN** it returns `None` and not `cn`
 
 ---
 ### Requirement: 日 K 多資料源優先序與 fallback
 
-系統 SHALL 依資料源 `priority`（數字越小越優先）依序嘗試取得日 K；某資料源失敗時改試下一個。免費資料源（Efinance、Akshare、Pytdx、Baostock、YFinance、Tencent）永遠註冊；需 token 的資料源（TickPlus、Tushare、TickFlow、Longbridge、Futu、Finnhub、AlphaVantage 等）僅在設定後註冊。各資料源優先序可用 `*_PRIORITY` 環境變數覆寫。
+The system SHALL try daily K-line sources in ascending `priority` order and move to the next source when one fails. YFinance SHALL always be registered; token-based sources (Longbridge, Futu, Finnhub, AlphaVantage) SHALL be registered only when configured. Each source's priority SHALL be overridable with its `*_PRIORITY` environment variable. The system SHALL NOT register Efinance, Akshare, Tushare, Pytdx, Baostock, Tencent, TickFlow, TickPlus, or Miaoxiang fetchers.
 
 #### Scenario: 非 A 股市場只用支援該市場的資料源
 
-- **WHEN** 請求港股、美股、日韓台股日 K
-- **THEN** 系統只嘗試支援該市場的資料源
+- **WHEN** daily data is requested for an HK, US, JP, KR, or TW stock
+- **THEN** the system only tries sources that support that market
 
 #### Scenario: 美股固定順序
 
-- **WHEN** 請求美股日 K 且偏好 Longbridge
-- **THEN** 嘗試順序為 Longbridge → Finnhub → AlphaVantage → YFinance
+- **WHEN** US daily data is requested and Longbridge is preferred
+- **THEN** the order tried is Longbridge → Finnhub → AlphaVantage → YFinance
+
+#### Scenario: HK sources without A-share fetchers
+
+- **WHEN** HK daily data is requested with Futu and Longbridge both unconfigured
+- **THEN** YFinance is the only source tried
 
 #### Scenario: 所有資料源皆失敗
 
-- **WHEN** 個股所有資料源都失敗
-- **THEN** 系統拋出 `DataFetchError` 並列出各資料源錯誤
-- **AND** 若標的為指數，改為回傳空 DataFrame
+- **WHEN** every source fails for a stock
+- **THEN** the system raises `DataFetchError` listing each source error
+- **AND** if the instrument is an index the system returns an empty DataFrame instead
 
 #### Scenario: 統一輸出欄位
 
-- **WHEN** 任一資料源成功回傳
-- **THEN** 結果 SHALL 包含 `date, open, high, low, close, volume, amount, pct_chg` 標準欄位
+- **WHEN** any source returns successfully
+- **THEN** the result SHALL contain the standard columns `date, open, high, low, close, volume, amount, pct_chg`
 
 ---
 ### Requirement: 資料源熔斷
 
-系統 SHALL 對每個「市場 × 資料源」組合維護熔斷器：連續 3 次失敗後進入 OPEN 狀態 300 秒，期間跳過該資料源；冷卻後進入 HALF_OPEN 允許一次探測。
+The system SHALL keep a circuit breaker per market × source pair: after 3 consecutive failures it enters OPEN for 300 seconds and skips that source; after the cool-down it enters HALF_OPEN and allows one probe.
 
 #### Scenario: 連續失敗觸發熔斷
 
-- **WHEN** 某資料源對 cn 市場連續失敗 3 次
-- **THEN** 接下來 300 秒內 cn 的日 K 請求跳過該資料源
+- **WHEN** a source fails 3 times in a row for market `us`
+- **THEN** US daily requests skip that source for the next 300 seconds
 
 #### Scenario: 空結果不算失敗
 
-- **WHEN** 資料源回傳空資料
-- **THEN** 熔斷器記為成功
-
-#### Scenario: Tushare 權限錯誤不觸發熔斷
-
-- **WHEN** Tushare 回傳權限錯誤 40203
-- **THEN** 該次記為 inconclusive，不累計失敗次數
+- **WHEN** a source returns empty data
+- **THEN** the circuit breaker records a success
 
 ---
 ### Requirement: 即時報價多源補欄
 
-系統 SHALL 依 `REALTIME_SOURCE_PRIORITY`（A 股預設 tencent, akshare_sina, efinance, akshare_em）取得即時報價；首個有基本資料的報價為主報價，若缺少量比、換手率、PE、PB、市值等補充欄位，最多再用一個資料源補齊。
+The system SHALL obtain realtime quotes per market: `us` uses Longbridge (when configured) or YFinance, then Finnhub and AlphaVantage; `hk` follows `FUTU_HK_REALTIME_SOURCE_PRIORITY` (default `futu,longbridge,yfinance`); `jp`, `kr`, and `tw` use YFinance. The first quote with basic data is the primary quote; when it lacks supplementary fields (volume ratio, turnover rate, PE, PB, market cap) the system SHALL use at most one additional source of the same market to fill them. The `REALTIME_SOURCE_PRIORITY` key SHALL no longer exist. An `akshare` token in `FUTU_HK_REALTIME_SOURCE_PRIORITY` SHALL be ignored with one logged warning.
 
 #### Scenario: 關閉即時報價
 
 - **WHEN** `ENABLE_REALTIME_QUOTE=false`
-- **THEN** 即時報價回傳 `None`，分析繼續
-
-#### Scenario: 設定 token 時自動提前
-
-- **WHEN** 未明確設定 `REALTIME_SOURCE_PRIORITY` 且已設定 TickPlus 或 Tushare 金鑰
-- **THEN** 該資料源被排在優先序最前面
+- **THEN** the realtime quote is `None` and the analysis continues
 
 #### Scenario: 日韓台股報價
 
-- **WHEN** 請求 jp / kr / tw 即時報價
-- **THEN** 系統只使用 YFinance
+- **WHEN** a jp, kr, or tw realtime quote is requested
+- **THEN** the system only uses YFinance
+
+#### Scenario: Legacy akshare token in HK priority
+
+- **WHEN** `FUTU_HK_REALTIME_SOURCE_PRIORITY` is `futu,akshare,yfinance`
+- **THEN** the HK order used is Futu → YFinance and one warning names the ignored `akshare` token
 
 ---
 ### Requirement: 當日資料續跑快取
@@ -114,77 +114,27 @@
 ---
 ### Requirement: 基本面 fail-open
 
-系統 SHALL 在 8 秒總預算內取得基本面資料，每個區塊標記 `ok / partial / failed / not_supported`；任何失敗 SHALL NOT 中斷分析。
+The system SHALL obtain fundamental data within an 8-second total budget, marking each block `ok / partial / failed / not_supported`; no failure SHALL interrupt the analysis. No A-share adapter SHALL be called. The dragon-tiger list block SHALL be marked `not_supported` for every market; capital flow and board blocks SHALL be marked `not_supported` unless a non-A-share provider (such as Futu for Hong Kong) supplies them.
 
 #### Scenario: 關閉基本面
 
 - **WHEN** `ENABLE_FUNDAMENTAL_PIPELINE=false`
-- **THEN** 基本面回傳 `not_supported`
+- **THEN** fundamentals return `not_supported`
 
-#### Scenario: ETF 的 A 股專屬區塊
+#### Scenario: A-share-only blocks are not supported
 
-- **WHEN** 分析標的為 ETF
-- **THEN** 資金流、龍虎榜、板塊區塊標記為 `not_supported`，整體狀態為 `partial`
+- **WHEN** a US stock such as `AAPL` is analysed
+- **THEN** the dragon-tiger block is `not_supported` and no A-share adapter is called
 
----
-### Requirement: Chip distribution market support
+#### Scenario: Hong Kong capital flow via Futu is kept
 
-The system SHALL treat chip distribution as supported only for markets in a single support set, which currently contains only `cn`. When the analysis target's market is known and not in that set, the stock analysis pipeline SHALL NOT call the chip distribution fetcher and SHALL record `chip_not_supported: true` in the analysis artifacts metadata, so that the analysis context chip block reports `not_supported` with missing reason `chip_not_supported` instead of `missing`. When the market is `cn` or cannot be determined, the pipeline SHALL keep the existing behavior: call the fetcher, and leave `chip_not_supported` absent from the metadata, so a missing result stays `missing` with reason `chip_distribution_missing`.
-
-#### Scenario: US stock skips chip fetch and is marked not supported
-
-- **WHEN** a US stock such as `PLTR` is analysed and no chip data exists
-- **THEN** the chip distribution fetcher is not called, the artifacts metadata contains `chip_not_supported: true`, and the chip block has status `not_supported` with missing reason `chip_not_supported`
-
-#### Scenario: A-share keeps existing chip behavior
-
-- **WHEN** A-share `600519` is analysed and every chip fetcher returns no data
-- **THEN** the chip distribution fetcher is called, the artifacts metadata equals `{"query_id": ..., "trigger_source": ...}` without `chip_not_supported`, and the chip block has status `missing` with missing reason `chip_distribution_missing`
-
-##### Example: support decision by market
-
-| Market | Fetcher called | `chip_not_supported` in metadata | Chip block status when no data |
-| ------ | -------------- | -------------------------------- | ------------------------------ |
-| `cn` | yes | absent | `missing` |
-| `None` (unrecognized) | yes | absent | `missing` |
-| `us` | no | `true` | `not_supported` |
-| `hk` | no | `true` | `not_supported` |
-| `tw` | no | `true` | `not_supported` |
-
-#### Scenario: Agent path marks unsupported market
-
-- **WHEN** a US stock is analysed through the agent pipeline and its initial context has no chip distribution
-- **THEN** the agent analysis artifacts metadata contains `chip_not_supported: true`
-
-
-<!-- @trace
-source: mark-expected-data-gaps
-updated: 2026-11-18
-code:
-  - docs/CHANGELOG.md
-  - docs/architecture/api_spec.json
-  - data_provider/realtime_types.py
-  - src/core/trading_calendar.py
-  - api/v1/schemas/history.py
-  - src/services/analysis_context_builder.py
-  - data_provider/base.py
-  - src/core/pipeline.py
-  - src/schemas/analysis_context_pack.py
-  - docs/analysis-context-pack.md
-  - src/analysis_context_pack_overview.py
-tests:
-  - tests/test_analysis_context_pack_overview.py
-  - tests/test_trading_calendar.py
-  - tests/test_pipeline_market_phase_context.py
-  - tests/test_analysis_context_builder.py
-  - tests/test_pipeline_realtime_indicators.py
-  - tests/test_realtime_quote_fallback_logging.py
--->
+- **WHEN** `HK00700` is analysed with Futu configured
+- **THEN** the capital flow block comes from Futu and no A-share adapter is called
 
 ---
 ### Requirement: Realtime quote source role
 
-Every realtime quote returned by the data fetcher manager SHALL carry a `source_role` field derived only from `fallback_from`: `fallback` when `fallback_from` is set, and `primary_for_market` otherwise. A quote obtained through a named fetcher SHALL also carry `source_provider`, the fetcher's realtime token (for example `yfinance`, `longbridge`, `akshare_hk`), and field supplementation from another fetcher SHALL NOT overwrite it. The existing `source` value of each provider SHALL remain unchanged.
+Every realtime quote returned by the data fetcher manager SHALL carry a `source_role` field derived only from `fallback_from`: `fallback` when `fallback_from` is set, and `primary_for_market` otherwise. A quote obtained through a named fetcher SHALL also carry `source_provider`, the fetcher's realtime token (for example `yfinance`, `longbridge`, `futu`), and field supplementation from another fetcher SHALL NOT overwrite it. The existing `source` value of each provider SHALL remain unchanged.
 
 #### Scenario: YFinance is the expected US primary
 
@@ -196,26 +146,31 @@ Every realtime quote returned by the data fetcher manager SHALL carry a `source_
 - **WHEN** Longbridge is configured as the US primary, its quote fails, and YFinance supplies the quote
 - **THEN** the returned quote has `fallback_from` equal to `longbridge`, `source_role` equal to `fallback`, and `source_provider` equal to `yfinance`
 
-<!-- @trace
-source: mark-expected-data-gaps
-updated: 2026-11-18
-code:
-  - docs/CHANGELOG.md
-  - docs/architecture/api_spec.json
-  - data_provider/realtime_types.py
-  - src/core/trading_calendar.py
-  - api/v1/schemas/history.py
-  - src/services/analysis_context_builder.py
-  - data_provider/base.py
-  - src/core/pipeline.py
-  - src/schemas/analysis_context_pack.py
-  - docs/analysis-context-pack.md
-  - src/analysis_context_pack_overview.py
-tests:
-  - tests/test_analysis_context_pack_overview.py
-  - tests/test_trading_calendar.py
-  - tests/test_pipeline_market_phase_context.py
-  - tests/test_analysis_context_builder.py
-  - tests/test_pipeline_realtime_indicators.py
-  - tests/test_realtime_quote_fallback_logging.py
--->
+---
+### Requirement: Mainland A-share codes are rejected
+
+The system SHALL recognise mainland China A-share codes with one shared function and reject them before any data source is called. A code SHALL be treated as an A-share code when it has an `SH`, `SZ`, or `BJ` prefix, an `.SH`, `.SZ`, `.SS`, or `.BJ` suffix, a `csi` index prefix, or consists of exactly six digits with no market suffix. Rejection SHALL raise `UnsupportedMarketError`, a subclass of `DataFetchError`, carrying the original code and the error code `unsupported_market_cn`. The message SHALL state that mainland A-share codes are no longer supported and SHALL suggest the `.TW` or `.TWO` suffix for Taiwan codes. Codes for the `hk`, `us`, `jp`, `kr`, and `tw` markets SHALL NOT be affected.
+
+#### Scenario: A-share forms are rejected
+
+- **WHEN** `DataFetcherManager.get_daily_data` or `get_realtime_quote` is called with an A-share code
+- **THEN** it raises `UnsupportedMarketError` with error code `unsupported_market_cn` and no fetcher is invoked
+
+##### Example: classification
+
+| Input | Result |
+| ----- | ------ |
+| `600519` | rejected |
+| `SH600519` | rejected |
+| `600519.SH` | rejected |
+| `000001.SZ` | rejected |
+| `688981` | rejected |
+| `830799.BJ` | rejected |
+| `920001` | rejected |
+| `006208` | rejected, message suggests `006208.TW` |
+| `AAPL` | accepted, market `us` |
+| `HK00700` | accepted, market `hk` |
+| `00700.HK` | accepted, market `hk` |
+| `2330.TW` | accepted, market `tw` |
+| `7203.T` | accepted, market `jp` |
+| `005930.KS` | accepted, market `kr` |

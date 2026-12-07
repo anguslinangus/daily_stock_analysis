@@ -8,12 +8,12 @@ Defines the configurable base currency of the system, the shared FX rate service
 
 ### Requirement: Base currency setting
 
-The system SHALL read the base currency from the environment key `BASE_CURRENCY` into `Config.base_currency`. Accepted values SHALL be `USD`, `CNY`, `HKD`, `TWD`, `JPY`, and `KRW`, compared case-insensitively and stored upper-case. When the key is unset the base currency SHALL be `CNY`. When the key holds any other value the system SHALL log a warning and use `CNY`. The key SHALL be registered in the system config registry with category `base`, a `select` control whose options are exactly the accepted values, and an enum validation, so that the Web settings page lists it with labels and descriptions in `zh`, `en`, and `zh-TW`. `.env.example`, `docs/full-guide.md`, and `docs/full-guide_EN.md` SHALL document the key.
+The system SHALL read the base currency from the environment key `BASE_CURRENCY` into `Config.base_currency`. Accepted values SHALL be `USD`, `CNY`, `HKD`, `TWD`, `JPY`, and `KRW`, compared case-insensitively and stored upper-case. When the key is unset the base currency SHALL be `USD`. When the key holds any other value the system SHALL log a warning and use `USD`. The key SHALL be registered in the system config registry with category `base`, a `select` control whose options are exactly the accepted values, and an enum validation, so that the Web settings page lists it with labels and descriptions in `zh`, `en`, and `zh-TW`. `.env.example`, `docs/full-guide.md`, and `docs/full-guide_EN.md` SHALL document the key.
 
-#### Scenario: Unset key keeps CNY
+#### Scenario: Unset key uses USD
 
 - **WHEN** `BASE_CURRENCY` is not set
-- **THEN** `Config.base_currency` equals `CNY`
+- **THEN** `Config.base_currency` equals `USD`
 
 #### Scenario: Valid and invalid values
 
@@ -26,179 +26,29 @@ The system SHALL read the base currency from the environment key `BASE_CURRENCY`
 | ------------- | -------------------- | -------------- |
 | `USD` | `USD` | no |
 | `usd` | `USD` | no |
-| `EUR` | `CNY` | yes |
-| (unset) | `CNY` | no |
+| `CNY` | `CNY` | no |
+| `EUR` | `USD` | yes |
+| (unset) | `USD` | no |
 
 #### Scenario: Settings page lists the key
 
 - **WHEN** the system config schema is requested from the settings API
-- **THEN** it contains `BASE_CURRENCY` in category `base` with `ui_control` `select`, default `CNY`, and options `USD`, `CNY`, `HKD`, `TWD`, `JPY`, `KRW`
-
-
-<!-- @trace
-source: usd-base-currency
-updated: 2026-11-19
-code:
-  - apps/dsa-web/src/locales/featureText.ts
-  - api/v1/endpoints/history.py
-  - apps/dsa-web/src/api/screening.ts
-  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
-  - src/services/screening_service.py
-  - apps/dsa-web/src/utils/portfolioFormat.ts
-  - src/core/config_registry.py
-  - src/services/portfolio_service.py
-  - apps/dsa-web/src/types/portfolio.ts
-  - apps/dsa-web/src/locales/settingsHelp.ts
-  - docs/portfolio-risk-exposure-dashboard.md
-  - src/services/history_service.py
-  - src/services/screening/strategy.py
-  - src/services/screening/models.py
-  - docs/full-guide.md
-  - src/services/screening/pipeline.py
-  - .env.example
-  - apps/dsa-web/src/types/analysis.ts
-  - api/v1/endpoints/screening.py
-  - api/v1/endpoints/analysis.py
-  - src/analyzer.py
-  - src/notification.py
-  - tests/conftest.py
-  - apps/dsa-web/src/locales/screening.ts
-  - apps/dsa-web/src/pages/PortfolioPage.tsx
-  - templates/report_markdown.j2
-  - apps/dsa-web/src/utils/systemConfigI18n.ts
-  - src/services/report_currency.py
-  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
-  - apps/dsa-web/src/pages/StockScreeningPage.tsx
-  - src/config.py
-  - docs/full-guide_EN.md
-  - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
-  - api/v1/schemas/portfolio.py
-  - src/services/fx_service.py
-  - api/v1/schemas/history.py
-  - src/services/portfolio_risk_service.py
-  - docs/CHANGELOG.md
-  - src/utils/currency.py
-  - apps/dsa-web/src/locales/settingsHelp.zhTW.generated.ts
-  - apps/dsa-web/src/utils/currencyFormat.ts
-  - apps/dsa-web/src/locales/screening.zhTW.generated.ts
-  - src/market_analyzer.py
-  - apps/dsa-web/src/utils/systemConfigI18n.zhTW.generated.ts
-  - src/services/report_renderer.py
-  - apps/dsa-web/src/pages/HomePage.tsx
-tests:
-  - tests/test_currency_utils.py
-  - tests/test_notification.py
-  - tests/test_config_registry.py
-  - tests/test_system_config_service.py
-  - tests/test_tw_report_consumption.py
-  - tests/test_report_renderer.py
-  - apps/dsa-web/src/utils/__tests__/currencyFormat.test.ts
-  - apps/dsa-web/tests/fixtures/configRegistrySnapshot.json
-  - apps/dsa-web/src/utils/__tests__/portfolioFormat.test.ts
-  - apps/dsa-web/src/pages/__tests__/StockScreeningPage.test.tsx
-  - tests/test_report_currency.py
-  - tests/test_fx_service.py
-  - tests/test_sniper_points_parser.py
-  - tests/test_analyzer_prompt_language.py
-  - tests/test_portfolio_api.py
-  - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
-  - tests/test_portfolio_pr2.py
-  - tests/test_builtin_screening_engine.py
-  - tests/test_portfolio_service.py
-  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
-  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
-  - tests/test_screening_api.py
-  - tests/test_market_review.py
-  - tests/test_analysis_history.py
--->
+- **THEN** it contains `BASE_CURRENCY` in category `base` with `ui_control` `select`, default `USD`, and options `USD`, `CNY`, `HKD`, `TWD`, `JPY`, `KRW`
 
 ---
 ### Requirement: Market native currency mapping
 
-The system SHALL map markets to native currencies with one shared function: `cn` → `CNY`, `hk` → `HKD`, `us` → `USD`, `jp` → `JPY`, `kr` → `KRW`, `tw` → `TWD`, and any other value → `CNY`. The portfolio default trade and cash currency for an account market SHALL use this mapping.
+The system SHALL map markets to native currencies with one shared function: `hk` → `HKD`, `us` → `USD`, `jp` → `JPY`, `kr` → `KRW`, `tw` → `TWD`, the legacy value `cn` → `CNY` (kept only so stored `cn` accounts and reports keep converting), and any other value → `USD`. The portfolio default trade and cash currency for an account market SHALL use this mapping.
 
 #### Scenario: Asian market defaults
 
 - **WHEN** a trade without an explicit currency is recorded in an account whose market is `tw`, `jp`, or `kr`
 - **THEN** the stored trade currency is `TWD`, `JPY`, or `KRW` respectively
 
+#### Scenario: Legacy cn account keeps CNY
 
-<!-- @trace
-source: usd-base-currency
-updated: 2026-11-19
-code:
-  - apps/dsa-web/src/locales/featureText.ts
-  - api/v1/endpoints/history.py
-  - apps/dsa-web/src/api/screening.ts
-  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
-  - src/services/screening_service.py
-  - apps/dsa-web/src/utils/portfolioFormat.ts
-  - src/core/config_registry.py
-  - src/services/portfolio_service.py
-  - apps/dsa-web/src/types/portfolio.ts
-  - apps/dsa-web/src/locales/settingsHelp.ts
-  - docs/portfolio-risk-exposure-dashboard.md
-  - src/services/history_service.py
-  - src/services/screening/strategy.py
-  - src/services/screening/models.py
-  - docs/full-guide.md
-  - src/services/screening/pipeline.py
-  - .env.example
-  - apps/dsa-web/src/types/analysis.ts
-  - api/v1/endpoints/screening.py
-  - api/v1/endpoints/analysis.py
-  - src/analyzer.py
-  - src/notification.py
-  - tests/conftest.py
-  - apps/dsa-web/src/locales/screening.ts
-  - apps/dsa-web/src/pages/PortfolioPage.tsx
-  - templates/report_markdown.j2
-  - apps/dsa-web/src/utils/systemConfigI18n.ts
-  - src/services/report_currency.py
-  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
-  - apps/dsa-web/src/pages/StockScreeningPage.tsx
-  - src/config.py
-  - docs/full-guide_EN.md
-  - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
-  - api/v1/schemas/portfolio.py
-  - src/services/fx_service.py
-  - api/v1/schemas/history.py
-  - src/services/portfolio_risk_service.py
-  - docs/CHANGELOG.md
-  - src/utils/currency.py
-  - apps/dsa-web/src/locales/settingsHelp.zhTW.generated.ts
-  - apps/dsa-web/src/utils/currencyFormat.ts
-  - apps/dsa-web/src/locales/screening.zhTW.generated.ts
-  - src/market_analyzer.py
-  - apps/dsa-web/src/utils/systemConfigI18n.zhTW.generated.ts
-  - src/services/report_renderer.py
-  - apps/dsa-web/src/pages/HomePage.tsx
-tests:
-  - tests/test_currency_utils.py
-  - tests/test_notification.py
-  - tests/test_config_registry.py
-  - tests/test_system_config_service.py
-  - tests/test_tw_report_consumption.py
-  - tests/test_report_renderer.py
-  - apps/dsa-web/src/utils/__tests__/currencyFormat.test.ts
-  - apps/dsa-web/tests/fixtures/configRegistrySnapshot.json
-  - apps/dsa-web/src/utils/__tests__/portfolioFormat.test.ts
-  - apps/dsa-web/src/pages/__tests__/StockScreeningPage.test.tsx
-  - tests/test_report_currency.py
-  - tests/test_fx_service.py
-  - tests/test_sniper_points_parser.py
-  - tests/test_analyzer_prompt_language.py
-  - tests/test_portfolio_api.py
-  - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
-  - tests/test_portfolio_pr2.py
-  - tests/test_builtin_screening_engine.py
-  - tests/test_portfolio_service.py
-  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
-  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
-  - tests/test_screening_api.py
-  - tests/test_market_review.py
-  - tests/test_analysis_history.py
--->
+- **WHEN** the snapshot of a stored account whose market is `cn` is computed
+- **THEN** its native currency is `CNY` and it is converted to the base currency with the shared FX service
 
 ---
 ### Requirement: Shared FX quote with explicit status
@@ -570,90 +420,17 @@ tests:
 ---
 ### Requirement: New account default base currency
 
-Creating a portfolio account without `base_currency` SHALL store the configured base currency. An explicit `base_currency` SHALL be stored as given (normalized upper-case).
+Creating a portfolio account without `base_currency` SHALL store the configured base currency. An explicit `base_currency` SHALL be stored as given (normalized upper-case). Creating an account with market `cn` SHALL be rejected with HTTP 422.
 
 #### Scenario: Omitted base currency
 
-- **WHEN** `BASE_CURRENCY` is `USD` and `POST /api/v1/portfolio/accounts` is called with name and market `cn` but no `base_currency`
+- **WHEN** `BASE_CURRENCY` is `USD` and `POST /api/v1/portfolio/accounts` is called with name and market `hk` but no `base_currency`
 - **THEN** the created account has `base_currency` `USD`
 
+#### Scenario: cn market rejected for new accounts
 
-<!-- @trace
-source: usd-base-currency
-updated: 2026-11-19
-code:
-  - apps/dsa-web/src/locales/featureText.ts
-  - api/v1/endpoints/history.py
-  - apps/dsa-web/src/api/screening.ts
-  - apps/dsa-web/src/components/report/MarketReviewReportView.tsx
-  - src/services/screening_service.py
-  - apps/dsa-web/src/utils/portfolioFormat.ts
-  - src/core/config_registry.py
-  - src/services/portfolio_service.py
-  - apps/dsa-web/src/types/portfolio.ts
-  - apps/dsa-web/src/locales/settingsHelp.ts
-  - docs/portfolio-risk-exposure-dashboard.md
-  - src/services/history_service.py
-  - src/services/screening/strategy.py
-  - src/services/screening/models.py
-  - docs/full-guide.md
-  - src/services/screening/pipeline.py
-  - .env.example
-  - apps/dsa-web/src/types/analysis.ts
-  - api/v1/endpoints/screening.py
-  - api/v1/endpoints/analysis.py
-  - src/analyzer.py
-  - src/notification.py
-  - tests/conftest.py
-  - apps/dsa-web/src/locales/screening.ts
-  - apps/dsa-web/src/pages/PortfolioPage.tsx
-  - templates/report_markdown.j2
-  - apps/dsa-web/src/utils/systemConfigI18n.ts
-  - src/services/report_currency.py
-  - apps/dsa-web/src/components/report/KeyLevelsPanel.tsx
-  - apps/dsa-web/src/pages/StockScreeningPage.tsx
-  - src/config.py
-  - docs/full-guide_EN.md
-  - apps/dsa-web/src/locales/featureText.zhTW.generated.ts
-  - api/v1/schemas/portfolio.py
-  - src/services/fx_service.py
-  - api/v1/schemas/history.py
-  - src/services/portfolio_risk_service.py
-  - docs/CHANGELOG.md
-  - src/utils/currency.py
-  - apps/dsa-web/src/locales/settingsHelp.zhTW.generated.ts
-  - apps/dsa-web/src/utils/currencyFormat.ts
-  - apps/dsa-web/src/locales/screening.zhTW.generated.ts
-  - src/market_analyzer.py
-  - apps/dsa-web/src/utils/systemConfigI18n.zhTW.generated.ts
-  - src/services/report_renderer.py
-  - apps/dsa-web/src/pages/HomePage.tsx
-tests:
-  - tests/test_currency_utils.py
-  - tests/test_notification.py
-  - tests/test_config_registry.py
-  - tests/test_system_config_service.py
-  - tests/test_tw_report_consumption.py
-  - tests/test_report_renderer.py
-  - apps/dsa-web/src/utils/__tests__/currencyFormat.test.ts
-  - apps/dsa-web/tests/fixtures/configRegistrySnapshot.json
-  - apps/dsa-web/src/utils/__tests__/portfolioFormat.test.ts
-  - apps/dsa-web/src/pages/__tests__/StockScreeningPage.test.tsx
-  - tests/test_report_currency.py
-  - tests/test_fx_service.py
-  - tests/test_sniper_points_parser.py
-  - tests/test_analyzer_prompt_language.py
-  - tests/test_portfolio_api.py
-  - apps/dsa-web/src/pages/__tests__/PortfolioPage.test.tsx
-  - tests/test_portfolio_pr2.py
-  - tests/test_builtin_screening_engine.py
-  - tests/test_portfolio_service.py
-  - apps/dsa-web/src/components/report/__tests__/MarketReviewReportView.test.tsx
-  - apps/dsa-web/src/components/report/__tests__/DeskPanels.test.tsx
-  - tests/test_screening_api.py
-  - tests/test_market_review.py
-  - tests/test_analysis_history.py
--->
+- **WHEN** `POST /api/v1/portfolio/accounts` is called with market `cn`
+- **THEN** the response is HTTP 422 and no account is created
 
 ---
 ### Requirement: Portfolio page currency controls

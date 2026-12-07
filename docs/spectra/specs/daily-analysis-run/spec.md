@@ -8,42 +8,52 @@
 
 ### Requirement: 執行模式分派
 
-系統 SHALL 依 CLI 參數按以下順序決定執行模式：`--serve-only`（僅服務）→ `--backtest` → `--etf-rotation` → `--market-review`（僅大盤復盤）→ `--schedule` 或 `SCHEDULE_ENABLED`（排程）→ 單次執行（`RUN_IMMEDIATELY`）。
+The system SHALL choose the run mode from CLI arguments in this order: `--serve-only` (service only) → `--backtest` → `--market-review` (market review only) → `--schedule` or `SCHEDULE_ENABLED` (scheduled) → single run (`RUN_IMMEDIATELY`). The `--etf-rotation` argument SHALL no longer exist.
 
 #### Scenario: 單次執行
 
-- **WHEN** 執行 `python main.py`
-- **THEN** 系統取得全域分析鎖後分析 `STOCK_LIST` 全部股票，產生報告並推送
+- **WHEN** `python main.py` is run
+- **THEN** the system takes the global analysis lock, analyses every supported stock in `STOCK_LIST`, produces the report, and pushes it
 
 #### Scenario: 只抓資料
 
-- **WHEN** 帶 `--dry-run`
-- **THEN** 系統只抓取並儲存行情資料，不呼叫 LLM
+- **WHEN** `--dry-run` is given
+- **THEN** the system only fetches and stores market data and does not call the LLM
 
 #### Scenario: 不推送
 
-- **WHEN** 帶 `--no-notify`
-- **THEN** 系統完成分析與存檔，但不發送任何通知
+- **WHEN** `--no-notify` is given
+- **THEN** the system finishes analysis and storage but sends no notification
 
 #### Scenario: GitHub Actions 中不啟動服務
 
-- **WHEN** 環境變數 `GITHUB_ACTIONS=true`
-- **THEN** 即使設定 `WEBUI_ENABLED` 也 SHALL NOT 啟動 Web 服務
+- **WHEN** the environment variable `GITHUB_ACTIONS=true` is set
+- **THEN** the system SHALL NOT start the Web service even if `WEBUI_ENABLED` is set
+
+#### Scenario: ETF rotation flag is gone
+
+- **WHEN** `python main.py --etf-rotation` is run
+- **THEN** argument parsing fails with exit code 2 and `python main.py --help` does not list `--etf-rotation`
 
 ---
 ### Requirement: 自選股解析
 
-系統 SHALL 依優先序決定分析清單：`--portfolio futu`（富途真實持倉）> `--stocks` > `STOCK_LIST`。清單 SHALL 以標準代碼去重。
+The system SHALL decide the analysis list by priority: `--portfolio futu` (Futu live holdings) > `--stocks` > `STOCK_LIST`. The list SHALL be de-duplicated by canonical code. Mainland A-share codes in `STOCK_LIST` or in Futu holdings SHALL be skipped with one warning per run that lists the skipped codes; mainland A-share codes passed with `--stocks` SHALL reject the whole run.
 
 #### Scenario: 含不支援代碼
 
-- **WHEN** `--stocks` 中有任一無法解析的代碼
-- **THEN** 整次執行被拒絕，結束碼為 1
+- **WHEN** any code in `--stocks` cannot be resolved, or is a mainland A-share code
+- **THEN** the whole run is rejected with exit code 1 and the message names the code and the error code `unsupported_market_cn` for A-share codes
+
+#### Scenario: Legacy A-share codes in STOCK_LIST
+
+- **WHEN** `STOCK_LIST` is `600519,AAPL`
+- **THEN** only `AAPL` is analysed and one warning contains `skipped_a_share_codes=600519`
 
 #### Scenario: 空清單
 
-- **WHEN** `STOCK_LIST` 為空且未啟用大盤復盤
-- **THEN** 執行失敗，原因為 `empty_stock_list`
+- **WHEN** `STOCK_LIST` is empty, or contains only A-share codes, and market review is not enabled
+- **THEN** the run fails with reason `empty_stock_list`
 
 ---
 ### Requirement: 交易日過濾
@@ -108,22 +118,38 @@
 ---
 ### Requirement: 大盤復盤
 
-系統 SHALL 在個股分析後執行大盤復盤（除非 `--no-market-review`），多市場依序執行後合併；復盤以行程內鎖加檔案鎖互斥。
+The system SHALL run the market review after stock analysis (unless `--no-market-review`), running each configured region in turn and merging the results; the review SHALL be mutually exclusive through an in-process lock plus a file lock. `MARKET_REVIEW_REGION` SHALL accept a comma-separated subset of `hk`, `us`, `jp`, `kr`, `tw`, or `both`, where `both` means `hk,us,jp,kr,tw`. When the key is unset or no listed value is valid the region SHALL be `us`. A `cn` entry SHALL be dropped with one logged warning. The review SHALL NOT produce A-share index, breadth, limit-up/limit-down, or sector ranking content.
 
 #### Scenario: 復盤已在執行
 
-- **WHEN** 復盤鎖已被持有
-- **THEN** 本次復盤被跳過
+- **WHEN** the review lock is already held
+- **THEN** this review is skipped
 
 #### Scenario: LLM 無回應
 
-- **WHEN** 復盤時 LLM 回傳空內容
-- **THEN** 系統使用模板復盤
+- **WHEN** the LLM returns empty content during the review
+- **THEN** the system uses the template review
 
 #### Scenario: 合併推送
 
-- **WHEN** 設定 `MERGE_EMAIL_NOTIFICATION` 且未帶 `--single-notify`
-- **THEN** 系統把大盤復盤與個股儀表板合併成一則推送
+- **WHEN** `MERGE_EMAIL_NOTIFICATION` is set and `--single-notify` is not given
+- **THEN** the system merges the market review with the stock dashboards into one push
+
+#### Scenario: Region resolution without cn
+
+- **WHEN** the configuration is loaded with a given `MARKET_REVIEW_REGION`
+- **THEN** the review regions are resolved as in the example
+
+##### Example: region resolution
+
+| MARKET_REVIEW_REGION | Regions run | Warning logged |
+| -------------------- | ----------- | -------------- |
+| (unset) | us | no |
+| `cn` | us | yes |
+| `cn,hk` | hk | yes |
+| `both` | hk, us, jp, kr, tw | no |
+| `us,tw` | us, tw | no |
+| `xx` | us | yes |
 
 ---
 ### Requirement: 排程執行
@@ -176,7 +202,6 @@ code:
   - tests/fixtures/push_golden/template_markdown.en.md
   - bot/commands/analyze.py
   - templates/report_brief.j2
-  - data_provider/tushare_fetcher.py
   - tests/fixtures/push_golden/telegram.zh.md
   - docs/full-guide_EN.md
   - src/notification_sender/gotify_sender.py
@@ -194,7 +219,6 @@ code:
   - src/services/empty_news.py
   - .github/workflows/00-daily-analysis.yml
   - src/services/report_renderer.py
-  - scripts/fetch_tushare_stock_list.py
   - tests/fixtures/push_samples.py
   - bot/models.py
   - docs/README_CHT.md
@@ -203,7 +227,6 @@ code:
   - tests/fixtures/push_golden/dashboard_report.md
   - scripts/generate_index_from_csv.py
   - src/agent/executor.py
-  - src/services/etf_rotation_service.py
   - templates/_macros.j2
   - docs/CONTRIBUTING_EN.md
   - tests/fixtures/push_golden/telegram.en.md
@@ -236,7 +259,6 @@ code:
   - tests/fixtures/push_golden/template_brief.md
   - bot/commands/market.py
   - .github/ISSUE_TEMPLATE/config.yml
-  - docs/TUSHARE_STOCK_LIST_GUIDE.md
   - .github/workflows/pr-review.yml
   - docs/data-source-stability.md
   - src/storage.py
@@ -252,7 +274,6 @@ code:
   - docs/CHANGELOG.md
   - docs/README_EN.md
   - bot/commands/research.py
-  - strategies/emotion_cycle.yaml
   - tests/fixtures/push_golden/brief_report.md
   - src/agent/orchestrator.py
   - bot/commands/status.py

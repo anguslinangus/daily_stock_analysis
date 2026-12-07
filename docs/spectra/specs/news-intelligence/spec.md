@@ -20,34 +20,37 @@
 - **WHEN** 沒有任何搜尋供應商可用
 - **THEN** 系統跳過新聞步驟，分析繼續
 
+---
 ### Requirement: 多維度情報蒐集
 
-主分析流程 SHALL 透過 `search_comprehensive_intel` 蒐集最多 6 個維度：最新消息、市場分析、風險檢查、公告（僅 A 股）、財報、產業；每維度保留 3 筆，維度之間輪替供應商。
+The main analysis flow SHALL collect up to 5 dimensions through `search_comprehensive_intel`: latest news, market analysis, risk check, earnings, and industry; each dimension keeps 3 results and dimensions rotate providers. The A-share announcement dimension SHALL NOT be collected.
 
-#### Scenario: A 股查公告
+#### Scenario: No announcement dimension
 
-- **WHEN** 分析 A 股
-- **THEN** 情報包含公告維度
+- **WHEN** a US stock such as `AAPL` is analysed
+- **THEN** the intel contains no announcement dimension and no query targets A-share announcement sites
 
 #### Scenario: 美股社群情緒
 
-- **WHEN** 分析美股且已設定社群情緒 API
-- **THEN** 系統把 Reddit / X / Polymarket 情緒附加到新聞上下文
+- **WHEN** a US stock is analysed and the social sentiment API is configured
+- **THEN** the system appends Reddit / X / Polymarket sentiment to the news context
 
+---
 ### Requirement: 新鮮度與查詢語言
 
-系統 SHALL 依 `NEWS_MAX_AGE_DAYS` 與投資週期過濾舊新聞（超短線 1 天、短線 3 天、中線 7 天、長線 30 天）；A 股使用中文查詢，外股使用英文名查詢。
+The system SHALL filter old news by `NEWS_MAX_AGE_DAYS` and the investment horizon (ultra-short 1 day, short 3 days, medium 7 days, long 30 days). Queries SHALL keep the existing per-market query rules for hk, us, jp, kr, and tw stocks (foreign stocks query by English name); the rule that A-shares query by Chinese name SHALL be removed and no query SHALL assume a mainland A-share.
 
 #### Scenario: 過濾後無結果
 
-- **WHEN** 供應商成功回傳但結果全被過濾
-- **THEN** 回傳成功、空結果，`provider="Filtered"`
+- **WHEN** a provider succeeds but every result is filtered out
+- **THEN** the search returns success with empty results and `provider="Filtered"`
 
 #### Scenario: 全部失敗
 
-- **WHEN** 所有供應商都失敗
-- **THEN** 回傳 `success=False`，`provider="None"`
+- **WHEN** every provider fails
+- **THEN** the search returns `success=False` and `provider="None"`
 
+---
 ### Requirement: 情報持久化
 
 系統 SHALL 將每個維度的搜尋結果存入 `news_intel` 表，並在分析結果標記 `news_result_count` 與 `news_evidence_present`。
