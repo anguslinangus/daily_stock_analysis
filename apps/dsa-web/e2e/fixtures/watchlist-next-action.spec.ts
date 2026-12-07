@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // Mount the real workspace at the same sidebar widths as HomePage. Only its
 // input data is fixed; production component, localization and CSS are unchanged.
 const rows = [
-  { code: '600519', analyzedToday: true, latestItem: { id: 21, stockCode: '600519', stockName: '贵州茅台', sentimentScore: 88, operationAdvice: '买入', analysisCount: 1, lastAnalysisTime: '2026-10-01T09:00:00+08:00' } },
+  { code: 'NVDA', analyzedToday: true, latestItem: { id: 21, stockCode: 'NVDA', stockName: '英伟达', sentimentScore: 88, operationAdvice: '买入', analysisCount: 1, lastAnalysisTime: '2026-10-01T09:00:00+08:00' } },
   { code: '00700', analyzedToday: false },
   { code: 'AAPL', analyzedToday: false, activeTask: { taskId: 'aapl-demo', stockCode: 'AAPL', status: 'processing', progress: 25, reportType: 'simple', createdAt: '2026-10-01T09:20:00+08:00' } },
 ];
@@ -28,7 +28,7 @@ test('watchlist signals stay readable and accessible at sidebar widths', async (
               onAnalyzeWatchlist: async (mode) => { document.documentElement.dataset.analysisMode = mode; },
               isBatchAnalyzing: false, batchStatus: null, todayItems: [], isLoadingTodayItems: false,
               todayLoadError: false, watchlistAnalyzedTodayCount: 1, historyItems: [],
-              isLoadingHistory: false, selectedStockCode: '600519', selectedRecordId: 21,
+              isLoadingHistory: false, selectedStockCode: 'NVDA', selectedRecordId: 21,
               onHistoryItemClick: noop
             })
           )
@@ -46,7 +46,7 @@ test('watchlist signals stay readable and accessible at sidebar widths', async (
   for (const width of [900, 1280, 390]) {
     await page.setViewportSize({ width, height: 1200 });
     const workspace = page.getByTestId('home-stock-workspace');
-    for (const code of ['600519', '00700', 'AAPL']) {
+    for (const code of ['NVDA', '00700', 'AAPL']) {
       const row = page.getByTestId(`watchlist-row-${code}`);
       await expect(row).toBeVisible();
       await expect(row.getByText('下一步', { exact: true })).toBeVisible();

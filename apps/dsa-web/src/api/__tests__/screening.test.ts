@@ -38,7 +38,7 @@ describe('screeningApi', () => {
       { code: 'post_analysis_summary', text: '同文案', source: 'post_analyzer:scorecard', quality: 'observed' },
       { code: 'post_analysis_summary', text: '同文案', source: 'post_analyzer:external_http', quality: 'inferred' },
     ];
-    const result = { enabled: true, candidates: [{ rank: 1, code: '600519', name: '测试', reason: '', raw: {},
+    const result = { enabled: true, candidates: [{ rank: 1, code: 'AAPL', name: '测试', reason: '', raw: {},
       why_selected: items, why_now: [{ code: 'quote_change_pct', text: '涨跌幅：+0.00%', source: 'realtime_quote', quality: 'observed', value: 0 }],
       explanation_quality: { why_selected: 'partial', why_now: 'ok' },
     }], candidate_count: 1 };

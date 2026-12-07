@@ -13,7 +13,7 @@ vi.mock('../ShareImageButton', () => ({
   ShareImageButton: () => null,
 }));
 
-const RAW = '# 貴州茅台\n\n**📊 業績預期**: 穩定\n\n- ⚠️【2026-11-14】重大風險\n';
+const RAW = '# 貴州苹果\n\n**📊 業績預期**: 穩定\n\n- ⚠️【2026-11-14】重大風險\n';
 
 describe('ReportMarkdownPanel', () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
@@ -29,7 +29,7 @@ describe('ReportMarkdownPanel', () => {
 
   it('renders the cleaned body but copies the raw Markdown from the API', async () => {
     vi.mocked(historyApi.getMarkdown).mockResolvedValue(RAW);
-    render(<ReportMarkdownPanel recordId={1} stockName="貴州茅台" stockCode="600519" onRequestClose={() => {}} />);
+    render(<ReportMarkdownPanel recordId={1} stockName="貴州苹果" stockCode="AAPL" onRequestClose={() => {}} />);
 
     const item = await screen.findByRole('listitem');
     expect(item.querySelector('[data-status="check"]')).not.toBeNull();
@@ -43,7 +43,7 @@ describe('ReportMarkdownPanel', () => {
   it('shows a load failure as an EmptyState with the dismiss action and no icon tile', async () => {
     vi.mocked(historyApi.getMarkdown).mockRejectedValue(new Error('加载报告失败'));
     const onRequestClose = vi.fn();
-    render(<ReportMarkdownPanel recordId={1} stockName="貴州茅台" stockCode="600519" onRequestClose={onRequestClose} />);
+    render(<ReportMarkdownPanel recordId={1} stockName="貴州苹果" stockCode="AAPL" onRequestClose={onRequestClose} />);
 
     const title = await screen.findByRole('heading', { name: '加载报告失败' });
     const emptyState = title.closest('[data-variant="desk"]') as HTMLElement;

@@ -25,7 +25,7 @@ for (const state of ['complete', 'local-only', 'inferred', 'awaiting-evidence'] 
         ? [explanation('llm_catalyst', '模型催化判断：盈利改善可能持续', 'llm', 'inferred')]
         : [explanation('awaiting_evidence', '暂无带来源的价格、消息或事件证据', 'screening', 'unknown')];
     const candidate = {
-      rank: 1, code: '600519', name: '演示候选', score: 88, screen_score: 85,
+      rank: 1, code: 'AAPL', name: '演示候选', score: 88, screen_score: 85,
       reason: state === 'complete' || state === 'inferred' ? '模型判断盈利改善值得关注' : '',
       llm_thesis: state === 'complete' || state === 'inferred' ? '独立模型论点：现金流改善' : '',
       risk_summary: '演示风险提示：注意估值波动', risk_level: 'medium', risk_flags: [],
@@ -135,7 +135,7 @@ test('legacy history restores a summary without inventing provenance', async ({ 
     else if (path.endsWith('/screening/history/legacy-run')) json = {
       ...summary, enabled: true, result: {
         ...summary, enabled: true, candidates: [{
-          rank: 1, code: '600519', name: '旧版候选', reason: '旧版保存的估值理由', score: 88,
+          rank: 1, code: 'AAPL', name: '旧版候选', reason: '旧版保存的估值理由', score: 88,
           factor_scores: { topic_alignment: 99 }, change_pct: 0, amount: 0, raw: {},
         }],
       },

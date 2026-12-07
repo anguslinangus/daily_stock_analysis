@@ -13,8 +13,8 @@ const scoreText = (text: string) => (_content: string, element: Element | null) 
 
 const issue1600Item: StockBarItem = {
   id: 1,
-  stockCode: '600519',
-  stockName: '贵州茅台股票股份有限公司',
+  stockCode: 'AAPL',
+  stockName: '苹果股票股份有限公司',
   sentimentScore: 62,
   operationAdvice: '观望',
   analysisCount: 2,
@@ -53,8 +53,8 @@ describe('StockBarItemComponent', () => {
 
     expect(within(actions).getByText(scoreText('62 观望'))).toBeInTheDocument();
     // The delete button is a sibling of the row button (no nested interactive elements).
-    const rowButton = screen.getByRole('button', { name: /^贵州茅台股票股份有限公司/ });
-    const deleteButton = screen.getByRole('button', { name: '删除 贵州茅台股票股份有限公司 历史记录' });
+    const rowButton = screen.getByRole('button', { name: /^苹果股票股份有限公司/ });
+    const deleteButton = screen.getByRole('button', { name: '删除 苹果股票股份有限公司 历史记录' });
     expect(rowButton).not.toContainElement(deleteButton);
     expect(rowButton).not.toHaveAttribute('aria-label');
     expect(rowButton.querySelector('button')).toBeNull();
@@ -66,7 +66,7 @@ describe('StockBarItemComponent', () => {
     expect(within(facts).getByText('CN · 非交易日')).toBeVisible();
 
     // Full name; CSS truncates it.
-    const name = screen.getByText('贵州茅台股票股份有限公司');
+    const name = screen.getByText('苹果股票股份有限公司');
     // Not cut off here, yet the Tooltip wrapper is still rendered (no wrap/unwrap flip on resize).
     const wrapper = rowButton.parentElement as HTMLElement;
     expect(wrapper.tagName).toBe('SPAN');
@@ -75,7 +75,7 @@ describe('StockBarItemComponent', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     expect(name).toBeVisible();
     expect(name).toHaveClass('min-w-0', 'truncate');
-    expect(screen.queryByText('贵州茅台股票股份.')).not.toBeInTheDocument();
+    expect(screen.queryByText('苹果股票股份.')).not.toBeInTheDocument();
     // Count and phase are plain 12px --secondary-text text joined by 「・」, not badges or dots.
     expect(facts).toHaveTextContent(/^2次・CN · 非交易日$/);
     expect(facts).toHaveClass('text-xs', 'text-secondary-text');
@@ -86,7 +86,7 @@ describe('StockBarItemComponent', () => {
       expect(figure.closest('.font-mono')).not.toBeNull();
     }
     // Named by its visible text: the name, score, code and time.
-    expect(rowButton).toHaveAccessibleName(/^贵州茅台股票股份有限公司\s*62 观望\s*600519/);
+    expect(rowButton).toHaveAccessibleName(/^苹果股票股份有限公司\s*62 观望\s*AAPL/);
   });
 
   it('uses structured action before legacy operation advice', () => {
@@ -269,10 +269,10 @@ describe('StockBarItemComponent', () => {
     mockTextOverflow(true);
     render(<StockBarItemComponent item={issue1600Item} isViewing={false} onClick={vi.fn()} />);
 
-    const button = screen.getByRole('button', { name: /^贵州茅台股票股份有限公司/ });
+    const button = screen.getByRole('button', { name: /^苹果股票股份有限公司/ });
     expect(button).not.toHaveAttribute('title');
     fireEvent.mouseEnter(button.parentElement as HTMLElement);
-    expect(screen.getByRole('tooltip')).toHaveTextContent('贵州茅台股票股份有限公司');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('苹果股票股份有限公司');
   });
 
   it('shows no tooltip when the full name fits', () => {
@@ -287,8 +287,8 @@ describe('StockBarItemComponent', () => {
   it('falls back to the stock code when the name is empty', () => {
     render(<StockBarItemComponent item={{ ...issue1600Item, stockName: '' }} isViewing={false} onClick={vi.fn()} />);
 
-    expect(screen.getByRole('button', { name: /^600519\s*62 观望\s*600519/ })).toBeInTheDocument();
-    expect(screen.getAllByText('600519')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /^AAPL\s*62 观望\s*AAPL/ })).toBeInTheDocument();
+    expect(screen.getAllByText('AAPL')).toHaveLength(2);
   });
 
   it('renders the market word as 12px plain text, not a badge', () => {
@@ -328,6 +328,6 @@ describe('StockBarItemComponent', () => {
 
     expect(screen.queryByTestId('history-card-change')).toBeNull();
     expect(screen.queryByText('\u2014')).toBeNull();
-    expect(screen.getByRole('button', { name: /^贵州茅台股票股份有限公司/ })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: /^苹果股票股份有限公司/ })).not.toHaveAttribute('aria-current');
   });
 });

@@ -4,7 +4,7 @@ import { getDecisionProfile, getDecisionProfileLabel } from '../decisionSignalPr
 
 const signal: DecisionSignalItem = {
   id: 1,
-  stockCode: '600519',
+  stockCode: 'AAPL',
   market: 'cn',
   sourceType: 'analysis',
   triggerSource: 'web',

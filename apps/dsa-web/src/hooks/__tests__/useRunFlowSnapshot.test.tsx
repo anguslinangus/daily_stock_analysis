@@ -34,8 +34,8 @@ vi.mock('../useTaskStream', () => ({
 const snapshot: RunFlowSnapshot = {
   taskId: 'task-1',
   traceId: 'trace-1',
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'AAPL',
+  stockName: '苹果',
   status: 'running',
   generatedAt: '2026-06-08T08:00:00Z',
   summary: {
@@ -102,7 +102,7 @@ describe('useRunFlowSnapshot', () => {
       taskStreamCalls.at(-1)?.onTaskFlowEvent?.(
         {
           taskId: 'task-1',
-          stockCode: '600519',
+          stockCode: 'AAPL',
           status: 'processing',
           progress: 30,
           reportType: 'detailed',
@@ -154,7 +154,7 @@ describe('useRunFlowSnapshot', () => {
       taskStreamCalls.at(-1)?.onTaskFlowEvent?.(
         {
           taskId: 'task-1',
-          stockCode: '600519',
+          stockCode: 'AAPL',
           status: 'processing',
           progress: 30,
           reportType: 'detailed',
@@ -185,7 +185,7 @@ describe('useRunFlowSnapshot', () => {
       taskStreamCalls.at(-1)?.onTaskFlowEvent?.(
         {
           taskId: 'task-1',
-          stockCode: '600519',
+          stockCode: 'AAPL',
           status: 'processing',
           progress: 35,
           reportType: 'detailed',
@@ -252,7 +252,7 @@ describe('useRunFlowSnapshot', () => {
       taskStreamCalls.at(-1)?.onTaskFlowEvent?.(
         {
           taskId: 'task-1',
-          stockCode: '600519',
+          stockCode: 'AAPL',
           status: 'processing',
           progress: 25,
           reportType: 'detailed',
@@ -284,7 +284,7 @@ describe('useRunFlowSnapshot', () => {
       taskStreamCalls.at(-1)?.onTaskFlowEvent?.(
         {
           taskId: 'task-1',
-          stockCode: '600519',
+          stockCode: 'AAPL',
           status: 'processing',
           progress: 35,
           reportType: 'detailed',
@@ -348,7 +348,7 @@ describe('useRunFlowSnapshot', () => {
       taskStreamCalls.at(-1)?.onTaskFlowEvent?.(
         {
           taskId: 'task-1',
-          stockCode: '600519',
+          stockCode: 'AAPL',
           status: 'processing',
           progress: 25,
           reportType: 'detailed',
@@ -379,7 +379,7 @@ describe('useRunFlowSnapshot', () => {
       taskStreamCalls.at(-1)?.onTaskFlowEvent?.(
         {
           taskId: 'task-1',
-          stockCode: '600519',
+          stockCode: 'AAPL',
           status: 'processing',
           progress: 35,
           reportType: 'detailed',
@@ -480,7 +480,7 @@ describe('useRunFlowSnapshot', () => {
       taskStreamCalls.at(-1)?.onTaskFlowEvent?.(
         {
           taskId: 'task-1',
-          stockCode: '600519',
+          stockCode: 'AAPL',
           status: 'processing',
           progress: 25,
           reportType: 'detailed',
@@ -491,7 +491,7 @@ describe('useRunFlowSnapshot', () => {
       taskStreamCalls.at(-1)?.onTaskFlowEvent?.(
         {
           taskId: 'task-1',
-          stockCode: '600519',
+          stockCode: 'AAPL',
           status: 'processing',
           progress: 35,
           reportType: 'detailed',
@@ -501,7 +501,7 @@ describe('useRunFlowSnapshot', () => {
       );
       taskStreamCalls.at(-1)?.onTaskCompleted?.({
         taskId: 'task-1',
-        stockCode: '600519',
+        stockCode: 'AAPL',
         status: 'completed',
         progress: 100,
         reportType: 'detailed',
@@ -598,7 +598,7 @@ describe('useRunFlowSnapshot', () => {
     act(() => {
       taskStreamCalls.at(-1)?.onTaskCompleted?.({
         taskId: 'task-1',
-        stockCode: '600519',
+        stockCode: 'AAPL',
         status: 'completed',
         progress: 100,
         reportType: 'detailed',
@@ -607,7 +607,7 @@ describe('useRunFlowSnapshot', () => {
       taskStreamCalls.at(-1)?.onTaskFlowEvent?.(
         {
           taskId: 'task-1',
-          stockCode: '600519',
+          stockCode: 'AAPL',
           status: 'processing',
           progress: 99,
           reportType: 'detailed',
@@ -693,7 +693,7 @@ describe('useRunFlowSnapshot', () => {
       taskStreamCalls.at(-1)?.onTaskFlowEvent?.(
         {
           taskId: 'task-1',
-          stockCode: '600519',
+          stockCode: 'AAPL',
           status: 'processing',
           progress: 99,
           reportType: 'detailed',
@@ -703,7 +703,7 @@ describe('useRunFlowSnapshot', () => {
       );
       taskStreamCalls.at(-1)?.onTaskCompleted?.({
         taskId: 'task-1',
-        stockCode: '600519',
+        stockCode: 'AAPL',
         status: 'completed',
         progress: 100,
         reportType: 'detailed',

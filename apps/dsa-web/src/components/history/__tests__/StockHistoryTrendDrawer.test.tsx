@@ -9,8 +9,8 @@ const report: AnalysisReport = {
   meta: {
     id: 1,
     queryId: 'q-1',
-    stockCode: '600519',
-    stockName: '贵州茅台',
+    stockCode: 'AAPL',
+    stockName: '苹果',
     reportType: 'detailed',
     createdAt: '2026-03-20T08:00:00Z',
   },
@@ -28,8 +28,8 @@ const items: HistoryItem[] = [
   {
     id: 1,
     queryId: 'q-1',
-    stockCode: '600519',
-    stockName: '贵州茅台',
+    stockCode: 'AAPL',
+    stockName: '苹果',
     sentimentScore: 35,
     operationAdvice: '买入',
     action: 'avoid',

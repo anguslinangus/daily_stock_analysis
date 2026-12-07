@@ -4,8 +4,8 @@ import { ReportOverview } from '../ReportOverview';
 
 const baseMeta = {
   queryId: 'q-1',
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'AAPL',
+  stockName: '苹果',
   reportType: 'detailed' as const,
   reportLanguage: 'zh' as const,
   createdAt: '2026-03-21T08:00:00Z',

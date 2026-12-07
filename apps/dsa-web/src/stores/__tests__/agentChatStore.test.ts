@@ -96,10 +96,10 @@ beforeEach(() => {
 });
 
 const stockA: ActiveStockContext = {
-  stock_code: '600519', stock_name: '贵州茅台', canonical_id: 'sh600519', asset_type: 'stock',
+  stock_code: 'NVDA', stock_name: '英伟达', canonical_id: 'NVDA', asset_type: 'stock',
 };
 const stockB: ActiveStockContext = {
-  stock_code: 'sh000001', stock_name: '上证指数', canonical_id: 'sh000001', asset_type: 'index',
+  stock_code: 'SPX', stock_name: '标普500', canonical_id: 'SPX', asset_type: 'index',
 };
 function detailState(generation: string | null, version: number, active: ActiveStockContext | null,
   skills: string[] | null = [], sessionId = 'session-test'): ChatSessionDetail {
@@ -176,7 +176,7 @@ describe('agentChatStore authoritative session owner', () => {
     vi.mocked(agentApi.getChatSessions).mockReturnValue(list.promise);
     const initial = useAgentChatStore.getState().loadInitialSession();
     const stream = openStream();
-    const pending = useAgentChatStore.getState().startStream({ message: '分析600519', request_id: 'creating' });
+    const pending = useAgentChatStore.getState().startStream({ message: '分析NVDA', request_id: 'creating' });
     const ac = useAgentChatStore.getState().abortController!;
     list.resolve([]);
     await initial;
@@ -197,7 +197,7 @@ describe('agentChatStore authoritative session owner', () => {
     const initial = useAgentChatStore.getState().loadInitialSession();
     const stream = openStream();
     const ready = createDeferred<void>();
-    const pending = useAgentChatStore.getState().startStream({ message: '分析600519', request_id: 'list-race' },
+    const pending = useAgentChatStore.getState().startStream({ message: '分析NVDA', request_id: 'list-race' },
       { onAccepted: () => ready.resolve() });
     stream.send(acceptedState('list-race', 'new-instance', 1, stockA, ['ma_golden_cross']));
     await ready.promise;
@@ -220,7 +220,7 @@ describe('agentChatStore authoritative session owner', () => {
   it('can bind its first accepted instance after a detail confirms only an empty unbound view', async () => {
     const stream = openStream();
     const ready = createDeferred<void>();
-    const pending = useAgentChatStore.getState().startStream({ message: '分析600519', request_id: 'first' },
+    const pending = useAgentChatStore.getState().startStream({ message: '分析NVDA', request_id: 'first' },
       { onAccepted: () => ready.resolve() });
     vi.mocked(agentApi.getChatSessionMessages).mockResolvedValue(detailState(null, 0, null));
     await useAgentChatStore.getState().refreshSession();
@@ -289,7 +289,7 @@ describe('agentChatStore authoritative session owner', () => {
     const read = useAgentChatStore.getState().refreshSession();
     const stream = openStream();
     const ready = createDeferred<void>();
-    const pending = useAgentChatStore.getState().startStream({ message: '分析600519', request_id: 'same' },
+    const pending = useAgentChatStore.getState().startStream({ message: '分析NVDA', request_id: 'same' },
       { onAccepted: () => ready.resolve() });
     stream.send(acceptedState('same', 'g', 1, stockA, ['old']));
     await ready.promise;
@@ -425,9 +425,9 @@ describe('agentChatStore.startStream', () => {
       accepted('owned-request'),
       'data: {"type":"done","success":true,"content":"owned answer"}',
     ]));
-    await useAgentChatStore.getState().startStream({ message: '分析600519', request_id: 'owned-request' });
+    await useAgentChatStore.getState().startStream({ message: '分析NVDA', request_id: 'owned-request' });
     expect(useAgentChatStore.getState().chatError).toBeNull();
-    expect(useAgentChatStore.getState().messages.map((row) => row.content)).toEqual(['分析600519', 'owned answer']);
+    expect(useAgentChatStore.getState().messages.map((row) => row.content)).toEqual(['分析NVDA', 'owned answer']);
   });
 
   it('aborts locally before the server has accepted the request', () => {
@@ -565,7 +565,7 @@ describe('agentChatStore.startStream', () => {
 
     await useAgentChatStore.getState().startStream(
       {
-        message: '分析茅台',
+        message: '分析英伟达',
         session_id: 'session-test',
         request_id: 'request-success',
       },
@@ -583,7 +583,7 @@ describe('agentChatStore.startStream', () => {
     expect(state.messages).toHaveLength(2);
     expect(state.messages[0]).toMatchObject({
       role: 'user',
-      content: '分析茅台',
+      content: '分析英伟达',
       skillName: '趋势技能',
       backend: 'litellm',
     });
@@ -607,7 +607,7 @@ describe('agentChatStore.startStream', () => {
     );
 
     await useAgentChatStore.getState().startStream({
-      message: '分析茅台',
+      message: '分析英伟达',
       request_id: 'request-store-session',
     });
 
@@ -639,7 +639,7 @@ describe('agentChatStore.startStream', () => {
     );
 
     await useAgentChatStore.getState().startStream({
-      message: '分析茅台',
+      message: '分析英伟达',
       session_id: 'session-test',
       request_id: 'request-duplicate',
     });
@@ -660,7 +660,7 @@ describe('agentChatStore.startStream', () => {
     );
 
     await useAgentChatStore.getState().startStream({
-      message: '分析茅台',
+      message: '分析英伟达',
       session_id: 'session-test',
       request_id: 'request-not-accepted',
     });
@@ -684,7 +684,7 @@ describe('agentChatStore.startStream', () => {
 
     await useAgentChatStore.getState().startStream(
       {
-        message: '分析茅台',
+        message: '分析英伟达',
         session_id: 'session-test',
         request_id: 'request-skills',
         skills: ['bull_trend', 'ma_golden_cross'],
@@ -720,7 +720,7 @@ describe('agentChatStore.startStream', () => {
     );
 
     await useAgentChatStore.getState().startStream({
-      message: '分析茅台',
+      message: '分析英伟达',
       session_id: 'session-test',
       request_id: 'request-interrupted',
     });
@@ -743,7 +743,7 @@ describe('agentChatStore.startStream', () => {
     );
 
     await useAgentChatStore.getState().startStream({
-      message: '分析茅台',
+      message: '分析英伟达',
       session_id: 'session-test',
       request_id: 'request-failure',
     });
@@ -764,7 +764,7 @@ describe('agentChatStore.startStream', () => {
     );
 
     await useAgentChatStore.getState().startStream({
-      message: '分析茅台',
+      message: '分析英伟达',
       session_id: 'session-test',
       request_id: 'request-timeout',
     });

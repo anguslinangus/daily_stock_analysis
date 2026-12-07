@@ -30,7 +30,7 @@ test('switches language during a screening run and on its completed results', as
         task_id: 'language-test', status: 'completed', progress: 100, result: {
           enabled: true, strategy: 'quality', market: 'cn', run_id: 'example-run', candidate_count: 1,
           candidates: [{
-            rank: 1, code: '600519', name: '贵州茅台', reason: '数据源提供的摘要',
+            rank: 1, code: 'AAPL', name: '苹果', reason: '数据源提供的摘要',
             amount: 100_000_000, score: 85, risk_level: 'medium', factor_scores: { value: 86 }, raw: {},
           }],
         },
@@ -57,7 +57,7 @@ test('switches language during a screening run and on its completed results', as
   await page.getByRole('button', { name: '切换界面语言' }).click();
   await expect(page.getByRole('heading', { name: 'Screening results' })).toBeVisible();
   await expect(page.getByText('100.00 M', { exact: true })).toBeVisible();
-  await expect(page.getByRole('cell', { name: '贵州茅台' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '苹果' })).toBeVisible();
   await expect(page.getByText('数据源提供的摘要', { exact: true })).toBeVisible();
   expect(submissions).toBe(1);
   expect(polls).toBe(2);

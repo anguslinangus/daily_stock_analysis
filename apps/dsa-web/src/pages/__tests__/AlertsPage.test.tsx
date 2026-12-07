@@ -54,9 +54,9 @@ const parsedError = {
 
 const rule = {
   id: 1,
-  name: '茅台价格突破',
+  name: '英伟达价格突破',
   targetScope: 'single_symbol' as const,
-  target: '600519',
+  target: 'NVDA',
   alertType: 'price_cross' as const,
   parameters: { direction: 'above' as const, price: 1800 },
   severity: 'warning' as const,
@@ -104,10 +104,10 @@ beforeEach(() => {
       {
         id: 10,
         ruleId: 1,
-        target: '600519',
+        target: 'NVDA',
         observedValue: 1801,
         threshold: 1800,
-        reason: '600519 price above 1800',
+        reason: 'NVDA price above 1800',
         dataSource: 'realtime_quote',
         dataTimestamp: '2026-05-18T09:30:00',
         triggeredAt: '2026-05-18T09:30:01',
@@ -124,7 +124,7 @@ beforeEach(() => {
     status: 'triggered',
     triggered: true,
     observedValue: 1801,
-    message: '600519 price above 1800',
+    message: 'NVDA price above 1800',
   });
   createRule.mockResolvedValue(rule);
   disableRule.mockResolvedValue({ ...rule, enabled: false });
@@ -137,7 +137,7 @@ describe('AlertsPage', () => {
     window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'zh-TW');
     render(<UiLanguageProvider><AlertsPage /></UiLanguageProvider>);
 
-    await screen.findByText('茅台价格突破');
+    await screen.findByText('英伟达价格突破');
     const headings = document.querySelectorAll('h1');
     expect(headings).toHaveLength(1);
     expect(headings[0]).toHaveClass('sr-only');
@@ -162,7 +162,7 @@ describe('AlertsPage', () => {
     stubViewport(390);
     render(<AlertsPage />);
 
-    await screen.findByText('茅台价格突破');
+    await screen.findByText('英伟达价格突破');
     expect(screen.queryByTestId('alert-rule-table')).not.toBeInTheDocument();
     const rows = within(screen.getByTestId('alert-rule-list')).getAllByTestId('alert-rule-row');
     expect(rows).toHaveLength(1);
@@ -183,7 +183,7 @@ describe('AlertsPage', () => {
     stubViewport(1440);
     render(<AlertsPage />);
 
-    await screen.findByText('茅台价格突破');
+    await screen.findByText('英伟达价格突破');
     const table = screen.getByTestId('alert-rule-table');
     expect(table).toHaveAttribute('data-layout', 'wide');
     expect(within(table).getAllByRole('columnheader')).toHaveLength(8);
@@ -209,7 +209,7 @@ describe('AlertsPage', () => {
     });
     render(<AlertsPage />);
 
-    await screen.findByText('茅台价格突破');
+    await screen.findByText('英伟达价格突破');
     const container = screen.getByTestId('alert-rules-layout');
     expect(container).toHaveAttribute('data-layout', layout);
     if (layout === 'stacked') {
@@ -233,7 +233,7 @@ describe('AlertsPage', () => {
     listRules.mockResolvedValue({ items: [{ ...rule, enabled: false }], total: 1, page: 1, pageSize: 20 });
     render(<AlertsPage />);
 
-    await screen.findByText('茅台价格突破');
+    await screen.findByText('英伟达价格突破');
     const enable = within(screen.getByTestId('alert-rule-table')).getByRole('button', { name: '启用' });
     expect(enable).toHaveAttribute('aria-pressed', 'false');
     expect(enable).toHaveClass('bg-transparent', 'border-input');
@@ -244,7 +244,7 @@ describe('AlertsPage', () => {
     stubViewport(1024);
     render(<AlertsPage />);
 
-    await screen.findByText('茅台价格突破');
+    await screen.findByText('英伟达价格突破');
     const table = screen.getByTestId('alert-rule-table');
     expect(table).toHaveAttribute('data-layout', 'tablet');
     expect(within(table).getAllByRole('columnheader')).toHaveLength(5);
@@ -262,7 +262,7 @@ describe('AlertsPage', () => {
     ));
     render(<AlertsPage />);
 
-    expect(await screen.findByText('茅台价格突破')).toBeInTheDocument();
+    expect(await screen.findByText('英伟达价格突破')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '2' }));
     expect(await screen.findByText('第二页规则')).toBeInTheDocument();
     expect(listRules).toHaveBeenLastCalledWith({ enabled: undefined, alertType: undefined, page: 2, pageSize: 20 });
@@ -295,7 +295,7 @@ describe('AlertsPage', () => {
       ruleSources: { legacyConfigured: 0, legacyEffective: 0 },
     });
     render(<AlertsPage />);
-    expect(await screen.findByText('茅台价格突破')).toBeInTheDocument();
+    expect(await screen.findByText('英伟达价格突破')).toBeInTheDocument();
     expect(screen.queryByText('存在环境变量告警规则')).not.toBeInTheDocument();
   });
 
@@ -304,8 +304,8 @@ describe('AlertsPage', () => {
 
     expect(screen.queryByText('管理事件告警、日线技术指标、自选股、持仓/账户联动和大盘红绿灯规则，执行一次性测试，并查看后台评估任务记录的触发历史。')).not.toBeInTheDocument();
     expect(screen.queryByText('Alert Center')).not.toBeInTheDocument();
-    expect(await screen.findByText('茅台价格突破')).toBeInTheDocument();
-    expect(await screen.findByText('600519 price above 1800')).toBeInTheDocument();
+    expect(await screen.findByText('英伟达价格突破')).toBeInTheDocument();
+    expect(await screen.findByText('NVDA price above 1800')).toBeInTheDocument();
     expect(await screen.findByText('暂无通知尝试记录')).toBeInTheDocument();
     expect(listRules).toHaveBeenCalledWith({
       enabled: undefined,
@@ -325,7 +325,7 @@ describe('AlertsPage', () => {
 
     await waitFor(() => expect(testRule).toHaveBeenCalledWith(1));
     expect(await screen.findByText('测试结果')).toBeInTheDocument();
-    expect(screen.getByText(/600519 price above 1800/)).toBeInTheDocument();
+    expect(screen.getByText(/NVDA price above 1800/)).toBeInTheDocument();
     expect(screen.getByText(/观察值：1801/)).toBeInTheDocument();
     expect(screen.queryByText(/realtime_quote/)).not.toBeInTheDocument();
   });
@@ -344,8 +344,8 @@ describe('AlertsPage', () => {
       skippedCount: 0,
       targetResults: [
         {
-          target: '600519',
-          displayTarget: '自选股 - 600519',
+          target: 'NVDA',
+          displayTarget: '自选股 - NVDA',
           status: 'triggered',
           recordStatus: 'triggered',
           triggered: true,
@@ -353,8 +353,8 @@ describe('AlertsPage', () => {
           message: 'triggered',
         },
         {
-          target: '000001',
-          displayTarget: '自选股 - 000001',
+          target: 'MSFT',
+          displayTarget: '自选股 - MSFT',
           status: 'not_triggered',
           recordStatus: 'degraded',
           triggered: false,
@@ -368,14 +368,14 @@ describe('AlertsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '测试' }));
 
     expect(await screen.findByText(/评估 2 · 触发 1 · 降级 1 · 跳过 0/)).toBeInTheDocument();
-    expect(screen.getByText('自选股 - 600519')).toBeInTheDocument();
+    expect(screen.getByText('自选股 - NVDA')).toBeInTheDocument();
     expect(screen.getByText(/not_triggered \/ degraded/)).toBeInTheDocument();
   });
 
   it('creates a rule through the page form and reloads rules', async () => {
     render(<AlertsPage />);
 
-    await screen.findByText('茅台价格突破');
+    await screen.findByText('英伟达价格突破');
     fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'aapl' } });
     fireEvent.change(screen.getByLabelText('价格阈值'), { target: { value: '200' } });
     fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
@@ -388,7 +388,7 @@ describe('AlertsPage', () => {
       }));
     });
     await waitFor(() => {
-      expect(useToastStore.getState().toasts.map((toast) => toast.message)).toContain('已创建告警规则「茅台价格突破」');
+      expect(useToastStore.getState().toasts.map((toast) => toast.message)).toContain('已创建告警规则「英伟达价格突破」');
     });
   });
 
@@ -401,7 +401,7 @@ describe('AlertsPage', () => {
     createRule.mockResolvedValueOnce({ ...rule, id: 7, name, target, alertType });
     render(<AlertsPage />);
 
-    await screen.findByText('茅台价格突破');
+    await screen.findByText('英伟达价格突破');
     fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'pltr' } });
     fireEvent.change(screen.getByLabelText('价格阈值'), { target: { value: '30' } });
     fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
@@ -416,7 +416,7 @@ describe('AlertsPage', () => {
     createRule.mockRejectedValueOnce({ parsedError });
     render(<AlertsPage />);
 
-    await screen.findByText('茅台价格突破');
+    await screen.findByText('英伟达价格突破');
     fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'aapl' } });
     fireEvent.change(screen.getByLabelText('价格阈值'), { target: { value: '200' } });
     fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
@@ -440,7 +440,7 @@ describe('AlertsPage', () => {
     createRule.mockRejectedValueOnce({ parsedError });
     render(<AlertsPage />);
 
-    await screen.findByText('茅台价格突破');
+    await screen.findByText('英伟达价格突破');
     fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'aapl' } });
     fireEvent.change(screen.getByLabelText('价格阈值'), { target: { value: '100' } });
     fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
@@ -468,7 +468,7 @@ describe('AlertsPage', () => {
 
     render(<AlertsPage />);
 
-    expect(await screen.findByText('茅台价格突破')).toBeInTheDocument();
+    expect(await screen.findByText('英伟达价格突破')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '2' }));
     expect(await screen.findByText('第二页规则')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('删除 第二页规则'));
@@ -483,7 +483,7 @@ describe('AlertsPage', () => {
         pageSize: 20,
       });
     });
-    expect(await screen.findByText('茅台价格突破')).toBeInTheDocument();
+    expect(await screen.findByText('英伟达价格突破')).toBeInTheDocument();
   });
 
   it('keeps the latest rules response when filter requests resolve out of order', async () => {
@@ -611,14 +611,14 @@ describe('AlertsPage', () => {
 
     render(<AlertsPage />);
 
-    expect(await screen.findByText('茅台价格突破')).toBeInTheDocument();
+    expect(await screen.findByText('英伟达价格突破')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '2' }));
     expect(await screen.findByText('第二页待删规则')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('删除 第二页待删规则'));
     fireEvent.click(await screen.findByRole('button', { name: '删除' }));
     fireEvent.click(screen.getByRole('button', { name: '1' }));
 
-    expect(await screen.findByText('茅台价格突破')).toBeInTheDocument();
+    expect(await screen.findByText('英伟达价格突破')).toBeInTheDocument();
     await act(async () => {
       deleteRequest.resolve({ deleted: 1 });
     });
@@ -629,7 +629,7 @@ describe('AlertsPage', () => {
       page: 1,
       pageSize: 20,
     }));
-    expect(screen.getByText('茅台价格突破')).toBeInTheDocument();
+    expect(screen.getByText('英伟达价格突破')).toBeInTheDocument();
     expect(screen.queryByText('第二页待删规则')).not.toBeInTheDocument();
   });
 

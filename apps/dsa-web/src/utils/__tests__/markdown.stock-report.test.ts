@@ -7,7 +7,7 @@ import { markdownToPlainText } from '../markdown';
  */
 describe('markdownToPlainText - Stock Report Scenarios', () => {
   it('handles typical Chinese stock report with tables and indicators', () => {
-    const stockReport = `# 贵州茅台 (600519) 分析报告
+    const stockReport = `# 英伟达 (NVDA) 分析报告
 
 ## 技术分析
 
@@ -37,13 +37,13 @@ stop_loss = 1620
 target = 1750
 \`\`\`
 
-[查看详细数据](https://example.com/stock/600519)`;
+[查看详细数据](https://example.com/stock/NVDA)`;
 
     const result = markdownToPlainText(stockReport);
 
     // Verify key content is preserved
-    expect(result).toContain('贵州茅台');
-    expect(result).toContain('600519');
+    expect(result).toContain('英伟达');
+    expect(result).toContain('NVDA');
     expect(result).toContain('技术分析');
     expect(result).toContain('MACD');
     expect(result).toContain('金叉信号');
@@ -277,14 +277,14 @@ def moving_average_strategy(data, short=5, long=20):
 
 | 代码 | 名称 | 现价 | 涨跌幅 |
 |------|------|------|--------|
-| 600519 | 贵州茅台 | 1680.50 | +0.85% |
+| NVDA | 英伟达 | 1680.50 | +0.85% |
 | 000858 | 五粮液 | 125.30 | +1.20% |
 | 600036 | 招商银行 | 32.50 | -0.25% |
-| 000001 | 平安银行 | 11.85 | +0.42% |
+| MSFT | 微软 | 11.85 | +0.42% |
 | 601318 | 中国平安 | 45.20 | +0.15% |
 | 000333 | 美的集团 | 58.80 | +1.80% |
 | 600276 | 恒瑞医药 | 42.50 | +2.10% |
-| 300750 | 宁德时代 | 185.30 | +3.20% |
+| TSLA | 特斯拉 | 185.30 | +3.20% |
 | 688981 | 中芯国际 | 52.80 | +4.50% |
 | 601012 | 隆基绿能 | 25.60 | -1.20% |
 
@@ -298,11 +298,11 @@ def moving_average_strategy(data, short=5, long=20):
     const result = markdownToPlainText(stockList);
 
     // Verify all stock codes are preserved
-    expect(result).toContain('600519');
+    expect(result).toContain('NVDA');
     expect(result).toContain('000858');
     expect(result).toContain('601012');
-    expect(result).toContain('贵州茅台');
-    expect(result).toContain('宁德时代');
+    expect(result).toContain('英伟达');
+    expect(result).toContain('特斯拉');
     expect(result).toContain('筛选条件');
     expect(result).toContain('ROE');
   });

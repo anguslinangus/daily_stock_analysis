@@ -3,9 +3,9 @@ import { parseStockListValue, serializeStockListValue } from '../stockList';
 
 describe('stockList utils', () => {
   it('parses common copy/paste separators', () => {
-    expect(parseStockListValue('600519，300750  hk00700;AAPL、7203.T\n005930.KS')).toEqual([
-      '600519',
-      '300750',
+    expect(parseStockListValue('NVDA，TSLA  hk00700;AAPL、7203.T\n005930.KS')).toEqual([
+      'NVDA',
+      'TSLA',
       'hk00700',
       'AAPL',
       '7203.T',
@@ -14,6 +14,6 @@ describe('stockList utils', () => {
   });
 
   it('serializes to canonical commas', () => {
-    expect(serializeStockListValue('600519，300750\nAAPL')).toBe('600519,300750,AAPL');
+    expect(serializeStockListValue('NVDA，TSLA\nAAPL')).toBe('NVDA,TSLA,AAPL');
   });
 });

@@ -49,11 +49,11 @@ describe('currencyFormat', () => {
   });
 
   it('formats fresh, stale and missing equivalents', () => {
-    const base = { nativeAmount: 18.5, rate: 0.1384, baseCurrency: 'USD', language: 'zh-TW' as const };
-    expect(formatEquivalent({ ...base, fxStatus: 'fresh' })).toBe('≈ $2.56');
-    expect(formatEquivalent({ ...base, fxStatus: 'stale' })).toBe('≈ $2.56 · 匯率過期');
+    const base = { nativeAmount: 320.4, rate: 0.1282, baseCurrency: 'USD', language: 'zh-TW' as const };
+    expect(formatEquivalent({ ...base, fxStatus: 'fresh' })).toBe('≈ $41.08');
+    expect(formatEquivalent({ ...base, fxStatus: 'stale' })).toBe('≈ $41.08 · 匯率過期');
     expect(formatEquivalent({ ...base, fxStatus: 'missing', rate: null })).toBe('無匯率');
-    expect(formatEquivalent({ ...base, fxStatus: 'fresh', language: 'en' })).toBe('≈ $2.56');
+    expect(formatEquivalent({ ...base, fxStatus: 'fresh', language: 'en' })).toBe('≈ $41.08');
     expect(formatEquivalent({ ...base, fxStatus: 'missing', rate: null, language: 'en' })).toBe('FX unavailable');
     expect(
       formatEquivalent({ nativeAmount: 1235000000, rate: 0.1389, fxStatus: 'fresh', baseCurrency: 'USD', language: 'zh-TW', compact: true }),
@@ -62,11 +62,11 @@ describe('currencyFormat', () => {
 
   it('wraps the equivalent in the report form', () => {
     expect(
-      formatWithEquivalent('¥18.50', { nativeAmount: 18.5, rate: 0.1384, fxStatus: 'fresh', baseCurrency: 'USD', language: 'zh' }),
-    ).toBe('¥18.50（≈ $2.56）');
+      formatWithEquivalent('HK$320.40', { nativeAmount: 320.4, rate: 0.1282, fxStatus: 'fresh', baseCurrency: 'USD', language: 'zh' }),
+    ).toBe('HK$320.40（≈ $41.08）');
     expect(
-      formatWithEquivalent('¥18.50', { nativeAmount: 18.5, rate: 0.1384, fxStatus: 'fresh', baseCurrency: 'USD', language: 'en' }),
-    ).toBe('¥18.50 (≈ $2.56)');
+      formatWithEquivalent('HK$320.40', { nativeAmount: 320.4, rate: 0.1282, fxStatus: 'fresh', baseCurrency: 'USD', language: 'en' }),
+    ).toBe('HK$320.40 (≈ $41.08)');
   });
 
   it('labels FX status and detects when an equivalent is needed', () => {

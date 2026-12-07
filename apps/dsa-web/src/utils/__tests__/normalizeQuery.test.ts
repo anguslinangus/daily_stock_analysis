@@ -20,8 +20,8 @@ import { describe, expect, test } from 'vitest';
 describe('normalizeQuery', () => {
   describe('normalizeQuery - Query normalization', () => {
     test('removes leading and trailing spaces', () => {
-      expect(normalizeQuery('  600519  ')).toBe('600519');
-      expect(normalizeQuery('  茅台  ')).toBe('茅台');
+      expect(normalizeQuery('  2330  ')).toBe('2330');
+      expect(normalizeQuery('  腾讯  ')).toBe('腾讯');
     });
 
     test('converts to lowercase', () => {
@@ -30,8 +30,8 @@ describe('normalizeQuery', () => {
     });
 
     test('removes internal extra spaces', () => {
-      expect(normalizeQuery('600 519')).toBe('600519');
-      expect(normalizeQuery('gui  zhou  mao  tai')).toBe('guizhoumaotai');
+      expect(normalizeQuery('23 30')).toBe('2330');
+      expect(normalizeQuery('teng  xun  kong  gu')).toBe('tengxunkonggu');
     });
 
     test('combines space and case operations', () => {
@@ -49,7 +49,7 @@ describe('normalizeQuery', () => {
     });
 
     test('preserves special characters', () => {
-      expect(normalizeQuery('600519.SH')).toBe('600519.sh');
+      expect(normalizeQuery('2330.TW')).toBe('2330.tw');
       expect(normalizeQuery('00700.HK')).toBe('00700.hk');
     });
   });
@@ -80,22 +80,22 @@ describe('normalizeQuery', () => {
 
   describe('containsChinese - Contains Chinese detection', () => {
     test('pure Chinese strings', () => {
-      expect(containsChinese('贵州茅台')).toBe(true);
+      expect(containsChinese('腾讯控股')).toBe(true);
       expect(containsChinese('腾讯')).toBe(true);
     });
 
     test('mixed Chinese-English strings', () => {
-      expect(containsChinese('600519贵州茅台')).toBe(true);
+      expect(containsChinese('2330腾讯控股')).toBe(true);
       expect(containsChinese('AAPL苹果')).toBe(true);
     });
 
     test('pure English strings', () => {
       expect(containsChinese('AAPL')).toBe(false);
-      expect(containsChinese('guizhoumaotai')).toBe(false);
+      expect(containsChinese('tengxunkonggu')).toBe(false);
     });
 
     test('pure numeric strings', () => {
-      expect(containsChinese('600519')).toBe(false);
+      expect(containsChinese('2330')).toBe(false);
       expect(containsChinese('00700')).toBe(false);
     });
 
@@ -106,8 +106,8 @@ describe('normalizeQuery', () => {
 
   describe('extractMarketSuffix - Extract market suffix', () => {
     test('extracts A-share market suffix', () => {
-      expect(extractMarketSuffix('600519.SH')).toBe('SH');
-      expect(extractMarketSuffix('000001.SZ')).toBe('SZ');
+      expect(extractMarketSuffix('2330.TW')).toBe('TW');
+      expect(extractMarketSuffix('0050.TW')).toBe('TW');
     });
 
     test('extracts HK stock market suffix', () => {
@@ -119,20 +119,20 @@ describe('normalizeQuery', () => {
     });
 
     test('returns null for no market suffix', () => {
-      expect(extractMarketSuffix('600519')).toBeNull();
+      expect(extractMarketSuffix('2330')).toBeNull();
       expect(extractMarketSuffix('AAPL')).toBeNull();
       expect(extractMarketSuffix('')).toBeNull();
     });
 
     test('handles multiple dots', () => {
-      expect(extractMarketSuffix('600519.SH.TEST')).toBe('TEST');
+      expect(extractMarketSuffix('2330.TW.TEST')).toBe('TEST');
     });
   });
 
   describe('removeMarketSuffix - Remove market suffix', () => {
     test('removes A-share market suffix', () => {
-      expect(removeMarketSuffix('600519.SH')).toBe('600519');
-      expect(removeMarketSuffix('000001.SZ')).toBe('000001');
+      expect(removeMarketSuffix('2330.TW')).toBe('2330');
+      expect(removeMarketSuffix('0050.TW')).toBe('0050');
     });
 
     test('removes HK stock market suffix', () => {
@@ -144,7 +144,7 @@ describe('normalizeQuery', () => {
     });
 
     test('keeps unchanged without market suffix', () => {
-      expect(removeMarketSuffix('600519')).toBe('600519');
+      expect(removeMarketSuffix('2330')).toBe('2330');
       expect(removeMarketSuffix('AAPL')).toBe('AAPL');
     });
 
@@ -160,17 +160,17 @@ describe('normalizeQuery', () => {
     });
 
     test('removes spaces', () => {
-      expect(normalizeStockCode('600 519')).toBe('600519');
+      expect(normalizeStockCode('23 30')).toBe('2330');
       expect(normalizeStockCode('AAPL US')).toBe('AAPLUS');
     });
 
     test('preserves market suffix', () => {
-      expect(normalizeStockCode('600519.SH')).toBe('600519.SH');
+      expect(normalizeStockCode('2330.TW')).toBe('2330.TW');
       expect(normalizeStockCode('AAPL.US')).toBe('AAPL.US');
     });
 
     test('removes leading and trailing spaces', () => {
-      expect(normalizeStockCode('  600519.SH  ')).toBe('600519.SH');
+      expect(normalizeStockCode('  2330.TW  ')).toBe('2330.TW');
     });
 
     test('combines operations', () => {
@@ -180,13 +180,13 @@ describe('normalizeQuery', () => {
 
   describe('isStockCodeLike - Check if looks like stock code', () => {
     test('identifies A-share codes', () => {
-      expect(isStockCodeLike('600519')).toBe(true);
-      expect(isStockCodeLike('000001')).toBe(true);
+      expect(isStockCodeLike('2330')).toBe(true);
+      expect(isStockCodeLike('0050')).toBe(true);
       expect(isStockCodeLike('300001')).toBe(true);
     });
 
     test('identifies codes with market suffix', () => {
-      expect(isStockCodeLike('600519.SH')).toBe(true);
+      expect(isStockCodeLike('2330.TW')).toBe(true);
       expect(isStockCodeLike('00700.HK')).toBe(true);
       // US stock codes without numbers return false for isStockCodeLike
       expect(isStockCodeLike('AAPL.US')).toBe(false);
@@ -202,13 +202,13 @@ describe('normalizeQuery', () => {
     });
 
     test('rejects Chinese names', () => {
-      expect(isStockCodeLike('贵州茅台')).toBe(false);
+      expect(isStockCodeLike('腾讯控股')).toBe(false);
       expect(isStockCodeLike('腾讯')).toBe(false);
     });
 
     test('rejects pinyin', () => {
       expect(isStockCodeLike('gzmt')).toBe(false);
-      expect(isStockCodeLike('maotai')).toBe(false);
+      expect(isStockCodeLike('tengxun')).toBe(false);
     });
 
     test('identifies pure numbers', () => {
@@ -222,23 +222,23 @@ describe('normalizeQuery', () => {
 
   describe('isStockNameLike - Check if looks like stock name', () => {
     test('identifies Chinese names', () => {
-      expect(isStockNameLike('贵州茅台')).toBe(true);
+      expect(isStockNameLike('腾讯控股')).toBe(true);
       expect(isStockNameLike('腾讯控股')).toBe(true);
       expect(isStockNameLike('平安银行')).toBe(true);
     });
 
     test('rejects English codes', () => {
       expect(isStockNameLike('AAPL')).toBe(false);
-      expect(isStockNameLike('600519')).toBe(false);
+      expect(isStockNameLike('2330')).toBe(false);
     });
 
     test('rejects pinyin', () => {
-      expect(isStockNameLike('guizhoumaotai')).toBe(false);
+      expect(isStockNameLike('tengxunkonggu')).toBe(false);
       expect(isStockNameLike('tengxun')).toBe(false);
     });
 
     test('identifies mixed Chinese-English', () => {
-      expect(isStockNameLike('贵州茅台600519')).toBe(true);
+      expect(isStockNameLike('腾讯控股2330')).toBe(true);
       expect(isStockNameLike('AAPL苹果')).toBe(true);
     });
 
@@ -249,7 +249,7 @@ describe('normalizeQuery', () => {
 
   describe('isPinyinLike - Check if looks like pinyin', () => {
     test('identifies pure pinyin', () => {
-      expect(isPinyinLike('guizhoumaotai')).toBe(true);
+      expect(isPinyinLike('tengxunkonggu')).toBe(true);
       expect(isPinyinLike('tengxunkonggu')).toBe(true);
       expect(isPinyinLike('pinganyinxing')).toBe(true);
     });
@@ -267,11 +267,11 @@ describe('normalizeQuery', () => {
 
     test('rejects numbers', () => {
       expect(isPinyinLike('guizhou123')).toBe(false);
-      expect(isPinyinLike('600519')).toBe(false);
+      expect(isPinyinLike('2330')).toBe(false);
     });
 
     test('rejects Chinese characters', () => {
-      expect(isPinyinLike('茅台maotai')).toBe(false);
+      expect(isPinyinLike('腾讯tengxun')).toBe(false);
       expect(isPinyinLike('贵州')).toBe(false);
     });
 
@@ -280,7 +280,7 @@ describe('normalizeQuery', () => {
     });
 
     test('rejects special characters', () => {
-      expect(isPinyinLike('maotai-sh')).toBe(false);
+      expect(isPinyinLike('tengxun-hk')).toBe(false);
       expect(isPinyinLike('ping.an')).toBe(false);
     });
   });

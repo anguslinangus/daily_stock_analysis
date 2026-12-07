@@ -155,7 +155,6 @@ export const ZH_TW_PHRASE_OVERRIDES: Readonly<Record<string, string>> = {
   返回: '回傳', // 回傳值語境；導覽按鈕見下兩行
   返回首页: '返回首頁',
   返回当前报告: '返回目前報告',
-  茅台: '茅台', // OpenCC twp 會轉成「茅臺」
   复杂: '複雜', // OpenCC twp 在「执行复杂」會轉成「執行復雜」
   链路: '流程',
   群聊: '群組',

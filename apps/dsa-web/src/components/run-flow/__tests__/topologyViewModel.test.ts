@@ -5,7 +5,7 @@ import { buildRunFlowTopologyModel } from '../topologyViewModel';
 const baseSnapshot: RunFlowSnapshot = {
   taskId: 'task-1',
   traceId: 'trace-1',
-  stockCode: '600519',
+  stockCode: 'AAPL',
   status: 'fallback',
   generatedAt: '2026-06-08T10:00:20',
   summary: {

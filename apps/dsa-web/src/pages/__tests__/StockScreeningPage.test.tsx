@@ -382,7 +382,7 @@ describe('StockScreeningPage', () => {
       candidates: [
         {
           rank: 1,
-          code: '000001',
+          code: 'MSFT',
           name: '旧策略股票',
           score: 88.5,
           reason: 'old result',
@@ -429,8 +429,8 @@ describe('StockScreeningPage', () => {
       candidates: [
         {
           rank: 1,
-          code: '600519',
-          name: '贵州茅台',
+          code: 'AAPL',
+          name: '苹果',
           score: 88.5,
           reason: '候选摘要',
           raw: {},
@@ -443,7 +443,7 @@ describe('StockScreeningPage', () => {
 
     expect(await screen.findByText('选股已开启')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /运行选股/ }));
-    expect(await screen.findByText('贵州茅台')).toBeInTheDocument();
+    expect(await screen.findByText('苹果')).toBeInTheDocument();
     const expandButton = screen.queryByRole('button', { name: '展开查看' });
     if (expandButton) {
       fireEvent.click(expandButton);
@@ -452,8 +452,8 @@ describe('StockScreeningPage', () => {
 
     expect(navigate).toHaveBeenCalledWith('/', {
       state: {
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AAPL',
+        stockName: '苹果',
         autoAnalyze: true,
         selectionSource: 'screening_result',
         skills: ['growth_quality'],
@@ -471,7 +471,7 @@ describe('StockScreeningPage', () => {
       candidates: [
         {
           rank: 1,
-          code: '000001',
+          code: 'MSFT',
           name: '恢复后的候选',
           score: 88.5,
           reason: 'restored result',
@@ -500,7 +500,7 @@ describe('StockScreeningPage', () => {
           candidates: [
             {
               rank: 1,
-              code: '000001',
+              code: 'MSFT',
               name: '恢复后的候选',
               score: 88.5,
               reason: 'restored result',
@@ -588,7 +588,7 @@ describe('StockScreeningPage', () => {
       candidates: [
         {
           rank: 1,
-          code: '000001',
+          code: 'MSFT',
           name: '旧筛选条件下的候选',
           score: 88.5,
           reason: 'old filter result',
@@ -762,8 +762,8 @@ describe('StockScreeningPage', () => {
           candidates: [
             {
               rank: 1,
-              code: '000001',
-              name: '平安银行',
+              code: 'MSFT',
+              name: '微软',
               score: 88.5,
               reason: '双低策略',
               amount: 1042000000,
@@ -1060,8 +1060,8 @@ describe('StockScreeningPage', () => {
       candidates: [
         {
           rank: 1,
-          code: '000001',
-          name: '平安银行',
+          code: 'MSFT',
+          name: '微软',
           score: 88.5,
           reason: '本地后置评分: value_quality',
           amount: 1042000000,
@@ -1105,8 +1105,8 @@ describe('StockScreeningPage', () => {
       candidates: [
         {
           rank: 1,
-          code: '000001',
-          name: '平安银行',
+          code: 'MSFT',
+          name: '微软',
           score: 88.5,
           reason: '本地后置评分: value_quality',
           amount: 1042000000,
@@ -1139,7 +1139,7 @@ describe('StockScreeningPage', () => {
     screenStocks.mockResolvedValueOnce({
       enabled: true,
       candidates: [
-        { rank: 1, code: '000001', name: '平安银行', score: 88.5, reason: '本地后置评分: value_quality', amount: 1235000000, factorScores: { value: 87.44 }, raw: {} },
+        { rank: 1, code: 'MSFT', name: '微软', score: 88.5, reason: '本地后置评分: value_quality', amount: 1235000000, factorScores: { value: 87.44 }, raw: {} },
       ],
       candidateCount: 1,
       snapshotCount: 5193,
@@ -1229,8 +1229,8 @@ describe('StockScreeningPage', () => {
       candidates: [
         {
           rank: 1,
-          code: '000001',
-          name: '平安银行',
+          code: 'MSFT',
+          name: '微软',
           score: 88.5,
           reason: '主要优势：估值 88',
           riskSummary: '资产质量仍需持续观察',
@@ -1247,7 +1247,7 @@ describe('StockScreeningPage', () => {
 
     expect(await screen.findByText('选股已开启')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /运行选股/ }));
-    expect(await screen.findByText('平安银行')).toBeInTheDocument();
+    expect(await screen.findByText('微软')).toBeInTheDocument();
     const expandButton = screen.queryByRole('button', { name: '展开查看' });
     if (expandButton) fireEvent.click(expandButton);
 
@@ -1339,8 +1339,8 @@ describe('StockScreeningPage', () => {
       candidates: [
         {
           rank: 1,
-          code: '600519',
-          name: '贵州茅台',
+          code: 'AAPL',
+          name: '苹果',
           score: 91.2,
           reason: 'Screening pick',
           whySelected: [
@@ -1348,12 +1348,12 @@ describe('StockScreeningPage', () => {
             { code: 'top_factors', text: '核心因子：liquidity 92.1、value 87.4', source: 'screening', quality: 'observed' },
           ],
           whyNow: [
-            { code: 'news', text: '消息：贵州茅台最新公告', source: '测试源', quality: 'observed' },
+            { code: 'news', text: '消息：苹果最新公告', source: '测试源', quality: 'observed' },
             { code: 'quote_change_pct', text: '涨跌幅：+1.20%', source: 'realtime_quote', quality: 'observed', value: 1.2 },
           ],
           explanationQuality: { whySelected: 'ok', whyNow: 'ok' },
-          dsaAnalysisSummary: 'DSA行情：现价 1688，涨跌幅 1.2%；DSA新闻：贵州茅台最新公告',
-          dsaNews: [{ title: '贵州茅台最新公告', source: '测试源' }],
+          dsaAnalysisSummary: 'DSA行情：现价 1688，涨跌幅 1.2%；DSA新闻：苹果最新公告',
+          dsaNews: [{ title: '苹果最新公告', source: '测试源' }],
           dsaContext: {
             enriched: true,
             warnings: ['stock_news_unavailable'],
@@ -1380,13 +1380,13 @@ describe('StockScreeningPage', () => {
     expect(screen.getByText('核心因子：liquidity 92.1、value 87.4')).toBeInTheDocument();
     expect(within(screen.getByText('核心因子：liquidity 92.1、value 87.4').closest('li')!).getByText('来源：选股规则 · 质量：已观测')).toBeInTheDocument();
     expect(screen.getByText('为什么现在')).toBeInTheDocument();
-    expect(screen.getByText('消息：贵州茅台最新公告')).toBeInTheDocument();
-    expect(within(screen.getByText('消息：贵州茅台最新公告').closest('li')!).getByText('来源：测试源 · 质量：已观测')).toBeInTheDocument();
+    expect(screen.getByText('消息：苹果最新公告')).toBeInTheDocument();
+    expect(within(screen.getByText('消息：苹果最新公告').closest('li')!).getByText('来源：测试源 · 质量：已观测')).toBeInTheDocument();
     expect(within(screen.getByText('涨跌幅：+1.20%').closest('li')!).getByText('来源：实时行情 · 质量：已观测')).toBeInTheDocument();
     expect(screen.getByText('增强摘要')).toBeInTheDocument();
     expect(screen.getByText(/行情：现价 1688/)).toBeInTheDocument();
     expect(screen.getByText('相关新闻')).toBeInTheDocument();
-    expect(screen.getByText('贵州茅台最新公告')).toBeInTheDocument();
+    expect(screen.getByText('苹果最新公告')).toBeInTheDocument();
     expect(screen.getByText('数据补充提示')).toBeInTheDocument();
     expect(screen.getByText('stock_news_unavailable')).toBeInTheDocument();
   });
@@ -1448,8 +1448,8 @@ describe('StockScreeningPage', () => {
         candidates: [
           {
             rank: 1,
-            code: '600519',
-            name: '贵州茅台',
+            code: 'AAPL',
+            name: '苹果',
             score: 90,
             reason: '热度',
             raw: {},
@@ -1557,7 +1557,7 @@ describe('StockScreeningPage', () => {
       candidates: [
         {
           rank: 1,
-          code: '000001',
+          code: 'MSFT',
           name: '新任务候选',
           score: 88,
           reason: '新任务',
@@ -1606,8 +1606,8 @@ describe('StockScreeningPage', () => {
         candidates: [
           {
             rank: 1,
-            code: '600519',
-            name: '贵州茅台',
+            code: 'AAPL',
+            name: '苹果',
             score: 90,
             reason: '热度',
             raw: {},
@@ -1675,8 +1675,8 @@ describe('StockScreeningPage', () => {
         candidates: [
           {
             rank: 1,
-            code: '600519',
-            name: '贵州茅台',
+            code: 'AAPL',
+            name: '苹果',
             score: 90,
             reason: '热度',
             raw: {},
@@ -1720,7 +1720,7 @@ describe('StockScreeningPage', () => {
     getScreeningStatus.mockResolvedValue({ enabled: true, available: true });
     getHistory.mockResolvedValue({ runs: [{ runId: 'mixed', strategy: 'quality_value', market: 'us', candidateCount: 1 }] });
     getRun.mockResolvedValue({ enabled: true, runId: 'mixed', strategy: 'quality_value', market: 'us', result: {
-      enabled: true, candidateCount: 1, candidates: [{ rank: 1, code: '600519', name: '混合证据', reason: '模型理由', raw: {},
+      enabled: true, candidateCount: 1, candidates: [{ rank: 1, code: 'AAPL', name: '混合证据', reason: '模型理由', raw: {},
         whySelected: [
           { code: 'selection_reason', text: '模型理由', source: 'llm', quality: 'inferred' },
           { code: 'top_factors', text: '加权因子', source: 'screening', quality: 'observed' },
@@ -1746,7 +1746,7 @@ describe('StockScreeningPage', () => {
     getScreeningStatus.mockResolvedValue({ enabled: true, available: true });
     const summary = { runId: 'legacy-run', strategy: 'quality_value', market: 'us', candidateCount: 1 };
     const candidate = {
-      rank: 1, code: '600519', name: '旧版候选', reason: entry === 'post-analysis' ? '' : '旧版保存的估值理由',
+      rank: 1, code: 'AAPL', name: '旧版候选', reason: entry === 'post-analysis' ? '' : '旧版保存的估值理由',
       postAnalysisSummaries: entry === 'post-analysis' ? { scorecard: '旧版保存的估值理由' } : {},
       factorScores: { topicAlignment: 99 }, changePct: 0, amount: 0,
       explanationQuality: { whySelected: 'ok' }, raw: {},
@@ -1777,8 +1777,8 @@ describe('StockScreeningPage', () => {
       candidates: [
         {
           rank: 1,
-          code: '000001',
-          name: '平安银行',
+          code: 'MSFT',
+          name: '微软',
           score: 80,
           reason: '本地因子入选',
           changePct: 0,
@@ -1807,7 +1807,7 @@ describe('StockScreeningPage', () => {
     render(<StockScreeningPage />);
     expect(await screen.findByText('选股已开启')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /运行选股/ }));
-    expect(await screen.findByText('平安银行')).toBeInTheDocument();
+    expect(await screen.findByText('微软')).toBeInTheDocument();
     const expandButton = screen.queryByRole('button', { name: '展开查看' });
     if (expandButton) fireEvent.click(expandButton);
 

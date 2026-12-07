@@ -111,12 +111,12 @@ describe('HomeStockWorkspace', () => {
   it('opens the latest watchlist detail from a native button and keeps the row selected', () => {
     const { onHistoryItemClick } = renderWorkspace({
       watchlistRows: [{
-        code: '600519',
+        code: 'AMZN',
         analyzedToday: true,
         latestItem: {
           id: 21,
-          stockCode: '600519',
-          stockName: '贵州茅台',
+          stockCode: 'AMZN',
+          stockName: '亚马逊',
           sentimentScore: 88,
           operationAdvice: '买入',
           analysisCount: 1,
@@ -126,7 +126,7 @@ describe('HomeStockWorkspace', () => {
       selectedRecordId: 21,
     });
 
-    const row = screen.getByRole('button', { name: '打开 600519 最新分析详情' });
+    const row = screen.getByRole('button', { name: '打开 AMZN 最新分析详情' });
     fireEvent.click(row);
 
     expect(onHistoryItemClick).toHaveBeenCalledWith(21);
@@ -139,12 +139,12 @@ describe('HomeStockWorkspace', () => {
     renderWorkspace({
       watchlistRows: [
         {
-          code: '600519',
+          code: 'AMZN',
           analyzedToday: true,
           latestItem: {
             id: 21,
-            stockCode: '600519',
-            stockName: '贵州茅台',
+            stockCode: 'AMZN',
+            stockName: '亚马逊',
             sentimentScore: 88,
             operationAdvice: '买入',
             analysisCount: 1,
@@ -179,15 +179,15 @@ describe('HomeStockWorkspace', () => {
       ],
     });
 
-    const analyzedRow = within(screen.getByTestId('watchlist-row-600519'));
+    const analyzedRow = within(screen.getByTestId('watchlist-row-AMZN'));
     expect(analyzedRow.getByText('变化')).toBeInTheDocument();
     expect(analyzedRow.getByText('今日已更新')).toBeInTheDocument();
     expect(analyzedRow.getByText('已完成')).toBeInTheDocument();
     expect(analyzedRow.getByText('打开最新报告')).toBeInTheDocument();
-    const analyzedButton = analyzedRow.getByRole('button', { name: '打开 600519 最新分析详情' });
+    const analyzedButton = analyzedRow.getByRole('button', { name: '打开 AMZN 最新分析详情' });
     expect(analyzedButton).toHaveAccessibleDescription('变化：今日已更新；状态：已完成；下一步：打开最新报告');
     // Signals are one 12px --secondary-text line joined by 「・」, not bordered cells or status dots.
-    const signalLine = analyzedRow.getByTestId('watchlist-row-signals-600519');
+    const signalLine = analyzedRow.getByTestId('watchlist-row-signals-AMZN');
     expect(signalLine).toHaveTextContent('变化 今日已更新・状态 已完成・下一步 打开最新报告');
     expect(signalLine).toHaveClass('text-xs', 'text-secondary-text');
     expect(signalLine.querySelector('.rounded-full, [class*="border"]')).toBeNull();
@@ -431,12 +431,12 @@ describe('HomeStockWorkspace', () => {
   it('does not bubble delete clicks into detail opening', async () => {
     const { onHistoryItemClick, onRemoveFromWatchlist } = renderWorkspace({
       watchlistRows: [{
-        code: '600519',
+        code: 'AMZN',
         analyzedToday: true,
         latestItem: {
           id: 21,
-          stockCode: '600519',
-          stockName: '贵州茅台',
+          stockCode: 'AMZN',
+          stockName: '亚马逊',
           sentimentScore: 88,
           operationAdvice: '买入',
           analysisCount: 1,
@@ -445,9 +445,9 @@ describe('HomeStockWorkspace', () => {
       }],
     });
 
-    fireEvent.click(screen.getByRole('button', { name: '从自选股移除 600519' }));
+    fireEvent.click(screen.getByRole('button', { name: '从自选股移除 AMZN' }));
 
-    expect(onRemoveFromWatchlist).toHaveBeenCalledWith('600519');
+    expect(onRemoveFromWatchlist).toHaveBeenCalledWith('AMZN');
     expect(onHistoryItemClick).not.toHaveBeenCalled();
   });
 
@@ -695,14 +695,14 @@ describe('HomeStockWorkspace', () => {
 
   it('sets watchlist secondary lines at 12px with nothing below 11px', () => {
     renderWorkspace({
-      watchlistRows: [{ code: '600519', analyzedToday: false }],
+      watchlistRows: [{ code: 'AMZN', analyzedToday: false }],
     });
 
-    const row = screen.getByTestId('watchlist-row-600519');
+    const row = screen.getByTestId('watchlist-row-AMZN');
     expect(row.querySelectorAll('.text-\\[10px\\], .text-\\[9px\\]')).toHaveLength(0);
-    expect(screen.getByTestId('watchlist-row-signals-600519')).toHaveClass('text-xs');
+    expect(screen.getByTestId('watchlist-row-signals-AMZN')).toHaveClass('text-xs');
     // Name falls back to the code; the second match is line 2's code.
-    expect(within(row).getAllByText('600519')[1].parentElement).toHaveClass('text-xs', 'font-mono', 'text-muted-text');
+    expect(within(row).getAllByText('AMZN')[1].parentElement).toHaveClass('text-xs', 'font-mono', 'text-muted-text');
   });
 
   it('reads a watchlist row as name then `42 觀望`, with code, time and the signed change on line 2', () => {

@@ -9,8 +9,8 @@ vi.mock('../useTaskStream', () => ({
 
 const createTask = () => ({
   taskId: 'task-1',
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'AAPL',
+  stockName: '苹果',
   status: 'completed' as const,
   progress: 100,
   reportType: 'detailed',

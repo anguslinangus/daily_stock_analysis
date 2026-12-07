@@ -333,8 +333,8 @@ describe('MarketReviewReportView', () => {
         turnoverUnit: 'bn',
       },
       indices: [{
-        code: '000001',
-        name: 'Shanghai Composite',
+        code: 'SPX',
+        name: 'S&P 500',
         current: 4112.446,
         changePct: 0.44079750937683315,
         high: 4143.314,
@@ -375,8 +375,8 @@ describe('MarketReviewReportView', () => {
         turnoverUnit: 'bn',
       },
       indices: [{
-        code: '000001',
-        name: 'Shanghai Composite',
+        code: 'SPX',
+        name: 'S&P 500',
         current: '4,112.446',
         changePct: '0.44079750937683315%',
         high: 0,
@@ -418,8 +418,8 @@ describe('MarketReviewReportView', () => {
         turnoverUnit: 'bn',
       },
       indices: [
-        { code: '000001', name: 'Shanghai Composite', current: 3100, changePct: -0.4, high: 3120, low: 3090 },
-        { code: '399001', name: 'Shenzhen Component', current: 9800, changePct: null, high: 9900, low: 9700 },
+        { code: 'SPX', name: 'S&P 500', current: 3100, changePct: -0.4, high: 3120, low: 3090 },
+        { code: 'IXIC', name: 'Nasdaq Composite', current: 9800, changePct: null, high: 9900, low: 9700 },
       ],
       sectors: {
         top: [{ name: 'Banks', changePct: 0.004 }],

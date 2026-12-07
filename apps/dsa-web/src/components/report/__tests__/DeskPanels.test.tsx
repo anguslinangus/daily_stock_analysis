@@ -38,13 +38,13 @@ describe('ScoreSegmentBar', () => {
 });
 
 describe('KeyLevelsPanel', () => {
-  const cnyContext = { nativeCurrency: 'CNY', baseCurrency: 'USD', rate: 0.1384, fxStatus: 'fresh' as const, rateDate: '2026-11-19' };
+  const hkdContext = { nativeCurrency: 'HKD', baseCurrency: 'USD', rate: 0.1282, fxStatus: 'fresh' as const, rateDate: '2026-11-19' };
 
-  it('shows the USD equivalent under each priced A-share level', () => {
-    renderZhTw(<KeyLevelsPanel strategy={{ idealBuy: '18.50', stopLoss: '17.80' }} currentPrice={18.6} currencyContext={cnyContext} />);
+  it('shows the USD equivalent under each priced HK level', () => {
+    renderZhTw(<KeyLevelsPanel strategy={{ idealBuy: '320.40', stopLoss: '305.00' }} currentPrice={321.6} currencyContext={hkdContext} />);
     const idealBuy = screen.getAllByRole('row').find((row) => row.getAttribute('data-level') === 'idealBuy') as HTMLElement;
-    expect(within(idealBuy).getByText('18.50')).toBeInTheDocument();
-    expect(within(idealBuy).getByText('≈ $2.56')).toBeInTheDocument();
+    expect(within(idealBuy).getByText('320.40')).toBeInTheDocument();
+    expect(within(idealBuy).getByText('≈ $41.08')).toBeInTheDocument();
     expect(document.querySelectorAll('[data-equivalent]')).toHaveLength(3);
   });
 
@@ -63,8 +63,8 @@ describe('KeyLevelsPanel', () => {
   it('shows the FX missing marker without a dollar value when the rate is missing', () => {
     renderZhTw(
       <KeyLevelsPanel
-        strategy={{ idealBuy: '18.50', stopLoss: '17.80' }}
-        currencyContext={{ ...cnyContext, rate: null, fxStatus: 'missing' }}
+        strategy={{ idealBuy: '320.40', stopLoss: '305.00' }}
+        currencyContext={{ ...hkdContext, rate: null, fxStatus: 'missing' }}
       />,
     );
     const markers = Array.from(document.querySelectorAll('[data-equivalent]')).map((node) => node.textContent);
@@ -73,8 +73,8 @@ describe('KeyLevelsPanel', () => {
   });
 
   it('marks a stale rate next to the equivalent', () => {
-    renderZhTw(<KeyLevelsPanel strategy={{ idealBuy: '18.50' }} currencyContext={{ ...cnyContext, fxStatus: 'stale' }} />);
-    expect(screen.getByText('≈ $2.56 · 匯率過期')).toBeInTheDocument();
+    renderZhTw(<KeyLevelsPanel strategy={{ idealBuy: '320.40' }} currencyContext={{ ...hkdContext, fxStatus: 'stale' }} />);
+    expect(screen.getByText('≈ $41.08 · 匯率過期')).toBeInTheDocument();
   });
 
   it('lists the levels high to low with distances and marks the current price', () => {

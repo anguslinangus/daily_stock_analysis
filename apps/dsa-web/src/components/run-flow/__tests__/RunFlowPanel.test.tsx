@@ -23,8 +23,8 @@ vi.mock('../../../api/history', () => ({
 const snapshot: RunFlowSnapshot = {
   taskId: 'task-1',
   traceId: 'trace-1',
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'AAPL',
+  stockName: '苹果',
   status: 'degraded',
   generatedAt: '2026-06-08T08:00:00Z',
   summary: {
@@ -304,10 +304,10 @@ describe('RunFlowPanel', () => {
   it('renders a successful graph, event stream, and selectable node details', async () => {
     vi.mocked(analysisApi.getTaskFlow).mockResolvedValue(snapshot);
 
-    render(<RunFlowPanel source={{ type: 'task', taskId: 'task-1' }} title="贵州茅台运行流" />);
+    render(<RunFlowPanel source={{ type: 'task', taskId: 'task-1' }} title="苹果运行流" />);
 
     expect(await screen.findByTestId('run-flow-panel')).toBeInTheDocument();
-    expect(screen.getByText('贵州茅台运行流')).toBeInTheDocument();
+    expect(screen.getByText('苹果运行流')).toBeInTheDocument();
     expect(screen.getByTestId('run-flow-layout')).toHaveClass('xl:grid-cols-[minmax(0,1fr)_19.25rem]');
     expect(screen.getByTestId('run-flow-events-column')).toHaveClass('xl:max-h-[calc(100vh-18rem)]');
     expect(screen.getByTestId('run-flow-graph')).toBeInTheDocument();

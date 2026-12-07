@@ -6,8 +6,8 @@ import { DecisionSignalDetails, PortfolioSignalSummary } from '../DecisionSignal
 
 const signal: DecisionSignalItem = {
   id: 7,
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'AAPL',
+  stockName: '苹果',
   market: 'cn',
   sourceType: 'analysis',
   sourceReportId: 3001,

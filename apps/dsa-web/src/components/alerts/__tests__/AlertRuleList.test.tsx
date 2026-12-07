@@ -9,9 +9,9 @@ import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 const rules: AlertRuleItem[] = [
   {
     id: 1,
-    name: '茅台价格突破',
+    name: '苹果价格突破',
     targetScope: 'single_symbol',
-    target: '600519',
+    target: 'AAPL',
     alertType: 'price_cross',
     parameters: { direction: 'above', price: 1800 },
     severity: 'warning',
@@ -26,7 +26,7 @@ const rules: AlertRuleItem[] = [
     id: 2,
     name: 'MACD 金叉',
     targetScope: 'single_symbol',
-    target: '300750',
+    target: 'TSLA',
     alertType: 'macd_cross',
     parameters: { direction: 'bullish_cross', fastPeriod: 12, slowPeriod: 26, signalPeriod: 9 },
     severity: 'info',
@@ -40,7 +40,7 @@ const rules: AlertRuleItem[] = [
     id: 3,
     name: 'KDJ 死叉',
     targetScope: 'single_symbol',
-    target: '000001',
+    target: 'MSFT',
     alertType: 'kdj_cross',
     parameters: { direction: 'bearish_cross', period: 9, kPeriod: 3, dPeriod: 3 },
     severity: 'warning',
@@ -111,8 +111,8 @@ describe('AlertRuleList', () => {
   it('renders rules, filters, and pagination', () => {
     renderList();
 
-    expect(screen.getByText('茅台价格突破')).toBeInTheDocument();
-    expect(screen.getByText('600519')).toBeInTheDocument();
+    expect(screen.getByText('苹果价格突破')).toBeInTheDocument();
+    expect(screen.getByText('AAPL')).toBeInTheDocument();
     expect(screen.getAllByText('价格突破').length).toBeGreaterThan(0);
     expect(screen.getByText('上破 1800')).toBeInTheDocument();
     expect(screen.getAllByText('MACD 金叉/死叉').length).toBeGreaterThan(0);
@@ -296,7 +296,7 @@ describe('AlertRuleList', () => {
   it('confirms deletion before calling onDelete', async () => {
     renderList();
 
-    fireEvent.click(screen.getByLabelText('删除 茅台价格突破'));
+    fireEvent.click(screen.getByLabelText('删除 苹果价格突破'));
     expect(await screen.findByRole('heading', { name: '删除告警规则' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '删除' }));
 

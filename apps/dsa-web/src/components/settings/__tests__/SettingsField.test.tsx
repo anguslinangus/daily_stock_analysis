@@ -53,7 +53,7 @@ describe('SettingsField', () => {
       <SettingsField
         item={{
           key: 'STOCK_LIST',
-          value: '600519',
+          value: 'AAPL',
           rawValueExists: true,
           isMasked: false,
           schema: {
@@ -70,7 +70,7 @@ describe('SettingsField', () => {
             displayOrder: 1,
           },
         }}
-        value="600519"
+        value="AAPL"
         onChange={vi.fn()}
       />
     );
@@ -572,7 +572,7 @@ describe('SettingsField', () => {
       <SettingsField
         item={{
           key: 'STOCK_LIST',
-          value: '600519,300750',
+          value: 'AAPL,TSLA',
           rawValueExists: true,
           isMasked: false,
           schema: {
@@ -587,7 +587,7 @@ describe('SettingsField', () => {
             validation: {},
             displayOrder: 1,
             helpKey: 'settings.base.STOCK_LIST',
-            examples: ['STOCK_LIST=600519,300750,002594'],
+            examples: ['STOCK_LIST=AAPL,TSLA,002594'],
             docs: [
               {
                 label: '完整指南',
@@ -597,7 +597,7 @@ describe('SettingsField', () => {
             warningCodes: [],
           },
         }}
-        value="600519,300750"
+        value="AAPL,TSLA"
         onChange={() => undefined}
       />
     );
@@ -605,7 +605,7 @@ describe('SettingsField', () => {
     fireEvent.click(screen.getByRole('button', { name: '查看 自选股列表 配置说明' }));
 
     expect(screen.getByRole('dialog', { name: '自选股列表' })).toBeInTheDocument();
-    expect(screen.getByText('STOCK_LIST=600519,300750,002594')).toBeInTheDocument();
+    expect(screen.getByText('STOCK_LIST=AAPL,TSLA,002594')).toBeInTheDocument();
     const docLink = screen.getByRole('link', { name: /完整指南/ });
     expect(docLink).toHaveAttribute('href', 'https://example.com/full-guide');
 

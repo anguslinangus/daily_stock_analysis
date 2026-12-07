@@ -94,8 +94,8 @@ const overview: AnalysisContextPackOverview = {
   packVersion: '1.0',
   createdAt: '2026-04-10T08:30:00+00:00',
   subject: {
-    code: '600519',
-    stockName: '贵州茅台',
+    code: 'AAPL',
+    stockName: '苹果',
     market: 'cn',
   },
   blocks: [
@@ -178,7 +178,7 @@ const marketStructure: MarketStructureContext = {
   stockMarketPosition: {
     schemaVersion: 'stock-market-position-v1',
     status: 'ok',
-    stockCode: '600519',
+    stockCode: 'AAPL',
     stockName: 'Kweichow Moutai',
     market: 'cn',
     primaryTheme: { name: 'Robotics', source: 'concept', rank: 1 },
@@ -470,8 +470,8 @@ describe('Report data status line placement (night desk core conclusion panel)',
       meta: {
         id: 1,
         queryId: 'q1',
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AAPL',
+        stockName: '苹果',
         reportType: 'detailed',
         reportLanguage: 'zh',
         createdAt: '2026-04-10T12:00:00',
@@ -507,8 +507,8 @@ describe('Report data status line placement (night desk core conclusion panel)',
     };
     const result: AnalysisResult = {
       queryId: 'q1',
-      stockCode: '600519',
-      stockName: '贵州茅台',
+      stockCode: 'AAPL',
+      stockName: '苹果',
       report,
       diagnosticSummary: {
         status: 'normal',
@@ -556,8 +556,8 @@ describe('Report data status line placement (night desk core conclusion panel)',
       meta: {
         id: 2,
         queryId: 'q2',
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AAPL',
+        stockName: '苹果',
         reportType: 'detailed',
         reportLanguage: 'zh',
         createdAt: '2026-04-10T12:00:00',

@@ -158,9 +158,9 @@ function makeSnapshot(options: {
 
 function makePosition(overrides: Record<string, unknown> = {}) {
   return {
-    symbol: '600519',
-    market: 'cn',
-    currency: 'CNY',
+    symbol: 'NVDA',
+    market: 'us',
+    currency: 'USD',
     quantity: 1,
     avgCost: 1500,
     totalCost: 1500,
@@ -224,9 +224,9 @@ function makeRisk(overrides: Record<string, unknown> = {}) {
 function makeDecisionSignal(overrides: Partial<DecisionSignalItem> = {}): DecisionSignalItem {
   return {
     id: 100,
-    stockCode: '600519',
-    stockName: '贵州茅台',
-    market: 'cn',
+    stockCode: 'NVDA',
+    stockName: '英伟达',
+    market: 'us',
     sourceType: 'analysis',
     sourceReportId: 1,
     traceId: null,
@@ -1108,7 +1108,7 @@ describe('PortfolioPage FX refresh', () => {
         totalMarketValue: 10000,
         topWeightPct: 60,
         alert: true,
-        topPositions: [{ symbol: '600519', marketValueBase: 6000, weightPct: 60, isAlert: true }],
+        topPositions: [{ symbol: 'NVDA', marketValueBase: 6000, weightPct: 60, isAlert: true }],
       },
       sectorConcentration: {
         totalMarketValue: 10000,
@@ -1154,9 +1154,9 @@ describe('PortfolioPage FX refresh', () => {
       fxStale: false,
       positions: [
         makePosition({
-          symbol: '600519',
-          market: 'cn',
-          currency: 'CNY',
+          symbol: 'NVDA',
+          market: 'us',
+          currency: 'USD',
           valuationCurrency: 'CNY',
           marketValueBase: 6000,
           priceAvailable: true,
@@ -1192,7 +1192,7 @@ describe('PortfolioPage FX refresh', () => {
         totalMarketValue: 6000,
         topWeightPct: 100,
         alert: true,
-        topPositions: [{ symbol: '600519', marketValueBase: 6000, weightPct: 100, isAlert: true }],
+        topPositions: [{ symbol: 'NVDA', marketValueBase: 6000, weightPct: 100, isAlert: true }],
       },
       sectorConcentration: {
         totalMarketValue: 6000,
@@ -1254,7 +1254,7 @@ describe('PortfolioPage FX refresh', () => {
         totalMarketValue: 1600,
         topWeightPct: 100,
         alert: true,
-        topPositions: [{ symbol: '600519', marketValueBase: 1600, weightPct: 100, isAlert: true }],
+        topPositions: [{ symbol: 'NVDA', marketValueBase: 1600, weightPct: 100, isAlert: true }],
       },
     }));
 
@@ -1265,7 +1265,7 @@ describe('PortfolioPage FX refresh', () => {
     expect(flag).not.toBeNull();
     const flagScope = within(flag as HTMLElement);
     expect(flagScope.getByText('100.00%')).toBeInTheDocument();
-    expect(flagScope.getByText('Top1: 600519')).toBeInTheDocument();
+    expect(flagScope.getByText('Top1: NVDA')).toBeInTheDocument();
     expect(flagScope.getByText('警示')).toBeInTheDocument();
     expect(screen.getByText(byTextContent('Top1 权重: 100.00%'))).toBeInTheDocument();
     expect(screen.queryByText('暂无集中度数据')).not.toBeInTheDocument();
@@ -1283,7 +1283,7 @@ describe('PortfolioPage FX refresh', () => {
         totalMarketValue: 6000,
         topWeightPct: 100,
         alert: true,
-        topPositions: [{ symbol: '600519', marketValueBase: 6000, weightPct: 100, isAlert: true }],
+        topPositions: [{ symbol: 'NVDA', marketValueBase: 6000, weightPct: 100, isAlert: true }],
       },
     }));
 
@@ -1327,7 +1327,7 @@ describe('PortfolioPage FX refresh', () => {
       concentration: {
         totalMarketValue: 10000,
         topWeightPct: 60,
-        topPositions: [{ symbol: '600519', marketValueBase: 6000, weightPct: 60, isAlert: true }],
+        topPositions: [{ symbol: 'NVDA', marketValueBase: 6000, weightPct: 60, isAlert: true }],
       } as never,
       sectorConcentration: {
         totalMarketValue: 10000,
@@ -1371,7 +1371,7 @@ describe('PortfolioPage FX refresh', () => {
     const concentrationScope = within(concentrationCard as HTMLElement);
     expect(concentrationScope.getByText('板块集中度告警: 不可用')).toBeInTheDocument();
     expect(concentrationScope.getByText(byTextContent('Top1 权重: —'))).toBeInTheDocument();
-    expect(concentrationScope.queryByText('600519')).not.toBeInTheDocument();
+    expect(concentrationScope.queryByText('NVDA')).not.toBeInTheDocument();
 
     const drawdownGroup = riskDetailGroup('回撤监控');
     expect(riskDetailValue(drawdownGroup, '最大回撤')).toHaveTextContent(/^—$/);
@@ -1664,7 +1664,7 @@ describe('PortfolioPage FX refresh', () => {
         totalMarketValue: 10000,
         topWeightPct: 60,
         alert: true,
-        topPositions: { symbol: '600519', weightPct: 60 } as never,
+        topPositions: { symbol: 'NVDA', weightPct: 60 } as never,
       },
     }));
 
@@ -1679,10 +1679,10 @@ describe('PortfolioPage FX refresh', () => {
 
   it.each([
     [{ symbol: '', weightPct: 60 }, { symbol: 'AAPL', weightPct: 40 }],
-    [{ symbol: '600519', weightPct: 40 }, { symbol: 'AAPL', weightPct: 60 }],
-    [{ symbol: '600519', weightPct: 60 }, { symbol: '', weightPct: 40 }],
-    [{ symbol: '600519', weightPct: '60' }],
-    [{ symbol: '600519', weightPct: 60 }, { symbol: 'AAPL', weightPct: 70 }],
+    [{ symbol: 'NVDA', weightPct: 40 }, { symbol: 'AAPL', weightPct: 60 }],
+    [{ symbol: 'NVDA', weightPct: 60 }, { symbol: '', weightPct: 40 }],
+    [{ symbol: 'NVDA', weightPct: '60' }],
+    [{ symbol: 'NVDA', weightPct: 60 }, { symbol: 'AAPL', weightPct: 70 }],
   ])('rejects inconsistent concentration rows instead of relabeling Top1: %j', async (...topPositions) => {
     getSnapshot.mockResolvedValueOnce(makeSnapshot({ fxStale: false }));
     getRisk.mockResolvedValueOnce(makeRisk({
@@ -1714,7 +1714,7 @@ describe('PortfolioPage FX refresh', () => {
     getRisk.mockResolvedValueOnce(makeRisk({
       concentration: {
         totalMarketValue: 10000, topWeightPct: 60, alert: true,
-        topPositions: [{ symbol: '600519', marketValueBase: 6000, weightPct: 60, isAlert: true }],
+        topPositions: [{ symbol: 'NVDA', marketValueBase: 6000, weightPct: 60, isAlert: true }],
       },
       sectorConcentration: {
         totalMarketValue: 10000, topWeightPct: summary, alert: true,
@@ -1732,17 +1732,17 @@ describe('PortfolioPage FX refresh', () => {
     expect(within(sectorFlag as HTMLElement).getAllByText('不可用')).toHaveLength(1);
     expect(screen.queryByText('Top1: 白酒')).not.toBeInTheDocument();
     expect(screen.getByText('行业数据暂不可用，当前展示个股集中度')).toBeInTheDocument();
-    expect(screen.getByText('Top1: 600519')).toBeInTheDocument();
+    expect(screen.getByText('Top1: NVDA')).toBeInTheDocument();
   });
 
   it.each(['position', 'sector'])('keeps valid %s concentration with rounded-zero tail weights', async (kind) => {
     getSnapshot.mockResolvedValueOnce(makeSnapshot({ fxStale: false, positions: [
-      makePosition({ symbol: '600519', marketValueBase: 10000000 }),
-      makePosition({ symbol: '000001', lastPrice: 1, marketValueBase: 1 }),
+      makePosition({ symbol: 'NVDA', marketValueBase: 10000000 }),
+      makePosition({ symbol: 'MSFT', lastPrice: 1, marketValueBase: 1 }),
     ] }));
     const topPositions = [
-      { symbol: '600519', marketValueBase: 10000000, weightPct: 100, isAlert: true },
-      { symbol: '000001', marketValueBase: 1, weightPct: 0, isAlert: false },
+      { symbol: 'NVDA', marketValueBase: 10000000, weightPct: 100, isAlert: true },
+      { symbol: 'MSFT', marketValueBase: 1, weightPct: 0, isAlert: false },
     ];
     getRisk.mockResolvedValueOnce(makeRisk({
       concentration: { totalMarketValue: 10000001, topWeightPct: 100, alert: true, topPositions },
@@ -1757,7 +1757,7 @@ describe('PortfolioPage FX refresh', () => {
     const flag = screen.getByText(kind === 'sector' ? '行业集中' : '个股集中').closest('[data-risk-flag], [data-exposure-list]');
     expect(within(flag as HTMLElement).getByText('100.00%')).toBeInTheDocument();
     expect(within(flag as HTMLElement).getByText('警示')).toBeInTheDocument();
-    expect(within(flag as HTMLElement).getByText(kind === 'sector' ? 'Top1: 白酒' : 'Top1: 600519')).toBeInTheDocument();
+    expect(within(flag as HTMLElement).getByText(kind === 'sector' ? 'Top1: 白酒' : 'Top1: NVDA')).toBeInTheDocument();
     expect(screen.queryByText('暂无集中度数据')).not.toBeInTheDocument();
     expect(screen.getByText(kind === 'sector' ? '行业集中度分布' : '行业数据暂不可用，当前展示个股集中度')).toBeInTheDocument();
   });
@@ -1776,7 +1776,7 @@ describe('PortfolioPage FX refresh', () => {
         nearAlert: true,
         triggeredCount: 1,
         nearCount: 0,
-        items: [{ symbol: '600519' }],
+        items: [{ symbol: 'NVDA' }],
       },
     }));
 
@@ -2067,15 +2067,15 @@ describe('PortfolioPage FX refresh', () => {
         items: [
           {
             accountId: 1,
-            symbol: '600519',
-            market: 'cn',
+            symbol: 'NVDA',
+            market: 'us',
             signal: makeDecisionSignal({ id: 201, action: 'sell', actionLabel: null }),
           },
           {
             accountId: 1,
-            symbol: '300750',
-            market: 'cn',
-            signal: makeDecisionSignal({ id: 202, stockCode: '300750', action: 'alert', actionLabel: null }),
+            symbol: 'TSLA',
+            market: 'us',
+            signal: makeDecisionSignal({ id: 202, stockCode: 'TSLA', action: 'alert', actionLabel: null }),
           },
         ],
       },
@@ -2090,8 +2090,8 @@ describe('PortfolioPage FX refresh', () => {
     expect(riskDetailValue(aiGroup, '卖出')).toHaveTextContent(/^1$/);
     expect(riskDetailValue(aiGroup, '减仓')).toHaveTextContent(/^0$/);
     expect(riskDetailValue(aiGroup, '预警')).toHaveTextContent(/^1$/);
-    expect(riskDetailValue(aiGroup, '600519')).toHaveTextContent(/^卖出$/);
-    expect(riskDetailValue(aiGroup, '300750')).toHaveTextContent(/^预警$/);
+    expect(riskDetailValue(aiGroup, 'NVDA')).toHaveTextContent(/^卖出$/);
+    expect(riskDetailValue(aiGroup, 'TSLA')).toHaveTextContent(/^预警$/);
     expect(within(aiGroup).queryByText('sell')).not.toBeInTheDocument();
     expect(within(aiGroup).queryByText('alert')).not.toBeInTheDocument();
   });
@@ -2105,8 +2105,8 @@ describe('PortfolioPage FX refresh', () => {
         items: [
           {
             accountId: 1,
-            symbol: '600519',
-            market: 'cn',
+            symbol: 'NVDA',
+            market: 'us',
             signal: makeDecisionSignal({ id: 203, action: 'sell', actionLabel: '卖出' }),
           },
         ],
@@ -2118,7 +2118,7 @@ describe('PortfolioPage FX refresh', () => {
     await waitForInitialLoad();
 
     expect(screen.getByText('AI risk signals')).toBeInTheDocument();
-    expect(riskDetailValue(riskDetailGroup('AI risk signals'), '600519')).toHaveTextContent(/^Sell$/);
+    expect(riskDetailValue(riskDetailGroup('AI risk signals'), 'NVDA')).toHaveTextContent(/^Sell$/);
   });
 
   it('renders portfolio decision signal risk fail-open state', async () => {
@@ -2336,11 +2336,11 @@ describe('PortfolioPage FX refresh', () => {
 
   it('loads latest active signals for holdings without scanning paginated signal lists', async () => {
     getSnapshot.mockResolvedValueOnce(makeSnapshot({ positions: [
-      { symbol: '600519', market: 'cn', currency: 'CNY', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
+      { symbol: 'NVDA', market: 'us', currency: 'USD', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
     ] }));
     const latestSignal = makeDecisionSignal({
       id: 101,
-      stockCode: '600519',
+      stockCode: 'NVDA',
       riskSummary: '分页后的风险摘要',
       watchConditions: '分页后的观察条件',
     });
@@ -2348,27 +2348,27 @@ describe('PortfolioPage FX refresh', () => {
 
     render(<PortfolioPage />);
 
-    expect(await screen.findByText('600519')).toBeInTheDocument();
+    expect(await screen.findByText('NVDA')).toBeInTheDocument();
     expect(await screen.findByText('分页后的风险摘要')).toBeInTheDocument();
-    expect(decisionSignalsApi.getLatest).toHaveBeenCalledWith('600519', {
-      market: 'cn',
+    expect(decisionSignalsApi.getLatest).toHaveBeenCalledWith('NVDA', {
+      market: 'us',
       limit: 1,
     });
     expect(decisionSignalsApi.list).not.toHaveBeenCalled();
   });
 
   it('refreshes holding signals when manually refreshing unchanged portfolio data', async () => {
-    const position = { symbol: '600519', market: 'cn', currency: 'CNY', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true };
+    const position = { symbol: 'NVDA', market: 'us', currency: 'USD', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true };
     getSnapshot.mockResolvedValue(makeSnapshot({ positions: [position] }));
     getLatestDecisionSignals
       .mockResolvedValueOnce({
-        items: [makeDecisionSignal({ stockCode: '600519', riskSummary: '旧 AI 风险' })],
+        items: [makeDecisionSignal({ stockCode: 'NVDA', riskSummary: '旧 AI 风险' })],
         total: 1,
         page: 1,
         pageSize: 1,
       })
       .mockResolvedValueOnce({
-        items: [makeDecisionSignal({ stockCode: '600519', riskSummary: '新 AI 风险' })],
+        items: [makeDecisionSignal({ stockCode: 'NVDA', riskSummary: '新 AI 风险' })],
         total: 1,
         page: 1,
         pageSize: 1,
@@ -2394,12 +2394,12 @@ describe('PortfolioPage FX refresh', () => {
       .mockResolvedValueOnce(makeSnapshot({
         accountCount: 2,
         positions: [
-          { symbol: '600519', market: 'cn', currency: 'CNY', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
+          { symbol: 'NVDA', market: 'us', currency: 'USD', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
         ],
       }))
       .mockReturnValueOnce(accountTwoSnapshot.promise);
     getLatestDecisionSignals.mockResolvedValue({
-      items: [makeDecisionSignal({ stockCode: '600519', riskSummary: '账号信号' })],
+      items: [makeDecisionSignal({ stockCode: 'NVDA', riskSummary: '账号信号' })],
       total: 1,
       page: 1,
       pageSize: 1,
@@ -2423,15 +2423,15 @@ describe('PortfolioPage FX refresh', () => {
       accountTwoSnapshot.resolve(makeSnapshot({
         accountId: 2,
         positions: [
-          { symbol: '600519', market: 'cn', currency: 'CNY', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
+          { symbol: 'NVDA', market: 'us', currency: 'USD', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
         ],
       }));
       await accountTwoSnapshot.promise;
     });
 
     await waitFor(() => {
-      expect(getLatestDecisionSignals).toHaveBeenLastCalledWith('600519', {
-        market: 'cn',
+      expect(getLatestDecisionSignals).toHaveBeenLastCalledWith('NVDA', {
+        market: 'us',
         limit: 1,
       });
     });
@@ -2446,13 +2446,13 @@ describe('PortfolioPage FX refresh', () => {
       .mockResolvedValueOnce(makeSnapshot({
         accountCount: 2,
         positions: [
-          { symbol: '600519', market: 'cn', currency: 'CNY', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
+          { symbol: 'NVDA', market: 'us', currency: 'USD', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
         ],
       }))
       .mockResolvedValueOnce(makeSnapshot({
         accountId: 2,
         positions: [
-          { symbol: '600519', market: 'cn', currency: 'CNY', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
+          { symbol: 'NVDA', market: 'us', currency: 'USD', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
         ],
       }));
     const oldSignals = deferredPromise<{
@@ -2464,7 +2464,7 @@ describe('PortfolioPage FX refresh', () => {
     getLatestDecisionSignals
       .mockReturnValueOnce(oldSignals.promise)
       .mockResolvedValueOnce({
-        items: [makeDecisionSignal({ stockCode: '600519', riskSummary: '新账号信号' })],
+        items: [makeDecisionSignal({ stockCode: 'NVDA', riskSummary: '新账号信号' })],
         total: 1,
         page: 1,
         pageSize: 1,
@@ -2472,7 +2472,7 @@ describe('PortfolioPage FX refresh', () => {
 
     render(<PortfolioPage />);
 
-    expect(await screen.findByText('600519')).toBeInTheDocument();
+    expect(await screen.findByText('NVDA')).toBeInTheDocument();
 
     const accountSelect = screen.getAllByRole('combobox')[0];
     fireEvent.change(accountSelect, { target: { value: '2' } });
@@ -2481,7 +2481,7 @@ describe('PortfolioPage FX refresh', () => {
 
     await act(async () => {
       oldSignals.resolve({
-        items: [makeDecisionSignal({ stockCode: '600519', riskSummary: '旧账号晚返回信号' })],
+        items: [makeDecisionSignal({ stockCode: 'NVDA', riskSummary: '旧账号晚返回信号' })],
         total: 1,
         page: 1,
         pageSize: 1,
@@ -2538,12 +2538,12 @@ describe('PortfolioPage FX refresh', () => {
 
   it('shows a visible partial warning when one latest holding signal lookup fails', async () => {
     getSnapshot.mockResolvedValueOnce(makeSnapshot({ positions: [
-      { symbol: '600519', market: 'cn', currency: 'CNY', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
+      { symbol: 'NVDA', market: 'us', currency: 'USD', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
       { symbol: 'AAPL', market: 'us', currency: 'USD', quantity: 2, avgCost: 180, totalCost: 360, lastPrice: 190, marketValueBase: 380, unrealizedPnlBase: 20, unrealizedPnlPct: 5.56, valuationCurrency: 'USD', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
     ] }));
     getLatestDecisionSignals
       .mockResolvedValueOnce({
-        items: [makeDecisionSignal({ stockCode: '600519', riskSummary: '已加载风险' })],
+        items: [makeDecisionSignal({ stockCode: 'NVDA', riskSummary: '已加载风险' })],
         total: 1,
         page: 1,
         pageSize: 1,
@@ -2559,11 +2559,11 @@ describe('PortfolioPage FX refresh', () => {
 
   it('loads each unique holding through the latest endpoint once', async () => {
     getSnapshot.mockResolvedValueOnce(makeSnapshot({ positions: [
-      { symbol: '600519', market: 'cn', currency: 'CNY', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
-      { symbol: '600519', market: 'cn', currency: 'CNY', quantity: 2, avgCost: 1500, totalCost: 3000, lastPrice: 1600, marketValueBase: 3200, unrealizedPnlBase: 200, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
+      { symbol: 'NVDA', market: 'us', currency: 'USD', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
+      { symbol: 'NVDA', market: 'us', currency: 'USD', quantity: 2, avgCost: 1500, totalCost: 3000, lastPrice: 1600, marketValueBase: 3200, unrealizedPnlBase: 200, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
     ] }));
     getLatestDecisionSignals.mockResolvedValueOnce({
-      items: [makeDecisionSignal({ stockCode: '600519', riskSummary: '唯一 latest 风险' })],
+      items: [makeDecisionSignal({ stockCode: 'NVDA', riskSummary: '唯一 latest 风险' })],
       total: 1,
       page: 1,
       pageSize: 1,

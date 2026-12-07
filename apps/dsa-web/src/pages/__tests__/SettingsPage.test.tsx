@@ -172,7 +172,7 @@ vi.mock('../../components/settings', async () => {
   AuthSettingsCard: () => <div>认证与登录保护</div>,
   ChangePasswordCard: () => <div>修改密码</div>,
   IntelligentImport: ({ onMerged }: { onMerged: (value: string) => void }) => (
-    <button type="button" onClick={() => onMerged('SZ000001,SZ000002')}>
+    <button type="button" onClick={() => onMerged('MSFT,GOOGL')}>
       merge stock list
     </button>
   ),
@@ -606,7 +606,7 @@ describe('SettingsPage', () => {
     });
     load.mockResolvedValue(true);
     exportEnv.mockResolvedValue({
-      content: 'STOCK_LIST=600519\n',
+      content: 'STOCK_LIST=AAPL\n',
       configVersion: 'v1',
       updatedAt: '2026-03-21T00:00:00Z',
     });
@@ -2879,7 +2879,7 @@ describe('SettingsPage', () => {
 
     fireEvent.change(input as HTMLInputElement, {
       target: {
-        files: [new File(['STOCK_LIST=300750\n'], 'desktop-backup.env', { type: 'text/plain' })],
+        files: [new File(['STOCK_LIST=TSLA\n'], 'desktop-backup.env', { type: 'text/plain' })],
       },
     });
 
@@ -3000,7 +3000,7 @@ describe('SettingsPage', () => {
 
     fireEvent.change(input as HTMLInputElement, {
       target: {
-        files: [new File(['STOCK_LIST=300750\n'], 'desktop-backup.env', { type: 'text/plain' })],
+        files: [new File(['STOCK_LIST=TSLA\n'], 'desktop-backup.env', { type: 'text/plain' })],
       },
     });
 
@@ -3347,7 +3347,7 @@ describe('SettingsPage', () => {
         const fileInput = page.container.querySelector('input[type="file"]') as HTMLInputElement;
         load.mockResolvedValueOnce(outcome !== 'reload-failed');
         fireEvent.change(fileInput, {
-          target: { files: [new File(['STOCK_LIST=300750\n'], 'backup.env', { type: 'text/plain' })] },
+          target: { files: [new File(['STOCK_LIST=TSLA\n'], 'backup.env', { type: 'text/plain' })] },
         });
         await waitFor(() => expect(importEnv).toHaveBeenCalledTimes(1));
         expect(resetDraft).not.toHaveBeenCalled();
@@ -3640,7 +3640,7 @@ describe('SettingsPage', () => {
     });
   });
   describe('save bar', () => {
-    const changedStockList = [{ key: 'STOCK_LIST', value: 'SH600519,SZ000001' }];
+    const changedStockList = [{ key: 'STOCK_LIST', value: 'AMZN,MSFT' }];
     const dirtyState = (overrides: Record<string, unknown> = {}) => buildSystemConfigState({
       activeCategory: 'base',
       hasDirty: true,
@@ -3737,7 +3737,7 @@ describe('SettingsPage', () => {
 
       fireEvent.click(saveButton);
       await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-      expect(save.mock.calls[0]).toStrictEqual([[{ key: 'STOCK_LIST', value: 'SH600519,SZ000001' }]]);
+      expect(save.mock.calls[0]).toStrictEqual([[{ key: 'STOCK_LIST', value: 'AMZN,MSFT' }]]);
       expect(updateSystemConfig).not.toHaveBeenCalled();
     });
 

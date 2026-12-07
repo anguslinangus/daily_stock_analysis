@@ -5,8 +5,8 @@ import { DecisionSignalRows } from '../DecisionSignalRows';
 
 const baseSignal: DecisionSignalItem = {
   id: 1,
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'AAPL',
+  stockName: '苹果',
   market: 'cn',
   sourceType: 'analysis',
   triggerSource: 'web',
@@ -23,7 +23,7 @@ const baseSignal: DecisionSignalItem = {
   createdAt: '2026-06-17T09:30:00',
 };
 
-const second: DecisionSignalItem = { ...baseSignal, id: 2, stockCode: '000001', stockName: '平安银行', action: 'watch', score: null };
+const second: DecisionSignalItem = { ...baseSignal, id: 2, stockCode: 'MSFT', stockName: '微软', action: 'watch', score: null };
 
 function mockViewport(width: number) {
   Object.defineProperty(window, 'matchMedia', {
@@ -102,7 +102,7 @@ describe('DecisionSignalRows', () => {
     expect(rows[1].querySelector('td')?.className).toContain('inset_1px_0_0_hsl(var(--primary))');
     expect(rows[1].className).not.toMatch(/bg-primary/);
 
-    const button = screen.getByRole('button', { name: '查看 贵州茅台 决策信号详情' });
+    const button = screen.getByRole('button', { name: '查看 苹果 决策信号详情' });
     button.focus();
     fireEvent.keyDown(button, { key: 'Enter' });
     fireEvent.click(button);
@@ -119,8 +119,8 @@ describe('DecisionSignalRows', () => {
     const items = within(list).getAllByRole('listitem');
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveAttribute('aria-selected', 'true');
-    expect(items[0]).toHaveTextContent('贵州茅台');
-    expect(items[0]).toHaveTextContent('600519');
+    expect(items[0]).toHaveTextContent('苹果');
+    expect(items[0]).toHaveTextContent('AAPL');
     expect(items[1]).toHaveTextContent('—');
     fireEvent.click(within(items[1]).getByRole('button'));
     expect(onSelect).toHaveBeenCalledWith(second);

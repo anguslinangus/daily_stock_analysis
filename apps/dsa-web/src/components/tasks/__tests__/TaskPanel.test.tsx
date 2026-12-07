@@ -6,8 +6,8 @@ import type { TaskInfo } from '../../../types/analysis';
 
 const baseTask: TaskInfo = {
   taskId: 'task-1',
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'NVDA',
+  stockName: '英伟达',
   status: 'processing',
   progress: 40,
   message: '正在抓取最新行情',
@@ -63,7 +63,7 @@ describe('TaskPanel', () => {
     expect(screen.getByText('分析任务')).toBeInTheDocument();
     expect(screen.getByText('1 进行中')).toBeInTheDocument();
     expect(screen.getByText('1 等待中')).toBeInTheDocument();
-    expect(screen.getByText('贵州茅台')).toBeInTheDocument();
+    expect(screen.getByText('英伟达')).toBeInTheDocument();
     expect(screen.getByText('AAPL')).toBeInTheDocument();
     expect(screen.getByLabelText('任务状态：分析中')).toBeInTheDocument();
     expect(screen.getByText('运行诊断')).toBeInTheDocument();
@@ -152,7 +152,7 @@ describe('TaskPanel', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '查看 贵州茅台 运行流' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看 英伟达 运行流' }));
 
     expect(onOpenRunFlow).toHaveBeenCalledWith(baseTask);
   });
@@ -170,7 +170,7 @@ describe('TaskPanel', () => {
       />,
     );
 
-    expect(screen.getByText('贵州茅台')).toBeInTheDocument();
+    expect(screen.getByText('英伟达')).toBeInTheDocument();
     expect(screen.getByLabelText('任务状态：请求取消')).toBeInTheDocument();
     expect(screen.queryByText('失败')).not.toBeInTheDocument();
   });

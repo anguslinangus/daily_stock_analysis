@@ -34,8 +34,8 @@ vi.mock('../../api/analysis', async () => {
 const historyItem = {
   id: 1,
   queryId: 'q-1',
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'NVDA',
+  stockName: '英伟达',
   sentimentScore: 82,
   operationAdvice: '买入',
   createdAt: '2026-03-18T08:00:00Z',
@@ -43,8 +43,8 @@ const historyItem = {
 
 const stockBarItem = {
   id: 1,
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'NVDA',
+  stockName: '英伟达',
   sentimentScore: 82,
   operationAdvice: '买入',
   analysisCount: 1,
@@ -55,8 +55,8 @@ const historyReport = {
   meta: {
     id: 1,
     queryId: 'q-1',
-    stockCode: '600519',
-    stockName: '贵州茅台',
+    stockCode: 'NVDA',
+    stockName: '英伟达',
     reportType: 'detailed' as const,
     createdAt: '2026-03-18T08:00:00Z',
   },
@@ -83,8 +83,8 @@ const marketReviewHistoryReport = {
 function createTask(overrides: Partial<TaskInfo> = {}): TaskInfo {
   return {
     taskId: 'task-1',
-    stockCode: '600519',
-    stockName: '贵州茅台',
+    stockCode: 'NVDA',
+    stockName: '英伟达',
     status: 'processing',
     progress: 50,
     reportType: 'detailed',
@@ -137,7 +137,7 @@ describe('stockPoolStore', () => {
 
     const state = useStockPoolStore.getState();
     expect(state.historyItems).toHaveLength(1);
-    expect(state.selectedReport?.meta.stockCode).toBe('600519');
+    expect(state.selectedReport?.meta.stockCode).toBe('NVDA');
     expect(state.isLoadingHistory).toBe(false);
     expect(state.isLoadingReport).toBe(false);
   });
@@ -172,7 +172,7 @@ describe('stockPoolStore', () => {
     expect(state.stockHistoryItems).toEqual([historyItem]);
     expect(state.stockHistoryHasMore).toBe(true);
     expect(historyApi.getList).toHaveBeenLastCalledWith({
-      stockCode: '600519',
+      stockCode: 'NVDA',
       page: 1,
       limit: 20,
     });
@@ -183,7 +183,7 @@ describe('stockPoolStore', () => {
     expect(state.stockHistoryItems.map((item) => item.id)).toEqual([1, 2]);
     expect(state.stockHistoryHasMore).toBe(false);
     expect(historyApi.getList).toHaveBeenLastCalledWith({
-      stockCode: '600519',
+      stockCode: 'NVDA',
       page: 2,
       limit: 20,
     });
@@ -270,7 +270,7 @@ describe('stockPoolStore', () => {
     expect(state.stockHistoryItems[0].id).toBe(6);
     expect(state.stockHistoryItems[0].id).not.toBe(5);
     expect(historyApi.getList).toHaveBeenCalledWith({
-      stockCode: '600519',
+      stockCode: 'NVDA',
       startDate: getRecentStartDate(30),
       endDate: getTodayInShanghai(),
       page: 1,
@@ -1070,8 +1070,8 @@ describe('stockPoolStore', () => {
   it('tracks task lifecycle updates and resets all dashboard state', () => {
     const pendingTask = {
       taskId: 'task-1',
-      stockCode: '600519',
-      stockName: '贵州茅台',
+      stockCode: 'NVDA',
+      stockName: '英伟达',
       status: 'pending' as const,
       progress: 0,
       reportType: 'detailed',
@@ -1120,8 +1120,8 @@ describe('stockPoolStore', () => {
   it('ignores late task updates after a task has been removed', () => {
     const pendingTask = {
       taskId: 'task-1',
-      stockCode: '600519',
-      stockName: '贵州茅台',
+      stockCode: 'NVDA',
+      stockName: '英伟达',
       status: 'pending' as const,
       progress: 0,
       reportType: 'detailed',
@@ -1143,8 +1143,8 @@ describe('stockPoolStore', () => {
   it('ignores unknown task updates after dashboard reset', () => {
     const pendingTask = {
       taskId: 'task-1',
-      stockCode: '600519',
-      stockName: '贵州茅台',
+      stockCode: 'NVDA',
+      stockName: '英伟达',
       status: 'pending' as const,
       progress: 0,
       reportType: 'detailed',
@@ -1228,8 +1228,8 @@ describe('stockPoolStore', () => {
     const updatedTask = createTask({ taskId: 'task-existing', progress: 80, message: 'LLM 正在生成分析结果' });
     const newTask = createTask({
       taskId: 'task-new',
-      stockCode: '000001',
-      stockName: '平安银行',
+      stockCode: 'MSFT',
+      stockName: '微软',
       status: 'pending',
       progress: 0,
     });
@@ -1260,7 +1260,7 @@ describe('stockPoolStore', () => {
     const staleSnapshot = createDeferred<TaskListResponse>();
     const freshSnapshot = createDeferred<TaskListResponse>();
     const staleTask = createTask({ taskId: 'task-stale' });
-    const freshTask = createTask({ taskId: 'task-fresh', stockCode: '000001', stockName: '平安银行' });
+    const freshTask = createTask({ taskId: 'task-fresh', stockCode: 'MSFT', stockName: '微软' });
     vi.mocked(analysisApi.getTasks)
       .mockReturnValueOnce(staleSnapshot.promise)
       .mockReturnValueOnce(freshSnapshot.promise);
@@ -1279,7 +1279,7 @@ describe('stockPoolStore', () => {
 
   it('does not prune local tasks when the backend active-task snapshot is incomplete', async () => {
     const localTask = createTask({ taskId: 'task-local' });
-    const remoteTask = createTask({ taskId: 'task-remote', stockCode: '000001', stockName: '平安银行' });
+    const remoteTask = createTask({ taskId: 'task-remote', stockCode: 'MSFT', stockName: '微软' });
     useStockPoolStore.getState().syncTaskCreated(localTask);
     vi.mocked(analysisApi.getTasks).mockResolvedValue(
       createTaskListResponse([remoteTask], { processing: 2, total: 2 }),

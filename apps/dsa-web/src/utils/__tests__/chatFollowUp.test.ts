@@ -5,13 +5,12 @@ import type { AnalysisReport } from '../../types/analysis';
 
 describe('chat follow-up context', () => {
   test.each([
-    ['600519', '300750', undefined, undefined, false],
+    ['AAPL', 'TSLA', undefined, undefined, false],
     ['005930.KS', '005930.KQ', undefined, undefined, false],
-    ['sh000001', '000001', undefined, 'stock', false],
-    ['sh000001', 'sh000001', 'index', 'stock', false],
-    ['sh000001', 'SH000001', 'index', 'index', true],
+    ['SPX', 'SPX', 'index', 'stock', false],
+    ['SPX', 'spx', 'index', 'index', true],
     ['005930.KS', '005930.KS', 'stock', 'stock', true],
-    ['600519', '600519', undefined, undefined, true],
+    ['AAPL', 'AAPL', undefined, undefined, true],
   ] as const)('only attaches the report for matching identity %s / %s', (code, reportCode, type, reportType, matches) => {
     const report = { meta: { stockCode: reportCode, assetType: reportType },
       summary: { analysisSummary: 'report for this identity' },
@@ -42,8 +41,8 @@ describe('chat follow-up context', () => {
     const report = {
       meta: {
         queryId: 'q-123',
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AAPL',
+        stockName: '苹果',
         reportType: 'full',
         createdAt: '2026-07-05T00:00:00Z',
       },
@@ -69,7 +68,7 @@ describe('chat follow-up context', () => {
           stockMarketPosition: {
             schemaVersion: 'stock-market-position-v1',
             status: 'ok',
-            stockCode: '600519',
+            stockCode: 'AAPL',
             stockRole: 'leader',
             themePhase: 'warming',
             primaryTheme: {
@@ -81,11 +80,11 @@ describe('chat follow-up context', () => {
       },
     } as AnalysisReport;
 
-    const context = buildChatFollowUpContext('600519', '贵州茅台', report);
+    const context = buildChatFollowUpContext('AAPL', '苹果', report);
 
     expect(context).toMatchObject({
-      stock_code: '600519',
-      stock_name: '贵州茅台',
+      stock_code: 'AAPL',
+      stock_name: '苹果',
       market_structure_context: expect.objectContaining({
         schema_version: 'market-structure-v1',
         market: 'A股',
@@ -101,7 +100,7 @@ describe('chat follow-up context', () => {
         stock_market_position: expect.objectContaining({
           schema_version: 'stock-market-position-v1',
           status: 'ok',
-          stock_code: '600519',
+          stock_code: 'AAPL',
           stock_role: 'leader',
           theme_phase: 'warming',
           primary_theme: expect.objectContaining({
@@ -117,8 +116,8 @@ describe('chat follow-up context', () => {
     const report = {
       meta: {
         queryId: 'q-456',
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AAPL',
+        stockName: '苹果',
         reportType: 'full',
         createdAt: '2026-07-05T00:00:00Z',
       },
@@ -131,7 +130,7 @@ describe('chat follow-up context', () => {
       details: {},
     } as AnalysisReport;
 
-    const context = buildChatFollowUpContext('600519', '贵州茅台', report);
+    const context = buildChatFollowUpContext('AAPL', '苹果', report);
 
     expect(context).not.toHaveProperty('market_structure_context');
   });

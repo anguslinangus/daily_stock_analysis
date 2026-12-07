@@ -190,7 +190,7 @@ describe('useTaskStream', () => {
       new MessageEvent('task_progress', {
         data: JSON.stringify({
           task_id: 'task-1',
-          stock_code: '600519',
+          stock_code: 'AAPL',
           status: 'processing',
           progress: 50,
           report_type: 'detailed',

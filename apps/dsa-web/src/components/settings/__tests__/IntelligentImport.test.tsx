@@ -35,7 +35,7 @@ describe('IntelligentImport', () => {
   it('opens the matching hidden file input when the picker buttons are clicked', () => {
     const { container } = render(
       <IntelligentImport
-        stockListValue="SH600000"
+        stockListValue="NVDA"
         configVersion="v1"
         maskToken="******"
         onMerged={onMerged}
@@ -67,7 +67,7 @@ describe('IntelligentImport', () => {
   it('does not open hidden file inputs when the import actions are disabled', () => {
     const { container } = render(
       <IntelligentImport
-        stockListValue="SH600000"
+        stockListValue="NVDA"
         configVersion="v1"
         maskToken="******"
         onMerged={onMerged}
@@ -103,14 +103,14 @@ describe('IntelligentImport', () => {
     const parse = screen.getByRole('button', { name: '解析' });
     expect(parse).toBeDisabled();
     expect(parse).toHaveAccessibleDescription('请先粘贴或输入要解析的内容。');
-    fireEvent.change(screen.getByPlaceholderText('或粘贴 CSV/Excel 复制的文本...'), { target: { value: '000001' } });
+    fireEvent.change(screen.getByPlaceholderText('或粘贴 CSV/Excel 复制的文本...'), { target: { value: 'MSFT' } });
     expect(parse).toBeEnabled();
     expect(parse).not.toHaveAttribute('aria-describedby');
   });
 
   it('refreshes config state after a config version conflict', async () => {
     parseImport.mockResolvedValue({
-      items: [{ code: 'SZ000001', name: 'Ping An Bank', confidence: 'high' }],
+      items: [{ code: 'MSFT', name: 'Microsoft', confidence: 'high' }],
       codes: [],
     });
     update.mockRejectedValue(
@@ -119,7 +119,7 @@ describe('IntelligentImport', () => {
 
     render(
       <IntelligentImport
-        stockListValue="SH600000"
+        stockListValue="NVDA"
         configVersion="v1"
         maskToken="******"
         onMerged={onMerged}
@@ -127,11 +127,11 @@ describe('IntelligentImport', () => {
     );
 
     fireEvent.change(screen.getByPlaceholderText('或粘贴 CSV/Excel 复制的文本...'), {
-      target: { value: '000001' },
+      target: { value: 'MSFT' },
     });
     fireEvent.click(screen.getByRole('button', { name: '解析' }));
 
-    await screen.findByText('SZ000001');
+    await screen.findByText('MSFT');
 
     fireEvent.click(screen.getByRole('button', { name: '合并到自选股' }));
 
@@ -139,7 +139,7 @@ describe('IntelligentImport', () => {
       expect(update).toHaveBeenCalled();
     });
     await waitFor(() => {
-      expect(onMerged).toHaveBeenCalledWith('SH600000,SZ000001');
+      expect(onMerged).toHaveBeenCalledWith('NVDA,MSFT');
     });
     expect(await screen.findByText('配置已更新，请再次点击「合并到自选股」')).toBeInTheDocument();
   });
@@ -153,7 +153,7 @@ describe('IntelligentImport', () => {
 
     render(
       <IntelligentImport
-        stockListValue="SH600000，SH600519 AAPL"
+        stockListValue="NVDA，TSLA AAPL"
         configVersion="v1"
         maskToken="******"
         onMerged={onMerged}
@@ -174,18 +174,18 @@ describe('IntelligentImport', () => {
         configVersion: 'v1',
         maskToken: '******',
         reloadNow: true,
-        items: [{ key: 'STOCK_LIST', value: 'SH600000,SH600519,AAPL,HK00700' }],
+        items: [{ key: 'STOCK_LIST', value: 'NVDA,TSLA,AAPL,HK00700' }],
       });
     });
     await waitFor(() => {
-      expect(onMerged).toHaveBeenCalledWith('SH600000,SH600519,AAPL,HK00700');
+      expect(onMerged).toHaveBeenCalledWith('NVDA,TSLA,AAPL,HK00700');
     });
   });
 
   it('Import area during drag: shows a solid --ring border on --hover only while a file is dragged over it', () => {
     render(
       <IntelligentImport
-        stockListValue="SH600000"
+        stockListValue="NVDA"
         configVersion="v1"
         maskToken="******"
         onMerged={onMerged}

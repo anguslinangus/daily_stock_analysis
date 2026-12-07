@@ -474,7 +474,7 @@ describe('DecisionSignalsPage', () => {
   it('lists signals as table rows and marks the row whose drawer is open', async () => {
     vi.mocked(decisionSignalsApi.list).mockResolvedValueOnce(listResponse([
       signal,
-      makeSignal({ id: 2, stockCode: '000001', stockName: '平安银行' }),
+      makeSignal({ id: 2, stockCode: 'GOOGL', stockName: '谷歌A' }),
       makeSignal({ id: 3, stockCode: 'AAPL', stockName: 'Apple', market: 'us' }),
     ], 3));
     renderPage();
@@ -1120,8 +1120,8 @@ describe('DecisionSignalsPage', () => {
   it('ignores stale reassess responses after switching the selected signal', async () => {
     const nextSignal = makeSignal({
       id: 8,
-      stockCode: '000001',
-      stockName: '平安银行',
+      stockCode: 'GOOGL',
+      stockName: '谷歌A',
       sourceReportId: 3002,
     });
     const pending = deferredPromise<DecisionSignalReassessResponse>();
@@ -1132,7 +1132,7 @@ describe('DecisionSignalsPage', () => {
     await screen.findByText('小米集团');
     fireEvent.click(screen.getByRole('button', { name: '查看 小米集团 决策信号详情' }));
     fireEvent.click(await screen.findByRole('button', { name: '生成预览' }));
-    fireEvent.click(screen.getByRole('button', { name: '查看 平安银行 决策信号详情' }));
+    fireEvent.click(screen.getByRole('button', { name: '查看 谷歌A 决策信号详情' }));
 
     await act(async () => {
       pending.resolve({

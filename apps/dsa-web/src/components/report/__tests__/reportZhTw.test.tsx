@@ -44,8 +44,8 @@ const strategy = {
 
 const meta = {
   queryId: 'q-zh-tw',
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'NVDA',
+  stockName: '英伟达',
   reportType: 'detailed' as const,
   reportLanguage: 'zh' as const,
   createdAt: '2026-03-21T08:00:00Z',
@@ -109,7 +109,7 @@ const marketStructure: MarketStructureContext = {
   stockMarketPosition: {
     schemaVersion: 'stock-market-position-v1',
     status: 'ok',
-    stockCode: '600519',
+    stockCode: 'NVDA',
     stockName: 'Kweichow Moutai',
     market: 'cn',
     primaryTheme: { name: 'Robotics', source: 'concept', rank: 1 },
@@ -125,7 +125,7 @@ const diagnosticSummary: RunDiagnosticSummary = {
   traceId: 'trace-1',
   taskId: 'task-1',
   queryId: 'query-1',
-  stockCode: '600519',
+  stockCode: 'NVDA',
   triggerSource: 'web',
   status: 'degraded',
   statusLabel: 'degraded',

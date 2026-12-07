@@ -48,8 +48,8 @@ vi.mock('recharts', () => ({
 
 const baseSignal: DecisionSignalItem = {
   id: 1,
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'AAPL',
+  stockName: '苹果',
   market: 'cn',
   sourceType: 'analysis',
   sourceReportId: 3001,

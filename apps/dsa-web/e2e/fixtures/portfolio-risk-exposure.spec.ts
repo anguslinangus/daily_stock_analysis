@@ -9,7 +9,7 @@ const position = (symbol: string, market: string, currency: string, value: numbe
 
 for (const state of ['complete', 'missing-price', 'snapshot-error', 'invalid-top', 'invalid-sector', 'rounded-tail', 'empty'] as const) {
   test(`portfolio risk dashboard: ${state}`, async ({ page }, testInfo) => {
-    const positions = [position('600519', 'cn', 'CNY', 6000), position('AAPL', 'us', 'USD', 4000)];
+    const positions = [position('NVDA', 'us', 'USD', 6000), position('AAPL', 'us', 'USD', 4000)];
     if (state === 'rounded-tail') {
       Object.assign(positions[0], { lastPrice: 1000000, marketValueBase: 10000000 });
       Object.assign(positions[1], { lastPrice: 0.1, marketValueBase: 1 });
@@ -27,7 +27,7 @@ for (const state of ['complete', 'missing-price', 'snapshot-error', 'invalid-top
     const risk = {
       asOf: snapshot.asOf, currency: 'CNY', accountId: null, costMethod: 'fifo', thresholds: {},
       concentration: { totalMarketValue: 10000, topWeightPct: 60, alert: true, topPositions: [
-        { symbol: state === 'invalid-top' ? '' : '600519', marketValueBase: 6000, weightPct: 60, isAlert: true },
+        { symbol: state === 'invalid-top' ? '' : 'NVDA', marketValueBase: 6000, weightPct: 60, isAlert: true },
         { symbol: 'AAPL', marketValueBase: 4000, weightPct: 40, isAlert: false },
       ] },
       sectorConcentration: state === 'invalid-sector' ? {
@@ -46,7 +46,7 @@ for (const state of ['complete', 'missing-price', 'snapshot-error', 'invalid-top
       snapshot.totalEquity = 10001001;
       risk.concentration.totalMarketValue = 10000001;
       risk.concentration.topWeightPct = 100;
-      risk.concentration.topPositions[0] = { symbol: '600519', marketValueBase: 10000000, weightPct: 100, isAlert: true };
+      risk.concentration.topPositions[0] = { symbol: 'NVDA', marketValueBase: 10000000, weightPct: 100, isAlert: true };
       risk.concentration.topPositions[1] = { symbol: 'AAPL', marketValueBase: 1, weightPct: 0, isAlert: false };
       risk.sectorConcentration = { totalMarketValue: 10000001, topWeightPct: 100, alert: true,
         topSectors: [
@@ -91,14 +91,14 @@ for (const state of ['complete', 'missing-price', 'snapshot-error', 'invalid-top
       await expect(page.getByText('当前无持仓数据', { exact: true })).toBeVisible();
     }
     if (state === 'rounded-tail') {
-      await expect(dashboard.getByText('Top1: 600519')).toBeVisible();
+      await expect(dashboard.getByText('Top1: NVDA')).toBeVisible();
       await expect(dashboard.getByText('Top1: 白酒')).toBeVisible();
       await expect(dashboard.getByText('100.00%')).toHaveCount(4);
       await expect(page.locator('.recharts-pie-sector')).toHaveCount(1);
       await expect(page.getByText('暂无集中度数据', { exact: true })).toHaveCount(0);
     }
     if (state === 'complete') {
-      await expect(dashboard.getByText('Top1: 600519')).toBeVisible();
+      await expect(dashboard.getByText('Top1: NVDA')).toBeVisible();
       await expect(dashboard.getByText('60.00%')).toHaveCount(3);
     }
     if (state === 'invalid-top') {
@@ -107,7 +107,7 @@ for (const state of ['complete', 'missing-price', 'snapshot-error', 'invalid-top
     }
     if (state === 'invalid-sector') {
       await expect(dashboard.getByText('Top1: 白酒')).toHaveCount(0);
-      await expect(dashboard.getByText('Top1: 600519')).toBeVisible();
+      await expect(dashboard.getByText('Top1: NVDA')).toBeVisible();
       await expect(page.getByText('行业数据暂不可用，当前展示个股集中度', { exact: true })).toBeVisible();
     }
     if (state === 'missing-price') await expect(dashboard.getByText('暴露不可用')).toHaveCount(2);

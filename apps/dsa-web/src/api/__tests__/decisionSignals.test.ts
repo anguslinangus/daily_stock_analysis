@@ -321,8 +321,8 @@ describe('decisionSignalsApi', () => {
         preview: null,
         item: {
           id: 88,
-          stock_code: '600519',
-          stock_name: '贵州茅台',
+          stock_code: 'NVDA',
+          stock_name: '英伟达',
           market: 'cn',
           source_type: 'analysis',
           source_report_id: 3001,

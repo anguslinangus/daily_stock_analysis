@@ -64,8 +64,8 @@ const items: HistoryItem[] = [
   {
     id: 1,
     queryId: 'q-1',
-    stockCode: '600519',
-    stockName: '贵州茅台',
+    stockCode: 'AAPL',
+    stockName: '苹果',
     sentimentScore: 82,
     operationAdvice: '买入',
     createdAt: '2026-03-15T08:00:00Z',
@@ -75,8 +75,8 @@ const items: HistoryItem[] = [
 const longChineseNameItem: HistoryItem = {
   id: 2,
   queryId: 'q-2',
-  stockCode: '600519',
-  stockName: '贵州茅台股票股份有限公司',
+  stockCode: 'AAPL',
+  stockName: '苹果股票股份有限公司',
   sentimentScore: 75,
   operationAdvice: '持有',
   createdAt: '2026-03-16T08:00:00Z',
@@ -122,7 +122,7 @@ describe('HistoryList', () => {
     expect(screen.getByText('82')).toHaveAttribute('data-figure');
     expect(screen.getByText('82')).toHaveClass('font-mono');
 
-    fireEvent.click(screen.getByRole('button', { name: /贵州茅台/i }));
+    fireEvent.click(screen.getByRole('button', { name: /苹果/i }));
     expect(onItemClick).toHaveBeenCalledWith(1);
 
     fireEvent.click(screen.getAllByRole('checkbox')[1]);
@@ -334,12 +334,12 @@ describe('HistoryList', () => {
       />,
     );
 
-    const name = screen.getByText('贵州茅台股票股份有限公司');
+    const name = screen.getByText('苹果股票股份有限公司');
     expect(name).toHaveClass('min-w-0', 'truncate');
-    expect(screen.queryByText('贵州茅台股票股份.')).not.toBeInTheDocument();
+    expect(screen.queryByText('苹果股票股份.')).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', {
-        name: /^贵州茅台股票股份有限公司 600519 历史记录$/,
+        name: /^苹果股票股份有限公司 AAPL 历史记录$/,
       }),
     ).toBeInTheDocument();
 
@@ -347,7 +347,7 @@ describe('HistoryList', () => {
     // does not re-parent the focused button.
     fireEvent.mouseEnter(name);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-    const fitButton = screen.getByRole('button', { name: /^贵州茅台股票股份有限公司 600519 历史记录$/ });
+    const fitButton = screen.getByRole('button', { name: /^苹果股票股份有限公司 AAPL 历史记录$/ });
     expect(fitButton.parentElement?.tagName).toBe('SPAN');
     expect(fitButton.parentElement).toHaveClass('inline-flex', 'min-w-0', 'flex-1');
     fireEvent.mouseEnter(fitButton.parentElement as HTMLElement);
@@ -367,19 +367,19 @@ describe('HistoryList', () => {
     mockTextOverflow(true);
     render(<HistoryList {...baseProps} items={[longChineseNameItem]} />);
 
-    const button = screen.getByRole('button', { name: /^贵州茅台股票股份有限公司 600519 历史记录$/ });
+    const button = screen.getByRole('button', { name: /^苹果股票股份有限公司 AAPL 历史记录$/ });
     expect(button).not.toHaveAttribute('title');
     expect(button.parentElement).toHaveClass('inline-flex', 'min-w-0', 'flex-1');
 
     fireEvent.mouseEnter(button.parentElement as HTMLElement);
-    expect(screen.getByRole('tooltip')).toHaveTextContent('贵州茅台股票股份有限公司');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('苹果股票股份有限公司');
     fireEvent.mouseLeave(button.parentElement as HTMLElement);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
     // Keyboard focus (`:focus-visible`) on the row button opens it too.
     vi.spyOn(button, 'matches').mockReturnValue(true);
     fireEvent.focus(button);
-    expect(screen.getByRole('tooltip')).toHaveTextContent('贵州茅台股票股份有限公司');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('苹果股票股份有限公司');
     fireEvent.blur(button);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
@@ -387,8 +387,8 @@ describe('HistoryList', () => {
   it('falls back to the stock code when the name is empty', () => {
     render(<HistoryList {...baseProps} items={[{ ...items[0], stockName: '' }]} />);
 
-    const button = screen.getByRole('button', { name: /600519 600519 历史记录/ });
-    expect(within(button).getAllByText('600519').length).toBeGreaterThanOrEqual(2);
+    const button = screen.getByRole('button', { name: /AAPL AAPL 历史记录/ });
+    expect(within(button).getAllByText('AAPL').length).toBeGreaterThanOrEqual(2);
   });
 
   it('shows the end-of-list note at 11px without uppercase letter spacing', () => {

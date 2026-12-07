@@ -8,7 +8,7 @@ import { AlertTriggerHistory } from '../AlertTriggerHistory';
 const HAN = /[㐀-鿿]/;
 
 const triggers: AlertTriggerItem[] = [
-  { id: 1, target: '600519', observedValue: 1810, threshold: 1800, status: 'triggered', dataSource: 'tushare', dataTimestamp: '2026-03-19T10:00:00Z', reason: 'price above' },
+  { id: 1, target: 'NVDA', observedValue: 1810, threshold: 1800, status: 'triggered', dataSource: 'tushare', dataTimestamp: '2026-03-19T10:00:00Z', reason: 'price above' },
   { id: 2, target: 'AAPL', observedValue: null, threshold: 200, status: 'failed', dataSource: 'yfinance', triggeredAt: '2026-03-19T11:00:00Z', diagnostics: 'timeout' },
 ];
 

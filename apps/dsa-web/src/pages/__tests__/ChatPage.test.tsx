@@ -39,12 +39,11 @@ const {
   mockStockIndexState,
 } = vi.hoisted(() => {
   const mockStockIndex = [
-    { canonicalCode: '600519.SH', displayCode: '600519', nameZh: '贵州茅台', aliases: ['茅台'], market: 'CN', assetType: 'stock', active: true },
-    { canonicalCode: '300750.SZ', displayCode: '300750', nameZh: '宁德时代', aliases: [], market: 'CN', assetType: 'stock', active: true },
-    { canonicalCode: '000001.SZ', displayCode: '000001', nameZh: '平安银行', aliases: [], market: 'CN', assetType: 'stock', active: true },
+    { canonicalCode: 'NVDA', displayCode: 'NVDA', nameZh: '英伟达', aliases: ['英伟达'], market: 'US', assetType: 'stock', active: true },
+    { canonicalCode: 'AMZN', displayCode: 'AMZN', nameZh: '亚马逊', aliases: [], market: 'US', assetType: 'stock', active: true },
+    { canonicalCode: 'GOOGL', displayCode: 'GOOGL', nameZh: '谷歌A', aliases: [], market: 'US', assetType: 'stock', active: true },
     { canonicalCode: 'BABA', displayCode: 'BABA', nameZh: '阿里巴巴', aliases: [], market: 'US', assetType: 'stock', active: true },
     { canonicalCode: '09988.HK', displayCode: '09988', nameZh: '阿里巴巴', aliases: [], market: 'HK', assetType: 'stock', active: true },
-    { canonicalCode: 'sh000001', displayCode: 'sh000001', nameZh: '上证指数', aliases: ['000001.SH'], market: 'CN', assetType: 'index', active: true },
     { canonicalCode: 'sh000016', displayCode: 'sh000016', nameZh: '上证50', aliases: ['000016.SH'], market: 'CN', assetType: 'index', active: true },
     { canonicalCode: 'sz399001', displayCode: 'sz399001', nameZh: '深证成指', aliases: ['399001.SZ'], market: 'CN', assetType: 'index', active: true },
     { canonicalCode: 'sh000300', displayCode: 'sh000300', nameZh: '沪深300', aliases: ['sz399300', '399300.SZ', '000300.SH', '000300.CSI'], market: 'CN', assetType: 'index', active: true },
@@ -94,7 +93,7 @@ const mockStoreState = {
   sessions: [
     {
       session_id: 'session-1',
-      title: '请简要分析 600519',
+      title: '请简要分析 NVDA',
       message_count: 2,
       created_at: '2026-03-15T09:00:00Z',
       last_active: '2026-03-15T09:05:00Z',
@@ -230,7 +229,7 @@ beforeEach(() => {
   mockStoreState.sessions = [
     {
       session_id: 'session-1',
-      title: '请简要分析 600519',
+      title: '请简要分析 NVDA',
       message_count: 2,
       created_at: '2026-03-15T09:00:00Z',
       last_active: '2026-03-15T09:05:00Z',
@@ -471,7 +470,7 @@ describe('ChatPage', () => {
       mockStockIndexState.loading = true;
       render(<MemoryRouter initialEntries={['/chat']}><ChatPage /></MemoryRouter>);
       const input = await screen.findByPlaceholderText(/分析 AAPL/);
-      for (const message of ['分析上证指数', '分析 005930.KS', '换成 000001', '比较 sh000001 和 000001']) {
+      for (const message of ['分析标普500', '分析 005930.KS', '换成 GOOGL', '比较 SPX 和 GOOGL']) {
         fireEvent.change(input, { target: { value: message } });
         fireEvent.click(screen.getByRole('button', { name: '送出' }));
         await waitFor(() => expect(mockStartStream).toHaveBeenLastCalledWith(
@@ -482,8 +481,8 @@ describe('ChatPage', () => {
   );
 
   it.each([
-    ['sh000001', 'index', '上证指数'],
-    ['000001', 'stock', '平安银行'],
+    ['SPX', 'index', '标普500'],
+    ['GOOGL', 'stock', '谷歌A'],
     ['005930.KS', 'stock', '三星电子'],
   ] as const)('shows the accepted server identity %s and uses its type for watchlist eligibility', async (code, type, name) => {
     mockStoreState.stateContract = 'authoritative';
@@ -746,7 +745,7 @@ describe('ChatPage', () => {
     );
 
     const sessionCard = await screen.findByRole('button', {
-      name: /切换到对话 请简要分析 600519/,
+      name: /切换到对话 请简要分析 NVDA/,
     });
 
     fireEvent.click(sessionCard);
@@ -762,7 +761,7 @@ describe('ChatPage', () => {
     );
 
     const deleteButton = await screen.findByRole('button', {
-      name: /删除对话 请简要分析 600519/,
+      name: /删除对话 请简要分析 NVDA/,
     });
 
     fireEvent.click(deleteButton);
@@ -786,7 +785,7 @@ describe('ChatPage', () => {
 
   it('names the page only in a hidden h1 and puts its actions in the top bar slot', async () => {
     mockStoreState.messages = [
-      { id: 'user-1', role: 'user', content: '请分析 600519' },
+      { id: 'user-1', role: 'user', content: '请分析 NVDA' },
     ];
     const { unmount } = render(
       <MemoryRouter initialEntries={['/chat']}>
@@ -836,7 +835,7 @@ describe('ChatPage', () => {
   it('lists sessions in a 264px desk panel and marks the current one', async () => {
     mockStoreState.sessions = [
       { session_id: 'session-0', title: '第一段', message_count: 4, created_at: '2026-03-14T09:00:00Z', last_active: '2026-03-14T09:05:00Z' },
-      { session_id: 'session-1', title: '请简要分析 600519', message_count: 2, created_at: '2026-03-15T09:00:00Z', last_active: '2026-03-15T09:05:00Z' },
+      { session_id: 'session-1', title: '请简要分析 NVDA', message_count: 2, created_at: '2026-03-15T09:00:00Z', last_active: '2026-03-15T09:05:00Z' },
       { session_id: 'session-2', title: '第三段', message_count: 7, created_at: '2026-03-16T09:00:00Z', last_active: null },
     ] as typeof mockStoreState.sessions;
     render(
@@ -848,7 +847,7 @@ describe('ChatPage', () => {
     const panel = await screen.findByTestId('chat-session-panel');
     expect(panel).toHaveClass('w-[264px]', 'rounded-[var(--radius)]', 'border-border', 'bg-card');
     expect(within(panel).getByRole('heading', { name: '历史对话' })).toBeInTheDocument();
-    const current = within(panel).getByRole('button', { name: /切换到对话 请简要分析 600519/ });
+    const current = within(panel).getByRole('button', { name: /切换到对话 请简要分析 NVDA/ });
     expect(current).toHaveAttribute('aria-current', 'page');
     expect(current).toHaveClass('session-item', 'active');
     expect(within(panel).getByRole('button', { name: /切换到对话 第一段/ })).not.toHaveAttribute('aria-current');
@@ -871,7 +870,7 @@ describe('ChatPage', () => {
     historyButton.focus();
     fireEvent.click(historyButton);
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('button', { name: /切换到对话 请简要分析 600519/ })).toHaveAttribute('aria-current', 'page');
+    expect(within(dialog).getByRole('button', { name: /切换到对话 请简要分析 NVDA/ })).toHaveAttribute('aria-current', 'page');
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(document.activeElement).toBe(historyButton);
@@ -879,7 +878,7 @@ describe('ChatPage', () => {
 
   it('exports the current session from the header action', async () => {
     mockStoreState.messages = [
-      { id: 'user-1', role: 'user', content: '请分析 600519' },
+      { id: 'user-1', role: 'user', content: '请分析 NVDA' },
       { id: 'assistant-1', role: 'assistant', content: '趋势偏强', skillName: '趋势分析' },
     ];
 
@@ -1007,7 +1006,7 @@ describe('ChatPage', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByRole('button', { name: /切换到对话 请简要分析 600519/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /切换到对话 请简要分析 NVDA/ })).toBeInTheDocument();
     expect(screen.queryByText('载入对话中')).not.toBeInTheDocument();
   });
 
@@ -1510,10 +1509,10 @@ describe('ChatPage', () => {
     mockGetStatus.mockResolvedValueOnce({ backend: 'litellm', available: true, experimental: false, errorCode: null, message: null });
     render(<MemoryRouter initialEntries={['/chat']}><ChatPage /></MemoryRouter>);
     const input = await screen.findByPlaceholderText(/分析 AAPL/);
-    fireEvent.change(input, { target: { value: '分析茅台' } });
+    fireEvent.change(input, { target: { value: '分析英伟达' } });
     fireEvent.click(screen.getByRole('button', { name: '送出' }));
     await waitFor(() => expect(mockStartStream).toHaveBeenCalledWith(
-      expect.objectContaining({ message: '分析茅台', context: undefined }), expect.anything()));
+      expect.objectContaining({ message: '分析英伟达', context: undefined }), expect.anything()));
   });
 
   it('does not guess when one stock name maps to multiple markets', async () => {
@@ -1563,7 +1562,7 @@ describe('ChatPage', () => {
 
   it('sends exported markdown to notification channel and shows success feedback', async () => {
     mockStoreState.messages = [
-      { id: 'user-1', role: 'user', content: '请分析 600519' },
+      { id: 'user-1', role: 'user', content: '请分析 NVDA' },
       { id: 'assistant-1', role: 'assistant', content: '趋势偏强', skillName: '趋势分析' },
     ];
     mockGetStatus.mockResolvedValueOnce({
@@ -1847,9 +1846,9 @@ describe('ChatPage', () => {
 
   it('never replays history or a prior report hint as authority after the first acceptance', async () => {
     mockStoreState.messages = [
-      { id: '1', role: 'user', content: '分析600519' },
-      { id: '2', role: 'user', content: '改看宁德时代' },
-      { id: '3', role: 'assistant', content: '模型猜测正在讨论300750' },
+      { id: '1', role: 'user', content: '分析NVDA' },
+      { id: '2', role: 'user', content: '改看亚马逊' },
+      { id: '3', role: 'assistant', content: '模型猜测正在讨论AMZN' },
     ];
     mockStoreState.stateContract = 'authoritative';
     render(<MemoryRouter initialEntries={['/chat?stock=AAPL&name=Apple']}><ChatPage /></MemoryRouter>);
@@ -1865,10 +1864,10 @@ describe('ChatPage', () => {
     expect(screen.getByLabelText('当前讨论对象')).toHaveTextContent('未确认');
   });
 
-  it.each(['风险呢', '改看300750', '比较600519和AAPL', 'AAPL与600519哪个更好'])(
+  it.each(['风险呢', '改看AMZN', '比较NVDA和AAPL', 'AAPL与NVDA哪个更好'])(
     'does not overwrite or retransmit server state when submitting %s', async (message) => {
-      mockStoreState.activeStockContext = { stock_code: '600519', canonical_id: 'sh600519',
-        stock_name: '贵州茅台', asset_type: 'stock' };
+      mockStoreState.activeStockContext = { stock_code: 'NVDA', canonical_id: 'NVDA',
+        stock_name: '英伟达', asset_type: 'stock' };
       mockStoreState.stateContract = 'authoritative';
       render(<MemoryRouter initialEntries={['/chat']}><ChatPage /></MemoryRouter>);
       const input = await screen.findByPlaceholderText(/分析 AAPL/);
@@ -1876,7 +1875,7 @@ describe('ChatPage', () => {
       fireEvent.click(screen.getByRole('button', { name: '送出' }));
       await waitFor(() => expect(mockStartStream).toHaveBeenCalledWith(
         expect.objectContaining({ message, context: undefined }), expect.anything()));
-      expect(screen.getByLabelText('当前讨论对象')).toHaveTextContent('贵州茅台');
+      expect(screen.getByLabelText('当前讨论对象')).toHaveTextContent('英伟达');
     },
   );
 
@@ -2112,7 +2111,7 @@ describe('ChatPage', () => {
 
   it('shows a jump-to-latest action when new content arrives while the user is away from bottom', async () => {
     mockStoreState.messages = [
-      { id: 'user-1', role: 'user', content: '请分析 600519' },
+      { id: 'user-1', role: 'user', content: '请分析 NVDA' },
       { id: 'assistant-1', role: 'assistant', content: '趋势偏强', skillName: '趋势分析' },
     ];
 
@@ -2216,7 +2215,7 @@ describe('extractStockCodeFromMessage', () => {
   });
 
   it('returns null for messages without stock codes', () => {
-    expect(extractStockCodeFromMessage('茅台现在适合买入吗')).toBeNull();
+    expect(extractStockCodeFromMessage('英伟达现在适合买入吗')).toBeNull();
     expect(extractStockCodeFromMessage('大盘走势如何')).toBeNull();
   });
 
@@ -2285,8 +2284,8 @@ describe('extractStockCodesFromMessage with a legacy index registry', () => {
 
 describe('watchlist button with code variants', () => {
   it('shows "从自选删除" when canonical code is in watchlist and user inputs variant', async () => {
-    mockStoreState.activeStockContext = { stock_code: '600519', canonical_id: 'sh600519', stock_name: null, asset_type: 'stock' };
-    mockGetWatchlist.mockResolvedValue(['600519', 'HK01810']);
+    mockStoreState.activeStockContext = { stock_code: 'NVDA', canonical_id: 'NVDA', stock_name: null, asset_type: 'stock' };
+    mockGetWatchlist.mockResolvedValue(['NVDA', 'HK01810']);
 
     render(
       <MemoryRouter>
@@ -2295,7 +2294,7 @@ describe('watchlist button with code variants', () => {
     );
 
     const textarea = await screen.findByPlaceholderText(/例如/);
-    fireEvent.change(textarea, { target: { value: '分析 600519.SH' } });
+    fireEvent.change(textarea, { target: { value: '分析 NVDA' } });
     fireEvent.keyDown(textarea, { key: 'Enter' });
 
     expect(await screen.findByText('从自选删除')).toBeInTheDocument();

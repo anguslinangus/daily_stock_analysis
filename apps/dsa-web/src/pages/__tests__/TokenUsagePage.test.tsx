@@ -61,7 +61,7 @@ const dashboardResponse = {
       called_at: '2026-06-11T09:30:00',
       call_type: 'analysis',
       model: 'openai/gpt-test',
-      stock_code: '600519',
+      stock_code: 'AAPL',
       prompt_tokens: 40,
       completion_tokens: 200,
       total_tokens: 240,
@@ -120,7 +120,7 @@ describe('TokenUsagePage', () => {
     expect(within(figureStrip()).getByText('400')).toBeInTheDocument();
     expect(screen.getAllByText('openai/gpt-test')).toHaveLength(2);
     expect(screen.getAllByText('个股分析')).toHaveLength(2);
-    expect(screen.getByText(/600519/)).toBeInTheDocument();
+    expect(screen.getByText(/AAPL/)).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/api/v1/usage/dashboard', {
       params: { period: 'month', limit: 50 },
     });

@@ -52,8 +52,8 @@ const basePerformance = {
 
 const baseResultItem = {
   analysisHistoryId: 101,
-  code: '600519',
-  stockName: '贵州茅台',
+  code: 'NVDA',
+  stockName: '英伟达',
   analysisDate: '2026-03-20',
   evalWindowDays: 10,
   engineVersion: 'test-engine',
@@ -139,9 +139,9 @@ describe('BacktestPage', () => {
     expect(windowInput).toHaveClass('input-surface');
     expect(windowInput).toHaveClass('input-focus');
 
-    expect(await screen.findByText('600519')).toBeInTheDocument();
-    expect(screen.getByText('贵州茅台')).toBeInTheDocument();
-    const resultRow = screen.getByText('600519').closest('tr');
+    expect(await screen.findByText('NVDA')).toBeInTheDocument();
+    expect(screen.getByText('英伟达')).toBeInTheDocument();
+    const resultRow = screen.getByText('NVDA').closest('tr');
     expect(resultRow).not.toBeNull();
     const rowScope = within(resultRow as HTMLElement);
     expect(rowScope.getByText('观望')).toBeInTheDocument();
@@ -174,7 +174,7 @@ describe('BacktestPage', () => {
 
     render(<BacktestPage />);
 
-    const codeCell = await screen.findByText('600519');
+    const codeCell = await screen.findByText('NVDA');
     const resultRow = codeCell.closest('tr');
     expect(resultRow).not.toBeNull();
     const rowScope = within(resultRow as HTMLElement);
@@ -242,7 +242,7 @@ describe('BacktestPage', () => {
 
   it('titles the document with the top bar page name', async () => {
     render(<BacktestPage />);
-    await screen.findByText('600519');
+    await screen.findByText('NVDA');
     expect(document.title).toBe('回测 - DSA');
   });
 
@@ -279,7 +279,7 @@ describe('BacktestPage', () => {
 
     renderEnglishPage();
 
-    const codeCell = await screen.findByText('600519');
+    const codeCell = await screen.findByText('NVDA');
     const resultRow = codeCell.closest('tr');
     expect(resultRow).not.toBeNull();
     const rowScope = within(resultRow as HTMLElement);
@@ -305,7 +305,7 @@ describe('BacktestPage', () => {
 
     render(<BacktestPage />);
 
-    const codeCell = await screen.findByText('600519');
+    const codeCell = await screen.findByText('NVDA');
     const resultRow = codeCell.closest('tr');
     expect(resultRow).not.toBeNull();
     const rowScope = within(resultRow as HTMLElement);
@@ -384,7 +384,7 @@ describe('BacktestPage', () => {
     const fromInput = screen.getByLabelText('分析开始日期');
     const toInput = screen.getByLabelText('分析结束日期');
 
-    fireEvent.change(filterInput, { target: { value: '600519.SH' } });
+    fireEvent.change(filterInput, { target: { value: '00700.HK' } });
     fireEvent.change(windowInput, { target: { value: '15' } });
     fireEvent.change(fromInput, { target: { value: '2026-03-01' } });
     fireEvent.change(toInput, { target: { value: '2026-03-31' } });
@@ -392,7 +392,7 @@ describe('BacktestPage', () => {
 
     await waitFor(() => {
       expect(mockRun).toHaveBeenCalledWith({
-        code: '600519.SH',
+        code: '00700.HK',
         force: undefined,
         minAgeDays: undefined,
         evalWindowDays: 15,
@@ -403,7 +403,7 @@ describe('BacktestPage', () => {
 
     await waitFor(() => {
       expect(mockGetResults).toHaveBeenLastCalledWith({
-        code: '600519.SH',
+        code: '00700.HK',
         evalWindowDays: 15,
         analysisDateFrom: '2026-03-01',
         analysisDateTo: '2026-03-31',
@@ -411,7 +411,7 @@ describe('BacktestPage', () => {
         page: 1,
         limit: 20,
       });
-      expect(mockGetStockPerformance).toHaveBeenLastCalledWith('600519.SH', {
+      expect(mockGetStockPerformance).toHaveBeenLastCalledWith('00700.HK', {
         evalWindowDays: 15,
         analysisDateFrom: '2026-03-01',
         analysisDateTo: '2026-03-31',
@@ -442,7 +442,7 @@ describe('BacktestPage', () => {
     const fromInput = screen.getByLabelText('分析开始日期');
     const toInput = screen.getByLabelText('分析结束日期');
 
-    fireEvent.change(filterInput, { target: { value: '600519.SH' } });
+    fireEvent.change(filterInput, { target: { value: '00700.HK' } });
     fireEvent.change(windowInput, { target: { value: '' } });
     fireEvent.change(fromInput, { target: { value: '2026-03-01' } });
     fireEvent.change(toInput, { target: { value: '2026-03-31' } });
@@ -450,7 +450,7 @@ describe('BacktestPage', () => {
 
     await waitFor(() => {
       expect(mockRun).toHaveBeenCalledWith({
-        code: '600519.SH',
+        code: '00700.HK',
         force: undefined,
         minAgeDays: undefined,
         evalWindowDays: undefined,
@@ -462,7 +462,7 @@ describe('BacktestPage', () => {
     await waitFor(() => {
       expect(windowInput).toHaveValue(10);
       expect(mockGetResults).toHaveBeenLastCalledWith({
-        code: '600519.SH',
+        code: '00700.HK',
         evalWindowDays: 10,
         analysisDateFrom: '2026-03-01',
         analysisDateTo: '2026-03-31',
@@ -470,7 +470,7 @@ describe('BacktestPage', () => {
         page: 1,
         limit: 20,
       });
-      expect(mockGetStockPerformance).toHaveBeenLastCalledWith('600519.SH', {
+      expect(mockGetStockPerformance).toHaveBeenLastCalledWith('00700.HK', {
         evalWindowDays: 10,
         analysisDateFrom: '2026-03-01',
         analysisDateTo: '2026-03-31',

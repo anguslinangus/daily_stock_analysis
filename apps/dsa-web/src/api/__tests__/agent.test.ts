@@ -93,7 +93,7 @@ describe('agentApi', () => {
     expect(result.session_state.selected_skill_ids).toBeNull();
   });
 
-  const active = { stock_code: 'sh000001', stock_name: '上证指数', canonical_id: 'sh000001', asset_type: 'index' };
+  const active = { stock_code: 'SPX', stock_name: '标普500', canonical_id: 'SPX', asset_type: 'index' };
   const state = {
     active_stock_context: active, session_generation: 'g1', session_state_version: 5,
     session_state: { selected_skill_ids: [] },
@@ -129,7 +129,7 @@ describe('agentApi', () => {
     { ...state, session_state_version: -1 },
     { ...state, session_state_version: 1.5 },
     { ...state, session_generation: '' },
-    { ...state, active_stock_context: { stock_code: 'sh000001', stock_name: '上证指数' } },
+    { ...state, active_stock_context: { stock_code: 'SPX', stock_name: '标普500' } },
     { ...state, active_stock_context: { ...active, asset_type: 'etf' } },
     { ...state, session_state: { selected_skill_ids: [123] } },
     { ...state, session_state: {} },

@@ -129,8 +129,8 @@ vi.mock('../../hooks/useStockIndex', () => ({
 const historyItem = {
   id: 1,
   queryId: 'q-1',
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'AMZN',
+  stockName: '亚马逊',
   sentimentScore: 82,
   operationAdvice: '买入',
   createdAt: '2026-03-18T08:00:00Z',
@@ -140,8 +140,8 @@ const historyReport = {
   meta: {
     id: 1,
     queryId: 'q-1',
-    stockCode: '600519',
-    stockName: '贵州茅台',
+    stockCode: 'AMZN',
+    stockName: '亚马逊',
     reportType: 'detailed' as const,
     reportLanguage: 'zh' as const,
     createdAt: '2026-03-18T08:00:00Z',
@@ -209,8 +209,8 @@ const marketReviewHistoryReport = {
 const runFlowSnapshot: RunFlowSnapshot = {
   taskId: 'task-1',
   traceId: 'trace-1',
-  stockCode: '600519',
-  stockName: '贵州茅台',
+  stockCode: 'AMZN',
+  stockName: '亚马逊',
   status: 'running',
   generatedAt: '2026-06-08T08:00:00Z',
   summary: {
@@ -512,8 +512,8 @@ describe('HomePage', () => {
         {
           taskId: 'task-1',
           traceId: 'trace-1',
-          stockCode: '600519',
-          stockName: '贵州茅台',
+          stockCode: 'AMZN',
+          stockName: '亚马逊',
           status: 'processing',
           progress: 35,
           message: '分析中',
@@ -529,13 +529,13 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看 贵州茅台 运行流' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看 亚马逊 运行流' }));
 
     await waitFor(() => {
       expect(analysisApi.getTaskFlow).toHaveBeenCalledWith('task-1');
     });
     expect(await screen.findByTestId('run-flow-panel')).toBeInTheDocument();
-    expect(screen.getByText('贵州茅台 运行流')).toBeInTheDocument();
+    expect(screen.getByText('亚马逊 运行流')).toBeInTheDocument();
   });
 
   it('opens the run-flow drawer from completed report diagnostics', async () => {
@@ -562,7 +562,7 @@ describe('HomePage', () => {
       expect(historyApi.getRecordFlow).toHaveBeenCalledWith(1);
     });
     expect(await screen.findByTestId('run-flow-panel')).toBeInTheDocument();
-    expect(screen.getByText('贵州茅台 历史运行流')).toBeInTheDocument();
+    expect(screen.getByText('亚马逊 历史运行流')).toBeInTheDocument();
   });
 
   it('shows market review history in the stock bar', async () => {
@@ -622,13 +622,13 @@ describe('HomePage', () => {
 
   it('treats timezone-less stock-bar timestamps as Shanghai local time for watchlist pending state', async () => {
     const todayInShanghai = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date());
-    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['600519']);
+    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['AMZN']);
     vi.mocked(historyApi.getStockBarList).mockResolvedValue({
       total: 1,
       items: [{
         id: 11,
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AMZN',
+        stockName: '亚马逊',
         reportType: 'detailed',
         sentimentScore: 72,
         operationAdvice: '观察',
@@ -731,13 +731,13 @@ describe('HomePage', () => {
   });
 
   it('opens the latest report when clicking a watchlist row and marks it selected', async () => {
-    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['600519']);
+    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['AMZN']);
     vi.mocked(historyApi.getStockBarList).mockResolvedValue({
       total: 1,
       items: [{
         id: 21,
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AMZN',
+        stockName: '亚马逊',
         reportType: 'detailed',
         sentimentScore: 88,
         operationAdvice: '买入',
@@ -771,7 +771,7 @@ describe('HomePage', () => {
 
     fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
 
-    const rowButton = await screen.findByRole('button', { name: '打开 600519 最新分析详情' });
+    const rowButton = await screen.findByRole('button', { name: '打开 AMZN 最新分析详情' });
     fireEvent.click(rowButton);
 
     await waitFor(() => {
@@ -932,13 +932,13 @@ describe('HomePage', () => {
   });
 
   it('does not open details when removing a watchlist row', async () => {
-    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['600519']);
+    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['AMZN']);
     vi.mocked(historyApi.getStockBarList).mockResolvedValue({
       total: 1,
       items: [{
         id: 21,
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AMZN',
+        stockName: '亚马逊',
         reportType: 'detailed',
         sentimentScore: 88,
         operationAdvice: '买入',
@@ -961,10 +961,10 @@ describe('HomePage', () => {
     );
 
     fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
-    fireEvent.click(await screen.findByRole('button', { name: '从自选股移除 600519' }));
+    fireEvent.click(await screen.findByRole('button', { name: '从自选股移除 AMZN' }));
 
     await waitFor(() => {
-      expect(systemConfigApi.removeFromWatchlist).toHaveBeenCalledWith('600519');
+      expect(systemConfigApi.removeFromWatchlist).toHaveBeenCalledWith('AMZN');
     });
     expect(historyApi.getDetail).not.toHaveBeenCalled();
   });
@@ -1009,14 +1009,14 @@ describe('HomePage', () => {
 
   it('blocks pending watchlist submission when the stock-bar refresh after completion fails', async () => {
     const todayInShanghai = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date());
-    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['600519']);
+    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['AMZN']);
     vi.mocked(historyApi.getStockBarList)
       .mockResolvedValueOnce({
         total: 1,
         items: [{
           id: 11,
-          stockCode: '600519',
-          stockName: '贵州茅台',
+          stockCode: 'AMZN',
+          stockName: '亚马逊',
           reportType: 'detailed',
           sentimentScore: 72,
           operationAdvice: '观察',
@@ -1029,8 +1029,8 @@ describe('HomePage', () => {
         total: 1,
         items: [{
           id: 13,
-          stockCode: '600519',
-          stockName: '贵州茅台',
+          stockCode: 'AMZN',
+          stockName: '亚马逊',
           reportType: 'detailed',
           sentimentScore: 80,
           operationAdvice: '观察',
@@ -1058,9 +1058,9 @@ describe('HomePage', () => {
     const taskStreamOptions = vi.mocked(useTaskStream).mock.calls.at(-1)?.[0];
     act(() => {
       taskStreamOptions?.onTaskCompleted?.({
-        taskId: 'task-600519',
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        taskId: 'task-AMZN',
+        stockCode: 'AMZN',
+        stockName: '亚马逊',
         status: 'completed',
         progress: 100,
         reportType: 'detailed',
@@ -1091,8 +1091,8 @@ describe('HomePage', () => {
         total: 1,
         items: [{
           id: 11,
-          stockCode: '600519',
-          stockName: '贵州茅台',
+          stockCode: 'AMZN',
+          stockName: '亚马逊',
           reportType: 'detailed',
           sentimentScore: 72,
           operationAdvice: '观察',
@@ -1180,15 +1180,15 @@ describe('HomePage', () => {
     });
     const staleStockBarItem = {
       id: 11,
-      stockCode: '600519',
-      stockName: '贵州茅台',
+      stockCode: 'AMZN',
+      stockName: '亚马逊',
       reportType: 'detailed' as const,
       sentimentScore: 72,
       operationAdvice: '观察',
       analysisCount: 1,
       lastAnalysisTime: '2026-01-01T09:00:00+08:00',
     };
-    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['600519']);
+    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['AMZN']);
     vi.mocked(historyApi.getStockBarList)
       .mockResolvedValueOnce({ total: 1, items: [staleStockBarItem] })
       .mockReturnValueOnce(stockBarRefreshPromise);
@@ -1206,12 +1206,12 @@ describe('HomePage', () => {
     );
 
     fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
-    expect(await screen.findByRole('button', { name: '打开 600519 最新分析详情' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '打开 AMZN 最新分析详情' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '刷新自选股列表' }));
 
     expect(await screen.findByLabelText('确认今日状态中')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '打开 600519 最新分析详情' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '打开 AMZN 最新分析详情' })).not.toBeInTheDocument();
     expect(historyApi.getDetail).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -1222,7 +1222,7 @@ describe('HomePage', () => {
       await stockBarRefreshPromise;
     });
 
-    expect(await screen.findByRole('button', { name: '打开 600519 最新分析详情' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '打开 AMZN 最新分析详情' })).toBeInTheDocument();
   });
 
   it('stays unsettled when a completion refresh is superseded by a manual refresh', async () => {
@@ -1319,8 +1319,8 @@ describe('HomePage', () => {
       total: 1,
       items: [{
         id: 11,
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AMZN',
+        stockName: '亚马逊',
         reportType: 'detailed',
         sentimentScore: 72,
         operationAdvice: '观察',
@@ -1483,8 +1483,8 @@ describe('HomePage', () => {
       total: 1,
       items: [{
         id: 11,
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AMZN',
+        stockName: '亚马逊',
         reportType: 'detailed',
         sentimentScore: 72,
         operationAdvice: '观察',
@@ -1559,8 +1559,8 @@ describe('HomePage', () => {
       total: 1,
       items: [{
         id: 11,
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AMZN',
+        stockName: '亚马逊',
         reportType: 'detailed',
         sentimentScore: 72,
         operationAdvice: '观察',
@@ -1892,8 +1892,8 @@ describe('HomePage', () => {
       total: 1,
       items: [{
         id: 11,
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AMZN',
+        stockName: '亚马逊',
         reportType: 'detailed',
         sentimentScore: 72,
         operationAdvice: '观察',
@@ -1941,8 +1941,8 @@ describe('HomePage', () => {
       total: 1,
       items: [{
         id: 11,
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AMZN',
+        stockName: '亚马逊',
         reportType: 'detailed',
         sentimentScore: 72,
         operationAdvice: '观察',
@@ -2042,8 +2042,8 @@ describe('HomePage', () => {
         {
           taskId: 'task-1',
           traceId: 'trace-1',
-          stockCode: '600519',
-          stockName: '贵州茅台',
+          stockCode: 'AMZN',
+          stockName: '亚马逊',
           status: 'processing',
           progress: 35,
           message: '分析中',
@@ -2080,8 +2080,8 @@ describe('HomePage', () => {
       taskStreamOptions?.onTaskProgress?.({
         taskId: 'task-1',
         traceId: 'trace-1',
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AMZN',
+        stockName: '亚马逊',
         status: 'processing',
         progress: 72,
         message: '分析进度更新',
@@ -2124,8 +2124,8 @@ describe('HomePage', () => {
           {
             taskId: 'task-1',
             traceId: 'trace-1',
-            stockCode: '600519',
-            stockName: '贵州茅台',
+            stockCode: 'AMZN',
+            stockName: '亚马逊',
             status: 'processing',
             progress: 35,
             message: '分析中',
@@ -2725,14 +2725,14 @@ describe('HomePage', () => {
     await screen.findByLabelText('股票代码');
 
     act(() => {
-      useStockPoolStore.setState({ duplicateError: '股票 600519 正在分析中，请等待完成' });
+      useStockPoolStore.setState({ duplicateError: '股票 AMZN 正在分析中，请等待完成' });
     });
 
-    expect(screen.getByText(/股票 600519 正在分析中/)).toBeInTheDocument();
+    expect(screen.getByText(/股票 AMZN 正在分析中/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '关闭' }));
 
-    expect(screen.queryByText(/股票 600519 正在分析中/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/股票 AMZN 正在分析中/)).not.toBeInTheDocument();
   });
 
   it('auto-dismisses the duplicate task banner after 5 seconds', async () => {
@@ -2756,20 +2756,20 @@ describe('HomePage', () => {
       });
 
       act(() => {
-        useStockPoolStore.setState({ duplicateError: '股票 600519 正在分析中，请等待完成' });
+        useStockPoolStore.setState({ duplicateError: '股票 AMZN 正在分析中，请等待完成' });
       });
 
-      expect(screen.getByText(/股票 600519 正在分析中/)).toBeInTheDocument();
+      expect(screen.getByText(/股票 AMZN 正在分析中/)).toBeInTheDocument();
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(4999);
       });
-      expect(screen.getByText(/股票 600519 正在分析中/)).toBeInTheDocument();
+      expect(screen.getByText(/股票 AMZN 正在分析中/)).toBeInTheDocument();
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1);
       });
-      expect(screen.queryByText(/股票 600519 正在分析中/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/股票 AMZN 正在分析中/)).not.toBeInTheDocument();
     } finally {
       vi.runOnlyPendingTimers();
       vi.useRealTimers();
@@ -2797,33 +2797,33 @@ describe('HomePage', () => {
       });
 
       act(() => {
-        useStockPoolStore.setState({ duplicateError: '股票 600519 正在分析中，请等待完成' });
+        useStockPoolStore.setState({ duplicateError: '股票 AMZN 正在分析中，请等待完成' });
       });
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(4000);
       });
-      expect(screen.getByText(/股票 600519 正在分析中/)).toBeInTheDocument();
+      expect(screen.getByText(/股票 AMZN 正在分析中/)).toBeInTheDocument();
 
       // Trigger the duplicate prompt again (the store clears then re-sets the message).
       act(() => {
         useStockPoolStore.setState({ duplicateError: null });
       });
       act(() => {
-        useStockPoolStore.setState({ duplicateError: '股票 600519 正在分析中，请等待完成' });
+        useStockPoolStore.setState({ duplicateError: '股票 AMZN 正在分析中，请等待完成' });
       });
 
       // 4s after the restart: still within the fresh 5s window because the countdown reset.
       await act(async () => {
         await vi.advanceTimersByTimeAsync(4000);
       });
-      expect(screen.getByText(/股票 600519 正在分析中/)).toBeInTheDocument();
+      expect(screen.getByText(/股票 AMZN 正在分析中/)).toBeInTheDocument();
 
       // Crossing the fresh 5s threshold finally closes the banner.
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1000);
       });
-      expect(screen.queryByText(/股票 600519 正在分析中/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/股票 AMZN 正在分析中/)).not.toBeInTheDocument();
     } finally {
       vi.runOnlyPendingTimers();
       vi.useRealTimers();
@@ -3138,14 +3138,14 @@ describe('HomePage', () => {
       status: 'accepted',
       sendNotification: true,
       message: '大盘复盘任务已提交',
-      region: 'cn',
+      region: 'us',
       taskId: 'task-1',
     });
     vi.mocked(analysisApi.getStatus).mockResolvedValue({
       taskId: 'task-1',
       status: 'completed',
       marketReviewReport: [
-        '# A股市场复盘',
+        '# 美股市场复盘',
         '',
         '> 市场情绪修复',
         '',
@@ -3153,7 +3153,7 @@ describe('HomePage', () => {
         '',
         '| 指数 | 表现 |',
         '| --- | --- |',
-        '| 上证指数 | 震荡走强 |',
+        '| 标普500 | 震荡走强 |',
         '',
         '## 风险提示',
         '',
@@ -3161,20 +3161,18 @@ describe('HomePage', () => {
       ].join('\n'),
       marketReviewPayload: {
         kind: 'market_review',
-        region: 'cn',
-        title: 'A股市场复盘',
+        region: 'us',
+        title: '美股市场复盘',
         breadth: {
           upCount: 3200,
           downCount: 1700,
           limitUpCount: 60,
           limitDownCount: 8,
-          totalAmount: 9800,
-          turnoverUnit: '亿',
         },
         indices: [
           {
-            code: '000001',
-            name: '上证指数',
+            code: 'SPX',
+            name: '标普500',
             current: 3150.2,
             changePct: 0.62,
             high: 3168.4,
@@ -3185,7 +3183,7 @@ describe('HomePage', () => {
           {
             key: 'index_overview',
             title: '指数概览',
-            markdown: '| 指数 | 表现 |\n| --- | --- |\n| 上证指数 | 震荡走强 |',
+            markdown: '| 指数 | 表现 |\n| --- | --- |\n| 标普500 | 震荡走强 |',
           },
           {
             key: 'risk',
@@ -3212,11 +3210,11 @@ describe('HomePage', () => {
     expect(screen.getByRole('heading', { name: '结构化大盘数据' })).toBeInTheDocument();
     expect(screen.getByText('3200')).toBeInTheDocument();
     expect(screen.getByText('3150.20')).toBeInTheDocument();
-    expect(marketReviewReport.querySelector('h2, h3')?.textContent).not.toBe('A股市场复盘');
+    expect(marketReviewReport.querySelector('h2, h3')?.textContent).not.toBe('美股市场复盘');
     expect(screen.getByRole('heading', { name: '指数概览' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '风险提示' })).toBeInTheDocument();
     expect(screen.getAllByRole('table').length).toBeGreaterThanOrEqual(2);
-    expect(screen.queryByText('# A股市场复盘')).not.toBeInTheDocument();
+    expect(screen.queryByText('# 美股市场复盘')).not.toBeInTheDocument();
     expect(screen.queryByText('开始分析')).not.toBeInTheDocument();
   });
 
@@ -3347,7 +3345,7 @@ describe('HomePage', () => {
     fireEvent.click(followUpButton);
 
     expect(navigateMock).toHaveBeenCalledWith(
-      '/chat?stock=600519&name=%E8%B4%B5%E5%B7%9E%E8%8C%85%E5%8F%B0&recordId=1',
+      '/chat?stock=AMZN&name=%E4%BA%9A%E9%A9%AC%E9%80%8A&recordId=1',
     );
   });
 
@@ -3357,8 +3355,8 @@ describe('HomePage', () => {
       total: 1,
       items: [{
         id: 1,
-        stockCode: '600519',
-        stockName: '贵州茅台',
+        stockCode: 'AMZN',
+        stockName: '亚马逊',
         sentimentScore: 70,
         operationAdvice: '持有',
         analysisCount: 1,
@@ -3381,7 +3379,7 @@ describe('HomePage', () => {
 
     const dialog = await screen.findByRole('dialog', { name: '历史报告' });
     expect(within(dialog).getByTestId('home-stock-workspace')).toBeInTheDocument();
-    expect(await within(dialog).findByText('贵州茅台')).toBeInTheDocument();
+    expect(await within(dialog).findByText('亚马逊')).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '历史报告' })).not.toBeInTheDocument());
   });
@@ -3432,8 +3430,8 @@ describe('HomePage', () => {
       items: [
         {
           id: 1,
-          stockCode: '600519',
-          stockName: '贵州茅台',
+          stockCode: 'AMZN',
+          stockName: '亚马逊',
           reportType: 'detailed',
           sentimentScore: 58,
           operationAdvice: '继续观察买点',
@@ -3484,10 +3482,10 @@ describe('HomePage', () => {
     await waitFor(() => {
       expect(screen.queryByText('暂无更多同股历史分析')).not.toBeInTheDocument();
     });
-    expect(screen.getAllByRole('button', { name: /贵州茅台/ }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: /亚马逊/ }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/2次/)).toBeInTheDocument();
 
-    const historyCalls = vi.mocked(historyApi.getList).mock.calls.filter((call) => call[0]?.stockCode === '600519');
+    const historyCalls = vi.mocked(historyApi.getList).mock.calls.filter((call) => call[0]?.stockCode === 'AMZN');
     expect(historyCalls).toHaveLength(3);
     expect(historyCalls[1][0]).toHaveProperty('startDate');
     expect(historyCalls[2][0]).not.toHaveProperty('startDate');
@@ -3496,8 +3494,8 @@ describe('HomePage', () => {
   it('renders active task panel content from dashboard state', async () => {
     const activeTask = {
       taskId: 'task-1',
-      stockCode: '600519',
-      stockName: '贵州茅台',
+      stockCode: 'AMZN',
+      stockName: '亚马逊',
       status: 'processing' as const,
       progress: 45,
       message: '正在抓取最新行情',
@@ -3533,23 +3531,23 @@ describe('HomePage', () => {
 
   it('excludes watchlist rows with active tasks from pending batch submissions', async () => {
     const activeTask = {
-      taskId: 'task-600519',
-      stockCode: '600519',
-      stockName: '贵州茅台',
+      taskId: 'task-AMZN',
+      stockCode: 'AMZN',
+      stockName: '亚马逊',
       status: 'processing' as const,
       progress: 45,
       message: '正在抓取最新行情',
       reportType: 'detailed' as const,
       createdAt: '2026-03-18T08:00:00Z',
     };
-    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['600519', 'AAPL']);
+    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['AMZN', 'AAPL']);
     vi.mocked(historyApi.getStockBarList).mockResolvedValue({
       total: 2,
       items: [
         {
           id: 11,
-          stockCode: '600519',
-          stockName: '贵州茅台',
+          stockCode: 'AMZN',
+          stockName: '亚马逊',
           reportType: 'detailed',
           sentimentScore: 72,
           operationAdvice: '观察',
@@ -3607,7 +3605,7 @@ describe('HomePage', () => {
       }), 'zh');
     });
     expect(analysisApi.analyzeAsync).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(analysisApi.analyzeAsync).mock.calls[0]?.[0].stockCodes).not.toContain('600519');
+    expect(vi.mocked(analysisApi.analyzeAsync).mock.calls[0]?.[0].stockCodes).not.toContain('AMZN');
   });
 
   it('refuses to re-analyze a legacy mainland A-share report and shows the rejection message', async () => {
@@ -3615,9 +3613,12 @@ describe('HomePage', () => {
       total: 1,
       page: 1,
       limit: 20,
-      items: [historyItem],
+      items: [{ ...historyItem, stockCode: '600519', stockName: '贵州茅台' }],
     });
-    vi.mocked(historyApi.getDetail).mockResolvedValue(historyReport);
+    vi.mocked(historyApi.getDetail).mockResolvedValue({
+      ...historyReport,
+      meta: { ...historyReport.meta, stockCode: '600519', stockName: '贵州茅台' },
+    });
 
     render(
       <MemoryRouter>
@@ -3748,7 +3749,7 @@ describe('HomePage', () => {
     vi.mocked(historyApi.getStockBarList).mockResolvedValue({
       total: 2,
       items: [
-        { id: 1, stockCode: '600519', stockName: '贵州茅台', sentimentScore: 82, analysisCount: 1, lastAnalysisTime: '2026-03-18T08:00:00Z' },
+        { id: 1, stockCode: 'AMZN', stockName: '亚马逊', sentimentScore: 82, analysisCount: 1, lastAnalysisTime: '2026-03-18T08:00:00Z' },
         { id: 2, stockCode: 'AAPL', stockName: 'Apple', sentimentScore: 50, analysisCount: 1, lastAnalysisTime: '2026-03-17T08:00:00Z' },
       ],
     } as never);
@@ -3766,7 +3767,7 @@ describe('HomePage', () => {
     expect(within(conclusion).getByTestId('analysis-context-summary')).toBeInTheDocument();
     expect(within(conclusion).getByRole('button', { name: '重新分析' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'K 线' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('report-quote-header')).toHaveTextContent('600519');
+    expect(screen.getByTestId('report-quote-header')).toHaveTextContent('AMZN');
 
     fireEvent.click(screen.getByRole('tab', { name: '原始资料' }));
     expect(screen.getByRole('tab', { name: '原始资料' })).toHaveAttribute('aria-selected', 'true');
@@ -4124,8 +4125,8 @@ describe('HomePage', () => {
       items: [
         {
           id: 1,
-          stockCode: '600519',
-          stockName: '贵州茅台',
+          stockCode: 'AMZN',
+          stockName: '亚马逊',
           sentimentScore: 82,
           operationAdvice: '买入',
           analysisCount: 1,
