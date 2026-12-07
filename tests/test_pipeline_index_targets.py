@@ -24,6 +24,7 @@ import unittest
 from datetime import date, datetime, timezone
 from unittest.mock import MagicMock, patch
 
+from data_provider.base import DataFetcherManager
 from src.analyzer import AnalysisResult
 from src.config import Config
 from src.core.pipeline import StockAnalysisPipeline, INDEX_SKIP_MODULES
@@ -694,8 +695,6 @@ class PipelineBatchFailureIsolationTestCase(unittest.TestCase):
         pipeline.config.analysis_delay = 0
         pipeline.max_workers = 2
         pipeline.fetcher_manager = MagicMock()
-        pipeline.fetcher_manager.prefetch_daily_klines.return_value = 0
-        pipeline.fetcher_manager.prefetch_realtime_quotes.return_value = 0
         pipeline.db = MagicMock()
         pipeline._save_local_report = MagicMock()
         pipeline._send_notifications = MagicMock()
@@ -726,15 +725,12 @@ class PipelineBatchFailureIsolationTestCase(unittest.TestCase):
                 dry_run=False,
             )
 
-        # Five supported targets still cross the prefetch threshold, proving the
-        # unsupported target was removed from every provider request first.
+        # The batch name prefetch proves the unsupported target was removed from
+        # every provider request first (the A-share-only daily/realtime batch
+        # prefetch hooks were removed with the mainland data sources).
         supported_codes = codes[1:]
-        pipeline.fetcher_manager.prefetch_daily_klines.assert_called_once_with(
-            supported_codes, days=30
-        )
-        pipeline.fetcher_manager.prefetch_realtime_quotes.assert_called_once_with(
-            supported_codes
-        )
+        self.assertFalse(hasattr(DataFetcherManager, "prefetch_daily_klines"))
+        self.assertFalse(hasattr(DataFetcherManager, "prefetch_realtime_quotes"))
         pipeline.fetcher_manager.prefetch_stock_names.assert_called_once_with(
             supported_codes, use_bulk=False
         )

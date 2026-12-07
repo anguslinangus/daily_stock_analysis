@@ -18,7 +18,7 @@ from typing import Callable
 import pandas as pd
 import requests
 
-from data_provider.tushare_fetcher import (
+from src.services.tushare_guard import (
     TUSHARE_PERMISSION_COOLDOWN_SECONDS,
     _build_tushare_token_scope,
     is_tushare_permission_error,

@@ -24,7 +24,7 @@ class PortfolioRiskService:
     """Compute portfolio risk blocks on top of replayed snapshot data."""
 
     # Board membership rarely changes, but each lookup goes through the provider
-    # rate limiter (efinance sleeps 1.5-3s per call) and the risk endpoint builds
+    # rate limiter and the risk endpoint builds
     # a new service per request, so non-empty results are shared per process.
     _BELONG_BOARDS_CACHE_TTL_SECONDS = 24 * 60 * 60
     _belong_boards_cache_lock = Lock()

@@ -86,10 +86,8 @@ from src.report_language import (
     get_no_data_text,
     get_placeholder_text,
     get_unknown_text,
-    get_chip_unavailable_text,
-    infer_decision_type_from_advice,
     is_chip_placeholder_value,
-    localize_chip_health,
+    infer_decision_type_from_advice,
     localize_confidence_level,
     localize_operation_advice,
     localize_trend_prediction,
@@ -539,16 +537,6 @@ def apply_placeholder_fill(result: "AnalysisResult", missing_fields: List[str]) 
                     phase_decision[field.rsplit(".", 1)[-1]] = phase_decision_placeholders[field]
 
 
-# ---------- chip_structure fallback (Issue #589) ----------
-
-_CHIP_KEYS: tuple = ("profit_ratio", "avg_cost", "concentration", "chip_health")
-
-
-def _is_value_placeholder(v: Any) -> bool:
-    """True if value is empty or placeholder (N/A, 数据缺失, etc.)."""
-    return is_chip_placeholder_value(v)
-
-
 _RISK_WARNING_PLACEHOLDER_TEXTS = {
     "",
     "n/a",
@@ -617,6 +605,11 @@ _CAPITAL_FLOW_UNAVAILABLE_STATUS = {
 }
 
 
+def _is_value_placeholder(v: Any) -> bool:
+    """True if value is empty or placeholder (N/A, 数据缺失, etc.)."""
+    return is_chip_placeholder_value(v)
+
+
 def _is_meaningful_text(value: Any) -> bool:
     text = str(value).strip() if value is not None else ""
     if not text:
@@ -626,7 +619,7 @@ def _is_meaningful_text(value: Any) -> bool:
 
 
 def _safe_float(v: Any, default: float = 0.0) -> float:
-    """Safely convert to float; return default on failure. Private helper for chip fill."""
+    """Safely convert to float; return default on failure."""
     if v is None:
         return default
     if isinstance(v, (int, float)):
@@ -638,20 +631,6 @@ def _safe_float(v: Any, default: float = 0.0) -> float:
         return float(str(v).strip())
     except (TypeError, ValueError):
         return default
-
-
-def _coerce_chip_metric(v: Any) -> Optional[float]:
-    """Convert chip metrics while preserving the distinction between missing and zero."""
-    if v is None:
-        return None
-    try:
-        numeric = float(v)
-    except (TypeError, ValueError):
-        try:
-            numeric = float(str(v).strip())
-        except (TypeError, ValueError):
-            return None
-    return None if math.isnan(numeric) else numeric
 
 
 _BULLISH_TREND_HINTS: Tuple[str, ...] = (
@@ -899,110 +878,21 @@ def _sanitize_trend_analysis_for_prompt(
     return trend_dict
 
 
-def _derive_chip_health(profit_ratio: float, concentration_90: float, language: str = "zh") -> str:
-    """Derive chip_health from profit_ratio and concentration_90."""
-    if profit_ratio >= 0.9:
-        return localize_chip_health("警惕", language)  # 获利盘极高
-    if concentration_90 >= 0.25:
-        return localize_chip_health("警惕", language)  # 筹码分散
-    if concentration_90 < 0.15 and 0.3 <= profit_ratio < 0.9:
-        return localize_chip_health("健康", language)  # 集中且获利比例适中
-    return localize_chip_health("一般", language)
+def drop_chip_structure(result: "AnalysisResult") -> None:
+    """Remove chip fields from a newly generated result (in-place).
 
-
-def _build_chip_structure_from_data(chip_data: Any, language: str = "zh") -> Dict[str, Any]:
-    """Build chip_structure dict from ChipDistribution or dict."""
-    if hasattr(chip_data, "profit_ratio"):
-        pr = _safe_float(chip_data.profit_ratio)
-        ac = chip_data.avg_cost
-        c90 = _safe_float(chip_data.concentration_90)
-    else:
-        d = chip_data if isinstance(chip_data, dict) else {}
-        pr = _safe_float(d.get("profit_ratio"))
-        ac = d.get("avg_cost")
-        c90 = _safe_float(d.get("concentration_90"))
-    chip_health = _derive_chip_health(pr, c90, language=language)
-    return {
-        "profit_ratio": f"{pr:.1%}",
-        "avg_cost": ac if (ac is not None and _safe_float(ac) != 0.0) else "N/A",
-        "concentration": f"{c90:.2%}",
-        "chip_health": chip_health,
-    }
-
-
-def _has_meaningful_chip_data(chip_data: Any) -> bool:
-    """Return True when chip data has the core metrics required for reporting."""
-    if not chip_data:
-        return False
-    if hasattr(chip_data, "avg_cost"):
-        avg_cost = _coerce_chip_metric(getattr(chip_data, "avg_cost", None))
-        concentration_90 = _coerce_chip_metric(getattr(chip_data, "concentration_90", None))
-        concentration_70 = _coerce_chip_metric(getattr(chip_data, "concentration_70", None))
-    else:
-        d = chip_data if isinstance(chip_data, dict) else {}
-        avg_cost = _coerce_chip_metric(d.get("avg_cost"))
-        concentration_90_value = d.get("concentration_90")
-        if concentration_90_value is None:
-            concentration_90_value = d.get("concentration")
-        concentration_90 = _coerce_chip_metric(concentration_90_value)
-        concentration_70 = _coerce_chip_metric(d.get("concentration_70"))
-    return (
-        avg_cost is not None
-        and avg_cost > 0
-        and (
-            (concentration_90 is not None and concentration_90 >= 0)
-            or (concentration_70 is not None and concentration_70 >= 0)
-        )
-    )
-
-
-def _mark_chip_structure_unavailable(result: "AnalysisResult", language: str) -> None:
-    if not result or not isinstance(result.dashboard, dict):
+    Chip distribution was an A-share-only data source and is no longer fetched,
+    so new analyses never carry ``data_perspective.chip_structure`` (or the
+    legacy ``chip_unavailable_reason``). Stored reports keep theirs; the schema
+    and renderers still accept the optional field.
+    """
+    if not result or not isinstance(getattr(result, "dashboard", None), dict):
         return
     data_perspective = result.dashboard.get("data_perspective")
     if not isinstance(data_perspective, dict):
         return
-    data_perspective["chip_structure"] = {}
-    data_perspective["chip_unavailable_reason"] = get_chip_unavailable_text(language)
-
-
-def normalize_chip_structure_availability(result: "AnalysisResult", chip_data: Any) -> None:
-    """Fill valid chip metrics or collapse placeholder-only chip fields to one fallback line."""
-    if not result:
-        return
-    language = getattr(result, "report_language", "zh")
-    if _has_meaningful_chip_data(chip_data):
-        fill_chip_structure_if_needed(result, chip_data)
-        return
-    _mark_chip_structure_unavailable(result, language)
-
-
-def fill_chip_structure_if_needed(result: "AnalysisResult", chip_data: Any) -> None:
-    """When chip_data exists, fill chip_structure placeholder fields from chip_data (in-place)."""
-    if not result or not _has_meaningful_chip_data(chip_data):
-        return
-    try:
-        if not result.dashboard:
-            result.dashboard = {}
-        dash = result.dashboard
-        # Use `or {}` rather than setdefault so that an explicit `null` from LLM is also replaced
-        dp = dash.get("data_perspective") or {}
-        dash["data_perspective"] = dp
-        cs = dp.get("chip_structure") or {}
-        filled = _build_chip_structure_from_data(
-            chip_data,
-            language=getattr(result, "report_language", "zh"),
-        )
-        # Start from a copy of cs to preserve any extra keys the LLM may have added
-        merged = dict(cs)
-        for k in _CHIP_KEYS:
-            if _is_value_placeholder(merged.get(k)):
-                merged[k] = filled[k]
-        if merged != cs:
-            dp["chip_structure"] = merged
-            logger.info("[chip_structure] Filled placeholder chip fields from data source (Issue #589)")
-    except Exception as e:
-        logger.warning("[chip_structure] Fill failed, skipping: %s", e)
+    data_perspective.pop("chip_structure", None)
+    data_perspective.pop("chip_unavailable_reason", None)
 
 
 _PRICE_POS_KEYS = ("ma5", "ma10", "ma20", "bias_ma5", "bias_status", "current_price", "support_level", "resistance_level")
@@ -2033,12 +1923,6 @@ class GeminiAnalyzer:
                 "volume_status": "放量/缩量/平量",
                 "turnover_rate": 换手率百分比,
                 "volume_meaning": "量能含义解读（如：缩量回调表示抛压减轻）"
-            },
-            "chip_structure": {
-                "profit_ratio": 获利比例,
-                "avg_cost": 平均成本,
-                "concentration": 筹码集中度,
-                "chip_health": "健康/一般/警惕"
             }
         },
 
@@ -2067,7 +1951,7 @@ class GeminiAnalyzer:
                 "■/□/◆ 检查项2：乖离率合理（强势趋势可放宽）",
                 "■/□/◆ 检查项3：量能配合",
                 "■/□/◆ 检查项4：无重大利空",
-                "■/□/◆ 检查项5：筹码健康",
+                "■/□/◆ 检查项5：趋势结构完好（未跌破关键均线）",
                 "■/□/◆ 检查项6：PE估值合理"
             ]
         },
@@ -2122,7 +2006,6 @@ class GeminiAnalyzer:
 - 多头排列：MA5 > MA10 > MA20
 - 低乖离率：<2%，最佳买点
 - 缩量回调或放量突破
-- 筹码集中健康
 - 消息面有利好催化
 
 ### 买入（60-79分）：
@@ -2158,10 +2041,10 @@ class GeminiAnalyzer:
 ## 可操作性与稳定性约束
 
 - 不得仅因为单日涨跌或评分跨线就在“买入/卖出”之间剧烈切换。
-- 操作建议必须同时参考价格位置（支撑/压力位）、量能/筹码、主力资金流向和风险事件。
+- 操作建议必须同时参考价格位置（支撑/压力位）、量能、资金流向（如有）和风险事件。
 - 股价位于支撑与压力之间、资金流不明确时，优先输出“持有/震荡/观望/洗盘观察”等可执行的中性建议；`decision_type` 仍保持 `hold`。
 - 只有在接近支撑确认或有效突破压力，且资金流/量价配合时，才能给出买入；接近压力且资金流出时不得追买。
-- 只有在跌破关键支撑、主力资金持续流出或风险显著放大时，才能给出卖出/减仓。
+- 只有在跌破关键支撑、资金持续流出或风险显著放大时，才能给出卖出/减仓。
 - 必须输出 `dashboard.phase_decision` 七字段；盘中/午休/临近收盘要给出当前动作、观察条件和下一次检查点。
 - 建议输出可选展示字段 `dashboard.signal_attribution` 六字段；解释推荐理由的构成，包括技术指标、新闻舆情、基本面、市场环境的贡献度，以及最强看多/看空信号。
 - 盘前、非交易日或未知阶段不得伪造今日盘中走势；quote/daily_bars/technical 存在 stale、fallback、missing、fetch_failed、partial 或 estimated 时，`confidence_level` 不得为高。"""
@@ -2222,12 +2105,6 @@ class GeminiAnalyzer:
                 "volume_status": "放量/缩量/平量",
                 "turnover_rate": 换手率百分比,
                 "volume_meaning": "量能含义解读（如：缩量回调表示抛压减轻）"
-            },
-            "chip_structure": {
-                "profit_ratio": 获利比例,
-                "avg_cost": 平均成本,
-                "concentration": 筹码集中度,
-                "chip_health": "健康/一般/警惕"
             }
         },
 
@@ -2254,7 +2131,7 @@ class GeminiAnalyzer:
             "action_checklist": [
                 "■/□/◆ 检查项1：当前结构是否满足激活技能条件",
                 "■/□/◆ 检查项2：入场位置与风险回报是否合理",
-                "■/□/◆ 检查项3：量价/波动/筹码是否支持判断",
+                "■/□/◆ 检查项3：量价/波动是否支持判断",
                 "■/□/◆ 检查项4：无重大利空",
                 "■/□/◆ 检查项5：仓位与止损计划明确",
                 "■/□/◆ 检查项6：估值/业绩/催化与结论匹配"
@@ -2345,10 +2222,10 @@ class GeminiAnalyzer:
 ## 可操作性与稳定性约束
 
 - 不得仅因为单日涨跌或评分跨线就在“买入/卖出”之间剧烈切换。
-- 操作建议必须同时参考价格位置（支撑/压力位）、量能/筹码、主力资金流向和风险事件。
+- 操作建议必须同时参考价格位置（支撑/压力位）、量能、资金流向（如有）和风险事件。
 - 股价位于支撑与压力之间、资金流不明确时，优先输出“持有/震荡/观望/洗盘观察”等可执行的中性建议；`decision_type` 仍保持 `hold`。
 - 只有在接近支撑确认或有效突破压力，且资金流/量价配合时，才能给出买入；接近压力且资金流出时不得追买。
-- 只有在跌破关键支撑、主力资金持续流出或风险显著放大时，才能给出卖出/减仓。
+- 只有在跌破关键支撑、资金持续流出或风险显著放大时，才能给出卖出/减仓。
 - 必须输出 `dashboard.phase_decision` 七字段；盘中/午休/临近收盘要给出当前动作、观察条件和下一次检查点。
 - 建议输出可选展示字段 `dashboard.signal_attribution` 六字段；解释推荐理由的构成，包括技术指标、新闻舆情、基本面、市场环境的贡献度，以及最强看多/看空信号。
 - 盘前、非交易日或未知阶段不得伪造今日盘中走势；quote/daily_bars/technical 存在 stale、fallback、missing、fetch_failed、partial 或 estimated 时，`confidence_level` 不得为高。"""
@@ -2403,12 +2280,6 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
                 "volume_status": "High volume/Low volume/Normal volume",
                 "turnover_rate": turnover rate percentage,
                 "volume_meaning": "Interpretation of volume (e.g. a low-volume pullback means selling pressure is easing)"
-            },
-            "chip_structure": {
-                "profit_ratio": profit ratio,
-                "avg_cost": average cost,
-                "concentration": chip concentration,
-                "chip_health": "Healthy/Average/Caution"
             }
         },
 
@@ -2482,10 +2353,10 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 ## Actionability and Stability Constraints
 
 - Do not flip between "Buy" and "Sell" just because of a single day's move or because the score crossed a threshold.
-- Operation advice must consider price position (support/resistance), volume/chips, main capital flow and risk events together.
+- Operation advice must consider price position (support/resistance), volume, capital flow (when available) and risk events together.
 - When the price is between support and resistance and capital flow is unclear, prefer actionable neutral advice such as "Hold/Sideways/Watch/Shakeout watch"; `decision_type` stays `hold`.
 - Only give Buy near a confirmed support or after a valid breakout above resistance, with capital flow/volume confirming; never chase near resistance while capital flows out.
-- Only give Sell/Reduce after a break below key support, persistent main capital outflow, or a clear increase in risk.
+- Only give Sell/Reduce after a break below key support, persistent capital outflow, or a clear increase in risk.
 - `dashboard.phase_decision` must contain all seven fields; intraday, lunch break and near the close must give the current action, watch conditions and the next checkpoint.
 - The optional display field `dashboard.signal_attribution` (six fields) is recommended; explain what drives the recommendation, including the contribution of technical indicators, news sentiment, fundamentals and market conditions, and the strongest bullish/bearish signals.
 - Pre-market, on non-trading days or in an unknown phase, never fabricate today's intraday move; when quote/daily_bars/technical is stale, fallback, missing, fetch_failed, partial or estimated, `confidence_level` must not be High."""
@@ -2513,7 +2384,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
                 "■/□/◆ Check 2: reasonable bias (may be relaxed for strong trends)",
                 "■/□/◆ Check 3: volume confirms",
                 "■/□/◆ Check 4: no major negative news",
-                "■/□/◆ Check 5: healthy chip structure",
+                "■/□/◆ Check 5: trend structure intact (no break below key moving averages)",
                 "■/□/◆ Check 6: reasonable PE valuation"
             ]
         },
@@ -2526,7 +2397,6 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 - Bullish alignment: MA5 > MA10 > MA20
 - Low bias: <2%, best entry
 - Low-volume pullback or high-volume breakout
-- Concentrated, healthy chips
 - Positive news catalyst
 
 ### Buy (60-79):
@@ -2574,7 +2444,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
             "action_checklist": [
                 "■/□/◆ Check 1: current structure meets the active skill conditions",
                 "■/□/◆ Check 2: entry position and risk-reward are reasonable",
-                "■/□/◆ Check 3: volume/volatility/chips support the view",
+                "■/□/◆ Check 3: volume/volatility support the view",
                 "■/□/◆ Check 4: no major negative news",
                 "■/□/◆ Check 5: clear position size and stop-loss plan",
                 "■/□/◆ Check 6: valuation/earnings/catalysts match the conclusion"
@@ -4314,7 +4184,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
                 result.market_snapshot = self._build_market_snapshot(context)
                 result.model_used = model_used
                 result.report_language = report_language
-                normalize_chip_structure_availability(result, context.get("chip"))
+                drop_chip_structure(result)
 
                 # 内容完整性校验（可选）
                 if not config.report_integrity_enabled:
@@ -4398,7 +4268,7 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
         """
         格式化分析提示词（决策仪表盘 v2.0）
         
-        包含：技术指标、实时行情（量比/换手率）、筹码分布、趋势分析、新闻
+        包含：技术指标、实时行情（量比/换手率）、趋势分析、新闻
         
         Args:
             context: 技术面数据上下文（包含增强数据）
@@ -4750,50 +4620,6 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
 > 三大法人是台股的筹码过滤器（相当于 A 股主力资金/龙虎榜的角色，但口径不同、不可混用）：外资与投信同向净买支持价格、同向净卖压制价格。请据此判断台股筹码结构，不要在有本数据时写“筹码结构：数据缺失”。
 """
 
-        # 添加筹码分布数据
-        if 'chip' in context and english:
-            chip = context['chip']
-            profit_ratio = chip.get('profit_ratio', 0)
-            prompt += f"""
-### Chip Distribution (efficiency indicators)
-| Indicator | Value | Healthy Range |
-|------|------|----------|
-| **Profit Ratio** | **{profit_ratio:.1%}** | Be cautious at 70-90% |
-| Average Cost | {chip.get('avg_cost', 'N/A')} | Price should be 5-15% above |
-| 90% Chip Concentration | {chip.get('concentration_90', 0):.2%} | <15% means concentrated |
-| 70% Chip Concentration | {chip.get('concentration_70', 0):.2%} | |
-| Chip Status | {chip.get('chip_status', unknown_text)} | |
-"""
-        elif 'chip' in context:
-            chip = context['chip']
-            profit_ratio = chip.get('profit_ratio', 0)
-            prompt += f"""
-### 筹码分布数据（效率指标）
-| 指标 | 数值 | 健康标准 |
-|------|------|----------|
-| **获利比例** | **{profit_ratio:.1%}** | 70-90%时警惕 |
-| 平均成本 | {self._native_price_text(chip.get('avg_cost', 'N/A'), native_currency)} | 现价应高于5-15% |
-| 90%筹码集中度 | {chip.get('concentration_90', 0):.2%} | <15%为集中 |
-| 70%筹码集中度 | {chip.get('concentration_70', 0):.2%} | |
-| 筹码状态 | {chip.get('chip_status', unknown_text)} | |
-"""
-        else:
-            chip_unavailable_text = get_chip_unavailable_text(report_language)
-            chip_instruction = (
-                "Do not fabricate profit ratio, average cost, or concentration. Mention chip data "
-                "unavailability only once in the report; do not repeat per-field no-data text in `chip_structure`."
-                if report_language in ("en", "ko")
-                else "请勿编造获利比例、平均成本或集中度；报告中只说明一次筹码数据不可用，不要把“数据缺失，无法判断”逐字段重复写入 `chip_structure`。"
-            )
-            chip_section_title = (
-                "Chip Distribution (efficiency indicators)" if english else "筹码分布数据（效率指标）"
-            )
-            prompt += f"""
-### {chip_section_title}
-> {chip_unavailable_text}
-> {chip_instruction}
-"""
-        
         # 添加趋势分析结果（仅隐式内建 bull_trend 默认回退保留旧口径）
         if 'trend_analysis' in context:
             trend = _sanitize_trend_analysis_for_prompt(
@@ -5077,7 +4903,7 @@ If the stock name shown above is "Stock {code}" or incorrect, **state the correc
 1. Is the MA5>MA10>MA20 bullish alignment met?
 2. Is the current bias within the safe range (<5%)? — above 5% must be marked "do not chase"
 3. Does volume confirm (low-volume pullback/high-volume breakout)?
-4. Is the chip structure healthy?
+4. Is the trend structure intact (no break below key moving averages)?
 5. Is there any major negative news? (shareholder reductions, penalties, earnings shocks, etc.)
 """
         elif english:
@@ -5086,7 +4912,7 @@ If the stock name shown above is "Stock {code}" or incorrect, **state the correc
 ### Key focus (must be answered explicitly):
 1. Does the current structure meet the key trigger conditions of the active skills?
 2. Are the current entry position and risk-reward reasonable? If the deviation is too large, state the waiting conditions explicitly
-3. Do volume, volatility and chip structure support the current conclusion?
+3. Do volume and volatility support the current conclusion?
 4. Is there any major negative news or information that conflicts with the skill conclusion?
 5. If the conclusion holds, what are the specific trigger conditions, stop-loss level and watch points?
 """
@@ -5097,7 +4923,7 @@ If the stock name shown above is "Stock {code}" or incorrect, **state the correc
 1. 是否满足 MA5>MA10>MA20 多头排列？
 2. 当前乖离率是否在安全范围内（<5%）？—— 超过5%必须标注"严禁追高"
 3. 量能是否配合（缩量回调/放量突破）？
-4. 筹码结构是否健康？
+4. 趋势结构是否完好（是否跌破关键均线）？
 5. 消息面有无重大利空？（减持、处罚、业绩变脸等）
 """
         else:
@@ -5106,7 +4932,7 @@ If the stock name shown above is "Stock {code}" or incorrect, **state the correc
 ### 重点关注（必须明确回答）：
 1. 当前结构是否满足激活技能的关键触发条件？
 2. 当前入场位置与风险回报是否合理？若偏离过大，请明确说明等待条件
-3. 量能、波动与筹码结构是否支持当前结论？
+3. 量能与波动是否支持当前结论？
 4. 消息面有无重大利空或与技能结论冲突的信息？
 5. 若结论成立，具体触发条件、止损位、观察点分别是什么？
 """

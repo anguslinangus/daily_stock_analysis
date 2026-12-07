@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
 """
 ===================================
-YfinanceFetcher - 兜底数据源 (Priority 4)
+YfinanceFetcher - 通用数据源 (Priority 4)
 ===================================
 
 数据来源：Yahoo Finance（通过 yfinance 库）
 特点：国际数据源、可能有延迟或缺失
-定位：当所有国内数据源都失败时的最后保障
+定位：港股/美股/日股/韩股/台股永远可用的数据源（陆股已移除）
 
 关键策略：
-1. 自动将 A 股代码转换为 yfinance 格式（.SS / .SZ）
+1. 自动将港股代码转换为 yfinance 格式（.HK），美股/日韩台后缀代码原样传递
 2. 处理 Yahoo Finance 的数据格式差异
 3. 失败后指数退避重试
 """
@@ -32,11 +32,11 @@ from tenacity import (
     before_sleep_log,
 )
 
-from .base import BaseFetcher, DataFetchError, STANDARD_COLUMNS, _is_hk_market, is_bse_code
+from .base import BaseFetcher, DataFetchError, STANDARD_COLUMNS, _is_hk_market
 from .realtime_types import UnifiedRealtimeQuote, RealtimeSource
 from .us_index_mapping import get_us_index_yf_symbol, is_us_stock_code
 from .yfinance_fundamental_adapter import _safe_float
-from src.services.market_symbol_utils import get_suffix_market, is_suffix_market_symbol
+from src.services.market_symbol_utils import ensure_not_mainland_a_share, get_suffix_market, is_suffix_market_symbol
 
 # 可选导入本地股票映射补丁，若缺失则使用空字典兜底
 try:
@@ -78,7 +78,7 @@ class YfinanceFetcher(BaseFetcher):
     - 失败后指数退避重试
 
     注意事项：
-    - A 股数据可能有延迟
+    - 行情可能有延迟（港股约 15 分钟）
     - 某些股票可能无数据
     - 数据精度可能与国内源略有差异
     """
@@ -109,20 +109,20 @@ class YfinanceFetcher(BaseFetcher):
         转换股票代码为 Yahoo Finance 格式
 
         Yahoo Finance 代码格式：
-        - A股沪市：600519.SS (Shanghai Stock Exchange)
-        - A股深市：000001.SZ (Shenzhen Stock Exchange)
         - 港股：0700.HK (Hong Kong Stock Exchange)
         - 美股：AAPL, TSLA, GOOGL (无需后缀)
+        - 日股/韩股/台股：7203.T、005930.KS、2330.TW（原样传递）
 
         Args:
-            stock_code: 原始代码，如 '600519', 'hk00700', 'AAPL'
+            stock_code: 原始代码，如 'hk00700', 'AAPL', '2330.TW'
 
         Returns:
             Yahoo Finance 格式代码
 
+        Raises:
+            UnsupportedMarketError: 陆股代码（陆股已移除）
+
         Examples:
-            >>> fetcher._convert_stock_code('600519')
-            '600519.SS'
             >>> fetcher._convert_stock_code('hk00700')
             '0700.HK'
             >>> fetcher._convert_stock_code('AAPL')
@@ -163,33 +163,11 @@ class YfinanceFetcher(BaseFetcher):
             logger.debug(f"识别裸港股代码: {stock_code} -> {hk_code}.HK")
             return f"{hk_code}.HK"
 
-        # 已经包含后缀的情况
-        if '.SS' in code or '.SZ' in code or '.HK' in code or '.BJ' in code:
-            return code
+        # 陆股（沪深京）已不再支持：不再映射 .SS/.SZ/.BJ
+        ensure_not_mainland_a_share(code)
 
-        # 去除可能的 .SH 后缀
-        code = code.replace('.SH', '')
-
-        # ETF: Shanghai ETF (51xx, 52xx, 56xx, 58xx) -> .SS; Shenzhen ETF (15xx, 16xx, 18xx) -> .SZ
-        if len(code) == 6:
-            if code.startswith(('51', '52', '56', '58')):
-                return f"{code}.SS"
-            if code.startswith(('15', '16', '18')):
-                return f"{code}.SZ"
-
-        # BSE (Beijing Stock Exchange): 8xxxxx, 4xxxxx, 920xxx
-        if is_bse_code(code):
-            base = code.split('.')[0] if '.' in code else code
-            return f"{base}.BJ"
-
-        # A股：根据代码前缀判断市场
-        if code.startswith(('600', '601', '603', '688')):
-            return f"{code}.SS"
-        elif code.startswith(('000', '002', '300')):
-            return f"{code}.SZ"
-        else:
-            logger.warning(f"无法确定股票 {code} 的市场，默认使用深市")
-            return f"{code}.SZ"
+        # 其他代码（含已带 .HK 后缀）原样传给 Yahoo
+        return code
 
     @staticmethod
     def _exclusive_end_date(end_date: str) -> str:
@@ -394,9 +372,9 @@ class YfinanceFetcher(BaseFetcher):
             'amplitude': amplitude,
         }
 
-    def get_main_indices(self, region: str = "cn") -> Optional[List[Dict[str, Any]]]:
+    def get_main_indices(self, region: str = "us") -> Optional[List[Dict[str, Any]]]:
         """
-        获取主要指数行情 (Yahoo Finance)，支持 A 股、美股、港股、日股、韩股与台股。
+        获取主要指数行情 (Yahoo Finance)，支持美股、港股、日股、韩股与台股。
         region=us 时委托给 _get_us_main_indices。
         region=hk 时委托给 _get_hk_main_indices。
         region=jp/kr/tw 时分别委托给对应市场指数方法。
@@ -414,34 +392,7 @@ class YfinanceFetcher(BaseFetcher):
         if region == "tw":
             return self._get_tw_main_indices(yf)
 
-        # A 股指数：akshare 代码 -> (yfinance 代码, 显示名称)
-        yf_mapping = {
-            'sh000001': ('000001.SS', '上证指数'),
-            'sz399001': ('399001.SZ', '深证成指'),
-            'sz399006': ('399006.SZ', '创业板指'),
-            'sh000688': ('000688.SS', '科创50'),
-            'sh000016': ('000016.SS', '上证50'),
-            'sh000300': ('000300.SS', '沪深300'),
-        }
-
-        results = []
-        try:
-            for ak_code, (yf_code, name) in yf_mapping.items():
-                try:
-                    item = self._fetch_yf_ticker_data(yf, yf_code, name, ak_code)
-                    if item:
-                        results.append(item)
-                        logger.debug(f"[Yfinance] 获取指数 {name} 成功")
-                except Exception as e:
-                    logger.warning(f"[Yfinance] 获取指数 {name} 失败: {e}")
-
-            if results:
-                logger.info(f"[Yfinance] 成功获取 {len(results)} 个 A 股指数行情")
-                return results
-
-        except Exception as e:
-            logger.error(f"[Yfinance] 获取 A 股指数行情失败: {e}")
-
+        logger.info(f"[Yfinance] 不支持的指数区域: {region}")
         return None
 
     def _get_us_main_indices(self, yf) -> Optional[List[Dict[str, Any]]]:

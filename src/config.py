@@ -168,6 +168,31 @@ def _has_gotify_base_url(value: Optional[str]) -> bool:
     return not (path_segments and path_segments[-1].lower() == "message")
 
 
+HK_REALTIME_SOURCE_PRIORITY_DEFAULT = "futu,longbridge,yfinance"
+_LEGACY_HK_REALTIME_SOURCES = frozenset({"akshare"})
+_legacy_hk_realtime_source_warned = False
+
+
+def parse_hk_realtime_source_priority(value: Optional[str]) -> List[str]:
+    """Parse FUTU_HK_REALTIME_SOURCE_PRIORITY into lowercase source tokens.
+
+    Unset or blank uses ``futu,longbridge,yfinance``. The legacy ``akshare``
+    token (mainland data sources were removed) is dropped with one warning per
+    process; unknown tokens are kept so the router can report them.
+    """
+    global _legacy_hk_realtime_source_warned
+    raw = value if isinstance(value, str) and value.strip() else HK_REALTIME_SOURCE_PRIORITY_DEFAULT
+    tokens = [token.strip().lower() for token in raw.split(",") if token.strip()]
+    legacy = [token for token in tokens if token in _LEGACY_HK_REALTIME_SOURCES]
+    if legacy and not _legacy_hk_realtime_source_warned:
+        _legacy_hk_realtime_source_warned = True
+        logger.warning(
+            "FUTU_HK_REALTIME_SOURCE_PRIORITY 中的 %s 已不再支持（陆股数据源已移除），已忽略",
+            ",".join(sorted(set(legacy))),
+        )
+    return [token for token in tokens if token not in _LEGACY_HK_REALTIME_SOURCES]
+
+
 def normalize_tickflow_kline_adjust(value: Optional[str]) -> str:
     """Normalize TickFlow daily K-line adjustment mode."""
     normalized = (value or "none").strip().lower()
@@ -1004,7 +1029,7 @@ class Config:
     tickflow_batch_size: int = 100
     futu_opend_host: Optional[str] = None
     futu_opend_port: int = 11111
-    futu_hk_realtime_source_priority: str = "futu,longbridge,akshare,yfinance"
+    futu_hk_realtime_source_priority: str = HK_REALTIME_SOURCE_PRIORITY_DEFAULT
     mx_apikey: Optional[str] = None
     mx_priority: int = 6
     finnhub_api_key: Optional[str] = None
@@ -1943,7 +1968,9 @@ class Config:
             tickflow_batch_size=parse_env_int(os.getenv('TICKFLOW_BATCH_SIZE'), 100, field_name='TICKFLOW_BATCH_SIZE', minimum=1),
             futu_opend_host=os.getenv('FUTU_OPEND_HOST') or None,
             futu_opend_port=parse_env_int(os.getenv('FUTU_OPEND_PORT'), 11111, field_name='FUTU_OPEND_PORT', minimum=1, maximum=65535),
-            futu_hk_realtime_source_priority=os.getenv('FUTU_HK_REALTIME_SOURCE_PRIORITY', 'futu,longbridge,akshare,yfinance'),
+            futu_hk_realtime_source_priority=",".join(
+                parse_hk_realtime_source_priority(os.getenv('FUTU_HK_REALTIME_SOURCE_PRIORITY'))
+            ) or HK_REALTIME_SOURCE_PRIORITY_DEFAULT,
             mx_apikey=os.getenv('MX_APIKEY') or None,
             mx_priority=parse_env_int(os.getenv('MX_PRIORITY'), 6, field_name='MX_PRIORITY', minimum=0),
             finnhub_api_key=os.getenv('FINNHUB_API_KEY') or None,

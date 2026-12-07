@@ -880,7 +880,7 @@ class TestAkShareHangBackoff:
 
 class TestFetchAkshareDfWiring:
     def test_delegates_to_subprocess_timeout_wrapper(self, monkeypatch):
-        import data_provider.akshare_fetcher as af
+        import src.services.akshare_call as af
 
         captured = {}
 

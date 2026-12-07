@@ -171,7 +171,7 @@ test_code_recognition() {
     python3 << 'PYTEST'
 import sys
 sys.path.insert(0, '.')
-from data_provider.akshare_fetcher import _is_hk_code, _is_us_code
+from src.services.market_symbol_utils import is_hk_stock_code as _is_hk_code, _is_us_code
 
 test_cases = [
     # (代码, 预期HK, 预期US, 描述)
@@ -222,9 +222,6 @@ test_cases = [
     ("BRK.B", "BRK.B", "美股特殊"),
     ("hk00700", "0700.HK", "港股"),
     ("HK09988", "9988.HK", "港股大写"),
-    ("600519", "600519.SS", "A股沪市"),
-    ("000001", "000001.SZ", "A股深市"),
-    ("300750", "300750.SZ", "A股创业板"),
 ]
 
 print("\nYFinance 代码转换测试:")
@@ -250,7 +247,6 @@ test_syntax() {
     info "检查所有Python文件语法..."
 
     python3 -m py_compile main.py src/config.py src/notification.py \
-        data_provider/akshare_fetcher.py \
         data_provider/yfinance_fetcher.py \
         bot/commands/analyze.py
 

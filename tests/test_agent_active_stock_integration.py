@@ -136,7 +136,6 @@ def test_convergence_complete_tokens_have_only_actual_occurrence_spans(chat_stoc
 @pytest.mark.parametrize("tool_name", ["get_chip_distribution", "get_stock_info", "get_capital_flow", "get_stock_backtest_summary"])
 def test_convergence_chip_capability_blocks_index_before_real_manager_route(chat_stock_index, monkeypatch, tool_name):
     from data_provider.base import DataFetcherManager
-    from data_provider.realtime_types import ChipDistribution
     from src.agent.factory import get_tool_registry
     from src.agent.stock_scope import StockIdentity, StockScope
     from src.agent.tool_surface import ToolSurface
@@ -146,13 +145,16 @@ def test_convergence_chip_capability_blocks_index_before_real_manager_route(chat
     calls = []
 
     class ControlledProvider:
-        name = "AkshareFetcher"
+        name = "YfinanceFetcher"
         priority = 1
 
         def get_chip_distribution(self, code):
             calls.append(code)
-            return ChipDistribution(code=code, date="2026-10-06", source="fixture", profit_ratio=0.5,
-                                    avg_cost=10, cost_90_low=8, cost_90_high=12)
+            return {"code": code, "date": "2026-10-06", "source": "fixture"}
+
+        def get_daily_data(self, code, *args, **kwargs):
+            calls.append(code)
+            raise AssertionError("index tool must not reach the manager")
 
     manager = DataFetcherManager(fetchers=[ControlledProvider()])
     monkeypatch.setattr(data_tools, "_get_fetcher_manager", lambda: manager)

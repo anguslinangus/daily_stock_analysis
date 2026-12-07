@@ -793,26 +793,6 @@ class TestReviewBlockerRegressions:
         assert target.display_code == bare_code
         assert target.matched_index is None
 
-    def test_bare_etf_canonical_id_round_trips_into_baostock_fetcher(
-        self,
-    ) -> None:
-        """End-to-end round-trip: the canonical_id produced by
-        ``parse_analysis_target`` for a bare A-share ETF must be accepted
-        verbatim by ``BaostockFetcher._convert_stock_code`` and yield the
-        same ``sh.<code>`` / ``sz.<code>`` form the fetcher already produces
-        for the same bare code. Failures here mean future formatter drift
-        between ``stock_list_parser`` and the upstream fetcher would break
-        STOCK_LIST ingestion.
-        """
-        from data_provider.baostock_fetcher import BaostockFetcher
-
-        fetcher = BaostockFetcher()
-        for bare in ("510300", "159915", "510050", "588000"):
-            target = parse_analysis_target(bare)
-            assert target.canonical_id == fetcher._convert_stock_code(
-                target.canonical_id
-            ).replace(".", "")
-
     # ---- OR-COR-403bd018: explicit empty IndexRegistry -------------------
 
     def test_empty_registry_disables_index_elevation_for_sh000300(

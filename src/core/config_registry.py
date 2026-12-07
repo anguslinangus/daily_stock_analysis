@@ -977,19 +977,19 @@ _FIELD_DEFINITIONS: Dict[str, Dict[str, Any]] = {
     },
     "FUTU_HK_REALTIME_SOURCE_PRIORITY": {
         "title": "Futu HK Realtime Source Priority",
-        "description": "HK realtime quote provider order: futu, longbridge, akshare, or yfinance, comma-separated. futu is skipped when OpenD is not configured.",
+        "description": "HK realtime quote provider order: futu, longbridge, or yfinance, comma-separated. futu is skipped when OpenD is not configured; a legacy akshare entry is ignored with one warning.",
         "category": "data_source",
         "data_type": "string",
         "ui_control": "text",
         "is_sensitive": False,
         "is_required": False,
         "is_editable": True,
-        "default_value": "futu,longbridge,akshare,yfinance",
+        "default_value": "futu,longbridge,yfinance",
         "options": [],
         "validation": {},
         "display_order": 22,
         "help_key": "settings.data_source.FUTU_HK_REALTIME_SOURCE_PRIORITY",
-        "examples": ["FUTU_HK_REALTIME_SOURCE_PRIORITY=futu,longbridge,akshare,yfinance"],
+        "examples": ["FUTU_HK_REALTIME_SOURCE_PRIORITY=futu,longbridge,yfinance"],
         "docs": [
             {
                 "label": "数据源配置指南",

@@ -9,37 +9,17 @@
 2. 自动故障切换
 3. 防封禁流控策略
 
-数据源优先级（动态调整）：
-【配置了 TUSHARE_TOKEN 时】
-1. TushareFetcher (Priority 0) - 最高优先级（动态提升）
-2. EfinanceFetcher (Priority 0) - 同优先级
-3. AkshareFetcher (Priority 1) - 来自 akshare 库
-4. PytdxFetcher (Priority 2) - 来自 pytdx 库（通达信）
-5. BaostockFetcher (Priority 3) - 来自 baostock 库
-6. YfinanceFetcher (Priority 4) - 来自 yfinance 库
-7. TencentFetcher (Priority 5) - 腾讯直连日 K 最终兜底
+支持市场：港股、美股、日股、韩股、台股（陆股已移除）。
 
-【未配置 TUSHARE_TOKEN 时】
-1. EfinanceFetcher (Priority 0) - 最高优先级，来自 efinance 库
-2. AkshareFetcher (Priority 1) - 来自 akshare 库
-3. PytdxFetcher (Priority 2) - 来自 pytdx 库（通达信）
-4. TushareFetcher (Priority 2) - 来自 tushare 库（不可用）
-5. BaostockFetcher (Priority 3) - 来自 baostock 库
-6. YfinanceFetcher (Priority 4) - 来自 yfinance 库
-7. TencentFetcher (Priority 5) - 腾讯直连日 K 最终兜底
-8. LongbridgeFetcher (Priority 5) - 长桥 OpenAPI（美股/港股兜底，与 Tencent 市场不重叠）
-
-提示：优先级数字越小越优先，同优先级按初始化顺序排列
+数据源（优先级数字越小越优先，可用 *_PRIORITY 覆盖）：
+- YfinanceFetcher - 永远注册，覆盖 hk/us/jp/kr/tw
+- LongbridgeFetcher - 配置长桥凭据时注册（美股/港股）
+- FutuFetcher - 配置 FUTU_OPEND_HOST 时注册（港股）
+- FinnhubFetcher / AlphaVantageFetcher - 配置 API Key 时注册（美股）
 """
 
 from .base import BaseFetcher, DataFetcherManager
-from .efinance_fetcher import EfinanceFetcher
-from .tencent_fetcher import TencentFetcher
-from .akshare_fetcher import AkshareFetcher
 from src.services.market_symbol_utils import is_hk_stock_code
-from .tushare_fetcher import TushareFetcher
-from .pytdx_fetcher import PytdxFetcher
-from .baostock_fetcher import BaostockFetcher
 from .yfinance_fetcher import YfinanceFetcher
 from .longbridge_fetcher import LongbridgeFetcher
 from .finnhub_fetcher import FinnhubFetcher
@@ -49,12 +29,6 @@ from .us_index_mapping import is_us_index_code, is_us_stock_code, get_us_index_y
 __all__ = [
     'BaseFetcher',
     'DataFetcherManager',
-    'EfinanceFetcher',
-    'TencentFetcher',
-    'AkshareFetcher',
-    'TushareFetcher',
-    'PytdxFetcher',
-    'BaostockFetcher',
     'YfinanceFetcher',
     'LongbridgeFetcher',
     'FinnhubFetcher',

@@ -178,7 +178,7 @@ def _fetch_akshare_df():
     akshare 内部的 @lru_cache 只存在于子进程，30 分钟 TTL 过期后的
     刷新在父进程侧始终拿到新数据。
     """
-    from data_provider.akshare_fetcher import _akshare_call_with_timeout
+    from src.services.akshare_call import _akshare_call_with_timeout
 
     return _akshare_call_with_timeout(
         _akshare_stock_info_worker,

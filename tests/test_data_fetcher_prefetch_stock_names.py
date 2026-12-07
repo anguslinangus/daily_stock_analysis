@@ -16,7 +16,6 @@ import pandas as pd
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from data_provider.base import DataFetcherManager
-from data_provider.pytdx_fetcher import PytdxFetcher
 from src.core.pipeline import StockAnalysisPipeline
 
 
@@ -192,64 +191,6 @@ class TestPrefetchStockNames(unittest.TestCase):
         self.assertTrue(success)
         self.assertIsNone(error)
         pipeline.fetcher_manager.get_stock_name.assert_called_once_with("600519", allow_realtime=False)
-
-    def test_pytdx_get_stock_name_reads_all_security_list_pages(self):
-        fetcher = PytdxFetcher(hosts=[])
-
-        first_page = [
-            {"code": f"{index:06d}", "name": f"股票{index:06d}"}
-            for index in range(1000)
-        ]
-        second_page = [{"code": "300750", "name": "宁德时代"}]
-
-        api = MagicMock()
-
-        def fake_get_security_list(market, start):
-            if market == 0 and start == 0:
-                return first_page
-            if market == 0 and start == 1000:
-                return second_page
-            return []
-
-        api.get_security_list.side_effect = fake_get_security_list
-        api.get_finance_info.return_value = None
-
-        session = MagicMock()
-        session.__enter__.return_value = api
-        session.__exit__.return_value = False
-
-        with patch.object(fetcher, "_pytdx_session", return_value=session):
-            name = fetcher.get_stock_name("300750")
-
-        self.assertEqual(name, "宁德时代")
-        self.assertEqual(fetcher._stock_name_cache["300750"], "宁德时代")
-        self.assertEqual(fetcher._stock_list_cache["300750"], "宁德时代")
-        api.get_finance_info.assert_not_called()
-
-    def test_pytdx_get_stock_name_enters_connection_cooldown_after_all_hosts_fail(self):
-        fetcher = PytdxFetcher(hosts=[("127.0.0.1", 7709), ("127.0.0.2", 7709)])
-        instances = []
-
-        class _FakeApi:
-            def __init__(self):
-                self.connect_calls = 0
-                instances.append(self)
-
-            def connect(self, host, port, time_out=5):
-                self.connect_calls += 1
-                return False
-
-            def disconnect(self):
-                return None
-
-        with patch.object(fetcher, "_get_pytdx", return_value=_FakeApi):
-            self.assertIsNone(fetcher.get_stock_name("159559"))
-            self.assertFalse(fetcher.is_available_for_request("stock_name"))
-            self.assertIsNone(fetcher.get_stock_name("159559"))
-
-        self.assertEqual(len(instances), 1)
-        self.assertEqual(instances[0].connect_calls, 2)
-
 
     def test_batch_get_stock_names_serializes_shared_fetcher_access(self):
         manager = DataFetcherManager.__new__(DataFetcherManager)

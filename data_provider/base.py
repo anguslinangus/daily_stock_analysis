@@ -35,7 +35,6 @@ from src.services.market_symbol_utils import (
 )
 from src.services.run_diagnostics import record_provider_run, record_provider_run_started
 from src.services.stock_list_parser import AnalysisTarget, ParseStatus, parse_analysis_target
-from .fundamental_adapter import AkshareFundamentalAdapter
 from .yfinance_fundamental_adapter import YfinanceFundamentalAdapter
 from .realtime_types import CircuitBreaker
 
@@ -182,7 +181,7 @@ def _is_hk_market(code: str) -> bool:
 
     支持 ``.HK`` 后缀、``HK00700`` 前缀形式，以及 4-5 位纯数字裸码
     （A 股 ETF/股票为 6 位，与港股 4-5 位裸数字不冲突）。``YfinanceFetcher``
-    与 ``AkshareFetcher`` / ``LongbridgeFetcher`` 的 ``_is_hk_code`` 与本
+    与 ``LongbridgeFetcher`` 的 ``_is_hk_code`` 与本
     函数对裸港股码的位数范围保持一致。
     """
     normalized = (code or "").strip().upper()
@@ -211,48 +210,9 @@ def _is_tw_market(code: str) -> bool:
     """判定是否为台湾 Yahoo Finance suffix 代码（TWSE 上市 2330.TW / TPEx 上柜 6505.TWO）。
 
     台股 base 为 4-6 位（普通股 4 位，ETF/其他至 6 位，如 00878 / 006208）。
-    仅带 .TW/.TWO 后缀的代码才识别为台股，裸 6 位代码仍按 A 股语义处理。
+    仅带 .TW/.TWO 后缀的代码才识别为台股，裸 6 位代码属陆股形态（由入口闸门拒绝）。
     """
     return is_suffix_market_symbol(code, "tw")
-
-
-def _is_etf_code(code: str) -> bool:
-    """判定 A 股 ETF 基金代码（保守规则）。"""
-    normalized = normalize_stock_code(code)
-    return (
-        normalized.isdigit()
-        and len(normalized) == 6
-        and normalized.startswith(ETF_PREFIXES)
-    )
-
-
-def _coerce_chip_metric(value: Any) -> Optional[float]:
-    try:
-        if value is None:
-            return None
-        numeric = float(value)
-        if np.isnan(numeric):
-            return None
-        return numeric
-    except (TypeError, ValueError):
-        return None
-
-
-def _is_meaningful_chip_distribution(chip: Any) -> bool:
-    """Validate that a provider returned usable core chip metrics."""
-    if chip is None:
-        return False
-    avg_cost = _coerce_chip_metric(getattr(chip, "avg_cost", None))
-    concentration_90 = _coerce_chip_metric(getattr(chip, "concentration_90", None))
-    concentration_70 = _coerce_chip_metric(getattr(chip, "concentration_70", None))
-    return (
-        avg_cost is not None
-        and avg_cost > 0
-        and (
-            (concentration_90 is not None and concentration_90 >= 0)
-            or (concentration_70 is not None and concentration_70 >= 0)
-        )
-    )
 
 
 def _market_tag(code: str) -> Optional[str]:
@@ -270,35 +230,7 @@ def _market_tag(code: str) -> Optional[str]:
     return None
 
 
-# 筹码分布支持的市场集合（单一真源）。AkShare / Tushare / 妙想 的筹码接口
-# 目前只覆盖 A 股；其他市场的空结果属于“不支持”，而非“抓取失败”。
-CHIP_DISTRIBUTION_SUPPORTED_MARKETS = frozenset({"cn"})
-
-
-def is_chip_distribution_supported_market(market: Optional[str]) -> bool:
-    """判断市场是否支持筹码分布。
-
-    ``market`` 为 ``None``（无法判定市场）时 fail-open 返回 ``True``，
-    保持既有抓取与 ``missing`` 语义。
-    """
-    if market is None:
-        return True
-    return market in CHIP_DISTRIBUTION_SUPPORTED_MARKETS
-
-
 _US_EXCHANGE_SUFFIXES = (".NASDAQ", ".NYSE", ".AMEX", ".ARCA", ".US", ".N", ".O", ".A")  # _market_tag 目前不识别的美股交易所后缀
-
-
-def _is_non_cn_request(stock_code: str) -> bool:
-    """补充源预算/资格统一市场判定：_market_tag + 美股后缀兜底。
-
-    外层预算探测与补充循环必须使用同一口径，避免"预算被切走但补充
-    又被跳过"的不一致（_market_tag 不识别仓库支持的 .US 形态）。
-    """
-    normalized = (stock_code or "").strip().upper()
-    if normalized.endswith(_US_EXCHANGE_SUFFIXES):
-        return True
-    return _market_tag(normalized) != "cn"
 
 
 def is_bse_code(code: str) -> bool:
@@ -320,27 +252,6 @@ def is_bse_code(code: str) -> bool:
         return False
 
     return c.startswith(("92", "43", "81", "82", "83", "87", "88"))
-
-def is_st_stock(name: str) -> bool:
-    """
-    Check if the stock is an ST or *ST stock based on its name.
-
-    ST stocks have special trading rules and typically a ±5% limit.
-    """
-    n = (name or "").upper()
-    return 'ST' in n
-
-def is_kc_cy_stock(code: str) -> bool:
-    """
-    Check if the stock is a STAR Market (科创板) or ChiNext (创业板) stock based on its code.
-
-    - STAR Market: Codes starting with 688
-    - ChiNext: Codes starting with 300
-    Both have a ±20% limit.
-    """
-    c = (code or "").strip().split(".")[0]
-    return c.startswith("688") or c.startswith("30")
-
 
 def canonical_stock_code(code: str) -> str:
     """
@@ -412,12 +323,12 @@ class BaseFetcher(ABC):
         """
         pass
 
-    def get_main_indices(self, region: str = "cn") -> Optional[List[Dict[str, Any]]]:
+    def get_main_indices(self, region: str = "us") -> Optional[List[Dict[str, Any]]]:
         """
         获取主要指数实时行情
 
         Args:
-            region: 市场区域，cn=A股 us=美股
+            region: 市场区域，hk/us/jp/kr/tw
 
         Returns:
             List[Dict]: 指数列表，每个元素为字典，包含:
@@ -428,65 +339,6 @@ class BaseFetcher(ABC):
                 - change_pct: 涨跌幅(%)
                 - volume: 成交量
                 - amount: 成交额
-        """
-        return None
-
-    def get_market_stats(self) -> Optional[Dict[str, Any]]:
-        """
-        获取市场涨跌统计
-
-        Returns:
-            Dict: 包含:
-                - up_count: 上涨家数
-                - down_count: 下跌家数
-                - flat_count: 平盘家数
-                - limit_up_count: 涨停家数
-                - limit_down_count: 跌停家数
-                - total_amount: 两市成交额
-        """
-        return None
-
-    def get_sector_rankings(self, n: int = 5) -> Optional[Tuple[List[Dict], List[Dict]]]:
-        """
-        获取板块涨跌榜
-
-        Args:
-            n: 返回前n个
-
-        Returns:
-            Tuple: (领涨板块列表, 领跌板块列表)
-        """
-        return None
-
-    def get_concept_rankings(self, n: int = 5) -> Optional[Tuple[List[Dict], List[Dict]]]:
-        """
-        获取概念/题材涨跌榜。
-
-        Returns:
-            Tuple: (领涨概念列表, 领跌概念列表)
-        """
-        return None
-
-    def get_hot_stocks(self, n: int = 10) -> Optional[List[Dict[str, Any]]]:
-        """
-        获取市场人气股榜。
-
-        Returns:
-            List[Dict]: 人气股列表
-        """
-        return None
-
-    def get_limit_up_pool(
-        self,
-        date: Optional[str] = None,
-        n: int = 20,
-    ) -> Optional[List[Dict[str, Any]]]:
-        """
-        获取涨停池/连板梯队。
-
-        Args:
-            date: YYYYMMDD，默认由具体数据源决定
-            n: 返回条数
         """
         return None
 
@@ -659,45 +511,13 @@ class DataFetcherManager:
     """
 
     _DAILY_MARKET_FETCHER_SUPPORT = {
-        "EfinanceFetcher": {"cn"},
-        "TencentFetcher": {"cn"},
-        "AkshareFetcher": {"cn", "hk"},
-        "TushareFetcher": {"cn", "hk"},
-        "TickPlusFetcher": {"cn"},
-        "TickFlowFetcher": {"cn"},
-        # 妙想为垂直补充数据源（资金流/筹码分布），不提供日线行情
-        "MiaoxiangFetcher": set(),
-        "PytdxFetcher": {"cn"},
-        "BaostockFetcher": {"cn"},
-        "YfinanceFetcher": {"cn", "hk", "us", "jp", "kr", "tw"},
+        "YfinanceFetcher": {"hk", "us", "jp", "kr", "tw"},
         "LongbridgeFetcher": {"hk", "us"},
         "FutuFetcher": {"hk"},
         "FinnhubFetcher": {"us"},
         "AlphaVantageFetcher": {"us"},
     }
     _daily_source_health = CircuitBreaker(failure_threshold=3, cooldown_seconds=300.0)
-    _CN_INDEX_DAILY_SOURCE_ORDER = (
-        "TencentFetcher",
-        "AkshareFetcher",
-        "TickFlowFetcher",
-        "YfinanceFetcher",
-    )
-    _CN_INDEX_REALTIME_SOURCE_ORDER = (
-        ("AkshareFetcher", "tencent"),
-        ("AkshareFetcher", "sina"),
-        ("EfinanceFetcher", "index"),
-        ("TickFlowFetcher", "tickflow"),
-    )
-    _CN_INDEX_NAME_SOURCE_ORDER = (
-        "TencentFetcher",
-        "AkshareFetcher",
-        "TickFlowFetcher",
-    )
-    _CN_INDEX_BARE_CODE_CONFLICTS = frozenset({"000001", "000016", "000688"})
-    _CONCEPT_RANKINGS_CACHE_TTL_SECONDS = 300.0
-    _CONCEPT_RANKINGS_EMPTY_CACHE_TTL_SECONDS = 30.0
-    _concept_rankings_cache_lock = RLock()
-    _concept_rankings_cache: Dict[int, Tuple[float, List[Dict], List[Dict]]] = {}
     # Analysis pipelines can create fresh managers while an earlier request is
     # still running. Quarantine only explicitly keyed provider operations, and
     # only after timeout; healthy concurrent calls keep their existing behavior.
@@ -726,12 +546,8 @@ class DataFetcherManager:
         else:
             # 默认数据源将在首次使用时延迟加载
             self._init_default_fetchers()
-        self._fundamental_adapter = AkshareFundamentalAdapter()
         self._yfinance_fundamental_adapter = YfinanceFundamentalAdapter()
         self._futu_fundamental_fetcher = None
-        self._tickflow_fetcher = None
-        self._tickflow_api_key: Optional[str] = None
-        self._tickflow_lock = RLock()
         self._fundamental_cache: Dict[str, Dict[str, Any]] = {}
         self._fundamental_cache_lock = RLock()
         self._fundamental_timeout_worker_limit = 8
@@ -898,20 +714,7 @@ class DataFetcherManager:
 
     @classmethod
     def _record_daily_source_failure(cls, fetcher: BaseFetcher, market: str, error: str | Exception) -> None:
-        # Import lazily because TushareFetcher inherits BaseFetcher from this module.
-        from .tushare_fetcher import TusharePermissionError
-
         key = cls._daily_health_key(fetcher, market)
-        current = error
-        visited = set()
-        while isinstance(current, BaseException) and id(current) not in visited:
-            visited.add(id(current))
-            if isinstance(current, TusharePermissionError):
-                # Endpoint permission is not evidence of a provider outage. Preserve
-                # previous network failures and release any half-open probe reservation.
-                cls._daily_source_health.record_inconclusive(key)
-                return
-            current = current.__cause__ or current.__context__
         reason = summarize_exception(error)[1] if isinstance(error, Exception) else error
         cls._daily_source_health.record_failure(key, error=reason)
 
@@ -938,659 +741,8 @@ class DataFetcherManager:
         with self._stock_name_cache_lock:
             self._stock_name_cache.pop(stock_code, None)
 
-    @classmethod
-    def _warn_bare_index_conflict(cls, target: AnalysisTarget) -> None:
-        if target.asset_type != ParseStatus.STOCK or target.normalized_prefix is not None:
-            return
-        bare_code = target.normalized_code or (target.raw_input or "").strip()
-        if (
-            target.matched_index is None
-            and bare_code not in cls._CN_INDEX_BARE_CODE_CONFLICTS
-        ):
-            return
-        logger.warning(
-            "[指数路由] 裸代码 %s 存在股票/指数歧义，按股票路由处理",
-            bare_code,
-        )
-
-    @staticmethod
-    def _cn_index_provider_symbol(target: AnalysisTarget, fetcher_name: str) -> str:
-        entry = target.matched_index
-        if entry is None:
-            return ""
-        exchange = entry.exchange.upper()
-        if exchange == "CSI":
-            # CSI indices are only supported by AkShare (``csi{code}``); the
-            # other providers in the fixed daily chain return an empty symbol
-            # so the caller records an ``unsupported`` provider-run and skips.
-            if fetcher_name == "AkshareFetcher":
-                return f"csi{entry.bare_code}"
-            return ""
-        if exchange not in {"SH", "SZ"}:
-            return ""
-        if fetcher_name in {"TencentFetcher", "AkshareFetcher"}:
-            return f"{exchange.lower()}{entry.bare_code}"
-        if fetcher_name == "TickFlowFetcher":
-            return f"{entry.bare_code}.{exchange}"
-        if fetcher_name == "YfinanceFetcher":
-            suffix = "SS" if exchange == "SH" else "SZ"
-            return f"{entry.bare_code}.{suffix}"
-        return ""
-
-    @classmethod
-    def _is_meaningful_cn_index_name(
-        cls, name: Optional[str], target: AnalysisTarget
-    ) -> bool:
-        if not is_meaningful_stock_name(name, target.canonical_id):
-            return False
-
-        aliases = {target.canonical_id}
-        entry = target.matched_index
-        if entry is not None:
-            if normalize_stock_code(str(name).strip()) == entry.bare_code:
-                return False
-            aliases.add(entry.bare_code)
-            aliases.update(entry.aliases)
-            display_code = (target.display_code or "").strip()
-            registry_name = (entry.display_name or "").strip()
-            # The parser currently uses display_code for the human label too.
-            if display_code and (
-                display_code != registry_name
-                or normalize_stock_code(display_code) == entry.bare_code
-            ):
-                aliases.add(display_code)
-            for source_name in cls._CN_INDEX_DAILY_SOURCE_ORDER:
-                aliases.add(cls._cn_index_provider_symbol(target, source_name))
-
-        candidate = str(name).strip().upper()
-        code_aliases = {
-            str(alias).strip().upper()
-            for alias in aliases
-            if alias is not None and str(alias).strip()
-        }
-        return candidate not in code_aliases
-
-    def _get_cn_index_daily_data(
-        self,
-        target: AnalysisTarget,
-        start_date: Optional[str],
-        end_date: Optional[str],
-        days: int,
-    ) -> Tuple[pd.DataFrame, str]:
-        source_order = self._CN_INDEX_DAILY_SOURCE_ORDER
-        fetchers_by_name = {
-            fetcher.name: fetcher for fetcher in self._get_fetchers_snapshot()
-        }
-        errors: List[str] = []
-        request_start = time.time()
-
-        for index, source_name in enumerate(source_order):
-            fallback_to = source_order[index + 1] if index + 1 < len(source_order) else None
-            fetcher = fetchers_by_name.get(source_name)
-            provider_symbol = self._cn_index_provider_symbol(target, source_name)
-
-            if not provider_symbol:
-                reason = (
-                    "unsupported index provider symbol: "
-                    f"{target.canonical_id} -> {source_name}"
-                )
-                record_provider_run(
-                    data_type="daily_data",
-                    provider=source_name,
-                    operation="get_daily_data",
-                    success=False,
-                    latency_ms=0,
-                    error_type="unsupported",
-                    error_message=reason,
-                    fallback_to=fallback_to,
-                    record_count=0,
-                )
-                logger.warning(
-                    "[指数数据源不支持 %d/%d] [%s] %s: %s",
-                    index + 1,
-                    len(source_order),
-                    source_name,
-                    target.canonical_id,
-                    reason,
-                )
-                errors.append(f"[{source_name}] {reason}")
-                continue
-
-            if fetcher is None or not self._is_fetcher_available(
-                fetcher, capability="daily_data"
-            ):
-                reason = "数据源未配置或暂不可用"
-                record_provider_run(
-                    data_type="daily_data",
-                    provider=source_name,
-                    operation="get_daily_data",
-                    success=False,
-                    latency_ms=0,
-                    error_type="unavailable",
-                    error_message=reason,
-                    fallback_to=fallback_to,
-                    record_count=0,
-                )
-                logger.warning(
-                    "[指数数据源失败 %d/%d] [%s] %s: %s",
-                    index + 1,
-                    len(source_order),
-                    source_name,
-                    target.canonical_id,
-                    reason,
-                )
-                errors.append(f"[{source_name}] {reason}")
-                continue
-
-            if not self._is_daily_source_available(fetcher, "cn_index"):
-                reason = self._daily_source_unavailable_error(fetcher)
-                record_provider_run(
-                    data_type="daily_data",
-                    provider=source_name,
-                    operation="get_daily_data",
-                    success=False,
-                    latency_ms=0,
-                    error_type="CircuitOpen",
-                    error_message=reason,
-                    fallback_to=fallback_to,
-                    record_count=0,
-                )
-                logger.warning(
-                    "[指数数据源失败 %d/%d] [%s] %s: %s",
-                    index + 1,
-                    len(source_order),
-                    source_name,
-                    target.canonical_id,
-                    reason,
-                )
-                errors.append(reason)
-                continue
-
-            attempt_start = time.time()
-            try:
-                logger.info(
-                    "[指数数据源尝试 %d/%d] [%s] %s -> %s",
-                    index + 1,
-                    len(source_order),
-                    source_name,
-                    target.canonical_id,
-                    provider_symbol,
-                )
-                record_provider_run_started(
-                    data_type="daily_data",
-                    provider=source_name,
-                    operation="get_daily_data",
-                )
-                df = self._call_fetcher_method(
-                    fetcher,
-                    "get_daily_data",
-                    stock_code=provider_symbol,
-                    start_date=start_date,
-                    end_date=end_date,
-                    days=days,
-                )
-                duration_ms = int((time.time() - attempt_start) * 1000)
-                if df is not None and not df.empty:
-                    record_provider_run(
-                        data_type="daily_data",
-                        provider=source_name,
-                        operation="get_daily_data",
-                        success=True,
-                        latency_ms=duration_ms,
-                        record_count=len(df),
-                    )
-                    self._record_daily_source_success(fetcher, "cn_index")
-                    logger.info(
-                        "[指数数据源完成] %s 使用 [%s] 获取成功: rows=%d, elapsed=%.2fs",
-                        target.canonical_id,
-                        source_name,
-                        len(df),
-                        time.time() - request_start,
-                    )
-                    return df, source_name
-
-                reason = "empty result"
-                record_provider_run(
-                    data_type="daily_data",
-                    provider=source_name,
-                    operation="get_daily_data",
-                    success=False,
-                    latency_ms=duration_ms,
-                    error_type="empty",
-                    error_message=reason,
-                    fallback_to=fallback_to,
-                    record_count=0,
-                )
-                if df is not None and df.empty:
-                    self._record_daily_source_success(fetcher, "cn_index")
-                else:
-                    self._record_daily_source_failure(fetcher, "cn_index", reason)
-                logger.warning(
-                    "[指数数据源失败 %d/%d] [%s] %s: %s",
-                    index + 1,
-                    len(source_order),
-                    source_name,
-                    target.canonical_id,
-                    reason,
-                )
-                errors.append(f"[{source_name}] {reason}")
-            except Exception as exc:
-                error_type, error_reason = summarize_exception(exc)
-                duration_ms = int((time.time() - attempt_start) * 1000)
-                record_provider_run(
-                    data_type="daily_data",
-                    provider=source_name,
-                    operation="get_daily_data",
-                    success=False,
-                    latency_ms=duration_ms,
-                    error_type=error_type,
-                    error_message=error_reason,
-                    fallback_to=fallback_to,
-                    record_count=0,
-                )
-                self._record_daily_source_failure(
-                    fetcher, "cn_index", exc
-                )
-                logger.warning(
-                    "[指数数据源失败 %d/%d] [%s] %s: error_type=%s, reason=%s",
-                    index + 1,
-                    len(source_order),
-                    source_name,
-                    target.canonical_id,
-                    error_type,
-                    error_reason,
-                )
-                errors.append(f"[{source_name}] ({error_type}) {error_reason}")
-
-        logger.error(
-            "[指数数据源终止] %s 所有指数日线数据源均失败: elapsed=%.2fs; %s",
-            target.canonical_id,
-            time.time() - request_start,
-            "; ".join(errors) or "暂无可用数据源",
-        )
-        return pd.DataFrame(columns=STANDARD_COLUMNS), ""
-
-    def _get_cn_index_realtime_quote(
-        self,
-        target: AnalysisTarget,
-        *,
-        log_final_failure: bool = True,
-    ):
-        """Fetch a realtime quote for a registered CN index via a fixed chain.
-
-        Chain (Story 1.5):
-        1. Tencent via AkshareFetcher (``sh000016``/``sz399001`` prefixed symbol)
-        2. Sina via AkshareFetcher (same prefixed symbol)
-        3. Eastmoney single-stock secid via EfinanceFetcher (SH/SZ/CSI)
-        4. TickFlow (``000016.SH`` symbol; SH/SZ only)
-
-        The explicit index identity is preserved end-to-end: provider symbols
-        are derived from the registry entry, never from ``normalize_stock_code``,
-        so ``sh000016`` can never degrade into the stock ``000016`` path.
-        """
-        fetchers_by_name = {
-            fetcher.name: fetcher for fetcher in self._get_fetchers_snapshot()
-        }
-        errors: List[str] = []
-        request_start = time.time()
-        source_order = self._CN_INDEX_REALTIME_SOURCE_ORDER
-
-        for index, (source_name, source_kind) in enumerate(source_order):
-            fallback_to = (
-                source_order[index + 1][0] if index + 1 < len(source_order) else None
-            )
-            fetcher = fetchers_by_name.get(source_name)
-            provider_symbol = self._cn_index_realtime_provider_symbol(
-                target, source_name, source_kind
-            )
-
-            if not provider_symbol:
-                reason = (
-                    "unsupported index provider symbol: "
-                    f"{target.canonical_id} -> {source_name}"
-                )
-                record_provider_run(
-                    data_type="realtime_quote",
-                    provider=source_name,
-                    operation="get_realtime_quote",
-                    success=False,
-                    latency_ms=0,
-                    error_type="unsupported",
-                    error_message=reason,
-                    fallback_to=fallback_to,
-                    record_count=0,
-                )
-                logger.warning(
-                    "[指数实时行情不支持 %d/%d] [%s] %s: %s",
-                    index + 1,
-                    len(source_order),
-                    source_name,
-                    target.canonical_id,
-                    reason,
-                )
-                errors.append(f"[{source_name}] {reason}")
-                continue
-
-            if fetcher is None or not self._is_fetcher_available(
-                fetcher, capability="realtime_quote"
-            ):
-                reason = "数据源未配置或暂不可用"
-                record_provider_run(
-                    data_type="realtime_quote",
-                    provider=source_name,
-                    operation="get_realtime_quote",
-                    success=False,
-                    latency_ms=0,
-                    error_type="unavailable",
-                    error_message=reason,
-                    fallback_to=fallback_to,
-                    record_count=0,
-                )
-                logger.warning(
-                    "[指数实时行情失败 %d/%d] [%s] %s: %s",
-                    index + 1,
-                    len(source_order),
-                    source_name,
-                    target.canonical_id,
-                    reason,
-                )
-                errors.append(f"[{source_name}] {reason}")
-                continue
-
-            attempt_start = time.time()
-            try:
-                logger.info(
-                    "[指数实时行情尝试 %d/%d] [%s] %s -> %s",
-                    index + 1,
-                    len(source_order),
-                    source_name,
-                    target.canonical_id,
-                    provider_symbol,
-                )
-                record_provider_run_started(
-                    data_type="realtime_quote",
-                    provider=source_name,
-                    operation="get_realtime_quote",
-                )
-                if source_kind == "index":
-                    quote = self._call_fetcher_method(
-                        fetcher,
-                        "get_index_realtime_quote",
-                        target.canonical_id,
-                    )
-                elif source_kind == "tickflow":
-                    quote = self._call_fetcher_method(
-                        fetcher,
-                        "get_realtime_quote",
-                        provider_symbol,
-                    )
-                else:
-                    quote = self._call_fetcher_method(
-                        fetcher,
-                        "get_realtime_quote",
-                        provider_symbol,
-                        source=source_kind,
-                    )
-                duration_ms = int((time.time() - attempt_start) * 1000)
-                if quote is not None and not self._quote_matches_target(quote, target, provider_symbol):
-                    raise ValueError("Index realtime provider returned another target")
-                if quote is not None and quote.has_basic_data():
-                    record_provider_run(
-                        data_type="realtime_quote",
-                        provider=source_name,
-                        operation="get_realtime_quote",
-                        success=True,
-                        latency_ms=duration_ms,
-                        record_count=1,
-                    )
-                    logger.info(
-                        "[指数实时行情完成] %s 使用 [%s] 获取成功: elapsed=%.2fs",
-                        target.canonical_id,
-                        source_name,
-                        time.time() - request_start,
-                    )
-                    from src.config import get_config as _get_config_safe
-
-                    return self._enrich_realtime_quote(
-                        quote,
-                        realtime_cache_ttl=getattr(
-                            _get_config_safe(), "realtime_cache_ttl", None
-                        ),
-                    )
-
-                reason = "empty or incomplete quote"
-                record_provider_run(
-                    data_type="realtime_quote",
-                    provider=source_name,
-                    operation="get_realtime_quote",
-                    success=False,
-                    latency_ms=duration_ms,
-                    error_type="empty",
-                    error_message=reason,
-                    fallback_to=fallback_to,
-                    record_count=0,
-                )
-                logger.warning(
-                    "[指数实时行情失败 %d/%d] [%s] %s: %s",
-                    index + 1,
-                    len(source_order),
-                    source_name,
-                    target.canonical_id,
-                    reason,
-                )
-                errors.append(f"[{source_name}] {reason}")
-            except Exception as exc:
-                error_type, error_reason = summarize_exception(exc)
-                duration_ms = int((time.time() - attempt_start) * 1000)
-                record_provider_run(
-                    data_type="realtime_quote",
-                    provider=source_name,
-                    operation="get_realtime_quote",
-                    success=False,
-                    latency_ms=duration_ms,
-                    error_type=error_type,
-                    error_message=error_reason,
-                    fallback_to=fallback_to,
-                    record_count=0,
-                )
-                logger.warning(
-                    "[指数实时行情失败 %d/%d] [%s] %s: error_type=%s, reason=%s",
-                    index + 1,
-                    len(source_order),
-                    source_name,
-                    target.canonical_id,
-                    error_type,
-                    error_reason,
-                )
-                errors.append(f"[{source_name}] ({error_type}) {error_reason}")
-
-        if log_final_failure:
-            logger.warning(
-                "[指数实时行情终止] %s 所有指数实时行情数据源均失败: elapsed=%.2fs; %s",
-                target.canonical_id,
-                time.time() - request_start,
-                "; ".join(errors) or "暂无可用数据源",
-            )
-        return None
-
-    @classmethod
-    def _cn_index_realtime_provider_symbol(
-        cls,
-        target: AnalysisTarget,
-        fetcher_name: str,
-        source_kind: str,
-    ) -> str:
-        """Derive the provider symbol for the CN index realtime chain."""
-        entry = target.matched_index
-        if entry is None:
-            return ""
-        exchange = entry.exchange.upper()
-        if exchange == "CSI":
-            # CSI indices are only supported by the Eastmoney single-stock
-            # secid endpoint (EfinanceFetcher); other providers return an
-            # empty symbol so the caller records ``unsupported`` and skips.
-            if fetcher_name == "EfinanceFetcher" and source_kind == "index":
-                return target.canonical_id
-            return ""
-        if exchange not in {"SH", "SZ"}:
-            return ""
-        if fetcher_name == "AkshareFetcher" and source_kind in ("tencent", "sina"):
-            return f"{exchange.lower()}{entry.bare_code}"
-        if fetcher_name == "EfinanceFetcher" and source_kind == "index":
-            return target.canonical_id
-        if fetcher_name == "TickFlowFetcher" and source_kind == "tickflow":
-            return f"{entry.bare_code}.{exchange}"
-        return ""
-
-    def _get_cn_index_name(self, target: AnalysisTarget) -> str:
-        cache_key = target.canonical_id
-        entry = target.matched_index
-        display_name = entry.display_name if entry is not None else ""
-        if self._is_meaningful_cn_index_name(display_name, target):
-            return self._cache_stock_name(cache_key, display_name) or display_name
-
-        cached_name = self._get_cached_stock_name(cache_key)
-        if cached_name is not None:
-            if self._is_meaningful_cn_index_name(cached_name, target):
-                return cached_name
-            self._discard_cached_stock_name(cache_key)
-
-        fetchers_by_name = {
-            fetcher.name: fetcher for fetcher in self._get_fetchers_snapshot()
-        }
-        for source_name in self._CN_INDEX_NAME_SOURCE_ORDER:
-            provider_symbol = self._cn_index_provider_symbol(target, source_name)
-            if not provider_symbol:
-                logger.warning(
-                    "[指数名称] [%s] 不支持 provider symbol: %s",
-                    source_name,
-                    cache_key,
-                )
-                continue
-            fetcher = fetchers_by_name.get(source_name)
-            if (
-                fetcher is None
-                or not hasattr(fetcher, "get_stock_name")
-                or not self._is_fetcher_available(fetcher, capability="stock_name")
-            ):
-                logger.warning(
-                    "[指数名称] [%s] 未配置或暂不可用: %s",
-                    source_name,
-                    cache_key,
-                )
-                continue
-            try:
-                name = self._call_fetcher_method(
-                    fetcher, "get_stock_name", provider_symbol
-                )
-            except Exception as exc:
-                logger.warning(
-                    "[指数名称] [%s] 获取 %s 失败: %s",
-                    source_name,
-                    cache_key,
-                    exc,
-                )
-                continue
-            if self._is_meaningful_cn_index_name(name, target):
-                self._cache_stock_name(cache_key, name)
-                logger.info(
-                    "[指数名称] 从 %s 获取: %s -> %s",
-                    source_name,
-                    cache_key,
-                    name,
-                )
-                return name
-            logger.warning(
-                "[指数名称] [%s] 获取 %s 返回空结果",
-                source_name,
-                cache_key,
-            )
-
-        static_name = STOCK_NAME_MAP.get(cache_key)
-        if static_name and self._is_meaningful_cn_index_name(static_name, target):
-            self._cache_stock_name(cache_key, static_name)
-            logger.info(
-                "[指数名称] 从静态映射获取: %s -> %s",
-                cache_key,
-                static_name,
-            )
-            return static_name
-
-        logger.warning("[指数名称] 所有数据源都无法获取 %s 的名称", cache_key)
-        return cache_key
-
-    def _get_tickflow_fetcher(self):
-        """Lazily create a TickFlow fetcher for market-review-only calls."""
-        from src.config import get_config
-
-        config = get_config()
-        api_key = (getattr(config, "tickflow_api_key", None) or "").strip()
-
-        if not hasattr(self, "_tickflow_lock") or self._tickflow_lock is None:
-            self._tickflow_lock = RLock()
-
-        with self._tickflow_lock:
-            current_fetcher = getattr(self, "_tickflow_fetcher", None)
-            current_key = getattr(self, "_tickflow_api_key", None)
-
-            if not api_key:
-                if current_fetcher is not None and hasattr(current_fetcher, "close"):
-                    try:
-                        current_fetcher.close()
-                    except Exception as exc:
-                        logger.debug("[TickFlowFetcher] 关闭旧实例失败: %s", exc)
-                self._tickflow_fetcher = None
-                self._tickflow_api_key = None
-                return None
-
-            configured_fetcher = self._get_fetcher_by_name("TickFlowFetcher")
-            if configured_fetcher is not None:
-                return configured_fetcher
-
-            if current_fetcher is not None and current_key == api_key:
-                return current_fetcher
-
-            if current_fetcher is not None and hasattr(current_fetcher, "close"):
-                try:
-                    current_fetcher.close()
-                except Exception as exc:
-                    logger.debug("[TickFlowFetcher] 切换实例时关闭失败: %s", exc)
-
-            try:
-                from .tickflow_fetcher import TickFlowFetcher
-
-                fetcher = TickFlowFetcher(
-                    api_key=api_key,
-                    kline_adjust=getattr(config, "tickflow_kline_adjust", "none"),
-                    batch_daily_enabled=getattr(config, "tickflow_batch_daily_enabled", True),
-                    batch_size=getattr(config, "tickflow_batch_size", 100),
-                    priority=getattr(config, "tickflow_priority", 2),
-                )
-                self._tickflow_fetcher = fetcher
-                self._tickflow_api_key = api_key
-                return fetcher
-            except Exception as exc:
-                logger.warning("[TickFlowFetcher] 初始化失败: %s", exc)
-                self._tickflow_fetcher = None
-                self._tickflow_api_key = None
-                return None
-
     def close(self) -> None:
         """Best-effort release of manager-owned resources."""
-        if not hasattr(self, "_tickflow_lock") or self._tickflow_lock is None:
-            self._tickflow_lock = RLock()
-
-        with self._tickflow_lock:
-            current_fetcher = getattr(self, "_tickflow_fetcher", None)
-            self._tickflow_fetcher = None
-            self._tickflow_api_key = None
-
-        if current_fetcher is not None and hasattr(current_fetcher, "close"):
-            try:
-                current_fetcher.close()
-            except Exception as exc:
-                logger.debug("[TickFlowFetcher] 关闭管理器资源失败: %s", exc)
-
         # The HK Futu fundamental path lazily creates and caches its own
         # FutuFetcher (an OpenQuoteContext-backed connection) on
         # _futu_fundamental_fetcher; release it here so explicit close /
@@ -1711,201 +863,23 @@ class DataFetcherManager:
         )
         return None
 
-    @staticmethod
-    def _is_missing_board_value(value: Any) -> bool:
-        """Return True when a board field value should be treated as missing."""
-        if value is None:
-            return True
-        is_missing = DataFetcherManager._try_scalar_isna(value, "board_value")
-        if is_missing is True:
-            return True
-        text = str(value).strip()
-        return text == "" or text.lower() in {"nan", "none", "null", "na", "n/a"}
-
-    @staticmethod
-    def _normalize_belong_boards(raw_data: Any) -> List[Dict[str, Any]]:
-        """Normalize belong-board results from heterogeneous providers."""
-        if DataFetcherManager._is_missing_board_value(raw_data):
-            return []
-
-        normalized: List[Dict[str, Any]] = []
-        dedupe = set()
-
-        if isinstance(raw_data, pd.DataFrame):
-            if raw_data.empty:
-                return []
-            name_col = next(
-                (
-                    col
-                    for col in raw_data.columns
-                    if str(col) in {"板块名称", "板块", "所属板块", "板块名", "name", "industry"}
-                ),
-                None,
-            )
-            code_col = next(
-                (
-                    col
-                    for col in raw_data.columns
-                    if str(col) in {"板块代码", "代码", "code"}
-                ),
-                None,
-            )
-            type_col = next(
-                (
-                    col
-                    for col in raw_data.columns
-                    if str(col) in {"板块类型", "类别", "type"}
-                ),
-                None,
-            )
-            if name_col is None:
-                return []
-            for _, row in raw_data.iterrows():
-                board_name_raw = row.get(name_col, "")
-                if DataFetcherManager._is_missing_board_value(board_name_raw):
-                    continue
-                board_name = str(board_name_raw).strip()
-                if board_name in dedupe:
-                    continue
-                dedupe.add(board_name)
-                item = {"name": board_name}
-                if code_col is not None:
-                    board_code_raw = row.get(code_col, "")
-                    if not DataFetcherManager._is_missing_board_value(board_code_raw):
-                        item["code"] = str(board_code_raw).strip()
-                if type_col is not None:
-                    board_type_raw = row.get(type_col, "")
-                    if not DataFetcherManager._is_missing_board_value(board_type_raw):
-                        item["type"] = str(board_type_raw).strip()
-                normalized.append(item)
-            return normalized
-
-        if isinstance(raw_data, dict):
-            raw_data = [raw_data]
-
-        if isinstance(raw_data, (list, tuple, set)):
-            for item in raw_data:
-                if isinstance(item, dict):
-                    board_name_raw = (
-                        item.get("name")
-                        or item.get("board_name")
-                        or item.get("板块名称")
-                        or item.get("板块")
-                        or item.get("所属板块")
-                        or item.get("板块名")
-                        or item.get("industry")
-                        or item.get("行业")
-                    )
-                    if DataFetcherManager._is_missing_board_value(board_name_raw):
-                        continue
-                    board_name = str(board_name_raw).strip()
-                    if board_name in dedupe:
-                        continue
-                    dedupe.add(board_name)
-                    normalized_item: Dict[str, Any] = {"name": board_name}
-                    code_raw = (
-                        item.get("code")
-                        or item.get("板块代码")
-                        or item.get("代码")
-                    )
-                    if not DataFetcherManager._is_missing_board_value(code_raw):
-                        normalized_item["code"] = str(code_raw).strip()
-                    type_raw = (
-                        item.get("type")
-                        or item.get("板块类型")
-                        or item.get("类别")
-                    )
-                    if not DataFetcherManager._is_missing_board_value(type_raw):
-                        normalized_item["type"] = str(type_raw).strip()
-                    normalized.append(normalized_item)
-                    continue
-                if DataFetcherManager._is_missing_board_value(item):
-                    continue
-                board_name = str(item).strip()
-                if board_name in dedupe:
-                    continue
-                dedupe.add(board_name)
-                normalized.append({"name": board_name})
-            return normalized
-
-        if not DataFetcherManager._is_missing_board_value(raw_data):
-            board_name = str(raw_data).strip()
-            return [{"name": board_name}]
-        return []
-    
     def _init_default_fetchers(self) -> None:
         """
         初始化默认数据源列表
 
-        优先级动态调整逻辑：
-        - 如果配置了 TUSHARE_TOKEN：实例化 TushareFetcher，并按其内部逻辑提升优先级
-        - 如果配置了 Longbridge OAuth 或 Legacy 凭据：实例化 LongbridgeFetcher 作为美股/港股兜底
+        - YfinanceFetcher 永远注册（覆盖 hk/us/jp/kr/tw）
+        - 配置了长桥 OAuth 或 Legacy 凭据：注册 LongbridgeFetcher（美股/港股）
+        - 配置了 FUTU_OPEND_HOST：注册 FutuFetcher（港股）
+        - 配置了 API Key：注册 FinnhubFetcher / AlphaVantageFetcher（美股）
         - 未配置的可选数据源不实例化，避免在批量拉取时反复探测无效源
-        - 默认优先级：
-          0. EfinanceFetcher (Priority 0) - 最高优先级
-          1. AkshareFetcher (Priority 1)
-          2. PytdxFetcher (Priority 2) - 通达信
-          3. BaostockFetcher (Priority 3)
-          4. YfinanceFetcher (Priority 4)
-          5. TencentFetcher (Priority 5) - A 股最终兜底
         """
         from src.config import get_config
-        from .efinance_fetcher import EfinanceFetcher
-        from .tencent_fetcher import TencentFetcher
-        from .akshare_fetcher import AkshareFetcher
-        from .tushare_fetcher import TushareFetcher
-        from .tickflow_fetcher import TickFlowFetcher
-        from .tickplus_fetcher import TickPlusFetcher
-        from .pytdx_fetcher import PytdxFetcher
-        from .baostock_fetcher import BaostockFetcher
         from .yfinance_fetcher import YfinanceFetcher
         from .longbridge_fetcher import LongbridgeFetcher
         from .futu_fetcher import FutuFetcher
         config = get_config()
-        # 创建所有数据源实例（优先级在各 Fetcher 的 __init__ 中确定）
-        efinance = EfinanceFetcher()
-        tencent = TencentFetcher()
-        akshare = AkshareFetcher()
-        pytdx = PytdxFetcher()      # 通达信数据源（可配 PYTDX_HOST/PYTDX_PORT）
-        baostock = BaostockFetcher()
         yfinance = YfinanceFetcher()
         optional_fetchers: List[BaseFetcher] = []
-
-        tushare_token = (getattr(config, "tushare_token", None) or "").strip()
-        if tushare_token:
-            optional_fetchers.append(TushareFetcher())  # 会根据 Token 配置自动调整优先级
-        else:
-            logger.debug("[数据源初始化] 跳过未配置的 TushareFetcher")
-
-        tickflow_api_key = (getattr(config, "tickflow_api_key", None) or "").strip()
-        if tickflow_api_key:
-            optional_fetchers.append(
-                TickFlowFetcher(
-                    api_key=tickflow_api_key,
-                    kline_adjust=getattr(config, "tickflow_kline_adjust", "none"),
-                    batch_daily_enabled=getattr(config, "tickflow_batch_daily_enabled", True),
-                    batch_size=getattr(config, "tickflow_batch_size", 100),
-                    priority=getattr(config, "tickflow_priority", 2),
-                )
-            )
-        else:
-            logger.debug("[data source init] skip TickFlowFetcher because TICKFLOW_API_KEY is not configured")
-
-        mx_apikey = getattr(config, "mx_apikey", None)
-        if not isinstance(mx_apikey, str):
-            mx_apikey = ""
-        mx_apikey = mx_apikey.strip()
-        if mx_apikey:
-            from .miaoxiang_fetcher import MiaoxiangFetcher
-
-            optional_fetchers.append(
-                MiaoxiangFetcher(
-                    api_key=mx_apikey,
-                    priority=getattr(config, "mx_priority", 6),
-                )
-            )
-        else:
-            logger.debug("[data source init] skip MiaoxiangFetcher because MX_APIKEY is not configured")
 
         if LongbridgeFetcher.has_configured_credentials(config):
             optional_fetchers.append(LongbridgeFetcher())  # 长桥（美股/港股兜底，懒加载）
@@ -1934,19 +908,9 @@ class DataFetcherManager:
         # 初始化数据源列表
         self._ensure_concurrency_guards()
         with self._fetchers_lock:
-            tickplus_key = (getattr(config, "tickplus_api_key", None) or "").strip()
-            self._fetchers = [
-                *([TickPlusFetcher(tickplus_key, getattr(config, "tickplus_priority", 0))] if tickplus_key else []),
-                efinance,
-                akshare,
-                pytdx,
-                baostock,
-                yfinance,
-                tencent,
-                *optional_fetchers,
-            ]
+            self._fetchers = [yfinance, *optional_fetchers]
 
-            # 按优先级排序（Tushare 如果配置了 Token 且初始化成功，优先级为 0）
+            # 按优先级排序
             self._fetchers.sort(key=lambda f: f.priority)
             self._refresh_fetcher_indexes_locked()
 
@@ -1975,11 +939,11 @@ class DataFetcherManager:
         获取日线数据（自动切换数据源）
         
         故障切换策略：
-        1. 美股指数/美股股票直接路由到 YfinanceFetcher
-        2. 当前注册表已识别的 A 股指数使用固定指数数据源链
-        3. 其他代码从最高优先级数据源开始尝试
+        1. 陆股代码（含 A 股指数注册表命中）直接拒绝（UnsupportedMarketError）
+        2. 美股指数/美股股票走美股专用路由
+        3. 其他代码从最高优先级、支持该市场的数据源开始尝试
         4. 捕获异常后自动切换到下一个并记录失败原因
-        5. 指数全源失败返回标准空结果；非指数全源失败抛出详细异常
+        5. 全源失败抛出详细异常
         
         Args:
             stock_code: 股票代码
@@ -2004,17 +968,12 @@ class DataFetcherManager:
         if analysis_target is not None and analysis_target.raw_input != raw_stock_code:
             raise ValueError("Daily history identity does not match the requested code")
         target = analysis_target if analysis_target is not None else parse_analysis_target(raw_stock_code)
-        self._warn_bare_index_conflict(target)
         if target.asset_type == ParseStatus.UNSUPPORTED:
             reason = target.unsupported_reason or "unsupported analysis target"
             raise DataFetchError(f"{raw_stock_code}: {reason}")
         if target.asset_type == ParseStatus.INDEX:
-            return self._get_cn_index_daily_data(
-                target,
-                start_date=start_date,
-                end_date=end_date,
-                days=days,
-            )
+            # The index registry only holds mainland (SH/SZ/CSI) indices.
+            raise UnsupportedMarketError(raw_stock_code)
 
         # Normalize code (strip SH/SZ prefix etc.)
         stock_code = normalize_stock_code(stock_code)
@@ -2023,9 +982,9 @@ class DataFetcherManager:
         errors = []
         request_start = time.time()
 
-        # 快速路径：美股使用专用数据源路由；港股先过滤不支持港股日线的数据源
-        #   - 配置长桥凭据后: Longbridge 为首选, YFinance/AkShare 兜底
-        #   - 未配置长桥:     YFinance 为首选（美股）, 通用 fetcher 循环（港股）
+        # 快速路径：美股使用专用数据源路由；其他市场先过滤不支持该市场日线的数据源
+        #   - 配置长桥凭据后: Longbridge 为首选, YFinance 兜底
+        #   - 未配置长桥:     YFinance 为首选（美股）, 通用 fetcher 循环（港股等）
         #   - 美股指数:       始终 YFinance 为首选（Longbridge 不提供指数K线）
         is_us_index = is_us_index_code(stock_code)
         is_us = is_us_index or is_us_stock_code(stock_code)
@@ -2033,14 +992,18 @@ class DataFetcherManager:
         is_jp = (not is_us) and (not is_hk) and _is_jp_market(stock_code)
         is_kr = (not is_us) and (not is_hk) and _is_kr_market(stock_code)
         is_tw = (not is_us) and (not is_hk) and _is_tw_market(stock_code)
-        market = "us" if is_us else "hk" if is_hk else "jp" if is_jp else "kr" if is_kr else "tw" if is_tw else "cn"
-        if market != "cn":
+        # 无法识别的代码不再回落 cn：标记为 unknown，按已注册数据源通用循环尝试。
+        market = "us" if is_us else "hk" if is_hk else "jp" if is_jp else "kr" if is_kr else "tw" if is_tw else "unknown"
+        if market != "unknown":
             fetchers = self._filter_daily_fetchers_for_market(fetchers, market)
         fetchers = self._filter_fetchers_by_capability(fetchers, capability="daily_data")
         total_fetchers = len(fetchers)
 
         if total_fetchers == 0:
-            market_label = "美股指数" if is_us_index else "美股" if is_us else "港股" if is_hk else "台股" if is_tw else "A股"
+            market_label = (
+                "美股指数" if is_us_index else "美股" if is_us else "港股" if is_hk
+                else "日股" if is_jp else "韩股" if is_kr else "台股" if is_tw else "未知市场"
+            )
             error_summary = f"{market_label} {stock_code} 获取失败:\n暂无可用数据源"
             logger.error(f"[数据源终止] {stock_code} 获取失败: {error_summary}")
             raise DataFetchError(error_summary)
@@ -2244,168 +1207,6 @@ class DataFetcherManager:
         """返回可用数据源名称列表"""
         return [f.name for f in self._get_fetchers_snapshot()]
     
-    def prefetch_realtime_quotes(self, stock_codes: List[str]) -> int:
-        """
-        批量预取实时行情数据（在分析开始前调用）
-        
-        策略：
-        1. 检查优先级中是否包含适合预取的数据源（efinance/akshare_em/tushare/tickplus/tickflow）
-        2. 如果不包含，跳过预取（新浪/腾讯是单股票查询，无需预取）
-        3. 如果自选股数量 >= 5 且使用可预取数据源，则预取填充缓存
-        
-        这样做的好处：
-        - 使用新浪/腾讯时：每只股票独立查询，无全量拉取问题
-        - 使用 efinance/东财/Tushare 时：预取一次，后续缓存命中
-        - 使用 TickPlus / TickFlow 时：按当前自选股批量预取，避免逐股重复请求
-        
-        Args:
-            stock_codes: 待分析的股票代码列表
-            
-        Returns:
-            预取的股票数量（0 表示跳过预取）
-        """
-        # Normalize all codes, preserving explicit index identities
-        # (``sh000016`` / ``csi930955``) so the prefetch never degrades an
-        # index into the colliding stock bucket (Story 1.5).
-        normalized_codes: List[str] = []
-        for code in stock_codes:
-            target = parse_analysis_target(code)
-            if target.asset_type == ParseStatus.INDEX:
-                normalized_codes.append(target.canonical_id)
-            else:
-                normalized_codes.append(normalize_stock_code(code))
-        stock_codes = normalized_codes
-
-        from src.config import get_config
-
-        config = get_config()
-
-        # Issue #455: PREFETCH_REALTIME_QUOTES=false 可禁用预取，避免全市场拉取
-        if not getattr(config, "prefetch_realtime_quotes", True):
-            logger.debug("[预取] component=realtime_prefetch action=skip reason=disabled")
-            return 0
-
-        # 如果实时行情被禁用，跳过预取
-        if not config.enable_realtime_quote:
-            logger.debug("[预取] component=realtime_prefetch action=skip reason=realtime_quote_disabled")
-            return 0
-        
-        # 检查优先级中是否包含适合批量预取的数据源
-        # efinance/akshare_em/tushare 通过一次调用填充全市场缓存；
-        # tickplus / tickflow 只预取当前自选股，避免全市场请求。
-        priority = config.realtime_source_priority.lower()
-        prefetch_sources = ['efinance', 'akshare_em', 'tushare', 'tickplus', 'tickflow']
-        
-        # 如果优先级中前两个都不是可预取数据源，跳过预取
-        # 因为新浪/腾讯是单股票查询，不需要预取
-        priority_list = [s.strip() for s in priority.split(',')]
-        first_prefetch_source_index = None
-        for i, source in enumerate(priority_list):
-            if source in prefetch_sources:
-                first_prefetch_source_index = i
-                break
-        
-        # 如果没有可预取数据源，或者它排在第 3 位之后，跳过预取
-        if first_prefetch_source_index is None or first_prefetch_source_index >= 2:
-            logger.info(
-                "[预取] component=realtime_prefetch action=skip reason=no_early_prefetch_source priority=%s",
-                priority,
-            )
-            return 0
-        
-        # 如果股票数量少于 5 个，不进行批量预取（逐个查询更高效）
-        if len(stock_codes) < 5:
-            logger.info(
-                "[预取] component=realtime_prefetch action=skip reason=small_batch "
-                "stock_count=%d threshold=5 prefetch_source=%s",
-                len(stock_codes),
-                priority_list[first_prefetch_source_index],
-            )
-            return 0
-        
-        prefetch_source = priority_list[first_prefetch_source_index]
-        logger.info(
-            "[预取] component=realtime_prefetch action=start stock_count=%d prefetch_source=%s first_code=%s",
-            len(stock_codes),
-            prefetch_source,
-            stock_codes[0],
-        )
-        
-        # TickPlus / TickFlow 使用当前标的的批量接口；其他源通过首次查询触发自身缓存。
-        if prefetch_source in {"tickplus", "tickflow"}:
-            fetcher_name = "TickPlusFetcher" if prefetch_source == "tickplus" else "TickFlowFetcher"
-            fetcher = self._get_fetcher_by_name(fetcher_name, capability="realtime_quote")
-            if fetcher is None or not hasattr(fetcher, "prefetch_realtime_quotes"):
-                logger.info(
-                    "[prefetch] component=realtime_prefetch action=skip reason=provider_unavailable"
-                )
-                return 0
-            try:
-                return int(
-                    self._call_fetcher_method(
-                        fetcher,
-                        "prefetch_realtime_quotes",
-                        stock_codes,
-                        batch_size=100 if prefetch_source == "tickplus" else getattr(config, "tickflow_batch_size", 100),
-                    )
-                    or 0
-                )
-            except Exception as exc:
-                logger.warning("[%s] realtime prefetch failed: %s", fetcher_name, exc)
-                return 0
-
-        try:
-            # 用第一只股票触发全量拉取
-            first_code = stock_codes[0]
-            quote = self.get_realtime_quote(first_code)
-            
-            if quote:
-                logger.info(
-                    "[预取] component=realtime_prefetch action=complete status=success "
-                    "stock_count=%d prefetch_source=%s",
-                    len(stock_codes),
-                    prefetch_source,
-                )
-                return len(stock_codes)
-            else:
-                logger.warning(
-                    "[预取] component=realtime_prefetch action=complete status=failed "
-                    "stock_count=%d prefetch_source=%s fallback=per_stock",
-                    len(stock_codes),
-                    prefetch_source,
-                )
-                return 0
-                
-        except Exception as e:
-            logger.error(
-                "[预取] component=realtime_prefetch action=complete status=error "
-                "stock_count=%d prefetch_source=%s error=%s",
-                len(stock_codes),
-                prefetch_source,
-                e,
-            )
-            return 0
-
-    def prefetch_daily_klines(self, stock_codes: List[str], days: int = 30) -> int:
-        """Batch-prefetch TickFlow daily K-lines without changing per-stock callers."""
-        fetcher = self._get_fetcher_by_name("TickFlowFetcher", capability="daily_data")
-        if fetcher is None or not hasattr(fetcher, "prefetch_daily_klines"):
-            return 0
-
-        try:
-            return int(
-                self._call_fetcher_method(
-                    fetcher,
-                    "prefetch_daily_klines",
-                    stock_codes,
-                    days=days,
-                )
-                or 0
-            )
-        except Exception as exc:
-            logger.warning("[TickFlowFetcher] daily K-line prefetch failed: %s", exc)
-            return 0
-
     @staticmethod
     def _utc_now_iso() -> str:
         return datetime.now(timezone.utc).isoformat()
@@ -2432,17 +1233,12 @@ class DataFetcherManager:
 
     @staticmethod
     def _realtime_fetcher_token(fetcher_name: str, **kw) -> str:
-        if fetcher_name == "AkshareFetcher" and kw.get("source") == "hk":
-            return "akshare_hk"
         mapping = {
             "LongbridgeFetcher": "longbridge",
             "FutuFetcher": "futu",
             "YfinanceFetcher": "yfinance",
-            "AkshareFetcher": "akshare",
             "FinnhubFetcher": "finnhub",
             "AlphaVantageFetcher": "alphavantage",
-            "EfinanceFetcher": "efinance",
-            "TushareFetcher": "tushare",
         }
         return mapping.get(fetcher_name, fetcher_name.replace("Fetcher", "").lower())
 
@@ -2490,13 +1286,12 @@ class DataFetcherManager:
         """
         获取实时行情数据（自动故障切换）
         
-        故障切换策略（按配置的优先级）：
-        1. 美股：使用 YfinanceFetcher.get_realtime_quote()
-        2. EfinanceFetcher.get_realtime_quote()
-        3. AkshareFetcher.get_realtime_quote(source="em")  - 东财
-        4. AkshareFetcher.get_realtime_quote(source="sina") - 新浪
-        5. AkshareFetcher.get_realtime_quote(source="tencent") - 腾讯
-        6. 返回 None（降级兜底）
+        故障切换策略：
+        1. 陆股代码（含 A 股指数注册表命中）直接拒绝（UnsupportedMarketError）
+        2. 美股：Longbridge（已配置时）或 YFinance 首选，Finnhub / AlphaVantage 补字段
+        3. 港股：按 FUTU_HK_REALTIME_SOURCE_PRIORITY（默认 futu,longbridge,yfinance）
+        4. 日/韩/台股：仅 YFinance
+        5. 无法识别市场或全部失败：返回 None（降级兜底）
         
         Args:
             stock_code: 股票代码
@@ -2513,7 +1308,7 @@ class DataFetcherManager:
 
         from src.services.market_symbol_utils import _is_us_code
         from .us_index_mapping import is_us_index_code
-        from src.config import get_config
+        from src.config import get_config, parse_hk_realtime_source_priority
 
         config = get_config()
 
@@ -2522,22 +1317,16 @@ class DataFetcherManager:
             logger.debug(f"[实时行情] 功能已禁用，跳过 {stock_code}")
             return None
 
-        # ----------------------------------------------------------
-        # 已登记 A 股指数 — 固定实时行情链（Story 1.5）
-        #   显式指数身份在 normalize 前解析，避免 sh000016 被剥成
-        #   股票 000016 后误取同名股票行情。
-        # ----------------------------------------------------------
+        # The index registry only holds mainland (SH/SZ/CSI) indices.
         index_target = analysis_target if analysis_target is not None else parse_analysis_target(raw_stock_code)
         target_kwargs = {"analysis_target": analysis_target} if analysis_target is not None else {}
         if index_target.asset_type == ParseStatus.INDEX:
-            return self._get_cn_index_realtime_quote(
-                index_target, log_final_failure=log_final_failure
-            )
+            raise UnsupportedMarketError(raw_stock_code)
 
         # ----------------------------------------------------------
-        # 美股 (指数 + 个股) / 港股 — 专用双源路由
-        #   配置长桥后: Longbridge 首选, YFinance/AkShare 补充
-        #   未配置长桥: YFinance/AkShare 首选, Longbridge 补充
+        # 美股 (指数 + 个股) / 港股 — 专用路由
+        #   配置长桥后: Longbridge 首选, YFinance 补充
+        #   未配置长桥: YFinance 首选, Longbridge 补充
         #   美股指数:   始终 YFinance 首选（Longbridge 不提供指数行情）
         # ----------------------------------------------------------
         is_us_index = is_us_index_code(stock_code)
@@ -2569,19 +1358,12 @@ class DataFetcherManager:
                 primary_kw: dict = {}
                 secondary_kw: dict = {}
             else:
-                hk_priority = [
-                    source.strip().lower()
-                    for source in getattr(
-                        config,
-                        "futu_hk_realtime_source_priority",
-                        "futu,longbridge,akshare,yfinance",
-                    ).split(",")
-                    if source.strip()
-                ]
+                hk_priority = parse_hk_realtime_source_priority(
+                    getattr(config, "futu_hk_realtime_source_priority", None)
+                )
                 source_map = {
                     "futu": ("FutuFetcher", {}),
                     "longbridge": ("LongbridgeFetcher", {}),
-                    "akshare": ("AkshareFetcher", {"source": "hk"}),
                     "yfinance": ("YfinanceFetcher", {}),
                 }
                 primary_quote = None
@@ -2667,178 +1449,9 @@ class DataFetcherManager:
                 logger.info(f"[实时行情] {market_label} {stock_code} 无可用数据源")
             return None
         
-        # 获取配置的数据源优先级
-        source_priority = [
-            source.strip().lower()
-            for source in config.realtime_source_priority.split(',')
-            if source.strip()
-        ]
-        
-        errors = []
-        failed_sources: List[str] = []
-        # primary_quote holds the first successful result; we may supplement
-        # missing fields (volume_ratio, turnover_rate, etc.) from later sources.
-        primary_quote = None
-        primary_fallback_from: Optional[str] = None
-        
-        for source_index, source in enumerate(source_priority):
-            attempt_start = time.time()
-            fallback_to = source_priority[source_index + 1] if source_index + 1 < len(source_priority) else None
-            fetcher = None
-            try:
-                quote = None
-                
-                if source == "efinance":
-                    fetcher = self._get_fetcher_by_name("EfinanceFetcher", capability="realtime_quote")
-                    if fetcher is not None and hasattr(fetcher, 'get_realtime_quote'):
-                        record_provider_run_started(
-                            data_type="realtime_quote",
-                            provider=fetcher.name,
-                            operation="get_realtime_quote",
-                        )
-                        quote = self._call_fetcher_method(fetcher, 'get_realtime_quote', stock_code)
-                
-                elif source == "akshare_em":
-                    fetcher = self._get_fetcher_by_name("AkshareFetcher", capability="realtime_quote")
-                    if fetcher is not None and hasattr(fetcher, 'get_realtime_quote'):
-                        record_provider_run_started(
-                            data_type="realtime_quote",
-                            provider=fetcher.name,
-                            operation="get_realtime_quote",
-                        )
-                        quote = self._call_fetcher_method(fetcher, 'get_realtime_quote', stock_code, source="em")
-                
-                elif source == "akshare_sina":
-                    fetcher = self._get_fetcher_by_name("AkshareFetcher", capability="realtime_quote")
-                    if fetcher is not None and hasattr(fetcher, 'get_realtime_quote'):
-                        record_provider_run_started(
-                            data_type="realtime_quote",
-                            provider=fetcher.name,
-                            operation="get_realtime_quote",
-                        )
-                        quote = self._call_fetcher_method(fetcher, 'get_realtime_quote', stock_code, source="sina")
-                
-                elif source in ("tencent", "akshare_qq"):
-                    fetcher = self._get_fetcher_by_name("AkshareFetcher", capability="realtime_quote")
-                    if fetcher is not None and hasattr(fetcher, 'get_realtime_quote'):
-                        record_provider_run_started(
-                            data_type="realtime_quote",
-                            provider=fetcher.name,
-                            operation="get_realtime_quote",
-                        )
-                        quote = self._call_fetcher_method(fetcher, 'get_realtime_quote', stock_code, source="tencent")
-                
-                elif source == "tushare":
-                    fetcher = self._get_fetcher_by_name("TushareFetcher", capability="realtime_quote")
-                    if fetcher is not None and hasattr(fetcher, 'get_realtime_quote'):
-                        record_provider_run_started(
-                            data_type="realtime_quote",
-                            provider=fetcher.name,
-                            operation="get_realtime_quote",
-                        )
-                        quote = self._call_fetcher_method(fetcher, 'get_realtime_quote', raw_stock_code or stock_code)
-
-                elif source in {"tickplus", "tickflow"}:
-                    fetcher_name = "TickPlusFetcher" if source == "tickplus" else "TickFlowFetcher"
-                    fetcher = self._get_fetcher_by_name(fetcher_name, capability="realtime_quote")
-                    if fetcher is not None and hasattr(fetcher, 'get_realtime_quote'):
-                        record_provider_run_started(
-                            data_type="realtime_quote",
-                            provider=fetcher.name,
-                            operation="get_realtime_quote",
-                        )
-                        quote = self._call_fetcher_method(fetcher, 'get_realtime_quote', raw_stock_code or stock_code)
-
-                provider_name = fetcher.name if fetcher is not None else source
-                if analysis_target is not None and quote is not None and not self._quote_matches_target(quote, analysis_target):
-                    raise ValueError("Realtime provider returned another target")
-                
-                if quote is not None and quote.has_basic_data():
-                    record_provider_run(
-                        data_type="realtime_quote",
-                        provider=provider_name,
-                        operation="get_realtime_quote",
-                        success=True,
-                        latency_ms=int((time.time() - attempt_start) * 1000),
-                        fallback_to=fallback_to if primary_quote is None and self._quote_needs_supplement(quote) else None,
-                        record_count=1,
-                    )
-                    if primary_quote is None:
-                        # First successful source becomes primary
-                        primary_quote = quote
-                        primary_fallback_from = failed_sources[0] if failed_sources else None
-                        logger.info(f"[实时行情] {stock_code} 成功获取 (来源: {source})")
-                        # If all key supplementary fields are present, return early
-                        if not self._quote_needs_supplement(primary_quote):
-                            return self._enrich_realtime_quote(
-                                primary_quote,
-                                fallback_from=primary_fallback_from,
-                                realtime_cache_ttl=getattr(config, "realtime_cache_ttl", None),
-                            )
-                        # Otherwise, continue to try later sources for missing fields
-                        logger.debug(f"[实时行情] {stock_code} 部分字段缺失，尝试从后续数据源补充")
-                        supplement_attempts = 0
-                    else:
-                        # Supplement missing fields from this source (limit attempts)
-                        supplement_attempts += 1
-                        if supplement_attempts > 1:
-                            logger.debug(f"[实时行情] {stock_code} 补充尝试已达上限，停止继续")
-                            break
-                        merged = self._merge_quote_fields(primary_quote, quote)
-                        if merged:
-                            logger.info(f"[实时行情] {stock_code} 从 {source} 补充了缺失字段: {merged}")
-                        # Stop supplementing once all key fields are filled
-                        if not self._quote_needs_supplement(primary_quote):
-                            break
-                else:
-                    record_provider_run(
-                        data_type="realtime_quote",
-                        provider=provider_name,
-                        operation="get_realtime_quote",
-                        success=False,
-                        latency_ms=int((time.time() - attempt_start) * 1000),
-                        error_type="empty",
-                        error_message="empty or incomplete quote",
-                        fallback_to=fallback_to,
-                        record_count=0,
-                    )
-                    if primary_quote is None:
-                        failed_sources.append(source)
-                    
-            except Exception as e:
-                error_msg = f"[{source}] 失败: {str(e)}"
-                error_type, error_reason = summarize_exception(e)
-                record_provider_run(
-                    data_type="realtime_quote",
-                    provider=getattr(fetcher, "name", source),
-                    operation="get_realtime_quote",
-                    success=False,
-                    latency_ms=int((time.time() - attempt_start) * 1000),
-                    error_type=error_type,
-                    error_message=error_reason,
-                    fallback_to=fallback_to,
-                )
-                logger.info(f"[实时行情] {stock_code} {error_msg}，继续尝试下一个数据源")
-                errors.append(error_msg)
-                if primary_quote is None:
-                    failed_sources.append(source)
-                continue
-        
-        # Return primary even if some fields are still missing
-        if primary_quote is not None:
-            return self._enrich_realtime_quote(
-                primary_quote,
-                fallback_from=primary_fallback_from,
-                realtime_cache_ttl=getattr(config, "realtime_cache_ttl", None),
-            )
-
-        # 所有数据源都失败，返回 None（降级兜底）
+        # 无法识别市场（陆股已在入口拒绝）：没有可用的实时行情源
         if log_final_failure:
-            if errors:
-                logger.info(f"[实时行情] {stock_code} 所有数据源均失败: {'; '.join(errors)}")
-            else:
-                logger.info(f"[实时行情] {stock_code} 无可用数据源")
-
+            logger.info(f"[实时行情] {stock_code} 无法识别市场，无可用数据源")
         return None
 
     # Fields worth supplementing from secondary sources when the primary
@@ -2893,7 +1506,7 @@ class DataFetcherManager:
         """Return True when Longbridge keys are configured and available.
 
         When True, non-A-share routing (US & HK) uses Longbridge as the
-        primary data source with Yfinance/AkShare as fallback.
+        primary data source with Yfinance as fallback.
         """
         return self._get_fetcher_by_name(
             "LongbridgeFetcher",
@@ -3000,124 +1613,6 @@ class DataFetcherManager:
             logger.info(f"[实时行情] {stock_code} 从 {fetcher_name} 获取成功 (独立数据源)")
         return q
 
-    def _supplement_from_longbridge(self, stock_code: str, primary_quote):
-        """Shortcut kept for backward-compat with A-share general loop."""
-        return self._supplement_quote(stock_code, primary_quote, "LongbridgeFetcher")
-
-    def get_chip_distribution(self, stock_code: str):
-        """
-        获取筹码分布数据（带熔断和多数据源降级）
-
-        策略：
-        1. 检查配置开关
-        2. 检查熔断器状态
-        3. 依次尝试多个数据源：数据源优先级与获取daily的数据优先级一致
-        4. 所有数据源失败则返回 None（降级兜底）
-
-        Args:
-            stock_code: 股票代码
-
-        Returns:
-            ChipDistribution 对象，失败则返回 None
-        """
-        # Normalize code (strip SH/SZ prefix etc.)
-        stock_code = normalize_stock_code(stock_code)
-
-        from .realtime_types import get_chip_circuit_breaker
-        from src.config import get_config
-
-        config = get_config()
-
-        # 如果筹码分布功能被禁用，直接返回 None
-        if not config.enable_chip_distribution:
-            logger.debug(f"[筹码分布] 功能已禁用，跳过 {stock_code}")
-            return None
-
-        circuit_breaker = get_chip_circuit_breaker()
-
-        candidate_fetchers = []
-        # 直接遍历管理器已经按 priority 排好序的数据源列表
-        for fetcher in self._get_fetchers_snapshot():
-            # 只处理实现了筹码分布逻辑的数据源
-            if not hasattr(fetcher, 'get_chip_distribution'):
-                continue
-
-            fetcher_name = fetcher.name
-            # 动态生成熔断器的 key，例如 "TushareFetcher" -> "tushare_chip"
-            source_key = f"{fetcher_name.replace('Fetcher', '').lower()}_chip"
-
-            # 检查熔断器状态
-            if not circuit_breaker.is_available(source_key):
-                logger.debug(f"[熔断] {fetcher_name} 筹码接口处于熔断状态，尝试下一个")
-                continue
-
-            candidate_fetchers.append((fetcher, fetcher_name, source_key))
-
-        for index, (fetcher, fetcher_name, source_key) in enumerate(candidate_fetchers):
-            fallback_to = (
-                candidate_fetchers[index + 1][1]
-                if index + 1 < len(candidate_fetchers)
-                else None
-            )
-            attempt_start = time.time()
-            try:
-                record_provider_run_started(
-                    data_type="chip",
-                    provider=fetcher_name,
-                    operation="get_chip_distribution",
-                )
-                chip = self._call_fetcher_method(fetcher, 'get_chip_distribution', stock_code)
-                latency_ms = int((time.time() - attempt_start) * 1000)
-                if _is_meaningful_chip_distribution(chip):
-                    record_provider_run(
-                        data_type="chip",
-                        provider=fetcher_name,
-                        operation="get_chip_distribution",
-                        success=True,
-                        latency_ms=latency_ms,
-                        record_count=1,
-                    )
-                    circuit_breaker.record_success(source_key)
-                    logger.info(f"[筹码分布] {stock_code} 成功获取 (来源: {fetcher_name})")
-                    return chip
-                else:
-                    record_provider_run(
-                        data_type="chip",
-                        provider=fetcher_name,
-                        operation="get_chip_distribution",
-                        success=False,
-                        latency_ms=latency_ms,
-                        error_type="empty",
-                        error_message="empty or incomplete chip distribution",
-                        fallback_to=fallback_to,
-                        record_count=0,
-                    )
-                    if chip is not None:
-                        logger.warning(
-                            "[筹码分布] %s 返回字段不完整或占位值，继续尝试下一个数据源",
-                            fetcher_name,
-                        )
-                    # 空结果或占位结果：释放 HALF_OPEN 探测名额，避免卡死
-                    circuit_breaker.record_inconclusive(source_key)
-            except Exception as e:
-                error_type, error_reason = summarize_exception(e)
-                record_provider_run(
-                    data_type="chip",
-                    provider=fetcher_name,
-                    operation="get_chip_distribution",
-                    success=False,
-                    latency_ms=int((time.time() - attempt_start) * 1000),
-                    error_type=error_type,
-                    error_message=error_reason,
-                    fallback_to=fallback_to,
-                )
-                logger.warning(f"[筹码分布] {fetcher_name} 获取 {stock_code} 失败: {e}")
-                circuit_breaker.record_failure(source_key, str(e))
-                continue
-
-        logger.warning(f"[筹码分布] {stock_code} 所有数据源均失败")
-        return None
-
     def get_stock_name(self, stock_code: str, allow_realtime: bool = True,
                        *, analysis_target: Optional[AnalysisTarget] = None) -> Optional[str]:
         """
@@ -3140,7 +1635,6 @@ class DataFetcherManager:
         """
         raw_stock_code = (stock_code or "").strip()
         target = analysis_target if analysis_target is not None else parse_analysis_target(raw_stock_code)
-        self._warn_bare_index_conflict(target)
         if target.asset_type == ParseStatus.UNSUPPORTED:
             logger.warning(
                 "[股票名称] 跳过不支持的输入 %s: %s",
@@ -3149,7 +1643,10 @@ class DataFetcherManager:
             )
             return ""
         if target.asset_type == ParseStatus.INDEX:
-            return self._get_cn_index_name(target)
+            # Legacy mainland index codes (stored history only): registry label, no provider call.
+            entry = target.matched_index
+            display_name = (entry.display_name or "").strip() if entry is not None else ""
+            return display_name or STOCK_NAME_MAP.get(target.canonical_id) or target.canonical_id
 
         # Normalize code (strip SH/SZ prefix etc.)
         stock_code = normalize_stock_code(stock_code)
@@ -3187,7 +1684,7 @@ class DataFetcherManager:
             if market == "us":
                 if fetcher.name not in _US_CAPABLE_FETCHERS:
                     continue
-            elif market != "cn":
+            else:
                 supported_markets = self._DAILY_MARKET_FETCHER_SUPPORT.get(fetcher.name)
                 if supported_markets is not None and market not in supported_markets:
                     continue
@@ -3206,73 +1703,6 @@ class DataFetcherManager:
         # 4. 所有数据源都失败
         logger.warning(f"[股票名称] 所有数据源都无法获取 {stock_code} 的名称")
         return ""
-
-    def get_belong_boards(self, stock_code: str) -> List[Dict[str, Any]]:
-        """
-        Get stock membership boards through capability probing.
-
-        Keep this at manager layer to avoid changing BaseFetcher abstraction.
-        """
-        stock_code = normalize_stock_code(stock_code)
-        if _market_tag(stock_code) != "cn":
-            return []
-        candidate_fetchers = [
-            fetcher
-            for fetcher in self._fetchers
-            if hasattr(fetcher, "get_belong_board")
-        ]
-        for index, fetcher in enumerate(candidate_fetchers):
-            fallback_to = (
-                candidate_fetchers[index + 1].name
-                if index + 1 < len(candidate_fetchers)
-                else None
-            )
-            start = time.time()
-            try:
-                record_provider_run_started(
-                    data_type="belong_boards",
-                    provider=fetcher.name,
-                    operation="get_belong_board",
-                )
-                raw_data = fetcher.get_belong_board(stock_code)
-                boards = self._normalize_belong_boards(raw_data)
-                if boards:
-                    record_provider_run(
-                        data_type="belong_boards",
-                        provider=fetcher.name,
-                        operation="get_belong_board",
-                        success=True,
-                        latency_ms=int((time.time() - start) * 1000),
-                        record_count=len(boards),
-                    )
-                    logger.info(f"[{fetcher.name}] 获取所属板块成功: {stock_code}, count={len(boards)}")
-                    return boards
-                record_provider_run(
-                    data_type="belong_boards",
-                    provider=fetcher.name,
-                    operation="get_belong_board",
-                    success=False,
-                    latency_ms=int((time.time() - start) * 1000),
-                    error_type="empty",
-                    error_message="empty belong boards",
-                    fallback_to=fallback_to,
-                    record_count=0,
-                )
-            except Exception as e:
-                error_type, error_reason = summarize_exception(e)
-                record_provider_run(
-                    data_type="belong_boards",
-                    provider=fetcher.name,
-                    operation="get_belong_board",
-                    success=False,
-                    latency_ms=int((time.time() - start) * 1000),
-                    error_type=error_type,
-                    error_message=error_reason,
-                    fallback_to=fallback_to,
-                )
-                logger.debug(f"[{fetcher.name}] 获取所属板块失败: {e}")
-                continue
-        return []
 
     def prefetch_stock_names(self, stock_codes: List[str], use_bulk: bool = False) -> None:
         """
@@ -3384,22 +1814,9 @@ class DataFetcherManager:
         logger.info(f"[股票名称] 批量获取完成，成功 {len(result)}/{len(stock_codes)}")
         return result
 
-    def get_main_indices(self, region: str = "cn") -> List[Dict[str, Any]]:
+    def get_main_indices(self, region: str = "us") -> List[Dict[str, Any]]:
         """获取主要指数实时行情（自动切换数据源）"""
-        if region == "cn":
-            tickflow_fetcher = self._get_tickflow_fetcher()
-            if tickflow_fetcher is not None:
-                try:
-                    data = tickflow_fetcher.get_main_indices(region=region)
-                    if data:
-                        logger.info("[TickFlowFetcher] 获取指数行情成功")
-                        return data
-                except Exception as e:
-                    logger.warning(f"[TickFlowFetcher] 获取指数行情失败: {e}")
-
-        for fetcher in self._fetchers:
-            if region == "cn" and fetcher.name == "TickFlowFetcher":
-                continue
+        for fetcher in self._get_fetchers_snapshot():
             try:
                 data = fetcher.get_main_indices(region=region)
                 if data:
@@ -3410,75 +1827,60 @@ class DataFetcherManager:
                 continue
         return []
 
-    def get_market_stats(self, *, purpose: str = "unspecified") -> Dict[str, Any]:
-        """获取市场涨跌统计（自动切换数据源）"""
-        logger.info("[MarketStats] component=market_stats action=start purpose=%s", purpose)
-        tickflow_fetcher = self._get_tickflow_fetcher()
-        if tickflow_fetcher is not None:
-            started_at = time.monotonic()
-            try:
-                data = tickflow_fetcher.get_market_stats()
-                elapsed = time.monotonic() - started_at
-                if data:
-                    logger.info(
-                        "[MarketStats] component=market_stats action=provider_success "
-                        "purpose=%s provider=TickFlowFetcher elapsed=%.2fs",
-                        purpose,
-                        elapsed,
-                    )
-                    return data
-                logger.info(
-                    "[MarketStats] component=market_stats action=provider_empty "
-                    "purpose=%s provider=TickFlowFetcher elapsed=%.2fs",
-                    purpose,
-                    elapsed,
-                )
-            except Exception as e:
-                elapsed = time.monotonic() - started_at
-                logger.warning(
-                    "[MarketStats] component=market_stats action=provider_failed "
-                    "purpose=%s provider=TickFlowFetcher elapsed=%.2fs error=%s",
-                    purpose,
-                    elapsed,
-                    e,
-                )
+    # ------------------------------------------------------------------
+    # Mainland-only market data. The A-share providers were removed, so no
+    # market has these any more; the stubs keep the legacy callers (market
+    # review, agent tools, pipeline board injection) fail-open until those
+    # callers are removed in batch 3 of remove-a-share-market.
+    # ------------------------------------------------------------------
+    def get_belong_boards(self, stock_code: str) -> List[Dict[str, Any]]:
+        """Board membership is A-share only; always empty."""
+        return []
 
-        for fetcher in self._fetchers:
-            if fetcher.name == "TickFlowFetcher":
-                continue
-            started_at = time.monotonic()
-            try:
-                data = fetcher.get_market_stats()
-                elapsed = time.monotonic() - started_at
-                if data:
-                    logger.info(
-                        "[MarketStats] component=market_stats action=provider_success "
-                        "purpose=%s provider=%s elapsed=%.2fs",
-                        purpose,
-                        fetcher.name,
-                        elapsed,
-                    )
-                    return data
-                logger.info(
-                    "[MarketStats] component=market_stats action=provider_empty "
-                    "purpose=%s provider=%s elapsed=%.2fs",
-                    purpose,
-                    fetcher.name,
-                    elapsed,
-                )
-            except Exception as e:
-                elapsed = time.monotonic() - started_at
-                logger.warning(
-                    "[MarketStats] component=market_stats action=provider_failed "
-                    "purpose=%s provider=%s elapsed=%.2fs error=%s",
-                    purpose,
-                    fetcher.name,
-                    elapsed,
-                    e,
-                )
-                continue
-        logger.warning("[MarketStats] component=market_stats action=complete status=empty purpose=%s", purpose)
+    def get_market_stats(self, *, purpose: str = "unspecified") -> Dict[str, Any]:
+        """Market breadth (up/down/limit counts) is A-share only; always empty."""
+        logger.debug("[MarketStats] component=market_stats action=skip reason=not_supported purpose=%s", purpose)
         return {}
+
+    def get_sector_rankings(self, n: int = 5) -> Tuple[List[Dict], List[Dict]]:
+        """Sector rankings are A-share only; always empty."""
+        return [], []
+
+    def get_concept_rankings(self, n: int = 5) -> Tuple[List[Dict], List[Dict]]:
+        """Concept rankings are A-share only; always empty."""
+        return [], []
+
+    def get_hot_stocks(self, n: int = 10) -> List[Dict[str, Any]]:
+        """Hot-stock lists are A-share only; always empty."""
+        return []
+
+    def get_limit_up_pool(
+        self,
+        date: Optional[str] = None,
+        n: int = 20,
+    ) -> List[Dict[str, Any]]:
+        """Limit-up pools are A-share only; always empty."""
+        return []
+
+    def _not_supported_block(self) -> Dict[str, Any]:
+        return self._build_fundamental_block(
+            "not_supported",
+            {},
+            [{"provider": "fundamental_pipeline", "result": "not_supported", "duration_ms": 0}],
+            ["not supported"],
+        )
+
+    def get_capital_flow_context(self, stock_code: str, budget_seconds: Optional[float] = None) -> Dict[str, Any]:
+        """资金流向块：A 股资金流数据源已移除，所有市场均为 not_supported。"""
+        return self._not_supported_block()
+
+    def get_dragon_tiger_context(self, stock_code: str, budget_seconds: Optional[float] = None) -> Dict[str, Any]:
+        """龙虎榜块：A 股专属，所有市场均为 not_supported。"""
+        return self._not_supported_block()
+
+    def get_board_context(self, stock_code: str, budget_seconds: Optional[float] = None) -> Dict[str, Any]:
+        """板块榜单块：A 股专属，所有市场均为 not_supported。"""
+        return self._not_supported_block()
 
     def _run_with_timeout(
         self,
@@ -4075,7 +2477,7 @@ class DataFetcherManager:
         start_ts = time.time()
 
         # Valuation: reuse realtime quote payload — yfinance returns pe/pb in the
-        # same shape as AkShare, so the existing block formatter still works.
+        # shared fundamental block shape, so the existing block formatter still works.
         valuation_timeout = min(fetch_timeout, stage_timeout) if stage_timeout > 0 else 0
         if realtime_quote is not _REALTIME_QUOTE_UNSET:
             quote_payload, valuation_err, valuation_ms = realtime_quote, None, 0
@@ -4388,7 +2790,6 @@ class DataFetcherManager:
 
         stock_code = normalize_stock_code(stock_code)
         market = _market_tag(stock_code)
-        is_etf = _is_etf_code(stock_code)
         if market in {"us", "hk", "jp", "kr", "tw"}:
             return self._build_offshore_fundamental_context(
                 stock_code,
@@ -4398,697 +2799,6 @@ class DataFetcherManager:
                 **({"analysis_target": analysis_target} if analysis_target is not None else {}),
             )
 
-        stage_timeout = float(
-            budget_seconds if budget_seconds is not None else config.fundamental_stage_timeout_seconds
-        )
-        stage_timeout = max(0.0, stage_timeout)
-        fetch_timeout = float(config.fundamental_fetch_timeout_seconds)
-        fetch_timeout = max(0.0, fetch_timeout)
-
-        cache_ttl = int(config.fundamental_cache_ttl_seconds)
-        cache_max_entries = max(0, int(getattr(config, "fundamental_cache_max_entries", 256)))
-        cache_key = self._get_fundamental_cache_key(stock_code, stage_timeout)
-        if cache_ttl > 0:
-            self._prune_fundamental_cache(cache_ttl, cache_max_entries)
-            with self._fundamental_cache_lock:
-                cache_item = self._fundamental_cache.get(cache_key)
-                if cache_item:
-                    age = time.time() - float(cache_item.get("ts", 0))
-                    if age <= cache_ttl:
-                        return cache_item.get("context", {})
-
-        remaining_seconds = stage_timeout
-        result_ctx: Dict[str, Any] = {
-            "market": market,
-            "valuation": {},
-            "growth": {},
-            "earnings": {},
-            "institution": {},
-            "capital_flow": {},
-            "dragon_tiger": {},
-            "boards": {},
-            "coverage": {},
-            "source_chain": [],
-            "errors": [],
-        }
-
-        start_ts = time.time()
-
-        def _consume_budget(consumed_ms: int) -> None:
-            nonlocal remaining_seconds
-            remaining_seconds = max(0.0, remaining_seconds - consumed_ms / 1000.0)
-
-        valuation_timeout = min(fetch_timeout, remaining_seconds)
-        if realtime_quote is not _REALTIME_QUOTE_UNSET:
-            quote_payload, valuation_err, valuation_ms = realtime_quote, None, 0
-        elif valuation_timeout > 0:
-            quote_payload, valuation_err, valuation_ms = self._run_with_retry(
-                lambda: self.get_realtime_quote(stock_code, **({"analysis_target": analysis_target} if analysis_target is not None else {})),
-                valuation_timeout,
-                "fundamental_valuation",
-            )
-            _consume_budget(valuation_ms)
-        else:
-            quote_payload, valuation_err, valuation_ms = None, "fundamental stage timeout", 0
-
-        valuation_payload = {
-            "pe_ratio": getattr(quote_payload, "pe_ratio", None) if quote_payload else None,
-            "pb_ratio": getattr(quote_payload, "pb_ratio", None) if quote_payload else None,
-            "total_mv": getattr(quote_payload, "total_mv", None) if quote_payload else None,
-            "circ_mv": getattr(quote_payload, "circ_mv", None) if quote_payload else None,
-        }
-        valuation_status = self._infer_block_status(
-            valuation_payload,
-            "partial" if quote_payload is not None else "not_supported",
-        )
-        if valuation_status == "partial" and valuation_err and not self._has_meaningful_payload(valuation_payload):
-            valuation_status = "failed"
-        result_ctx["valuation"] = self._build_fundamental_block(
-            valuation_status,
-            valuation_payload,
-            self._normalize_source_chain(
-                [{"provider": "realtime_quote", "result": valuation_status, "duration_ms": valuation_ms}],
-                "realtime_quote",
-                valuation_status,
-                valuation_ms,
-            ),
-            [valuation_err] if valuation_err else [],
-        )
-
-        # growth / earnings / institution (one AkShare call)
-        if remaining_seconds <= 0:
-            bundle_status = "failed"
-            bundle_payload: Dict[str, Any] = {}
-            bundle_errors = ["fundamental stage timeout"]
-            bundle_ms = 0
-        else:
-            bundle_timeout = min(fetch_timeout, remaining_seconds)
-            bundle_payload, bundle_err_msg, bundle_ms = self._run_with_retry(
-                lambda: self._fundamental_adapter.get_fundamental_bundle(stock_code),
-                bundle_timeout,
-                "fundamental_bundle",
-                quarantine_key=("akshare", "fundamental_bundle"),
-            )
-            _consume_budget(bundle_ms)
-            if not isinstance(bundle_payload, dict):
-                bundle_status = "failed"
-                bundle_payload = {}
-                bundle_errors = ["fundamental_bundle failed"]
-                if bundle_err_msg:
-                    bundle_errors.append(bundle_err_msg)
-            else:
-                bundle_status = str(bundle_payload.get("status", "not_supported"))
-                bundle_errors = [bundle_err_msg] if bundle_err_msg else []
-
-        bundle_chain = self._normalize_source_chain(
-            bundle_payload.get("source_chain", []),
-            "fundamental_bundle",
-            bundle_status,
-            bundle_ms,
-        ) if isinstance(bundle_payload, dict) else self._normalize_source_chain(
-            None,
-            "fundamental_bundle",
-            bundle_status,
-            bundle_ms,
-        )
-        growth_payload = bundle_payload.get("growth", {}) if isinstance(bundle_payload, dict) else {}
-        earnings_payload = bundle_payload.get("earnings", {}) if isinstance(bundle_payload, dict) else {}
-        institution_payload = bundle_payload.get("institution", {}) if isinstance(bundle_payload, dict) else {}
-        if not isinstance(growth_payload, dict):
-            growth_payload = {}
-        else:
-            growth_payload = dict(growth_payload)
-        if not isinstance(earnings_payload, dict):
-            earnings_payload = {}
-        else:
-            earnings_payload = dict(earnings_payload)
-        if not isinstance(institution_payload, dict):
-            institution_payload = {}
-        else:
-            institution_payload = dict(institution_payload)
-
-        # Derive TTM dividend yield from already-fetched quote price; avoid extra quote calls.
-        earnings_extra_errors: List[str] = []
-        dividend_payload = earnings_payload.get("dividend")
-        if isinstance(dividend_payload, dict):
-            dividend_payload = dict(dividend_payload)
-            ttm_cash_raw = dividend_payload.get("ttm_cash_dividend_per_share")
-            ttm_cash = None
-            if ttm_cash_raw is not None:
-                try:
-                    ttm_cash = float(ttm_cash_raw)
-                except (TypeError, ValueError):
-                    earnings_extra_errors.append("invalid_ttm_cash_dividend_per_share")
-            if isinstance(quote_payload, dict):
-                latest_price_raw = quote_payload.get("price")
-            else:
-                latest_price_raw = getattr(quote_payload, "price", None) if quote_payload else None
-            latest_price = None
-            if latest_price_raw is not None:
-                try:
-                    latest_price = float(latest_price_raw)
-                except (TypeError, ValueError):
-                    latest_price = None
-            ttm_yield = None
-            if ttm_cash is not None:
-                if latest_price is not None and latest_price > 0:
-                    ttm_yield = round(ttm_cash / latest_price * 100.0, 4)
-                else:
-                    earnings_extra_errors.append("invalid_price_for_ttm_dividend_yield")
-
-            dividend_payload["ttm_dividend_yield_pct"] = ttm_yield
-            if ttm_yield is not None:
-                dividend_payload["yield_formula"] = "ttm_cash_dividend_per_share / latest_price * 100"
-            earnings_payload["dividend"] = dividend_payload
-
-        adapter_errors = list(bundle_payload.get("errors", [])) if isinstance(bundle_payload, dict) else []
-        adapter_errors.extend(bundle_errors)
-        growth_errors = list(adapter_errors)
-        earnings_errors = list(adapter_errors)
-        earnings_errors.extend(earnings_extra_errors)
-        institution_errors = list(adapter_errors)
-
-        growth_status = self._infer_block_status(growth_payload, bundle_status)
-        earnings_status = self._infer_block_status(earnings_payload, bundle_status)
-        institution_status = self._infer_block_status(institution_payload, bundle_status)
-
-        result_ctx["growth"] = self._build_fundamental_block(
-            growth_status,
-            growth_payload,
-            bundle_chain,
-            growth_errors,
-        )
-        result_ctx["earnings"] = self._build_fundamental_block(
-            earnings_status,
-            earnings_payload,
-            bundle_chain,
-            earnings_errors,
-        )
-        result_ctx["institution"] = self._build_fundamental_block(
-            institution_status,
-            institution_payload,
-            bundle_chain,
-            institution_errors,
-        )
-
-        # capital flow
-        if is_etf:
-            result_ctx["capital_flow"] = self._build_fundamental_block(
-                "not_supported",
-                {},
-                [{"provider": "fundamental_pipeline", "result": "not_supported", "duration_ms": 0}],
-                ["etf not fully supported"],
-            )
-            result_ctx["dragon_tiger"] = self._build_fundamental_block(
-                "not_supported",
-                {},
-                [{"provider": "fundamental_pipeline", "result": "not_supported", "duration_ms": 0}],
-                ["etf not fully supported"],
-            )
-            result_ctx["boards"] = self._build_fundamental_block(
-                "not_supported",
-                {},
-                [{"provider": "fundamental_pipeline", "result": "not_supported", "duration_ms": 0}],
-                ["etf not fully supported"],
-            )
-            result_ctx["status"] = "partial"
-        else:
-            capital_flow_budget = min(fetch_timeout, remaining_seconds)
-            capital_flow_start = time.time()
-            result_ctx["capital_flow"] = self.get_capital_flow_context(
-                stock_code,
-                budget_seconds=capital_flow_budget,
-            )
-            _consume_budget(int((time.time() - capital_flow_start) * 1000))
-
-            dragon_tiger_budget = min(fetch_timeout, remaining_seconds)
-            dragon_tiger_start = time.time()
-            result_ctx["dragon_tiger"] = self.get_dragon_tiger_context(
-                stock_code,
-                budget_seconds=dragon_tiger_budget,
-            )
-            _consume_budget(int((time.time() - dragon_tiger_start) * 1000))
-
-            result_ctx["boards"] = self.get_board_context(
-                stock_code,
-                budget_seconds=min(fetch_timeout, remaining_seconds),
-            )
-
-        block_statuses = {
-            "valuation": result_ctx["valuation"].get("status", "not_supported"),
-            "growth": result_ctx["growth"].get("status", "not_supported"),
-            "earnings": result_ctx["earnings"].get("status", "not_supported"),
-            "institution": result_ctx["institution"].get("status", "not_supported"),
-            "capital_flow": result_ctx["capital_flow"].get("status", "not_supported"),
-            "dragon_tiger": result_ctx["dragon_tiger"].get("status", "not_supported"),
-            "boards": result_ctx["boards"].get("status", "not_supported"),
-        }
-        result_ctx["coverage"] = block_statuses
-        for block in (
-            "valuation",
-            "growth",
-            "earnings",
-            "institution",
-            "capital_flow",
-            "dragon_tiger",
-            "boards",
-        ):
-            result_ctx["errors"].extend(result_ctx[block].get("errors", []))
-            result_ctx["source_chain"].extend(result_ctx[block].get("source_chain", []))
-
-        if is_etf:
-            # Keep ETF downgrade semantics for overall status even when valuation is available.
-            result_ctx["status"] = (
-                "not_supported" if all(value == "not_supported" for value in block_statuses.values()) else "partial"
-            )
-        elif all(value == "not_supported" for value in block_statuses.values()):
-            result_ctx["status"] = "not_supported"
-        elif "failed" in block_statuses.values() or "partial" in block_statuses.values():
-            result_ctx["status"] = "partial"
-        else:
-            result_ctx["status"] = "ok"
-
-        result_ctx["elapsed_ms"] = int((time.time() - start_ts) * 1000)
-        if cache_ttl > 0 and self._should_cache_fundamental_context(result_ctx):
-            with self._fundamental_cache_lock:
-                self._fundamental_cache[cache_key] = {
-                    "ts": time.time(),
-                    "context": result_ctx,
-                }
-            self._prune_fundamental_cache(cache_ttl, cache_max_entries)
-        return result_ctx
-
-    def _supplement_capital_flow_from_fetchers(
-        self,
-        stock_code: str,
-        payload: Dict[str, Any],
-        budget_seconds: float,
-    ) -> None:
-        """主链路未取到个股资金流时，尝试实现了 get_capital_flow 的补充数据源（如妙想）。
-
-        每次补充调用都通过 _run_with_timeout 受剩余阶段预算硬约束，
-        不突破 FUNDAMENTAL_*_TIMEOUT_SECONDS 的 fail-open 语义；
-        就地更新 payload 的 stock_flow / source_chain / errors。
-        """
-        stock_flow = payload.get("stock_flow") or {}
-        if isinstance(stock_flow, dict) and any(v is not None for v in stock_flow.values()):
-            return
-        # 仅尝试声明了本市场资金流能力的补充源;与外层预算探测共用同一市场口径
-        eligible_fetchers = [] if _is_non_cn_request(stock_code) else [
-            f for f in self._get_fetchers_snapshot()
-            if callable(getattr(f, "get_capital_flow", None))
-            and "cn" in (getattr(f, "capital_flow_markets", None) or set())
-        ]
-        remaining = max(0.0, float(budget_seconds))
-        for fetcher in eligible_fetchers:
-            if remaining <= 0:
-                if isinstance(payload.get("errors"), list):
-                    payload["errors"].append("capital_flow supplement budget exhausted")
-                break
-            getter = fetcher.get_capital_flow
-            supplemental, sup_err, sup_cost_ms = self._run_with_timeout(
-                lambda f=getter: f(stock_code),
-                remaining,
-                "capital_flow_supplement",
-                quarantine_key=(fetcher.name, "capital_flow"),
-            )
-            remaining = max(0.0, remaining - sup_cost_ms / 1000.0)
-            if isinstance(supplemental, dict) and supplemental.get("errors"):
-                payload.setdefault("errors", []).extend(supplemental["errors"])
-            if isinstance(supplemental, dict) and supplemental.get("stock_flow"):
-                payload["stock_flow"] = supplemental["stock_flow"]
-                if supplemental.get("source_chain"):
-                    payload.setdefault("source_chain", []).extend(supplemental["source_chain"])
-                logger.info(
-                    "[资金流] %s 使用 %s 补充个股资金流 (%dms)",
-                    stock_code,
-                    fetcher.name,
-                    sup_cost_ms,
-                )
-                break
-            if sup_err:
-                if isinstance(payload.get("errors"), list):
-                    payload["errors"].append(f"{fetcher.name}: {sup_err}")
-                logger.warning("[资金流] %s 获取 %s 失败: %s", fetcher.name, stock_code, sup_err)
-
-    def get_capital_flow_context(self, stock_code: str, budget_seconds: Optional[float] = None) -> Dict[str, Any]:
-        """资金流向块（fail-open）。"""
-        from src.config import get_config
-
-        config = get_config()
-        stock_code = normalize_stock_code(stock_code)
-        timeout = float(budget_seconds if budget_seconds is not None else config.fundamental_fetch_timeout_seconds)
-        # 与预算探测/补充循环同口径(_market_tag 不识别 .US/.N/.O 后缀)
-        if _is_non_cn_request(stock_code) or _is_etf_code(stock_code):
-            return self._build_fundamental_block(
-                "not_supported",
-                {},
-                [{"provider": "fundamental_pipeline", "result": "not_supported", "duration_ms": 0}],
-                ["not supported"],
-            )
-
-        if timeout <= 0:
-            return self._build_fundamental_block(
-                "failed",
-                {},
-                [{"provider": "fundamental_pipeline", "result": "failed", "duration_ms": 0}],
-                ["fundamental stage timeout"],
-            )
-        # 主适配器（akshare/东财）在存在补充数据源时只分配部分预算；东财被限流时重试会耗尽
-        # 全部预算，预留余量给实现了 get_capital_flow 的补充数据源（如妙想）。
-        # 无补充数据源时保持原有全额预算，不影响未配置 MX_APIKEY 的部署。
-        non_cn_request = _is_non_cn_request(stock_code)
-        cn_capital_flow_supplement_fetchers = [] if non_cn_request else [
-            f for f in self._get_fetchers_snapshot()
-            if callable(getattr(f, "get_capital_flow", None))
-            and "cn" in (getattr(f, "capital_flow_markets", None) or set())
-        ]
-        has_capital_flow_supplement = bool(cn_capital_flow_supplement_fetchers)
-        adapter_budget = timeout * 0.6 if (timeout > 0 and has_capital_flow_supplement) else timeout
-        payload, err, cost_ms = self._run_with_retry(
-            lambda: self._fundamental_adapter.get_capital_flow(stock_code),
-            adapter_budget,
-            "capital_flow",
-            quarantine_key=("akshare", "capital_flow"),
-        )
-        adapter_failed = not isinstance(payload, dict)
-        if adapter_failed:
-            payload = {
-                "status": "failed",
-                "stock_flow": {},
-                "sector_rankings": {"top": [], "bottom": []},
-                "source_chain": [],
-                "errors": [err or "capital_flow failed"],
-            }
-
-        # 主链路（akshare/东财）未取到个股资金流时，用剩余预算尝试补充数据源（如妙想）
-        remaining_budget = max(0.0, timeout - cost_ms / 1000.0)
-        self._supplement_capital_flow_from_fetchers(stock_code, payload, remaining_budget)
-
-        stock_flow = payload.get("stock_flow") or {}
-        sector_rankings = payload.get("sector_rankings") or {}
-        has_stock_flow = False
-        if isinstance(stock_flow, dict):
-            has_stock_flow = any(v is not None for v in stock_flow.values())
-        has_sector_rankings = bool(sector_rankings.get("top")) or bool(sector_rankings.get("bottom"))
-        if adapter_failed and not has_stock_flow and not has_sector_rankings:
-            # 主适配器失败且无补充数据源可用：保持原 failed 语义
-            return self._build_fundamental_block(
-                "failed",
-                {},
-                [{"provider": "fundamental_pipeline", "result": "failed", "duration_ms": cost_ms}],
-                list(payload.get("errors", [])),
-            )
-        adapter_status = str(payload.get("status", "not_supported"))
-        if has_stock_flow or has_sector_rankings:
-            capital_flow_status = "ok"
-        elif adapter_status == "not_supported":
-            capital_flow_status = "not_supported"
-        else:
-            capital_flow_status = "partial"
-
-        return self._build_fundamental_block(
-            capital_flow_status,
-            {
-                "stock_flow": payload.get("stock_flow", {}),
-                "sector_rankings": payload.get("sector_rankings", {}),
-            },
-            self._normalize_source_chain(
-                payload.get("source_chain", []),
-                "capital_flow",
-                capital_flow_status,
-                cost_ms,
-            ),
-            list(payload.get("errors", [])) + ([err] if err else []),
-        )
-
-    def get_dragon_tiger_context(self, stock_code: str, budget_seconds: Optional[float] = None) -> Dict[str, Any]:
-        """龙虎榜块（fail-open）。"""
-        from src.config import get_config
-
-        config = get_config()
-        stock_code = normalize_stock_code(stock_code)
-        timeout = float(budget_seconds if budget_seconds is not None else config.fundamental_fetch_timeout_seconds)
-        if _market_tag(stock_code) != "cn" or _is_etf_code(stock_code):
-            return self._build_fundamental_block(
-                "not_supported",
-                {},
-                [{"provider": "fundamental_pipeline", "result": "not_supported", "duration_ms": 0}],
-                ["not supported"],
-            )
-
-        if timeout <= 0:
-            return self._build_fundamental_block(
-                "failed",
-                {},
-                [{"provider": "fundamental_pipeline", "result": "failed", "duration_ms": 0}],
-                ["fundamental stage timeout"],
-            )
-        payload, err, cost_ms = self._run_with_retry(
-            lambda: self._fundamental_adapter.get_dragon_tiger_flag(stock_code),
-            timeout,
-            "dragon_tiger",
-            quarantine_key=("akshare", "dragon_tiger"),
-        )
-        if not isinstance(payload, dict):
-            return self._build_fundamental_block(
-                "failed",
-                {},
-                [{"provider": "fundamental_pipeline", "result": "failed", "duration_ms": cost_ms}],
-                [err or "dragon_tiger failed"],
-            )
-        return self._build_fundamental_block(
-            (payload.get("status") if isinstance(payload.get("status"), str) else "partial"),
-            {
-                "is_on_list": bool(payload.get("is_on_list", False)),
-                "recent_count": int(payload.get("recent_count", 0)),
-                "latest_date": payload.get("latest_date"),
-            },
-            self._normalize_source_chain(
-                payload.get("source_chain", []),
-                "dragon_tiger",
-                str(payload.get("status", "ok")),
-                cost_ms,
-            ),
-            list(payload.get("errors", [])) + ([err] if err else []),
-        )
-
-    def get_board_context(self, stock_code: str, budget_seconds: Optional[float] = None) -> Dict[str, Any]:
-        """板块榜单块（fail-open）。"""
-        from src.config import get_config
-
-        config = get_config()
-        stock_code = normalize_stock_code(stock_code)
-        timeout = float(budget_seconds if budget_seconds is not None else config.fundamental_fetch_timeout_seconds)
-        if _market_tag(stock_code) != "cn" or _is_etf_code(stock_code):
-            return self._build_fundamental_block(
-                "not_supported",
-                {},
-                [{"provider": "fundamental_pipeline", "result": "not_supported", "duration_ms": 0}],
-                ["not supported"],
-            )
-
-        if timeout <= 0:
-            return self._build_fundamental_block(
-                "failed",
-                {},
-                [{"provider": "fundamental_pipeline", "result": "failed", "duration_ms": 0}],
-                ["fundamental stage timeout"],
-            )
-
-        def task() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]], str]:
-            return self._get_sector_rankings_with_meta(5)
-
-        rankings, err, cost_ms = self._run_with_retry(task, timeout, "boards")
-        if isinstance(rankings, tuple) and len(rankings) == 4:
-            top, bottom, chain, chain_error = rankings
-            if chain_error and not err:
-                err = chain_error
-            if not top and not bottom:
-                return self._build_fundamental_block(
-                    "failed",
-                    {},
-                    chain if chain else [{"provider": "sector_rankings", "result": "failed", "duration_ms": cost_ms}],
-                    [err or "boards empty from all sources"],
-                )
-            board_status = "ok" if top and bottom else "partial"
-            return self._build_fundamental_block(
-                board_status,
-                {"top": top or [], "bottom": bottom or []},
-                chain if chain else self._normalize_source_chain(
-                    ["sector_rankings"],
-                    "boards",
-                    board_status,
-                    cost_ms,
-                ),
-                [err] if err else [],
-            )
-
-        return self._build_fundamental_block(
-            "failed",
-            {},
-            [{"provider": "sector_rankings", "result": "failed", "duration_ms": cost_ms}],
-            [err or "boards failed"],
-        )
-
-    def _get_sector_rankings_with_meta(
-            self,
-            n: int = 5,
-        ) -> Tuple[List[Dict], List[Dict], List[Dict[str, Any]], str]:
-            """Get sector rankings with ordered fallback chain metadata."""
-            source_chain: List[Dict[str, Any]] = []
-            last_error = ""
-
-            # 直接遍历管理器已经按 priority 排好序的数据源列表
-            for fetcher in self._fetchers:
-                if not hasattr(fetcher, 'get_sector_rankings'):
-                    continue
-
-                start = time.time()
-                try:
-                    data = fetcher.get_sector_rankings(n)
-                    duration_ms = int((time.time() - start) * 1000)
-                    if data and data[0] is not None and data[1] is not None:
-                        source_chain.append(
-                            {
-                                "provider": fetcher.name,
-                                "result": "ok",
-                                "duration_ms": duration_ms,
-                            }
-                        )
-                        logger.info(f"[{fetcher.name}] 获取板块排行成功")
-                        return data[0], data[1], source_chain, ""
-
-                    last_error = f"{fetcher.name}返回空结果"
-                    source_chain.append(
-                        {
-                            "provider": fetcher.name,
-                            "result": "empty",
-                            "duration_ms": duration_ms,
-                            "error": last_error,
-                        }
-                    )
-                except Exception as e:
-                    error_type, error_reason = summarize_exception(e)
-                    last_error = f"{fetcher.name} ({error_type}) {error_reason}"
-                    duration_ms = int((time.time() - start) * 1000)
-                    source_chain.append(
-                        {
-                            "provider": fetcher.name,
-                            "result": "failed",
-                            "duration_ms": duration_ms,
-                            "error": error_reason,
-                        }
-                    )
-                    logger.warning(f"[{fetcher.name}] 获取板块排行失败: {error_reason}")
-
-            return [], [], source_chain, last_error
-
-    def get_sector_rankings(self, n: int = 5) -> Tuple[List[Dict], List[Dict]]:
-        """获取板块涨跌榜（自动切换数据源）"""
-        # 按需求固定回退顺序：Akshare(EM) -> Akshare(Sina) -> Tushare -> Efinance
-        top, bottom, _, last_error = self._get_sector_rankings_with_meta(n)
-        if top or bottom:
-            return top, bottom
-        logger.warning(f"[板块排行] 所有数据源均失败，最终错误: {last_error}")
-        return [], []
-
-    @staticmethod
-    def _copy_ranking_rows(rows: List[Dict]) -> List[Dict]:
-        return [dict(row) if isinstance(row, dict) else row for row in rows or []]
-
-    @classmethod
-    def clear_concept_rankings_cache_for_tests(cls) -> None:
-        with cls._concept_rankings_cache_lock:
-            cls._concept_rankings_cache.clear()
-
-    def get_concept_rankings(self, n: int = 5) -> Tuple[List[Dict], List[Dict]]:
-        """获取概念/题材涨跌榜（自动切换数据源）。"""
-        try:
-            normalized_n = int(n)
-        except (TypeError, ValueError):
-            normalized_n = 5
-        if normalized_n <= 0:
-            normalized_n = 5
-
-        last_error = ""
-        now = time.monotonic()
-
-        with self.__class__._concept_rankings_cache_lock:
-            cached = self.__class__._concept_rankings_cache.get(normalized_n)
-            if cached and cached[0] > now:
-                logger.debug("[概念排行] 命中共享缓存 n=%s", normalized_n)
-                return self._copy_ranking_rows(cached[1]), self._copy_ranking_rows(cached[2])
-
-            top: List[Dict] = []
-            bottom: List[Dict] = []
-            for fetcher in self._get_fetchers_snapshot():
-                try:
-                    data = fetcher.get_concept_rankings(normalized_n)
-                    if data and (data[0] or data[1]):
-                        top = data[0] or []
-                        bottom = data[1] or []
-                        logger.info(f"[{fetcher.name}] 获取概念排行成功")
-                        break
-                    last_error = f"{fetcher.name}返回空结果"
-                except Exception as e:
-                    error_type, error_reason = summarize_exception(e)
-                    last_error = f"{fetcher.name} ({error_type}) {error_reason}"
-                    logger.warning(f"[{fetcher.name}] 获取概念排行失败: {error_reason}")
-
-            if not top and not bottom and last_error:
-                logger.warning(f"[概念排行] 所有数据源均失败，最终错误: {last_error}")
-
-            ttl = (
-                self.__class__._CONCEPT_RANKINGS_CACHE_TTL_SECONDS
-                if top or bottom
-                else self.__class__._CONCEPT_RANKINGS_EMPTY_CACHE_TTL_SECONDS
-            )
-            cached_top = self._copy_ranking_rows(top)
-            cached_bottom = self._copy_ranking_rows(bottom)
-            self.__class__._concept_rankings_cache[normalized_n] = (
-                time.monotonic() + ttl,
-                cached_top,
-                cached_bottom,
-            )
-            return self._copy_ranking_rows(cached_top), self._copy_ranking_rows(cached_bottom)
-
-    def get_hot_stocks(self, n: int = 10) -> List[Dict[str, Any]]:
-        """获取市场人气股榜（自动切换数据源）。"""
-        last_error = ""
-        for fetcher in self._fetchers:
-            try:
-                data = fetcher.get_hot_stocks(n)
-                if data:
-                    logger.info(f"[{fetcher.name}] 获取人气股成功")
-                    return data[:n]
-                last_error = f"{fetcher.name}返回空结果"
-            except Exception as e:
-                error_type, error_reason = summarize_exception(e)
-                last_error = f"{fetcher.name} ({error_type}) {error_reason}"
-                logger.warning(f"[{fetcher.name}] 获取人气股失败: {error_reason}")
-        if last_error:
-            logger.warning(f"[人气股] 所有数据源均失败，最终错误: {last_error}")
-        return []
-
-    def get_limit_up_pool(
-        self,
-        date: Optional[str] = None,
-        n: int = 20,
-    ) -> List[Dict[str, Any]]:
-        """获取涨停池与连板梯队（自动切换数据源）。"""
-        last_error = ""
-        for fetcher in self._fetchers:
-            try:
-                data = fetcher.get_limit_up_pool(date=date, n=n)
-                if data:
-                    logger.info(f"[{fetcher.name}] 获取涨停池成功")
-                    return data[:n]
-                last_error = f"{fetcher.name}返回空结果"
-            except Exception as e:
-                error_type, error_reason = summarize_exception(e)
-                last_error = f"{fetcher.name} ({error_type}) {error_reason}"
-                logger.warning(f"[{fetcher.name}] 获取涨停池失败: {error_reason}")
-        if last_error:
-            logger.warning(f"[涨停池] 所有数据源均失败，最终错误: {last_error}")
-        return []
+        # Unrecognised market (mainland A-share adapters were removed): never
+        # route to an A-share provider; report every block as not supported.
+        return self._build_market_not_supported(market, "unsupported market")

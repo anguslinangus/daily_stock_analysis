@@ -2374,8 +2374,8 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             self.assertEqual(signal_payload["action"], explanation["final_action"])
             self.assertEqual(signal_payload["action"], result.action)
 
-    def test_analyze_with_agent_preserves_chip_structure_when_prefetch_missing(self):
-        """Agent tool chip metrics should not be cleared when prefetch chip_data is unavailable."""
+    def test_analyze_with_agent_drops_chip_structure_from_new_results(self):
+        """New agent results never carry chip_structure (A-share-only data, removed)."""
         with patch('src.core.pipeline.get_config') as mock_config, \
              patch('src.core.pipeline.get_db'), \
              patch('src.core.pipeline.DataFetcherManager'), \
@@ -2437,17 +2437,17 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             mock_build_executor.return_value = mock_executor
 
             result = pipeline._analyze_with_agent(
-                code="600519",
+                code="AAPL",
                 report_type=ReportType.SIMPLE,
                 query_id="q-agent-chip",
-                stock_name="贵州茅台",
+                stock_name="Apple",
                 realtime_quote=None,
                 chip_data=None,
             )
 
             self.assertIsNotNone(result)
             dp = result.dashboard["data_perspective"]
-            self.assertEqual(dp["chip_structure"]["concentration"], "0.00%")
+            self.assertNotIn("chip_structure", dp)
             self.assertNotIn("chip_unavailable_reason", dp)
 
     def test_analyze_with_agent_history_context_includes_diagnostic_snapshot(self):

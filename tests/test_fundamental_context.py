@@ -28,16 +28,6 @@ class _DummyFetcher:
         return self._rankings
 
 
-class _DummyBoardFetcher:
-    def __init__(self, name: str, priority: int, boards=None):
-        self.name = name
-        self.priority = priority
-        self._boards = boards or []
-
-    def get_belong_board(self, _stock_code: str):
-        return self._boards
-
-
 class TestFundamentalContext(unittest.TestCase):
     def test_supplied_quote_is_reused_across_markets(self) -> None:
         cfg = SimpleNamespace(
@@ -50,54 +40,21 @@ class TestFundamentalContext(unittest.TestCase):
         quote = SimpleNamespace(pe_ratio=12, pb_ratio=0, total_mv=100, circ_mv=80)
         bundle = {"status": "not_supported", "growth": {}, "earnings": {}}
         block = {"status": "not_supported", "data": {}, "source_chain": [], "errors": []}
-        for code in ("600519", "AAPL", "HK00700"):
+        for code in ("AAPL", "HK00700"):
             for supplied in (quote, None):
                 with self.subTest(code=code, quote=supplied):
                     manager = DataFetcherManager(fetchers=[])
                     with patch("src.config.get_config", return_value=cfg), \
                             patch.object(manager, "get_realtime_quote") as fetch_quote, \
-                            patch.object(manager._fundamental_adapter, "get_fundamental_bundle", return_value=bundle), \
                             patch.object(manager, "_fetch_offshore_fundamental_bundle",
                                          return_value=(bundle, None, 0, "yfinance")), \
-                            patch.object(manager, "get_capital_flow_context", return_value=block) as flow, \
+                            patch.object(manager, "get_capital_flow_context", return_value=block), \
                             patch.object(manager, "get_dragon_tiger_context", return_value=block), \
                             patch.object(manager, "get_board_context", return_value=block):
                         ctx = manager.get_fundamental_context(code, realtime_quote=supplied)
                     fetch_quote.assert_not_called()
                     self.assertEqual(ctx["valuation"]["data"]["pe_ratio"], 12 if supplied else None)
                     self.assertEqual(ctx["valuation"]["data"]["pb_ratio"], 0 if supplied else None)
-                    if code == "600519":
-                        self.assertGreater(flow.call_args.kwargs["budget_seconds"], 0)
-
-    def test_slow_duplicate_quote_can_exhaust_budget_but_reuse_preserves_flow(self) -> None:
-        cfg = SimpleNamespace(
-            enable_fundamental_pipeline=True, fundamental_cache_ttl_seconds=0,
-            fundamental_stage_timeout_seconds=1.0, fundamental_fetch_timeout_seconds=1.0,
-            fundamental_retry_max=1,
-        )
-        budgets = []
-        bundle = {"status": "not_supported", "growth": {}, "earnings": {}}
-        block = {"status": "not_supported", "data": {}, "source_chain": [], "errors": []}
-        for reuse in (False, True):
-            manager = DataFetcherManager(fetchers=[])
-            run = manager._run_with_retry
-
-            def timed_run(fn, timeout, label, **kwargs):
-                if label == "fundamental_valuation":
-                    return None, "fundamental_valuation timeout", 1000
-                return run(fn, timeout, label, **kwargs)
-
-            with patch("src.config.get_config", return_value=cfg), \
-                    patch.object(manager, "_run_with_retry", side_effect=timed_run), \
-                    patch.object(manager._fundamental_adapter, "get_fundamental_bundle", return_value=bundle) as fetch_bundle, \
-                    patch.object(manager, "get_capital_flow_context", return_value=block) as flow, \
-                    patch.object(manager, "get_dragon_tiger_context", return_value=block), \
-                    patch.object(manager, "get_board_context", return_value=block):
-                manager.get_fundamental_context("600519", **({"realtime_quote": None} if reuse else {}))
-            budgets.append(flow.call_args.kwargs["budget_seconds"])
-            self.assertEqual(fetch_bundle.call_count, int(reuse))
-        self.assertEqual(budgets[0], 0)
-        self.assertGreater(budgets[1], 0)
 
     def test_not_supported_builder_uses_existing_fundamental_schema(self) -> None:
         manager = DataFetcherManager(fetchers=[])
@@ -238,159 +195,38 @@ class TestFundamentalContext(unittest.TestCase):
         ])
 
 
-    def test_sector_rankings_use_ordered_fallback(self) -> None:
-        akshare = _DummyFetcher("AkshareFetcher", priority=5, rankings=None)
-        tushare = _DummyFetcher(
-            "TushareFetcher",
-            priority=1,
-            rankings=([{"name": "半导体", "change_pct": 1.0}], [{"name": "消费", "change_pct": -1.0}]),
-        )
-        efinance = _DummyFetcher(
-            "EfinanceFetcher",
+    def test_sector_rankings_are_not_supported_for_any_market(self) -> None:
+        # Sector rankings were an A-share-only feed; even fetchers exposing the
+        # legacy hook are no longer consulted.
+        fetcher = _DummyFetcher(
+            "YfinanceFetcher",
             priority=0,
             rankings=([{"name": "地产", "change_pct": 2.0}], [{"name": "煤炭", "change_pct": -2.0}]),
         )
-        manager = DataFetcherManager(fetchers=[efinance, tushare, akshare])
-        top, bottom = manager.get_sector_rankings(1)
-        self.assertEqual(top[0]["name"], "地产")
-        self.assertEqual(bottom[0]["name"], "煤炭")
+        manager = DataFetcherManager(fetchers=[fetcher])
+        self.assertEqual(manager.get_sector_rankings(1), ([], []))
 
-
-    def test_fundamental_context_derives_ttm_dividend_yield_from_quote_price(self) -> None:
+    def test_unrecognised_market_never_routes_to_an_a_share_adapter(self) -> None:
         manager = DataFetcherManager(fetchers=[])
         cfg = SimpleNamespace(
             enable_fundamental_pipeline=True,
-            fundamental_cache_ttl_seconds=120,
+            fundamental_cache_ttl_seconds=0,
             fundamental_stage_timeout_seconds=1.5,
             fundamental_fetch_timeout_seconds=0.8,
             fundamental_retry_max=1,
         )
-        quote = SimpleNamespace(
-            price=50.0,
-            pe_ratio=12.3,
-            pb_ratio=2.1,
-            total_mv=1.0e11,
-            circ_mv=7.0e10,
-            source=SimpleNamespace(value="tencent"),
-        )
         with patch("src.config.get_config", return_value=cfg), \
-                patch.object(manager, "get_realtime_quote", return_value=quote), \
-                patch("data_provider.fundamental_adapter.AkshareFundamentalAdapter.get_fundamental_bundle", return_value={
-                    "status": "partial",
-                    "growth": {},
-                    "earnings": {
-                        "dividend": {
-                            "ttm_cash_dividend_per_share": 2.5,
-                            "ttm_event_count": 1,
-                            "events": [{"event_date": "2026-01-01", "cash_dividend_per_share": 2.5}],
-                        }
-                    },
-                    "institution": {},
-                    "source_chain": [],
-                    "errors": [],
-                }), \
-                patch.object(manager, "get_capital_flow_context", return_value={"status": "not_supported", "source_chain": []}), \
-                patch.object(manager, "get_dragon_tiger_context", return_value={"status": "not_supported", "source_chain": []}), \
-                patch.object(manager, "get_board_context", return_value={"status": "not_supported", "source_chain": []}):
-            ctx = manager.get_fundamental_context("600519", budget_seconds=1.5)
+                patch.object(manager, "get_realtime_quote") as fetch_quote, \
+                patch.object(manager, "_build_offshore_fundamental_context") as offshore:
+            ctx = manager.get_fundamental_context("600519")
 
-        dividend_payload = ctx["earnings"]["data"]["dividend"]
-        self.assertAlmostEqual(dividend_payload["ttm_dividend_yield_pct"], 5.0, places=6)
-        self.assertIn("yield_formula", dividend_payload)
-
-    def test_fundamental_context_dividend_yield_keeps_null_when_price_invalid(self) -> None:
-        manager = DataFetcherManager(fetchers=[])
-        cfg = SimpleNamespace(
-            enable_fundamental_pipeline=True,
-            fundamental_cache_ttl_seconds=120,
-            fundamental_stage_timeout_seconds=1.5,
-            fundamental_fetch_timeout_seconds=0.8,
-            fundamental_retry_max=1,
-        )
-        quote = SimpleNamespace(
-            price=None,
-            pe_ratio=12.3,
-            pb_ratio=2.1,
-            total_mv=1.0e11,
-            circ_mv=7.0e10,
-            source=SimpleNamespace(value="tencent"),
-        )
-        with patch("src.config.get_config", return_value=cfg), \
-                patch.object(manager, "get_realtime_quote", return_value=quote), \
-                patch("data_provider.fundamental_adapter.AkshareFundamentalAdapter.get_fundamental_bundle", return_value={
-                    "status": "partial",
-                    "growth": {},
-                    "earnings": {
-                        "dividend": {
-                            "ttm_cash_dividend_per_share": 1.2,
-                            "events": [{"event_date": "2026-01-01", "cash_dividend_per_share": 1.2}],
-                        }
-                    },
-                    "institution": {},
-                    "source_chain": [],
-                    "errors": [],
-                }), \
-                patch.object(manager, "get_capital_flow_context", return_value={"status": "not_supported", "source_chain": []}), \
-                patch.object(manager, "get_dragon_tiger_context", return_value={"status": "not_supported", "source_chain": []}), \
-                patch.object(manager, "get_board_context", return_value={"status": "not_supported", "source_chain": []}):
-            ctx = manager.get_fundamental_context("600519", budget_seconds=1.5)
-
-        dividend_payload = ctx["earnings"]["data"]["dividend"]
-        self.assertIsNone(dividend_payload.get("ttm_dividend_yield_pct"))
-        self.assertIn("invalid_price_for_ttm_dividend_yield", ctx["earnings"]["errors"])
-
-    def test_non_etf_board_budget_not_forced_to_zero(self) -> None:
-        manager = DataFetcherManager(fetchers=[])
-        cfg = SimpleNamespace(
-            enable_fundamental_pipeline=True,
-            fundamental_cache_ttl_seconds=120,
-            fundamental_stage_timeout_seconds=1.5,
-            fundamental_fetch_timeout_seconds=0.8,
-            fundamental_retry_max=1,
-        )
-        quote = SimpleNamespace(
-            pe_ratio=12.3,
-            pb_ratio=2.1,
-            total_mv=1.0e11,
-            circ_mv=7.0e10,
-            source=SimpleNamespace(value="tencent"),
-        )
-        bundle = {
-            "status": "not_supported",
-            "growth": {},
-            "earnings": {},
-            "institution": {},
-            "source_chain": [],
-            "errors": [],
-        }
-        budgets = {}
-
-        def _capital_flow_side_effect(_stock_code: str, budget_seconds: float = 0.0):
-            budgets["capital_flow"] = budget_seconds
-            return {"status": "not_supported", "source_chain": [], "errors": [], "data": {}}
-
-        def _dragon_tiger_side_effect(_stock_code: str, budget_seconds: float = 0.0):
-            budgets["dragon_tiger"] = budget_seconds
-            return {"status": "not_supported", "source_chain": [], "errors": [], "data": {}}
-
-        def _boards_side_effect(_stock_code: str, budget_seconds: float = 0.0):
-            budgets["boards"] = budget_seconds
-            return {"status": "not_supported", "source_chain": [], "errors": [], "data": {}}
-
-        with patch("src.config.get_config", return_value=cfg), \
-                patch.object(manager, "get_realtime_quote", return_value=quote), \
-                patch(
-                    "data_provider.fundamental_adapter.AkshareFundamentalAdapter.get_fundamental_bundle",
-                    return_value=bundle,
-                ), \
-                patch.object(manager, "get_capital_flow_context", side_effect=_capital_flow_side_effect), \
-                patch.object(manager, "get_dragon_tiger_context", side_effect=_dragon_tiger_side_effect), \
-                patch.object(manager, "get_board_context", side_effect=_boards_side_effect):
-            manager.get_fundamental_context("600519")
-
-        self.assertGreater(budgets.get("capital_flow", 0.0), 0.0)
-        self.assertGreater(budgets.get("dragon_tiger", 0.0), 0.0)
-        self.assertGreater(budgets.get("boards", 0.0), 0.0)
+        self.assertIsNone(ctx["market"])
+        self.assertEqual(ctx["status"], "not_supported")
+        self.assertTrue(all(status == "not_supported" for status in ctx["coverage"].values()))
+        self.assertEqual(ctx["errors"], ["unsupported market"])
+        fetch_quote.assert_not_called()
+        offshore.assert_not_called()
+        self.assertFalse(hasattr(manager, "_fundamental_adapter"))
 
     def test_run_with_timeout_limits_hanging_workers(self) -> None:
         manager = DataFetcherManager(fetchers=[])
@@ -490,7 +326,7 @@ class TestFundamentalContext(unittest.TestCase):
             pb_ratio=None,
             total_mv=None,
             circ_mv=None,
-            source=SimpleNamespace(value="tencent"),
+            source=SimpleNamespace(value="yfinance"),
         )
         bundle = {
             "status": "not_supported",
@@ -502,16 +338,14 @@ class TestFundamentalContext(unittest.TestCase):
         }
         with patch("src.config.get_config", return_value=cfg), \
                 patch.object(manager, "get_realtime_quote", return_value=quote), \
-                patch.object(manager, "get_capital_flow_context", return_value={"status": "not_supported"}), \
-                patch.object(manager, "get_dragon_tiger_context", return_value={"status": "not_supported"}), \
-                patch.object(manager, "get_board_context", return_value={"status": "not_supported"}), \
-                patch(
-                    "data_provider.fundamental_adapter.AkshareFundamentalAdapter.get_fundamental_bundle",
-                    return_value=bundle,
+                patch.object(
+                    manager,
+                    "_fetch_offshore_fundamental_bundle",
+                    return_value=(bundle, None, 0, "fundamental_bundle_yfinance"),
                 ):
-            ctx = manager.get_fundamental_context("600519")
+            ctx = manager.get_fundamental_context("AAPL")
 
-        self.assertEqual(ctx["coverage"].get("valuation"), "partial")
+        self.assertNotEqual(ctx["coverage"].get("valuation"), "ok")
 
     def test_fundamental_cache_key_isolated_by_budget_bucket(self) -> None:
         manager = DataFetcherManager(fetchers=[])
@@ -526,32 +360,14 @@ class TestFundamentalContext(unittest.TestCase):
 
     def test_capital_flow_not_supported_status(self) -> None:
         manager = DataFetcherManager(fetchers=[])
-        cfg = SimpleNamespace(
-            enable_fundamental_pipeline=True,
-            fundamental_cache_ttl_seconds=120,
-            fundamental_stage_timeout_seconds=1.5,
-            fundamental_fetch_timeout_seconds=0.8,
-            fundamental_retry_max=1,
-        )
-        with patch("src.config.get_config", return_value=cfg), \
-                patch(
-                    "data_provider.fundamental_adapter.AkshareFundamentalAdapter.get_capital_flow",
-                    return_value={
-                        "status": "not_supported",
-                        "stock_flow": {},
-                        "sector_rankings": {"top": [], "bottom": []},
-                        "source_chain": [],
-                        "errors": [],
-                    },
-                ):
-            ctx = manager.get_capital_flow_context("600519", budget_seconds=0.5)
-        self.assertEqual(ctx["status"], "not_supported")
+        for code in ("AAPL", "HK00700", "600519"):
+            with self.subTest(code=code):
+                self.assertEqual(manager.get_capital_flow_context(code, budget_seconds=0.5)["status"], "not_supported")
+                self.assertEqual(manager.get_dragon_tiger_context(code, budget_seconds=0.5)["status"], "not_supported")
+                self.assertEqual(manager.get_board_context(code, budget_seconds=0.5)["status"], "not_supported")
 
 
     def test_missing_value_helpers_keep_common_null_compatibility(self) -> None:
-        for value in (None, np.nan, "", "  ", "null", "NaN", " n/a "):
-            self.assertTrue(DataFetcherManager._is_missing_board_value(value))
-        self.assertFalse(DataFetcherManager._is_missing_board_value("白酒"))
         self.assertFalse(DataFetcherManager._has_meaningful_payload(np.array([None, np.nan])))
         self.assertTrue(DataFetcherManager._has_meaningful_payload(np.array([None, "白酒"])))
 
@@ -559,11 +375,9 @@ class TestFundamentalContext(unittest.TestCase):
         sentinel = object()
         with patch("data_provider.base.pd.isna", side_effect=ValueError("ambiguous")):
             with self.assertLogs("data_provider.base", level="DEBUG") as logs:
-                self.assertFalse(DataFetcherManager._is_missing_board_value(sentinel))
                 self.assertTrue(DataFetcherManager._has_meaningful_payload(sentinel))
 
         joined_logs = "\n".join(logs.output)
-        self.assertIn("[board_value] pd.isna fallback", joined_logs)
         self.assertIn("[fundamental_payload] pd.isna fallback", joined_logs)
 
     def test_missing_value_helpers_propagate_array_protocol_pd_isna_errors(self) -> None:
@@ -573,15 +387,11 @@ class TestFundamentalContext(unittest.TestCase):
 
         payload = _ArrayProtocolErrorPayload()
         with self.assertRaises(ValueError):
-            DataFetcherManager._is_missing_board_value(payload)
-        with self.assertRaises(ValueError):
             DataFetcherManager._has_meaningful_payload(payload)
 
     def test_missing_value_helpers_propagate_unexpected_pd_isna_errors(self) -> None:
         sentinel = object()
         with patch("data_provider.base.pd.isna", side_effect=RuntimeError("boom")):
-            with self.assertRaises(RuntimeError):
-                DataFetcherManager._is_missing_board_value(sentinel)
             with self.assertRaises(RuntimeError):
                 DataFetcherManager._has_meaningful_payload(sentinel)
 

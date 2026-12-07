@@ -101,7 +101,6 @@ class TestFetcherSourceOptimization(unittest.TestCase):
     @patch("src.config.get_config")
     def test_manager_skips_unconfigured_optional_fetchers(self, mock_get_config):
         mock_get_config.return_value = SimpleNamespace(
-            tushare_token="",
             longbridge_app_key="",
             longbridge_app_secret="",
             longbridge_access_token="",
@@ -116,83 +115,52 @@ class TestFetcherSourceOptimization(unittest.TestCase):
                 "LONGBRIDGE_APP_SECRET": "",
                 "LONGBRIDGE_ACCESS_TOKEN": "",
             },
-        ), patch("data_provider.efinance_fetcher.EfinanceFetcher", return_value=_StubFetcher("EfinanceFetcher", 0)), patch(
-            "data_provider.tencent_fetcher.TencentFetcher",
-            return_value=_StubFetcher("TencentFetcher", 5),
-        ), patch(
-            "data_provider.akshare_fetcher.AkshareFetcher",
-            return_value=_StubFetcher("AkshareFetcher", 1),
-        ), patch(
-            "data_provider.pytdx_fetcher.PytdxFetcher",
-            return_value=_StubFetcher("PytdxFetcher", 2),
-        ), patch(
-            "data_provider.baostock_fetcher.BaostockFetcher",
-            return_value=_StubFetcher("BaostockFetcher", 3),
         ), patch(
             "data_provider.yfinance_fetcher.YfinanceFetcher",
             return_value=_StubFetcher("YfinanceFetcher", 4),
         ), patch(
-            "data_provider.tushare_fetcher.TushareFetcher",
-            return_value=_StubFetcher("TushareFetcher", -1),
-        ) as mock_tushare, patch(
+            "data_provider.futu_fetcher.FutuFetcher",
+            return_value=_StubFetcher("FutuFetcher", 2),
+        ) as mock_futu, patch(
             "data_provider.longbridge_fetcher.LongbridgeFetcher",
             return_value=_StubFetcher("LongbridgeFetcher", 5),
         ) as mock_longbridge:
+            mock_futu.has_configured_endpoint.return_value = False
             mock_longbridge.has_configured_credentials.return_value = False
             manager = DataFetcherManager()
 
-        self.assertEqual(
-            manager.available_fetchers,
-            [
-                "EfinanceFetcher",
-                "AkshareFetcher",
-                "PytdxFetcher",
-                "BaostockFetcher",
-                "YfinanceFetcher",
-                "TencentFetcher",
-            ],
-        )
-        mock_tushare.assert_not_called()
+        # Only the always-available YFinance source is registered; unconfigured
+        # optional sources are not instantiated and no mainland A-share fetcher exists.
+        self.assertEqual(manager.available_fetchers, ["YfinanceFetcher"])
+        mock_futu.assert_not_called()
         mock_longbridge.assert_not_called()
 
 
     @patch("src.config.get_config")
     def test_manager_enables_longbridge_with_oauth_client_id(self, mock_get_config):
         mock_get_config.return_value = SimpleNamespace(
-            tushare_token="",
             longbridge_app_key="",
             longbridge_app_secret="",
             longbridge_access_token="",
             longbridge_oauth_client_id="client-1",
         )
 
-        with patch("data_provider.efinance_fetcher.EfinanceFetcher", return_value=_StubFetcher("EfinanceFetcher", 0)), patch(
-            "data_provider.tencent_fetcher.TencentFetcher",
-            return_value=_StubFetcher("TencentFetcher", 5),
-        ), patch(
-            "data_provider.akshare_fetcher.AkshareFetcher",
-            return_value=_StubFetcher("AkshareFetcher", 1),
-        ), patch(
-            "data_provider.pytdx_fetcher.PytdxFetcher",
-            return_value=_StubFetcher("PytdxFetcher", 2),
-        ), patch(
-            "data_provider.baostock_fetcher.BaostockFetcher",
-            return_value=_StubFetcher("BaostockFetcher", 3),
-        ), patch(
+        with patch(
             "data_provider.yfinance_fetcher.YfinanceFetcher",
             return_value=_StubFetcher("YfinanceFetcher", 4),
         ), patch(
-            "data_provider.tushare_fetcher.TushareFetcher",
-            return_value=_StubFetcher("TushareFetcher", -1),
-        ), patch(
+            "data_provider.futu_fetcher.FutuFetcher",
+            return_value=_StubFetcher("FutuFetcher", 2),
+        ) as mock_futu, patch(
             "data_provider.longbridge_fetcher.LongbridgeFetcher",
             return_value=_StubFetcher("LongbridgeFetcher", 5),
         ) as mock_longbridge:
+            mock_futu.has_configured_endpoint.return_value = False
             mock_longbridge.has_configured_credentials.return_value = True
             manager = DataFetcherManager()
 
         self.assertIn("LongbridgeFetcher", manager.available_fetchers)
-        self.assertIn("TencentFetcher", manager.available_fetchers)
+        self.assertIn("YfinanceFetcher", manager.available_fetchers)
         mock_longbridge.assert_called_once()
 
     @patch("src.config.get_config")
@@ -291,18 +259,18 @@ class TestFetcherSourceOptimization(unittest.TestCase):
         longbridge.priority = 5
         longbridge.is_available_for_request.return_value = False
 
-        akshare = MagicMock()
-        akshare.name = "AkshareFetcher"
-        akshare.priority = 1
-        akshare.get_daily_data.return_value = _make_daily_df()
+        yfinance = MagicMock()
+        yfinance.name = "YfinanceFetcher"
+        yfinance.priority = 4
+        yfinance.get_daily_data.return_value = _make_daily_df()
 
-        manager = DataFetcherManager(fetchers=[longbridge, akshare])
+        manager = DataFetcherManager(fetchers=[longbridge, yfinance])
 
         df, source = manager.get_daily_data("HK00700", start_date="2026-05-01", end_date="2026-05-08")
 
         self.assertFalse(df.empty)
-        self.assertEqual(source, "AkshareFetcher")
-        akshare.get_daily_data.assert_called_once()
+        self.assertEqual(source, "YfinanceFetcher")
+        yfinance.get_daily_data.assert_called_once()
         longbridge.get_daily_data.assert_not_called()
 
 

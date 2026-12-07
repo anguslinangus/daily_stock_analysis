@@ -110,10 +110,10 @@ def test_yfinance_keeps_tw_suffix_codes_and_indices() -> None:
 
 
 def test_data_fetcher_manager_routes_tw_daily_only_to_yfinance() -> None:
-    efinance = _FakeFetcher("EfinanceFetcher", should_fail=True)
-    akshare = _FakeFetcher("AkshareFetcher", should_fail=True)
+    longbridge = _FakeFetcher("LongbridgeFetcher", should_fail=True)
+    futu = _FakeFetcher("FutuFetcher", should_fail=True)
     yfinance = _FakeFetcher("YfinanceFetcher")
-    manager = DataFetcherManager(fetchers=[efinance, akshare, yfinance])
+    manager = DataFetcherManager(fetchers=[longbridge, futu, yfinance])
 
     with patch("data_provider.base.record_provider_run_started"), patch("data_provider.base.record_provider_run"):
         tw_df, tw_source = manager.get_daily_data("2330.TW")
@@ -122,8 +122,8 @@ def test_data_fetcher_manager_routes_tw_daily_only_to_yfinance() -> None:
     assert tw_source == "YfinanceFetcher"
     assert two_source == "YfinanceFetcher"
     assert not tw_df.empty and not two_df.empty
-    assert efinance.calls == []
-    assert akshare.calls == []
+    assert longbridge.calls == []
+    assert futu.calls == []
     assert yfinance.calls == ["2330.TW", "6505.TWO"]
 
 

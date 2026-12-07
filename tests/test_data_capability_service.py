@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -69,7 +68,7 @@ def _config(**overrides):
         "enable_realtime_quote": True,
         "enable_fundamental_pipeline": True,
         "realtime_source_priority": "tencent,akshare_sina,efinance,akshare_em",
-        "futu_hk_realtime_source_priority": "futu,longbridge,akshare,yfinance",
+        "futu_hk_realtime_source_priority": "futu,longbridge,yfinance",
         "screening_enabled": False,
         "agent_event_monitor_enabled": False,
     }
@@ -85,36 +84,12 @@ def _provider(overview, name: str):
     return next(item for item in overview["providers"] if item["name"] == name)
 
 
-def test_overview_marks_tickflow_priority_gap_without_leaking_secret() -> None:
-    manager = _FetcherManager([
-        _Fetcher("AkshareFetcher", 1, available=True),
-        _Fetcher("EfinanceFetcher", 3, available=True),
-        _Fetcher("TickFlowFetcher", 2),
-        _Fetcher("YfinanceFetcher", 4, available=True),
-    ])
-    secret = "tickflow-secret-value"
-    service = DataCapabilityService(
-        config=_config(tickflow_api_key=secret, realtime_source_priority="tencent,efinance"),
-        fetcher_manager=manager,
-    )
-
-    overview = service.get_overview()
-
-    assert _provider(overview, "tickflow")["configured"] is True
-    assert _provider(overview, "tickflow")["status"] == "unknown"
-    assert _provider(overview, "tickflow")["warnings"] == ["runtime_probe_not_performed"]
-    assert "tickflow_configured_but_not_in_realtime_priority" in overview["warnings"]
-    assert secret not in json.dumps(overview, ensure_ascii=False)
-
-
 def test_realtime_dataset_degrades_when_first_priority_source_is_unconfigured() -> None:
     manager = _FetcherManager([
-        _Fetcher("EfinanceFetcher", 0, available=True),
-        _Fetcher("AkshareFetcher", 1, available=True),
         _Fetcher("YfinanceFetcher", 4, available=True),
     ])
     service = DataCapabilityService(
-        config=_config(realtime_source_priority="tushare,efinance"),
+        config=_config(futu_hk_realtime_source_priority="longbridge,yfinance"),
         fetcher_manager=manager,
     )
 
@@ -122,27 +97,29 @@ def test_realtime_dataset_degrades_when_first_priority_source_is_unconfigured() 
     quote_quality = _dataset(overview, "quote.realtime")
 
     assert quote_quality["status"] == "degraded"
-    assert quote_quality["source"] is None
-    assert quote_quality["fallback_from"] == ["cn:tushare", "hk:longbridge"]
-    assert quote_quality["coverage"]["markets"]["cn"]["status"] == "degraded"
-    assert quote_quality["coverage"]["markets"]["cn"]["source"] == "efinance"
-    assert "cn:source_status:tushare:unconfigured" in quote_quality["warnings"]
+    # Every remaining market resolves to YFinance, so the dataset-level source agrees.
+    assert quote_quality["source"] == "yfinance"
+    assert quote_quality["fallback_from"] == ["hk:longbridge"]
+    assert quote_quality["coverage"]["markets"]["hk"]["status"] == "degraded"
+    assert quote_quality["coverage"]["markets"]["hk"]["source"] == "yfinance"
+    assert "hk:source_status:longbridge:unconfigured" in quote_quality["warnings"]
+    assert "cn" not in quote_quality["coverage"]["markets"]
 
 
 def test_provider_runtime_probe_preserves_unknown_until_checked() -> None:
     manager = _FetcherManager([
-        _Fetcher("TickFlowFetcher", 1),
-        _Fetcher("TushareFetcher", 2, is_available=False),
+        _Fetcher("FinnhubFetcher", 1),
+        _Fetcher("LongbridgeFetcher", 2, is_available=False),
     ])
     service = DataCapabilityService(
-        config=_config(tickflow_api_key="secret", tushare_token="token"),
+        config=_config(finnhub_api_key="secret", longbridge_app_key="key"),
         fetcher_manager=manager,
     )
 
     overview = service.get_overview()
 
-    assert _provider(overview, "tickflow")["status"] == "unknown"
-    assert _provider(overview, "tushare")["status"] == "unavailable"
+    assert _provider(overview, "finnhub")["status"] == "unknown"
+    assert _provider(overview, "longbridge")["status"] == "unavailable"
 
 
 def test_provider_runtime_probe_honors_request_time_unavailable_over_cached_available_flag() -> None:
@@ -183,7 +160,6 @@ def test_us_realtime_priority_skips_longbridge_during_request_cooldown() -> None
 def test_provider_dataset_market_matrix_matches_fundamental_runtime_routes() -> None:
     service = DataCapabilityService(
         config=_config(
-            tushare_token="token",
             longbridge_app_key="key",
             futu_opend_host="127.0.0.1",
         ),
@@ -191,8 +167,12 @@ def test_provider_dataset_market_matrix_matches_fundamental_runtime_routes() -> 
     )
 
     overview = service.get_overview()
+    provider_names = {item["name"] for item in overview["providers"]}
 
-    assert _provider(overview, "akshare")["dataset_markets"]["financial.snapshot"] == ["cn"]
+    # Mainland A-share providers were removed with mainland market support.
+    for removed in ("akshare", "tushare", "efinance", "tencent", "pytdx", "baostock", "tickflow", "tickplus"):
+        assert removed not in provider_names
+    assert all("cn" not in item["markets"] for item in overview["providers"])
     assert _provider(overview, "futu")["dataset_markets"]["financial.snapshot"] == ["hk"]
     assert _provider(overview, "yfinance")["dataset_markets"]["financial.snapshot"] == [
         "hk",
@@ -201,10 +181,7 @@ def test_provider_dataset_market_matrix_matches_fundamental_runtime_routes() -> 
         "kr",
         "tw",
     ]
-    assert "financial.snapshot" not in _provider(overview, "tushare")["datasets"]
     assert "financial.snapshot" not in _provider(overview, "longbridge")["datasets"]
-    assert _provider(overview, "tushare")["dataset_markets"]["quote.realtime"] == ["cn"]
-    assert "index.daily" not in _provider(overview, "tushare")["datasets"]
     assert _provider(overview, "yfinance")["dataset_markets"]["quote.realtime"] == [
         "hk",
         "us",
@@ -212,11 +189,7 @@ def test_provider_dataset_market_matrix_matches_fundamental_runtime_routes() -> 
         "kr",
         "tw",
     ]
-    assert _provider(overview, "yfinance")["dataset_markets"]["index.daily"] == [
-        "cn",
-        "us",
-    ]
-    assert "quote.realtime" not in _provider(overview, "pytdx")["datasets"]
+    assert _provider(overview, "yfinance")["dataset_markets"]["index.daily"] == ["us"]
     assert "quote.realtime" not in _provider(overview, "finnhub")["datasets"]
     assert "quote.realtime" not in _provider(overview, "alphavantage")["datasets"]
     assert "index.daily" not in _provider(overview, "finnhub")["datasets"]
@@ -232,20 +205,16 @@ def test_hk_realtime_priority_skips_futu_when_opend_is_unconfigured() -> None:
     priorities = {item["scenario"]: item for item in overview["priorities"]}
     hk_quality = _dataset(overview, "quote.realtime")["coverage"]["markets"]["hk"]
 
-    assert priorities["hk.realtime"]["providers"] == ["longbridge", "akshare", "yfinance"]
+    assert priorities["hk.realtime"]["providers"] == ["longbridge", "yfinance"]
     assert "futu" not in hk_quality["fallback_from"]
 
 
 def test_realtime_dataset_quality_is_market_aware() -> None:
     manager = _FetcherManager([
-        _Fetcher("EfinanceFetcher", 0, available=True),
         _Fetcher("YfinanceFetcher", 4, available=True),
     ])
     service = DataCapabilityService(
-        config=_config(
-            realtime_source_priority="efinance",
-            futu_hk_realtime_source_priority="futu,longbridge",
-        ),
+        config=_config(futu_hk_realtime_source_priority="futu,longbridge"),
         fetcher_manager=manager,
     )
 
@@ -254,9 +223,9 @@ def test_realtime_dataset_quality_is_market_aware() -> None:
     priorities = {item["scenario"]: item for item in overview["priorities"]}
 
     assert priorities["us.realtime"]["providers"] == ["yfinance", "longbridge"]
+    assert "cn.realtime" not in priorities
     assert quote_quality["status"] == "partial"
-    assert quote_quality["coverage"]["markets"]["cn"]["status"] == "ok"
-    assert quote_quality["coverage"]["markets"]["cn"]["source"] == "efinance"
+    assert "cn" not in quote_quality["coverage"]["markets"]
     assert quote_quality["coverage"]["markets"]["hk"]["status"] == "unavailable"
     assert quote_quality["coverage"]["markets"]["us"]["status"] == "ok"
     for market in ("jp", "kr", "tw"):
@@ -268,130 +237,25 @@ def test_realtime_dataset_quality_is_market_aware() -> None:
         }
 
 
-def test_cn_realtime_quality_honors_akshare_subsource_circuit_breaker() -> None:
-    from data_provider.realtime_types import get_realtime_circuit_breaker
-
-    breaker = get_realtime_circuit_breaker()
-    breaker.reset("akshare_tencent")
-    try:
-        for _ in range(3):
-            breaker.record_failure("akshare_tencent", "test failure")
-        service = DataCapabilityService(
-            config=_config(realtime_source_priority="tencent,efinance"),
-            fetcher_manager=_FetcherManager([
-                _Fetcher("AkshareFetcher", 0),
-                _Fetcher("EfinanceFetcher", 1, available=True),
-                _Fetcher("YfinanceFetcher", 4, available=True),
-            ]),
-        )
-
-        quote_quality = _dataset(service.get_overview(), "quote.realtime")
-        cn_quality = quote_quality["coverage"]["markets"]["cn"]
-
-        assert cn_quality["status"] == "degraded"
-        assert cn_quality["source"] == "efinance"
-        assert cn_quality["fallback_from"] == ["tencent"]
-        assert cn_quality["warnings"] == ["source_status:tencent:cooldown"]
-    finally:
-        breaker.reset("akshare_tencent")
-
-
 def test_daily_circuit_open_precedes_unknown_provider_probe() -> None:
     service = DataCapabilityService(
-        config=_config(),
+        config=_config(longbridge_app_key="key"),
         fetcher_manager=_FetcherManager([
-            _Fetcher("EfinanceFetcher", 0),
-            _Fetcher("PytdxFetcher", 1, available=True),
+            _Fetcher("LongbridgeFetcher", 0),
+            _Fetcher("YfinanceFetcher", 1, available=True),
         ]),
     )
 
     with patch(
         "data_provider.base.DataFetcherManager._is_daily_source_available",
-        side_effect=lambda fetcher, _market: fetcher.name != "EfinanceFetcher",
+        side_effect=lambda fetcher, _market: fetcher.name != "LongbridgeFetcher",
     ):
-        cn_quality = _dataset(service.get_overview(), "kline.daily")["coverage"]["markets"]["cn"]
+        hk_quality = _dataset(service.get_overview(), "kline.daily")["coverage"]["markets"]["hk"]
 
-    assert cn_quality["status"] == "degraded"
-    assert cn_quality["source"] == "pytdx"
-    assert cn_quality["fallback_from"] == ["efinance"]
-    assert cn_quality["warnings"] == ["source_status:efinance:cooldown"]
-
-
-def test_cn_realtime_reports_fixed_index_route_separately_from_stock_priority() -> None:
-    service = DataCapabilityService(
-        config=_config(
-            tushare_token="token",
-            realtime_source_priority="tushare",
-        ),
-        fetcher_manager=_FetcherManager([
-            _Fetcher("TushareFetcher", 0, available=True),
-            _Fetcher("EfinanceFetcher", 1, available=False),
-        ]),
-    )
-
-    quote_quality = _dataset(service.get_overview(), "quote.realtime")
-    markets = quote_quality["coverage"]["markets"]
-
-    assert markets["cn"]["status"] == "ok"
-    assert markets["cn"]["source"] == "tushare"
-    assert markets["cn.index.exchange"]["status"] == "unavailable"
-    assert markets["cn.index.csi"]["status"] == "unavailable"
-    assert quote_quality["status"] == "partial"
-
-
-def test_efinance_realtime_breakers_apply_to_stock_and_index_routes() -> None:
-    from data_provider.realtime_types import get_realtime_circuit_breaker
-
-    breaker = get_realtime_circuit_breaker()
-    try:
-        for key in ("efinance", "efinance_index"):
-            breaker.reset(key)
-            for _ in range(3):
-                breaker.record_failure(key, "test")
-        service = DataCapabilityService(
-            config=_config(realtime_source_priority="efinance,tencent"),
-            fetcher_manager=_FetcherManager([
-                _Fetcher("EfinanceFetcher", 0, available=True),
-                _Fetcher("AkshareFetcher", 1, available=True),
-            ]),
-        )
-
-        markets = _dataset(service.get_overview(), "quote.realtime")["coverage"]["markets"]
-
-        assert markets["cn"]["source"] == "tencent"
-        assert markets["cn"]["fallback_from"] == ["efinance"]
-        assert markets["cn.index.csi"]["status"] == "unavailable"
-        assert markets["cn.index.csi"]["warnings"] == ["source_status:efinance:cooldown"]
-    finally:
-        breaker.reset("efinance")
-        breaker.reset("efinance_index")
-
-
-def test_hk_realtime_falls_back_only_when_both_akshare_routes_are_open() -> None:
-    from data_provider.realtime_types import get_realtime_circuit_breaker
-
-    breaker = get_realtime_circuit_breaker()
-    try:
-        for key in ("akshare_hk_em", "akshare_hk_sina"):
-            breaker.reset(key)
-            for _ in range(3):
-                breaker.record_failure(key, "test")
-        service = DataCapabilityService(
-            config=_config(futu_hk_realtime_source_priority="akshare,yfinance"),
-            fetcher_manager=_FetcherManager([
-                _Fetcher("AkshareFetcher", 1, available=True),
-                _Fetcher("YfinanceFetcher", 4, available=True),
-            ]),
-        )
-
-        hk_quality = _dataset(service.get_overview(), "quote.realtime")["coverage"]["markets"]["hk"]
-
-        assert hk_quality["status"] == "degraded"
-        assert hk_quality["source"] == "yfinance"
-        assert hk_quality["fallback_from"] == ["akshare"]
-    finally:
-        breaker.reset("akshare_hk_em")
-        breaker.reset("akshare_hk_sina")
+    assert hk_quality["status"] == "degraded"
+    assert hk_quality["source"] == "yfinance"
+    assert hk_quality["fallback_from"] == ["longbridge"]
+    assert hk_quality["warnings"] == ["source_status:longbridge:cooldown"]
 
 
 def test_us_index_realtime_keeps_yfinance_ahead_of_healthy_longbridge() -> None:
@@ -427,26 +291,6 @@ def test_us_index_realtime_does_not_fallback_to_longbridge() -> None:
     assert markets["us.index"]["fallback_from"] == ["yfinance"]
 
 
-def test_cn_realtime_rejects_tokens_without_runtime_handlers() -> None:
-    service = DataCapabilityService(
-        config=_config(realtime_source_priority="yfinance,efinance"),
-        fetcher_manager=_FetcherManager([
-            _Fetcher("YfinanceFetcher", 0, available=True),
-            _Fetcher("EfinanceFetcher", 1, available=True),
-        ]),
-    )
-
-    overview = service.get_overview()
-    cn_quality = _dataset(overview, "quote.realtime")["coverage"]["markets"]["cn"]
-    priorities = {item["scenario"]: item for item in overview["priorities"]}
-
-    assert priorities["cn.realtime"]["warnings"] == ["unknown_source:yfinance"]
-    assert cn_quality["status"] == "degraded"
-    assert cn_quality["source"] == "efinance"
-    assert cn_quality["fallback_from"] == ["yfinance"]
-    assert "source_status:yfinance:unsupported" in cn_quality["warnings"]
-
-
 def test_hk_realtime_rejects_configured_provider_without_runtime_handler() -> None:
     service = DataCapabilityService(
         config=_config(
@@ -470,28 +314,28 @@ def test_hk_realtime_rejects_configured_provider_without_runtime_handler() -> No
 
 def test_runtime_ordered_daily_route_stops_at_unprobed_preferred_source() -> None:
     service = DataCapabilityService(
-        config=_config(),
+        config=_config(longbridge_app_key="key"),
         fetcher_manager=_FetcherManager([
-            _Fetcher("EfinanceFetcher", 0),
-            _Fetcher("PytdxFetcher", 1, available=True),
+            _Fetcher("LongbridgeFetcher", 0),
+            _Fetcher("YfinanceFetcher", 1, available=True),
         ]),
     )
 
-    cn_quality = _dataset(service.get_overview(), "kline.daily")["coverage"]["markets"]["cn"]
+    hk_quality = _dataset(service.get_overview(), "kline.daily")["coverage"]["markets"]["hk"]
 
-    assert cn_quality["status"] == "unknown"
-    assert cn_quality["source"] is None
-    assert cn_quality["fallback_from"] == []
-    assert cn_quality["warnings"] == ["source_status:efinance:unknown"]
+    assert hk_quality["status"] == "unknown"
+    assert hk_quality["source"] is None
+    assert hk_quality["fallback_from"] == []
+    assert hk_quality["warnings"] == ["source_status:longbridge:unknown"]
 
 
 def test_daily_dataset_quality_is_market_aware() -> None:
     manager = _FetcherManager([
-        _Fetcher("EfinanceFetcher", 0, available=True),
+        _Fetcher("FutuFetcher", 0, available=True),
         _Fetcher("YfinanceFetcher", 4, available=False),
     ])
     service = DataCapabilityService(
-        config=_config(),
+        config=_config(futu_opend_host="127.0.0.1"),
         fetcher_manager=manager,
     )
 
@@ -499,13 +343,13 @@ def test_daily_dataset_quality_is_market_aware() -> None:
     daily_quality = _dataset(overview, "kline.daily")
 
     assert daily_quality["status"] == "partial"
-    assert daily_quality["coverage"]["markets"]["cn"]["status"] == "ok"
-    assert daily_quality["coverage"]["markets"]["cn"]["source"] == "efinance"
-    assert daily_quality["coverage"]["markets"]["hk"]["status"] == "unavailable"
+    assert "cn" not in daily_quality["coverage"]["markets"]
+    assert daily_quality["coverage"]["markets"]["hk"]["status"] == "ok"
+    assert daily_quality["coverage"]["markets"]["hk"]["source"] == "futu"
     assert daily_quality["coverage"]["markets"]["us"]["status"] == "unavailable"
     for market in ("jp", "kr", "tw"):
         assert daily_quality["coverage"]["markets"][market]["status"] == "unavailable"
-    assert "hk:request_available_priority_empty" in daily_quality["warnings"]
+    assert "jp:request_available_priority_empty" in daily_quality["warnings"]
     assert "us:request_available_priority_empty" in daily_quality["warnings"]
 
 
@@ -545,36 +389,36 @@ def test_us_daily_priority_omits_unregistered_configured_sources() -> None:
 
 def test_daily_priority_excludes_request_unavailable_fetchers() -> None:
     service = DataCapabilityService(
-        config=_config(),
+        config=_config(longbridge_app_key="key"),
         fetcher_manager=_FetcherManager([
-            _Fetcher("EfinanceFetcher", 0, available=True, is_available_for_request=False),
-            _Fetcher("PytdxFetcher", 1, available=True, is_available_for_request=True),
+            _Fetcher("LongbridgeFetcher", 0, available=True, is_available_for_request=False),
+            _Fetcher("YfinanceFetcher", 1, available=True, is_available_for_request=True),
         ]),
     )
 
     overview = service.get_overview()
     priorities = {item["scenario"]: item for item in overview["priorities"]}
-    cn_daily = _dataset(overview, "kline.daily")["coverage"]["markets"]["cn"]
+    hk_daily = _dataset(overview, "kline.daily")["coverage"]["markets"]["hk"]
 
-    assert priorities["daily.generic"]["providers"] == ["pytdx"]
-    assert cn_daily["source"] == "pytdx"
-    assert cn_daily["fallback_from"] == []
+    assert priorities["daily.generic"]["providers"] == ["yfinance"]
+    assert hk_daily["source"] == "yfinance"
+    assert hk_daily["fallback_from"] == []
 
 
 def test_daily_dataset_quality_honors_market_specific_circuit_breakers() -> None:
     manager = _FetcherManager([
-        _Fetcher("EfinanceFetcher", 0, available=True),
+        _Fetcher("FutuFetcher", 0, available=True),
         _Fetcher("YfinanceFetcher", 4, available=True),
     ])
     service = DataCapabilityService(
-        config=_config(),
+        config=_config(futu_opend_host="127.0.0.1"),
         fetcher_manager=manager,
     )
 
     with patch(
         "data_provider.base.DataFetcherManager._is_daily_source_available",
         side_effect=lambda fetcher, market: not (
-            getattr(fetcher, "name", "") == "YfinanceFetcher" and market == "hk"
+            getattr(fetcher, "name", "") == "YfinanceFetcher" and market == "jp"
         ),
     ):
         overview = service.get_overview()
@@ -582,20 +426,19 @@ def test_daily_dataset_quality_honors_market_specific_circuit_breakers() -> None
     daily_quality = _dataset(overview, "kline.daily")
 
     assert daily_quality["status"] == "partial"
-    assert daily_quality["coverage"]["markets"]["cn"]["status"] == "ok"
-    assert daily_quality["coverage"]["markets"]["hk"]["status"] == "unavailable"
-    assert daily_quality["coverage"]["markets"]["hk"]["source"] is None
+    assert daily_quality["coverage"]["markets"]["hk"]["status"] == "ok"
+    assert daily_quality["coverage"]["markets"]["hk"]["source"] == "futu"
+    assert daily_quality["coverage"]["markets"]["jp"]["status"] == "unavailable"
+    assert daily_quality["coverage"]["markets"]["jp"]["source"] is None
     assert daily_quality["coverage"]["markets"]["us"]["status"] == "ok"
     assert daily_quality["coverage"]["markets"]["us"]["source"] == "yfinance"
-    assert "hk:source_status:yfinance:cooldown" in daily_quality["warnings"]
+    assert "jp:source_status:yfinance:cooldown" in daily_quality["warnings"]
 
 
 def test_index_daily_quality_uses_only_the_executable_us_runtime_route() -> None:
     service = DataCapabilityService(
         config=_config(finnhub_api_key="key"),
         fetcher_manager=_FetcherManager([
-            _Fetcher("TencentFetcher", 0, available=True),
-            _Fetcher("AkshareFetcher", 1, available=True),
             _Fetcher("YfinanceFetcher", 2, available=False),
             _Fetcher("FinnhubFetcher", 3, available=True),
         ]),
@@ -605,7 +448,8 @@ def test_index_daily_quality_uses_only_the_executable_us_runtime_route() -> None
     index_quality = _dataset(overview, "index.daily")
     us_quality = index_quality["coverage"]["markets"]["us"]
 
-    assert index_quality["status"] == "partial"
+    assert set(index_quality["coverage"]["markets"]) == {"us"}
+    assert index_quality["status"] == "unavailable"
     assert us_quality["status"] == "unavailable"
     assert us_quality["source"] is None
     assert us_quality["fallback_from"] == ["yfinance"]
@@ -616,7 +460,6 @@ def test_index_daily_quality_uses_only_the_executable_us_runtime_route() -> None
 
 def test_market_overview_dataset_quality_is_market_aware() -> None:
     manager = _FetcherManager([
-        _Fetcher("EfinanceFetcher", 0, available=True),
         _Fetcher("YfinanceFetcher", 4, available=True),
     ])
     service = DataCapabilityService(
@@ -628,8 +471,7 @@ def test_market_overview_dataset_quality_is_market_aware() -> None:
     market_overview = _dataset(overview, "market.overview")
 
     assert market_overview["status"] == "ok"
-    assert market_overview["source"] is None
-    assert market_overview["coverage"]["markets"]["cn"]["source"] == "efinance"
+    assert "cn" not in market_overview["coverage"]["markets"]
     assert market_overview["coverage"]["markets"]["hk"]["source"] == "yfinance"
     assert market_overview["coverage"]["markets"]["us"]["source"] == "yfinance"
     assert market_overview["coverage"]["markets"]["jp"]["source"] == "yfinance"
@@ -637,62 +479,13 @@ def test_market_overview_dataset_quality_is_market_aware() -> None:
     assert market_overview["coverage"]["markets"]["tw"]["source"] == "yfinance"
 
 
-def test_index_daily_quality_honors_cn_index_circuit_breakers() -> None:
-    manager = _FetcherManager([
-        _Fetcher("TencentFetcher", 0, available=True),
-        _Fetcher("AkshareFetcher", 1, available=True),
-        _Fetcher("YfinanceFetcher", 2, available=True),
-    ])
-    service = DataCapabilityService(
-        config=_config(),
-        fetcher_manager=manager,
-    )
-
-    with patch(
-        "data_provider.base.DataFetcherManager._is_daily_source_available",
-        side_effect=lambda fetcher, market: not (
-            getattr(fetcher, "name", "") == "TencentFetcher" and market == "cn_index"
-        ),
-    ):
-        overview = service.get_overview()
-
-    index_quality = _dataset(overview, "index.daily")
-
-    assert index_quality["status"] == "degraded"
-    assert index_quality["source"] is None
-    assert index_quality["coverage"]["markets"]["cn.exchange"]["status"] == "degraded"
-    assert index_quality["coverage"]["markets"]["cn.exchange"]["fallback_from"] == ["tencent"]
-    assert index_quality["coverage"]["markets"]["cn.csi"]["status"] == "ok"
-    assert index_quality["coverage"]["markets"]["us"]["source"] == "yfinance"
-    assert index_quality["fallback_from"] == ["cn.exchange:tencent"]
-    assert index_quality["warnings"] == ["cn.exchange:source_status:tencent:cooldown"]
-
-
-def test_index_daily_requires_akshare_for_csi_family() -> None:
-    service = DataCapabilityService(
-        config=_config(),
-        fetcher_manager=_FetcherManager([
-            _Fetcher("TencentFetcher", 0, available=True),
-            _Fetcher("AkshareFetcher", 1, available=False),
-        ]),
-    )
-
-    index_quality = _dataset(service.get_overview(), "index.daily")
-
-    assert index_quality["status"] == "partial"
-    assert index_quality["coverage"]["markets"]["cn.exchange"]["source"] == "tencent"
-    assert index_quality["coverage"]["markets"]["cn.csi"]["status"] == "unavailable"
-    assert index_quality["coverage"]["markets"]["cn.csi"]["source"] is None
-
-
 def test_fundamental_dataset_quality_is_market_aware() -> None:
     manager = _FetcherManager([
-        _Fetcher("AkshareFetcher", 1, available=True),
-        _Fetcher("TushareFetcher", 2, available=True),
+        _Fetcher("FutuFetcher", 1, available=True),
         _Fetcher("YfinanceFetcher", 4, available=False),
     ])
     service = DataCapabilityService(
-        config=_config(tushare_token="token"),
+        config=_config(futu_opend_host="127.0.0.1"),
         fetcher_manager=manager,
     )
 
@@ -700,16 +493,14 @@ def test_fundamental_dataset_quality_is_market_aware() -> None:
     fundamental_quality = _dataset(overview, "financial.snapshot")
 
     assert fundamental_quality["status"] == "partial"
-    assert fundamental_quality["coverage"]["markets"]["cn"]["status"] == "ok"
-    assert fundamental_quality["coverage"]["markets"]["cn"]["source"] == "akshare"
-    assert fundamental_quality["coverage"]["markets"]["hk"]["status"] == "unavailable"
-    assert fundamental_quality["coverage"]["markets"]["hk"]["source"] is None
+    assert "cn" not in fundamental_quality["coverage"]["markets"]
+    assert fundamental_quality["coverage"]["markets"]["hk"]["status"] == "ok"
+    assert fundamental_quality["coverage"]["markets"]["hk"]["source"] == "futu"
     assert fundamental_quality["coverage"]["markets"]["us"]["status"] == "unavailable"
     assert fundamental_quality["coverage"]["markets"]["us"]["source"] is None
     for market in ("jp", "kr", "tw"):
         assert fundamental_quality["coverage"]["markets"][market]["status"] == "unavailable"
         assert fundamental_quality["coverage"]["markets"][market]["source"] is None
-    assert "hk:source_status:yfinance:unavailable" in fundamental_quality["warnings"]
     assert "us:source_status:yfinance:unavailable" in fundamental_quality["warnings"]
 
 

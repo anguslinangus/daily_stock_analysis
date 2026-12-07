@@ -19,6 +19,7 @@ from src.services.decision_profile_policy import (
 )
 from src.services.decision_signal_data_quality import normalize_decision_signal_data_quality
 from src.services.decision_signal_service import DecisionSignalService
+from src.services.market_symbol_utils import UnsupportedMarketError
 from src.storage import AnalysisHistory, DatabaseManager
 from src.utils.data_processing import parse_json_field
 from src.utils.sniper_points import find_sniper_points, parse_sniper_value
@@ -122,6 +123,12 @@ class DecisionSignalReassessService:
                 "warnings": policy.warnings,
                 "blocked_reason": policy.blocked_reason,
             }
+
+        # Legacy mainland A-share reports stay readable (preview above), but a
+        # persisted reassessment would create a new A-share signal.
+        stock_code = str(getattr(record, "code", "") or "").strip()
+        if _infer_market(stock_code) == "cn":
+            raise UnsupportedMarketError(stock_code)
 
         if not policy.guardrail_result.passed:
             raise DecisionSignalReassessGuardrailBlockedError(
@@ -303,6 +310,11 @@ def _nested_get(value: Mapping[str, Any], path: tuple[str, ...]) -> Any:
 
 
 def _infer_market(code: str) -> Optional[str]:
+    """Infer the market of a stored report code.
+
+    ``cn`` is still recognised so legacy mainland A-share reports can be
+    previewed; ``reassess(persist=True)`` rejects them before any write.
+    """
     text = str(code or "").strip().upper()
     if not text:
         return None

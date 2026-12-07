@@ -30,15 +30,13 @@ from src.storage import get_db
 from data_provider import DataFetcherManager
 from data_provider.base import (
     is_bse_code,
-    is_chip_distribution_supported_market,
     normalize_stock_code,
 )
-from data_provider.realtime_types import ChipDistribution
 from src.analyzer import (
     GeminiAnalyzer,
     AnalysisResult,
+    drop_chip_structure,
     fill_price_position_if_needed,
-    normalize_chip_structure_availability,
     populate_decision_action_fields,
     stabilize_decision_with_structure,
 )
@@ -327,15 +325,11 @@ class StockAnalysisPipeline:
         
         logger.info(f"调度器初始化完成，最大并发数: {self.max_workers}")
         logger.info("已启用技术分析引擎（均线/趋势/量价指标）")
-        # 打印实时行情/筹码配置状态
+        # 打印实时行情配置状态
         if self.config.enable_realtime_quote:
-            logger.info(f"实时行情已启用 (优先级: {self.config.realtime_source_priority})")
+            logger.info("实时行情已启用")
         else:
             logger.info("实时行情已禁用，将使用历史收盘价")
-        if self.config.enable_chip_distribution:
-            logger.info("筹码分布分析已启用")
-        else:
-            logger.info("筹码分布分析已禁用")
         if self.search_service is None:
             logger.warning("搜索服务未启用（初始化失败或依赖缺失）")
         elif self.search_service.is_available:
@@ -553,23 +547,8 @@ class StockAnalysisPipeline:
             if not stock_name:
                 stock_name = f'股票{code}'
 
-            # Step 2: 获取筹码分布 - 使用统一入口，带熔断保护
-            # 指数目标跳过筹码分布（INDEX_SKIP_MODULES 能力矩阵）
+            # 筹码分布为陆股专属数据，已随陆股数据源移除；新分析不再抓取。
             chip_data = None
-            if is_index and "chip_distribution" in INDEX_SKIP_MODULES:
-                logger.debug(f"{stock_name}({code}) 指数目标跳过筹码分布")
-            elif not is_chip_distribution_supported_market(market):
-                logger.debug(f"{stock_name}({code}) 市场 {market} 不支持筹码分布，跳过抓取")
-            else:
-                try:
-                    chip_data = self.fetcher_manager.get_chip_distribution(code)
-                    if chip_data:
-                        logger.info(f"{stock_name}({code}) 筹码分布: 获利比例={chip_data.profit_ratio:.1%}, "
-                                  f"90%集中度={chip_data.concentration_90:.2%}")
-                    else:
-                        logger.debug(f"{stock_name}({code}) 筹码分布获取失败或已禁用")
-                except Exception as e:
-                    logger.warning(f"{stock_name}({code}) 获取筹码分布失败: {e}")
 
             # If agent mode is explicitly enabled, or specific agent skills are configured, use the Agent analysis pipeline.
             # NOTE: use config.agent_mode (explicit opt-in) instead of
@@ -915,10 +894,6 @@ class StockAnalysisPipeline:
                 result.current_price = realtime_data.get('price')
                 result.change_pct = realtime_data.get('change_pct')
 
-            # Step 7.6: chip_structure fallback (Issue #589) and unavailable collapse
-            if result:
-                normalize_chip_structure_availability(result, chip_data)
-
             # Step 7.7: price_position fallback
             if result:
                 fill_price_position_if_needed(result, trend_result, realtime_quote)
@@ -1023,7 +998,7 @@ class StockAnalysisPipeline:
         self,
         context: Dict[str, Any],
         realtime_quote,
-        chip_data: Optional[ChipDistribution],
+        chip_data: Optional[Any],
         trend_result: Optional[TrendAnalysisResult],
         stock_name: str = "",
         fundamental_context: Optional[Dict[str, Any]] = None,
@@ -1088,17 +1063,6 @@ class StockAnalysisPipeline:
             }
             # 移除 None 值以减少上下文大小
             enhanced['realtime'] = {k: v for k, v in enhanced['realtime'].items() if v is not None}
-        
-        # 添加筹码分布
-        if chip_data:
-            current_price = getattr(realtime_quote, 'price', 0) if realtime_quote else 0
-            enhanced['chip'] = {
-                'profit_ratio': chip_data.profit_ratio,
-                'avg_cost': chip_data.avg_cost,
-                'concentration_90': chip_data.concentration_90,
-                'concentration_70': chip_data.concentration_70,
-                'chip_status': chip_data.get_chip_status(current_price or 0),
-            }
         
         # 添加趋势分析结果
         if trend_result:
@@ -1505,7 +1469,7 @@ class StockAnalysisPipeline:
         query_id: str,
         stock_name: str,
         realtime_quote: Any,
-        chip_data: Optional[ChipDistribution],
+        chip_data: Optional[Any],
         fundamental_context: Optional[Dict[str, Any]] = None,
         trend_result: Optional[TrendAnalysisResult] = None,
         *,
@@ -1724,9 +1688,9 @@ class StockAnalysisPipeline:
                         "[LLM完整性] integrity_mode=agent_weak 必填字段缺失 %s，已占位补全",
                         missing,
                     )
-            # chip_structure fallback (Issue #589), before save_analysis_history
-            if result and chip_data is not None:
-                normalize_chip_structure_availability(result, chip_data)
+            # New analyses never carry chip_structure (A-share-only data, removed).
+            if result:
+                drop_chip_structure(result)
 
             # price_position fallback (same as non-agent path Step 7.7)
             if result:
@@ -2909,7 +2873,7 @@ class StockAnalysisPipeline:
         enhanced_context: Dict[str, Any],
         news_content: Optional[str],
         realtime_quote: Any,
-        chip_data: Optional[ChipDistribution],
+        chip_data: Optional[Any],
         news_result_count: Optional[int] = None,
         analysis_context_pack_overview: Optional[Dict[str, Any]] = None,
         market_phase_summary: Optional[Dict[str, Any]] = None,
@@ -3170,16 +3134,17 @@ class StockAnalysisPipeline:
         market: Optional[str],
         chip_data: Any,
     ) -> Dict[str, Any]:
-        """Build artifacts metadata; mark unsupported chip markets explicitly.
+        """Build artifacts metadata; mark the chip block as not supported.
 
-        ``chip_not_supported`` is only added for known markets outside the chip
-        support set, so A-share / unknown-market metadata stays unchanged.
+        Chip distribution was an A-share-only source and is no longer fetched,
+        so every market reports ``chip_not_supported`` unless an agent tool
+        result still carried legacy chip data.
         """
         metadata: Dict[str, Any] = {
             "query_id": query_id,
             "trigger_source": self.query_source,
         }
-        if not chip_data and not is_chip_distribution_supported_market(market):
+        if not chip_data:
             metadata["chip_not_supported"] = True
         return metadata
 
@@ -3194,7 +3159,7 @@ class StockAnalysisPipeline:
         enhanced_context: Dict[str, Any],
         realtime_quote: Any,
         trend_result: Optional[TrendAnalysisResult],
-        chip_data: Optional[ChipDistribution],
+        chip_data: Optional[Any],
         fundamental_context: Optional[Dict[str, Any]],
         news_context: Optional[str],
         news_result_count: Optional[int],
@@ -3623,22 +3588,6 @@ class StockAnalysisPipeline:
         # 冻结本轮运行的统一参考时间，避免跨市场收盘边界时同批股票使用不同目标交易日。
         resume_reference_time = current_time or datetime.now(timezone.utc)
         
-        # === 批量预取实时行情（优化：避免每只股票都触发全量拉取）===
-        # 只有股票数量 >= 5 时才进行预取，少量股票直接逐个查询更高效
-        if len(stock_codes) >= 5:
-            daily_prefetch_count = self.fetcher_manager.prefetch_daily_klines(stock_codes, days=30)
-            if daily_prefetch_count > 0:
-                logger.info(
-                    "[prefetch] component=daily_kline_prefetch action=complete "
-                    "provider=TickFlowFetcher cached=%d stock_count=%d",
-                    daily_prefetch_count,
-                    len(stock_codes),
-                )
-
-            prefetch_count = self.fetcher_manager.prefetch_realtime_quotes(stock_codes)
-            if prefetch_count > 0:
-                logger.info(f"已启用批量预取架构：一次拉取全市场数据，{len(stock_codes)} 只股票共享缓存")
-
         # Issue #455: 预取股票名称，避免并发分析时显示「股票xxxxx」
         # dry_run 仅做数据拉取，不需要名称预取，避免额外网络开销
         if not dry_run:

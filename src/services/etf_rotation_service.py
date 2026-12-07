@@ -111,32 +111,17 @@ def load_closes(
     failed: Dict[str, str] = {}
     sources: Dict[str, str] = {}
 
-    from data_provider.base import DataFetcherManager, _is_etf_code
+    from data_provider.base import DataFetcherManager
 
-    # Keep the existing priority/fallback manager, but give this consumer a
-    # request-local list whose ETF paths explicitly request forward adjustment.
-    # Never change the shared manager or quietly use raw-price fallback sources.
+    # The forward-adjusted A-share ETF sources (TickPlus/TickFlow/Efinance/
+    # AkShare/Baostock) were removed with mainland market support, so a real
+    # manager has no eligible source. ETF rotation itself is removed in batch 3
+    # of remove-a-share-market.
     adjusted_manager = None
-    if isinstance(fetcher_manager, DataFetcherManager):
-        from data_provider.tickplus_fetcher import TickPlusFetcher
-
-        eligible = []
-        for fetcher in fetcher_manager._get_fetchers_snapshot():
-            if isinstance(fetcher, TickPlusFetcher):
-                # Rotation requires adjusted prices; keep ordinary analysis unadjusted.
-                eligible.append(TickPlusFetcher(fetcher.api_key, fetcher.priority, kline_adjust="forward"))
-            elif fetcher.name in {"EfinanceFetcher", "AkshareFetcher", "BaostockFetcher"} or (
-                fetcher.name == "TickFlowFetcher" and fetcher.kline_adjust == "forward"
-            ):
-                eligible.append(fetcher)
-        if eligible:
-            adjusted_manager = DataFetcherManager(fetchers=eligible)
 
     for code in codes:
         try:
             if isinstance(fetcher_manager, DataFetcherManager):
-                if not _is_etf_code(code):
-                    raise ValueError("rotation requires an A-share ETF code")
                 if adjusted_manager is None:
                     raise ValueError("no forward-adjusted ETF data source available")
             manager = adjusted_manager or fetcher_manager

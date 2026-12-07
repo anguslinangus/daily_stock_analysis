@@ -413,25 +413,10 @@ get_daily_history_tool = ToolDefinition(
 # ============================================================
 
 def _handle_get_chip_distribution(stock_code: str) -> dict:
-    """Get chip distribution data."""
-    manager = _get_fetcher_manager()
-    chip = manager.get_chip_distribution(stock_code)
-
-    if chip is None:
-        return {"error": f"No chip distribution data available for {stock_code}"}
-
+    """Chip distribution was an A-share-only source and is no longer available."""
     return {
-        "code": chip.code,
-        "date": chip.date,
-        "source": chip.source,
-        "profit_ratio": chip.profit_ratio,
-        "avg_cost": chip.avg_cost,
-        "cost_90_low": chip.cost_90_low,
-        "cost_90_high": chip.cost_90_high,
-        "concentration_90": chip.concentration_90,
-        "cost_70_low": chip.cost_70_low,
-        "cost_70_high": chip.cost_70_high,
-        "concentration_70": chip.concentration_70,
+        "error": f"Chip distribution is not supported for {stock_code}: "
+        "mainland A-share data sources were removed",
     }
 
 

@@ -118,6 +118,35 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
 
         self.assertEqual(config.market_review_region, "hk,us,kr")
 
+    @patch("src.config.setup_env")
+    @patch.object(Config, "_parse_litellm_yaml", return_value=[])
+    def test_hk_realtime_source_priority_defaults_without_akshare(
+        self, _mock_parse_litellm_yaml, _mock_setup_env
+    ):
+        with patch.dict(os.environ, {"STOCK_LIST": "AAPL"}, clear=True):
+            config = Config._load_from_env()
+
+        self.assertEqual(config.futu_hk_realtime_source_priority, "futu,longbridge,yfinance")
+
+    @patch("src.config.setup_env")
+    @patch.object(Config, "_parse_litellm_yaml", return_value=[])
+    def test_hk_realtime_source_priority_drops_legacy_akshare_with_one_warning(
+        self, _mock_parse_litellm_yaml, _mock_setup_env
+    ):
+        import src.config as config_module
+
+        with patch.dict(
+            os.environ,
+            {"STOCK_LIST": "AAPL", "FUTU_HK_REALTIME_SOURCE_PRIORITY": "futu,akshare,yfinance"},
+            clear=True,
+        ), patch.object(config_module, "_legacy_hk_realtime_source_warned", False):
+            with self.assertLogs("src.config", level="WARNING") as captured:
+                config = Config._load_from_env()
+                Config._load_from_env()
+
+        self.assertEqual(config.futu_hk_realtime_source_priority, "futu,yfinance")
+        self.assertEqual(len([line for line in captured.output if "akshare" in line]), 1)
+
     def test_market_review_region_keeps_legacy_mixed_both_and_empty_token_compatibility(self) -> None:
         self.assertEqual(Config._parse_market_review_region("both,us"), "hk,us,jp,kr,tw")
         self.assertEqual(Config._parse_market_review_region("hk,,us"), "hk,us")

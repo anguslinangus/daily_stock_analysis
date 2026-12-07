@@ -1934,7 +1934,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
         constituents = pd.DataFrame([{"代码": "000001", "名称": "平安银行"}])
 
         with patch(
-            "data_provider.akshare_fetcher._akshare_call_with_timeout",
+            "src.services.akshare_call._akshare_call_with_timeout",
             return_value=constituents,
         ) as bounded_call:
             frame = provider._fetch_eastmoney_constituents("金融", source="concept")
@@ -1958,7 +1958,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
         with (
             patch.dict(os.environ, {"SCREENING_HOTSPOT_CALL_TIMEOUT_SEC": "0.25"}, clear=False),
             patch(
-                "data_provider.akshare_fetcher._akshare_call_with_timeout",
+                "src.services.akshare_call._akshare_call_with_timeout",
                 side_effect=[pd.DataFrame(), (rankings, [])],
             ) as bounded_call,
         ):
@@ -2047,7 +2047,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
         with (
             patch.dict(os.environ, {"SCREENING_HOTSPOT_CALL_TIMEOUT_SEC": "off"}, clear=False),
             patch(
-                "data_provider.akshare_fetcher._akshare_call_with_timeout",
+                "src.services.akshare_call._akshare_call_with_timeout",
                 return_value=board_changes,
             ) as bounded_call,
         ):
@@ -2295,7 +2295,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
         with (
             patch.dict("sys.modules", {"akshare": _MockAkshare()}),
             patch(
-                "data_provider.akshare_fetcher._akshare_call_with_timeout",
+                "src.services.akshare_call._akshare_call_with_timeout",
                 return_value=summary,
             ),
         ):

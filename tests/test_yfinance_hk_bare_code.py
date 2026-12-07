@@ -9,7 +9,10 @@ otherwise Yahoo Finance returns 404 and the daily-data chain breaks.
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from data_provider.yfinance_fetcher import YfinanceFetcher
+from src.services.market_symbol_utils import UnsupportedMarketError
 
 
 class TestHKPrefixStillRoutesToHK:
@@ -79,44 +82,55 @@ class TestBareHKCodeRoutesToHK:
         assert YfinanceFetcher()._convert_stock_code("0941") == "0941.HK"
 
 
-class TestAShareRoutingUnchanged:
-    """A-share / BSE routing must remain unchanged after the HK bare fix."""
+class TestMainlandCodesRejected:
+    """Mainland A-share / BSE codes (6 digits) are rejected, never mapped to
+    .SS/.SZ/.BJ and never caught by the 4-5 digit HK rule."""
 
     def test_sh_600519(self) -> None:
-        assert YfinanceFetcher()._convert_stock_code("600519") == "600519.SS"
+        with pytest.raises(UnsupportedMarketError):
+            YfinanceFetcher()._convert_stock_code("600519")
 
     def test_sz_000001(self) -> None:
-        assert YfinanceFetcher()._convert_stock_code("000001") == "000001.SZ"
+        with pytest.raises(UnsupportedMarketError):
+            YfinanceFetcher()._convert_stock_code("000001")
 
     def test_sz_300750(self) -> None:
-        assert YfinanceFetcher()._convert_stock_code("300750") == "300750.SZ"
+        with pytest.raises(UnsupportedMarketError):
+            YfinanceFetcher()._convert_stock_code("300750")
 
     def test_sz_002594(self) -> None:
-        assert YfinanceFetcher()._convert_stock_code("002594") == "002594.SZ"
+        with pytest.raises(UnsupportedMarketError):
+            YfinanceFetcher()._convert_stock_code("002594")
 
     def test_kcb_688981(self) -> None:
-        assert YfinanceFetcher()._convert_stock_code("688981") == "688981.SS"
+        with pytest.raises(UnsupportedMarketError):
+            YfinanceFetcher()._convert_stock_code("688981")
 
     def test_bse_920xxx(self) -> None:
         # BSE 920xxx is 6 digit — must NOT be caught by the 4-5 digit HK rule
-        assert YfinanceFetcher()._convert_stock_code("920019") == "920019.BJ"
+        with pytest.raises(UnsupportedMarketError):
+            YfinanceFetcher()._convert_stock_code("920019")
 
     def test_bse_8xxxxx(self) -> None:
-        assert YfinanceFetcher()._convert_stock_code("830799") == "830799.BJ"
+        with pytest.raises(UnsupportedMarketError):
+            YfinanceFetcher()._convert_stock_code("830799")
 
     def test_bse_4xxxxx(self) -> None:
         # BSE 4xxxxx is 6 digit — must NOT match 4-digit HK rule
-        assert YfinanceFetcher()._convert_stock_code("430047") == "430047.BJ"
+        with pytest.raises(UnsupportedMarketError):
+            YfinanceFetcher()._convert_stock_code("430047")
 
 
 class TestETFAndSuffixUnchanged:
-    """ETF and suffix codes must route exactly as before."""
+    """Supported suffix codes route as before; mainland ETF/suffix forms are rejected."""
 
     def test_sh_etf_510300(self) -> None:
-        assert YfinanceFetcher()._convert_stock_code("510300") == "510300.SS"
+        with pytest.raises(UnsupportedMarketError):
+            YfinanceFetcher()._convert_stock_code("510300")
 
     def test_sz_etf_159915(self) -> None:
-        assert YfinanceFetcher()._convert_stock_code("159915") == "159915.SZ"
+        with pytest.raises(UnsupportedMarketError):
+            YfinanceFetcher()._convert_stock_code("159915")
 
     def test_us_ticker(self) -> None:
         assert YfinanceFetcher()._convert_stock_code("AAPL") == "AAPL"
@@ -132,4 +146,5 @@ class TestETFAndSuffixUnchanged:
         assert YfinanceFetcher()._convert_stock_code("0700.HK") == "0700.HK"
 
     def test_with_ss_suffix(self) -> None:
-        assert YfinanceFetcher()._convert_stock_code("600519.SS") == "600519.SS"
+        with pytest.raises(UnsupportedMarketError):
+            YfinanceFetcher()._convert_stock_code("600519.SS")

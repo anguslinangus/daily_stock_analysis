@@ -9,7 +9,7 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Query, Security
 from fastapi.security import APIKeyCookie
 
-from api.v1.errors import reject_mainland_a_share
+from api.v1.errors import reject_mainland_a_share, unsupported_market_error
 from api.v1.schemas.common import ErrorResponse
 from api.v1.schemas.decision_signals import (
     DecisionSignalCreateRequest,
@@ -35,6 +35,7 @@ from src.services.decision_signal_service import (
     DecisionSignalStorageError,
 )
 from src.services.decision_signal_outcome_service import DecisionSignalOutcomeService
+from src.services.market_symbol_utils import UnsupportedMarketError
 from src.services.decision_signal_reassess_service import (
     DecisionSignalReassessGuardrailBlockedError,
     DecisionSignalReassessService,
@@ -391,6 +392,8 @@ def reassess_signal(request: DecisionSignalReassessRequest) -> DecisionSignalRea
         raise _error(400, exc, error="unsupported_report_snapshot")
     except DecisionSignalReassessGuardrailBlockedError as exc:
         raise _guardrail_blocked(exc)
+    except UnsupportedMarketError as exc:
+        raise unsupported_market_error(exc.code)
     except Exception as exc:
         raise _internal_error("Reassess decision signal failed", exc)
 

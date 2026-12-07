@@ -306,7 +306,8 @@ class NativeCurrencyPromptNotationTestCase(unittest.TestCase):
         analyzer = _make_analyzer(legacy=True)
         prompt = self._prompt(analyzer, "600519", 1850.0)
         self.assertIn("| 当前价格 | 10.5 元 |", prompt)
-        self.assertIn("| 平均成本 | 9.5 元 |", prompt)
+        # Chip distribution (A-share only) is no longer part of the prompt.
+        self.assertNotIn("平均成本", prompt)
         self.assertIn("亿元", prompt)
 
 

@@ -1559,6 +1559,34 @@ def test_reassess_error_mapping(client_and_db) -> None:
     assert unsupported_market.json()["error"] == "unsupported_report_snapshot"
 
 
+def test_reassess_legacy_a_share_report_previews_but_rejects_persist(client_and_db) -> None:
+    client, db = client_and_db
+    record_id = _save_reassess_history(
+        db,
+        code="600519",
+        raw_result=_valid_reassess_raw(invalidation="跌破关键支撑"),
+        context_snapshot=_valid_reassess_context(),
+    )
+
+    preview = client.post(
+        "/api/v1/decision-signals/reassess",
+        json={"source_report_id": record_id, "decision_profile": "balanced", "persist": False},
+    )
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["preview"] is not None
+    assert preview.json()["item"] is None
+
+    persisted = client.post(
+        "/api/v1/decision-signals/reassess",
+        json={"source_report_id": record_id, "decision_profile": "balanced", "persist": True},
+    )
+    assert persisted.status_code == 400, persisted.text
+    body = persisted.json()
+    assert body["error_code"] == "unsupported_market_cn"
+    assert "600519" in body["message"]
+    assert _decision_signal_count(db) == 0
+
+
 def test_reassess_success_preview_is_read_only_and_uses_opaque_metadata(client_and_db, monkeypatch) -> None:
     client, db = client_and_db
     record_id = _save_reassess_history(

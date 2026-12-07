@@ -7,7 +7,7 @@ Real API / credentials: use ``tests/longbridge_live_smoke.py`` (not this file).
 Verifies:
 1. Symbol conversion logic (AAPL -> AAPL.US, HK00700 -> 0700.HK)
 2. get_realtime_quote builds correct UnifiedRealtimeQuote with computed fields
-3. _supplement_from_longbridge merges missing fields into yfinance quote
+3. _supplement_quote(..., "LongbridgeFetcher") merges missing fields into yfinance quote
 4. Graceful degradation when credentials are missing
 """
 
@@ -738,7 +738,7 @@ class TestLongbridgeFetcherMocked(unittest.TestCase):
 
 
 class TestSupplementFromLongbridge(unittest.TestCase):
-    """Test the _supplement_from_longbridge method in DataFetcherManager."""
+    """Test DataFetcherManager._supplement_quote with Longbridge as the supplement source."""
 
     def test_merge_fills_missing_fields(self):
         """When yfinance quote is missing volume_ratio/turnover_rate, LB fills them."""
@@ -774,7 +774,7 @@ class TestSupplementFromLongbridge(unittest.TestCase):
 
         manager = DataFetcherManager(fetchers=[mock_lb_fetcher])
 
-        result = manager._supplement_from_longbridge("AAPL", yf_quote)
+        result = manager._supplement_quote("AAPL", yf_quote, "LongbridgeFetcher")
 
         self.assertIsNotNone(result)
         self.assertEqual(result.volume_ratio, 1.25)
@@ -801,7 +801,7 @@ class TestSupplementFromLongbridge(unittest.TestCase):
 
         manager = DataFetcherManager(fetchers=[mock_lb_fetcher])
 
-        result = manager._supplement_from_longbridge("AAPL", None)
+        result = manager._supplement_quote("AAPL", None, "LongbridgeFetcher")
 
         self.assertIsNotNone(result)
         self.assertEqual(result.source, RealtimeSource.LONGBRIDGE)

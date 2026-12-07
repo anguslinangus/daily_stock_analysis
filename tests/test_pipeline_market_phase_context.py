@@ -1003,26 +1003,8 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
 
 
 class ChipDistributionMarketSupportTestCase(unittest.TestCase):
-    """mark-expected-data-gaps: unsupported chip markets are marked, not fetched."""
-
-    def test_chip_distribution_supported_market_matrix(self):
-        from data_provider.base import (
-            CHIP_DISTRIBUTION_SUPPORTED_MARKETS,
-            is_chip_distribution_supported_market,
-        )
-
-        self.assertEqual(CHIP_DISTRIBUTION_SUPPORTED_MARKETS, frozenset({"cn"}))
-        for market, expected in (
-            ("cn", True),
-            (None, True),
-            ("us", False),
-            ("hk", False),
-            ("tw", False),
-            ("jp", False),
-            ("kr", False),
-        ):
-            with self.subTest(market=market):
-                self.assertIs(is_chip_distribution_supported_market(market), expected)
+    """Chip distribution was A-share-only and is removed: every market is marked
+    not supported and no market fetches it."""
 
     def _legacy_artifacts(self, pipeline, *, market, chip_data=None, code="PLTR"):
         return pipeline._build_legacy_analysis_artifacts(
@@ -1062,18 +1044,12 @@ class ChipDistributionMarketSupportTestCase(unittest.TestCase):
             artifacts.metadata,
             {"query_id": "q-chip", "trigger_source": "system", "chip_not_supported": True},
         )
-        for market in ("hk", "tw"):
+        for market in ("hk", "tw", "jp", "kr", None):
             with self.subTest(market=market):
                 self.assertTrue(
                     self._legacy_artifacts(pipeline, market=market).metadata["chip_not_supported"]
                 )
-        for market in ("cn", None):
-            with self.subTest(market=market):
-                self.assertEqual(
-                    self._legacy_artifacts(pipeline, market=market, code="600519").metadata,
-                    {"query_id": "q-chip", "trigger_source": "system"},
-                )
-        # Chip data present on an unsupported market: no marker.
+        # Chip data present (legacy agent tool payload): no marker.
         self.assertNotIn(
             "chip_not_supported",
             self._legacy_artifacts(pipeline, market="us", chip_data={"avg_cost": 1.0}).metadata,
@@ -1086,11 +1062,11 @@ class ChipDistributionMarketSupportTestCase(unittest.TestCase):
             artifacts.metadata,
             {"query_id": "q-chip", "trigger_source": "system", "chip_not_supported": True},
         )
-        for market in ("cn", None):
+        for market in ("hk", None):
             with self.subTest(market=market):
                 self.assertEqual(
-                    self._agent_artifacts(pipeline, market=market, code="600519").metadata,
-                    {"query_id": "q-chip", "trigger_source": "system"},
+                    self._agent_artifacts(pipeline, market=market, code="HK00700").metadata,
+                    {"query_id": "q-chip", "trigger_source": "system", "chip_not_supported": True},
                 )
 
     _MARKET_CASES = (
@@ -1100,11 +1076,10 @@ class ChipDistributionMarketSupportTestCase(unittest.TestCase):
         ("2330.TW", "tw", False, "not_supported"),
         ("7203.T", "jp", False, "not_supported"),
         ("005930.KS", "kr", False, "not_supported"),
-        ("600519", "cn", True, "missing"),
-        ("600519", None, True, "missing"),
+        ("ZZZZ", None, False, "not_supported"),
     )
 
-    def test_unsupported_markets_skip_chip_fetch_and_supported_fetch(self):
+    def test_no_market_fetches_chip_distribution(self):
         from tests.test_pipeline_index_targets import _analysis_pipeline
 
         for code, market, expect_fetch, _status in self._MARKET_CASES:
@@ -1113,16 +1088,14 @@ class ChipDistributionMarketSupportTestCase(unittest.TestCase):
                 pipeline.fetcher_manager.get_chip_distribution.return_value = None
                 with patch("src.core.pipeline.get_market_for_stock", return_value=market):
                     pipeline.analyze_stock(code, MagicMock(), f"q-{code}")
-                if expect_fetch:
-                    pipeline.fetcher_manager.get_chip_distribution.assert_called_once()
-                else:
-                    pipeline.fetcher_manager.get_chip_distribution.assert_not_called()
+                self.assertFalse(expect_fetch)
+                pipeline.fetcher_manager.get_chip_distribution.assert_not_called()
 
     def test_real_market_detection_drives_chip_skip(self):
         """Without patching market detection, real codes resolve to the expected decision."""
         from tests.test_pipeline_index_targets import _analysis_pipeline
 
-        for code, expect_fetch in (("PLTR", False), ("BRK-B", False), ("2330.TW", False), ("600519", True)):
+        for code, expect_fetch in (("PLTR", False), ("BRK-B", False), ("2330.TW", False), ("HK00700", False)):
             with self.subTest(code=code):
                 pipeline = _analysis_pipeline(code, code)
                 pipeline.fetcher_manager.get_chip_distribution.return_value = None

@@ -74,61 +74,58 @@ class TestDataFetcherManagerStockNameRouting:
         manager.get_realtime_quote.assert_not_called()
         remote_fetcher.get_stock_name.assert_not_called()
 
-    def test_unindexed_hk_skips_cn_fetchers_and_uses_yfinance(self) -> None:
-        baostock = MagicMock()
-        baostock.name = "BaostockFetcher"
-        pytdx = MagicMock()
-        pytdx.name = "PytdxFetcher"
-        tencent = MagicMock()
-        tencent.name = "TencentFetcher"
+    def test_unindexed_hk_skips_non_hk_fetchers_and_uses_yfinance(self) -> None:
+        finnhub = MagicMock()
+        finnhub.name = "FinnhubFetcher"
+        alphavantage = MagicMock()
+        alphavantage.name = "AlphaVantageFetcher"
         yf_fetcher = MagicMock()
         yf_fetcher.name = "YfinanceFetcher"
         yf_fetcher.get_stock_name.return_value = "Harbour BioMed"
 
-        manager = self._build_manager([tencent, pytdx, baostock, yf_fetcher])
+        manager = self._build_manager([finnhub, alphavantage, yf_fetcher])
         with patch("data_provider.base.get_index_stock_name", return_value=None):
             name = manager.get_stock_name("HK02142", allow_realtime=False)
 
         assert name == "Harbour BioMed"
-        tencent.get_stock_name.assert_not_called()
-        pytdx.get_stock_name.assert_not_called()
-        baostock.get_stock_name.assert_not_called()
+        finnhub.get_stock_name.assert_not_called()
+        alphavantage.get_stock_name.assert_not_called()
         yf_fetcher.get_stock_name.assert_called_once_with("HK02142")
 
-    def test_jp_kr_tw_skip_cn_fetchers_and_route_to_yfinance(self) -> None:
+    def test_jp_kr_tw_skip_non_market_fetchers_and_route_to_yfinance(self) -> None:
         for code, expected_name in (
             ("7203.T", "Toyota Motor"),
             ("005930.KS", "Samsung Electronics"),
             ("2330.TW", "TSMC"),
         ):
-            baostock = MagicMock()
-            baostock.name = "BaostockFetcher"
-            pytdx = MagicMock()
-            pytdx.name = "PytdxFetcher"
+            longbridge = MagicMock()
+            longbridge.name = "LongbridgeFetcher"
+            futu = MagicMock()
+            futu.name = "FutuFetcher"
             yf_fetcher = MagicMock()
             yf_fetcher.name = "YfinanceFetcher"
             yf_fetcher.get_stock_name.return_value = expected_name
 
-            manager = self._build_manager([pytdx, baostock, yf_fetcher])
+            manager = self._build_manager([longbridge, futu, yf_fetcher])
             with patch("data_provider.base.get_index_stock_name", return_value=None):
                 name = manager.get_stock_name(code, allow_realtime=False)
 
             assert name == expected_name
-            pytdx.get_stock_name.assert_not_called()
-            baostock.get_stock_name.assert_not_called()
+            longbridge.get_stock_name.assert_not_called()
+            futu.get_stock_name.assert_not_called()
             yf_fetcher.get_stock_name.assert_called_once_with(code)
 
-    def test_us_index_skips_cn_fetchers_and_resolves_via_yfinance(self) -> None:
-        baostock = MagicMock()
-        baostock.name = "BaostockFetcher"
+    def test_us_index_skips_non_us_fetchers_and_resolves_via_yfinance(self) -> None:
+        futu = MagicMock()
+        futu.name = "FutuFetcher"
         yf_fetcher = YfinanceFetcher()
-        manager = self._build_manager([baostock, yf_fetcher])
+        manager = self._build_manager([futu, yf_fetcher])
 
         with patch("data_provider.base.get_index_stock_name", return_value=None):
             name = manager.get_stock_name("SPX", allow_realtime=False)
 
         assert name == "标普500指数"
-        baostock.get_stock_name.assert_not_called()
+        futu.get_stock_name.assert_not_called()
 
 
 class TestYfinanceFetcherGetStockName:
@@ -286,20 +283,15 @@ class TestOpenReviewCounterexamplesStockName:
     def test_data_fetcher_manager_routes_all_us_exchange_suffixes_to_us_fetchers_only(
         self, ticker_factory: MagicMock
     ) -> None:
-        """OR-COR-b9c421d0: .NASDAQ/.NYSE/.AMEX/.ARCA must skip CN fetchers in DataFetcherManager."""
-        from data_provider.base import _is_non_cn_request
-
-        for sym in ("ZM.NASDAQ", "IBM.NYSE", "SPY.AMEX", "SPY.ARCA", "600519.NASDAQ"):
-            assert _is_non_cn_request(sym) is True
-
+        """OR-COR-b9c421d0: .NASDAQ/.NYSE/.AMEX/.ARCA must skip non-US fetchers in DataFetcherManager."""
         ticker_factory.return_value.info = {"shortName": "Zoom Video"}
-        tencent_stub = MagicMock()
-        tencent_stub.name = "TencentFetcher"
-        tencent_stub.get_stock_name = MagicMock(return_value="wrong-cn-name")
+        futu_stub = MagicMock()
+        futu_stub.name = "FutuFetcher"
+        futu_stub.get_stock_name = MagicMock(return_value="wrong-hk-name")
         yf_fetcher = YfinanceFetcher()
 
         manager = DataFetcherManager.__new__(DataFetcherManager)
-        manager._fetchers = [tencent_stub, yf_fetcher]
+        manager._fetchers = [futu_stub, yf_fetcher]
         manager._stock_name_cache = {}
         manager.get_realtime_quote = MagicMock()
 
@@ -307,5 +299,5 @@ class TestOpenReviewCounterexamplesStockName:
             assert manager.get_stock_name("ZM.NASDAQ", allow_realtime=False) == "Zoom Video"
             assert manager.get_stock_name("600519.NASDAQ", allow_realtime=False) == ""
 
-        tencent_stub.get_stock_name.assert_not_called()
+        futu_stub.get_stock_name.assert_not_called()
         ticker_factory.assert_called_once_with("ZM")

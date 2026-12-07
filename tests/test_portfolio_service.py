@@ -507,13 +507,13 @@ class PortfolioServiceTestCase(unittest.TestCase):
         self.assertTrue(all(position["price_source"] == "realtime_quote" for position in positions))
         self.assertTrue(all(position["price_provider"] == "unit-test" for position in positions))
 
-    def test_current_snapshot_does_not_serialize_when_bulk_prefetch_cache_misses(self) -> None:
-        """Bulk-prefetch path must not share a fetcher manager across workers.
+    def test_current_snapshot_does_not_serialize_large_batches(self) -> None:
+        """Large realtime batches must not share a fetcher manager across workers.
 
-        Reproduces the #1803 regression where ``prefetch_realtime_quotes`` reports a
-        full-count result but per-symbol ``get_realtime_quote`` still issues a live
-        fetch (mixed markets / cache miss). Each worker must create its own manager
-        so manager-owned per-fetcher locks do not re-serialize the requests.
+        Guards the #1803 regression: each per-symbol worker must create its own
+        manager so manager-owned per-fetcher locks do not re-serialize live
+        ``get_realtime_quote`` requests. (The A-share-only bulk realtime prefetch
+        hook was removed with the mainland data sources.)
         """
 
         today = date.today()
@@ -536,7 +536,6 @@ class PortfolioServiceTestCase(unittest.TestCase):
         lock = threading.Lock()
         release = threading.Event()
         manager_instances: list[object] = []
-        prefetch_calls: list[list[str]] = []
 
         class FakeDataFetcherManager:
             def __init__(self) -> None:
@@ -544,12 +543,6 @@ class PortfolioServiceTestCase(unittest.TestCase):
                 # which serializes per-fetcher access through manager-owned locks.
                 self._fetcher_call_lock = threading.Lock()
                 manager_instances.append(self)
-
-            def prefetch_realtime_quotes(self, stock_codes: list) -> int:
-                prefetch_calls.append(list(stock_codes))
-                # Report a full-count bulk prefetch, simulating the optimistic
-                # "cache fully filled" signal the previous implementation trusted.
-                return len(stock_codes)
 
             def get_realtime_quote(self, symbol: str, log_final_failure: bool = True) -> SimpleNamespace:
                 del log_final_failure
@@ -569,13 +562,9 @@ class PortfolioServiceTestCase(unittest.TestCase):
 
         positions = snapshot["accounts"][0]["positions"]
         self.assertEqual(len(positions), len(symbols))
-        # Bulk prefetch path must still be exercised for large batches.
-        self.assertEqual(len(prefetch_calls), 1)
-        self.assertEqual(len(prefetch_calls[0]), len(symbols))
-        # One manager warmed the cache; each per-symbol worker created its own.
-        self.assertGreaterEqual(len(manager_instances), len(symbols) + 1)
-        # Per-worker independent managers must allow real concurrency even when
-        # the bulk prefetch claims a full cache fill.
+        # Each per-symbol worker created its own manager.
+        self.assertGreaterEqual(len(manager_instances), len(symbols))
+        # Per-worker independent managers must allow real concurrency.
         self.assertGreaterEqual(fetch_state["max_active"], 2)
         self.assertTrue(all(position["price_source"] == "realtime_quote" for position in positions))
         self.assertTrue(all(position["price_provider"] == "unit-test" for position in positions))

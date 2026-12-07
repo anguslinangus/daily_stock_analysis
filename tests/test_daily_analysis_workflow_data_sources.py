@@ -1,12 +1,9 @@
 """Daily Actions env and runtime routing must agree on optional data sources."""
 from pathlib import Path
-from unittest.mock import Mock, patch
 
 import pytest
 import yaml
 
-from data_provider.base import DataFetcherManager
-from data_provider.tickplus_fetcher import TickPlusFetcher
 from src.config import Config
 
 

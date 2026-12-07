@@ -2552,7 +2552,7 @@ class DsaEastMoneyHotspotProvider:
 
     def _fetch_board_changes_raw(self) -> Any:
         import akshare as ak
-        from data_provider.akshare_fetcher import _akshare_call_with_timeout
+        from src.services.akshare_call import _akshare_call_with_timeout
 
         if self._board_changes_raw_cache is not None:
             return self._board_changes_raw_cache.copy()
@@ -2578,7 +2578,7 @@ class DsaEastMoneyHotspotProvider:
 
     def _fetch_rankings(self, source: str) -> Any:
         import pandas as pd
-        from data_provider.akshare_fetcher import _akshare_call_with_timeout
+        from src.services.akshare_call import _akshare_call_with_timeout
 
         top, _bottom = _akshare_call_with_timeout(
             _fetch_dsa_hotspot_rankings,
@@ -2821,7 +2821,7 @@ class DsaEastMoneyHotspotProvider:
 
     def _fetch_ths_summary_event(self, topic: str) -> str:
         import akshare as ak
-        from data_provider.akshare_fetcher import _akshare_call_with_timeout
+        from src.services.akshare_call import _akshare_call_with_timeout
 
         try:
             df = _akshare_call_with_timeout(
@@ -2845,7 +2845,7 @@ class DsaEastMoneyHotspotProvider:
 
     def _fetch_ths_info(self, topic: str) -> Dict[str, str]:
         import akshare as ak
-        from data_provider.akshare_fetcher import _akshare_call_with_timeout
+        from src.services.akshare_call import _akshare_call_with_timeout
 
         try:
             df = _akshare_call_with_timeout(
@@ -2866,7 +2866,7 @@ class DsaEastMoneyHotspotProvider:
 
     def _fetch_eastmoney_constituents(self, topic: str, *, source: str) -> Any:
         import akshare as ak
-        from data_provider.akshare_fetcher import _akshare_call_with_timeout
+        from src.services.akshare_call import _akshare_call_with_timeout
 
         fetch = (
             ak.stock_board_industry_cons_em
@@ -2929,7 +2929,7 @@ class DsaEastMoneyHotspotProvider:
 
     def _fetch_ths_concept_names(self) -> Any:
         import akshare as ak
-        from data_provider.akshare_fetcher import _akshare_call_with_timeout
+        from src.services.akshare_call import _akshare_call_with_timeout
 
         return _akshare_call_with_timeout(
             ak.stock_board_concept_name_ths,

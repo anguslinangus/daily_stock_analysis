@@ -124,7 +124,7 @@ def run_level2_supplement(stock_code: str):
         yf_snapshot = {f: getattr(yf_quote, f, None) for f in _supp_fields}
 
     # Step 2: Supplement from Longbridge
-    result = manager._supplement_from_longbridge(stock_code, yf_quote)
+    result = manager._supplement_quote(stock_code, yf_quote, "LongbridgeFetcher")
     if result is None:
         print(f"\n  [x] Supplement returned None")
         return False

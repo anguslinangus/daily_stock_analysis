@@ -25,7 +25,6 @@ from tests.litellm_stub import ensure_litellm_stub
 ensure_litellm_stub()
 
 from data_provider.realtime_types import UnifiedRealtimeQuote, RealtimeSource
-from data_provider.akshare_fetcher import AkshareFetcher, _hk_realtime_cache
 from data_provider.base import DataFetcherManager
 from data_provider.yfinance_fetcher import YfinanceFetcher
 from src.analyzer import GeminiAnalyzer
@@ -48,7 +47,7 @@ def _make_realtime_quote(
     return UnifiedRealtimeQuote(
         code="600519",
         name="贵州茅台",
-        source=RealtimeSource.TENCENT,
+        source=RealtimeSource.LONGBRIDGE,
         price=price,
         open_price=open_price,
         high=high,
@@ -275,8 +274,8 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
         self.assertIn("多头", enhanced["ma_status"])
         self.assertEqual(enhanced["date"], today.isoformat())
         self.assertEqual(enhanced["today"]["date"], today.isoformat())
-        self.assertEqual(enhanced["today"]["data_source"], "realtime:tencent")
-        self.assertEqual(enhanced["today"]["realtime_source"], "tencent")
+        self.assertEqual(enhanced["today"]["data_source"], "realtime:longbridge")
+        self.assertEqual(enhanced["today"]["realtime_source"], "longbridge")
         self.assertIn("price_change_ratio", enhanced)
         self.assertIn("volume_change_ratio", enhanced)
 
@@ -304,7 +303,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
         quote = UnifiedRealtimeQuote(
             code="688691",
             name="灿芯股份",
-            source=RealtimeSource.TENCENT,
+            source=RealtimeSource.LONGBRIDGE,
             price=122.70,
             open_price=120.09,
             high=125.96,
@@ -329,8 +328,8 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
         self.assertEqual(enhanced["today"]["amount"], 1327404280)
         self.assertEqual(enhanced["volume_change_ratio"], 0.56)
         self.assertEqual(enhanced["today"]["date"], today.isoformat())
-        self.assertEqual(enhanced["today"]["data_source"], "realtime:tencent")
-        self.assertEqual(enhanced["today"]["realtime_source"], "tencent")
+        self.assertEqual(enhanced["today"]["data_source"], "realtime:longbridge")
+        self.assertEqual(enhanced["today"]["realtime_source"], "longbridge")
         self.assertNotIn("dataSource", enhanced["today"])
 
     @patch("src.core.pipeline.get_market_now")
@@ -379,7 +378,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             market_phase_context={"is_partial_bar": True},
         )
 
-        self.assertEqual(enhanced["realtime"]["source"], "tencent")
+        self.assertEqual(enhanced["realtime"]["source"], "longbridge")
         self.assertEqual(enhanced["realtime"]["fetched_at"], "2026-05-31T10:00:05+00:00")
         self.assertEqual(enhanced["realtime"]["provider_timestamp"], "2026-05-31T10:00:00+00:00")
         self.assertIs(enhanced["realtime"]["is_stale"], False)
@@ -434,7 +433,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
         self.assertNotIn("amount", enhanced["today"])
         self.assertNotIn("dataSource", enhanced["today"])
         self.assertEqual(enhanced["today"]["date"], today.isoformat())
-        self.assertEqual(enhanced["today"]["data_source"], "realtime:tencent")
+        self.assertEqual(enhanced["today"]["data_source"], "realtime:longbridge")
         self.assertEqual(enhanced["today"]["code"], "600519")
 
     def test_enhance_context_injects_runtime_news_window_days(self) -> None:
@@ -830,10 +829,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
 
     def test_undated_hk_adapter_quotes_preserve_baseline_and_market_snapshot(self) -> None:
         now = datetime(2026, 11, 13, 9, 31, tzinfo=ZoneInfo("Asia/Hong_Kong"))
-        cached_rows = pd.DataFrame([{
-            "代码": "00700", "名称": "腾讯控股", "最新价": 110.0,
-            "涨跌幅": 10.0, "涨跌额": 10.0, "成交量": 1000,
-        }])
         context = {
             "code": "HK00700", "date": "2026-11-12",
             "today": {"date": "2026-11-12", "close": 110.0, "volume": 1000},
@@ -841,56 +836,53 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
         }
         trend = TrendAnalysisResult(code="HK00700", ma5=105.0, ma10=102.0, ma20=100.0)
         config = SimpleNamespace(
-            enable_realtime_quote=True, realtime_source_priority="akshare_em",
-            futu_hk_realtime_source_priority="akshare", enable_eastmoney_patch=False,
+            enable_realtime_quote=True,
+            futu_hk_realtime_source_priority="yfinance",
+            realtime_cache_ttl=600,
         )
-        for route in ("em_cache", "sina_fallback"):
-            with self.subTest(route=route):
-                ak = MagicMock()
-                ak.stock_hk_spot.return_value = cached_rows
-                cache = {
-                    "data": cached_rows if route == "em_cache" else None,
-                    # The EM cache was populated before the 09:30 open.
-                    "timestamp": now.timestamp() - 660 if route == "em_cache" else now.timestamp(),
-                    "last_result": "success" if route == "em_cache" else "failure",
-                }
-                with (
-                    patch.dict(sys.modules, {"akshare": ak}),
-                    patch.dict(_hk_realtime_cache, cache),
-                    patch("data_provider.akshare_fetcher.time.time", return_value=now.timestamp()),
-                    patch("data_provider.akshare_fetcher.get_config", return_value=config),
-                    patch("data_provider.akshare_fetcher.get_realtime_circuit_breaker") as breaker,
-                    patch.object(AkshareFetcher, "_set_random_user_agent"),
-                    patch.object(AkshareFetcher, "_enforce_rate_limit"),
-                    patch("src.config.get_config", return_value=config),
-                    patch.object(DataFetcherManager, "_utc_now_iso", return_value=now.isoformat()),
-                ):
-                    breaker.return_value.is_available.return_value = True
-                    manager = DataFetcherManager(fetchers=[AkshareFetcher()])
-                    quote = manager.get_realtime_quote("HK00700")
+        # An HK adapter quote with only price/change fields: no provider
+        # timestamp, previous close or intraday OHLC.
+        undated_quote = UnifiedRealtimeQuote(
+            code="HK00700",
+            name="腾讯控股",
+            source=RealtimeSource.FALLBACK,
+            price=110.0,
+            change_pct=10.0,
+            change_amount=10.0,
+            volume=1000,
+        )
+        yfinance = MagicMock()
+        yfinance.name = "YfinanceFetcher"
+        yfinance.priority = 4
+        yfinance.is_available_for_request.return_value = True
+        yfinance.get_realtime_quote.return_value = undated_quote
+        with (
+            patch("src.config.get_config", return_value=config),
+            patch.object(DataFetcherManager, "_utc_now_iso", return_value=now.isoformat()),
+        ):
+            manager = DataFetcherManager(fetchers=[yfinance])
+            quote = manager.get_realtime_quote("HK00700")
 
-                self.assertIsNotNone(quote)
-                ak.stock_hk_spot_em.assert_not_called()
-                self.assertEqual(ak.stock_hk_spot.call_count, int(route == "sina_fallback"))
-                self.assertEqual(quote.fetched_at, now.isoformat())
-                for field in ("provider_timestamp", "pre_close", "open_price", "high", "low"):
-                    self.assertIsNone(getattr(quote, field))
+        self.assertIsNotNone(quote)
+        self.assertEqual(quote.fetched_at, now.isoformat())
+        for field in ("provider_timestamp", "pre_close", "open_price", "high", "low"):
+            self.assertIsNone(getattr(quote, field))
 
-                for session_now in (now, now.replace(hour=17)):
-                    phase = build_market_phase_context(market="hk", current_time=session_now).to_dict()
-                    with patch("src.core.pipeline.get_market_now", return_value=session_now):
-                        enhanced = self.pipeline._enhance_context(
-                            context, quote, None, trend, stock_name="腾讯控股",
-                            fundamental_context={"status": "not_supported"},
-                            market_phase_context=phase,
-                        )
+        for session_now in (now, now.replace(hour=17)):
+            phase = build_market_phase_context(market="hk", current_time=session_now).to_dict()
+            with patch("src.core.pipeline.get_market_now", return_value=session_now):
+                enhanced = self.pipeline._enhance_context(
+                    context, quote, None, trend, stock_name="腾讯控股",
+                    fundamental_context={"status": "not_supported"},
+                    market_phase_context=phase,
+                )
 
-                    self.assertEqual(enhanced["yesterday"], context["yesterday"])
-                    self.assertEqual(enhanced["price_change_ratio"], 10.0)
-                    self.assertEqual(enhanced["volume_change_ratio"], 1.25)
-                    snapshot = GeminiAnalyzer.__new__(GeminiAnalyzer)._build_market_snapshot(enhanced)
-                    self.assertEqual(snapshot["prev_close"], "100.00")
-                    self.assertEqual(snapshot["change_amount"], "10.00")
+            self.assertEqual(enhanced["yesterday"], context["yesterday"])
+            self.assertEqual(enhanced["price_change_ratio"], 10.0)
+            self.assertEqual(enhanced["volume_change_ratio"], 1.25)
+            snapshot = GeminiAnalyzer.__new__(GeminiAnalyzer)._build_market_snapshot(enhanced)
+            self.assertEqual(snapshot["prev_close"], "100.00")
+            self.assertEqual(snapshot["change_amount"], "10.00")
 
     def test_postmarket_shifts_yesterday_for_current_session_quote_but_not_stale_prior_session_quote(self) -> None:
         now = datetime(2026, 11, 13, 17, 0, tzinfo=ZoneInfo("Asia/Seoul"))

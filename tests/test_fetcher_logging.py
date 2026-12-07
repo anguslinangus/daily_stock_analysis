@@ -1,9 +1,7 @@
 import logging
 import os
 import sys
-import types
 import unittest
-from unittest.mock import patch
 
 import pandas as pd
 import requests
@@ -11,7 +9,6 @@ import requests
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from data_provider.base import BaseFetcher, DataFetchError, DataFetcherManager
-from data_provider.efinance_fetcher import EfinanceFetcher
 
 
 def _sample_df() -> pd.DataFrame:
@@ -108,33 +105,20 @@ class TestFetcherLogging(unittest.TestCase):
 
 
     def test_manager_skips_builtin_fetchers_that_do_not_support_hk_daily(self):
-        efinance = _RecordingFetcher("EfinanceFetcher", 0)
-        pytdx = _RecordingFetcher("PytdxFetcher", 1)
-        akshare = _RecordingFetcher("AkshareFetcher", 2)
-        yfinance = _RecordingFetcher("YfinanceFetcher", 3)
+        finnhub = _RecordingFetcher("FinnhubFetcher", 0)
+        alphavantage = _RecordingFetcher("AlphaVantageFetcher", 1)
+        yfinance = _RecordingFetcher("YfinanceFetcher", 2)
+        longbridge = _RecordingFetcher("LongbridgeFetcher", 3)
 
-        manager = DataFetcherManager(fetchers=[efinance, pytdx, akshare, yfinance])
+        manager = DataFetcherManager(fetchers=[finnhub, alphavantage, yfinance, longbridge])
         df, source = manager.get_daily_data("1211.HK", start_date="2026-05-01", end_date="2026-05-08")
 
         self.assertFalse(df.empty)
-        self.assertEqual(source, "AkshareFetcher")
-        self.assertEqual(efinance.calls, [])
-        self.assertEqual(pytdx.calls, [])
-        self.assertEqual(akshare.calls, ["HK01211"])
-        self.assertEqual(yfinance.calls, [])
-
-    @patch("data_provider.efinance_fetcher.get_config")
-    def test_efinance_rejects_hk_daily_without_calling_eastmoney(self, mock_get_config):
-        mock_get_config.return_value = types.SimpleNamespace(enable_eastmoney_patch=False)
-        fetcher = EfinanceFetcher(sleep_min=0, sleep_max=0)
-
-        with patch.object(fetcher, "_fetch_stock_data") as mock_fetch_stock_data:
-            with self.assertRaises(DataFetchError) as captured:
-                fetcher.get_daily_data("1211.HK", start_date="2026-05-01", end_date="2026-05-08")
-
-        mock_fetch_stock_data.assert_not_called()
-        self.assertIn("不支持港股日线", str(captured.exception))
-
+        self.assertEqual(source, "YfinanceFetcher")
+        self.assertEqual(finnhub.calls, [])
+        self.assertEqual(alphavantage.calls, [])
+        self.assertEqual(yfinance.calls, ["HK01211"])
+        self.assertEqual(longbridge.calls, [])
 
 if __name__ == "__main__":
     unittest.main()

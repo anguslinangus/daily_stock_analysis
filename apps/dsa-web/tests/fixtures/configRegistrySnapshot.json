@@ -1021,7 +1021,7 @@
       "ui_control": "password"
     },
     {
-      "description": "HK realtime quote provider order: futu, longbridge, akshare, or yfinance, comma-separated. futu is skipped when OpenD is not configured.",
+      "description": "HK realtime quote provider order: futu, longbridge, or yfinance, comma-separated. futu is skipped when OpenD is not configured; a legacy akshare entry is ignored with one warning.",
       "doc_labels": [
         "数据源配置指南"
       ],
