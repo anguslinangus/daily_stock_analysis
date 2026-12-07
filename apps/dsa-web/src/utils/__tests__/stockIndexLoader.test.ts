@@ -21,25 +21,25 @@ globalThis.fetch = mockFetch as unknown as typeof fetch;
 describe('stockIndexLoader', () => {
   const mockIndexData: StockIndexItem[] = [
     {
-      canonicalCode: '600519.SH',
-      displayCode: '600519',
-      nameZh: '贵州茅台',
-      pinyinFull: 'guizhoumaotai',
-      pinyinAbbr: 'gzmt',
-      aliases: ['茅台'],
-      market: 'CN',
+      canonicalCode: '7203.T',
+      displayCode: '7203.T',
+      nameZh: '丰田汽车',
+      pinyinFull: 'fengtianqiche',
+      pinyinAbbr: 'ftqc',
+      aliases: ['丰田'],
+      market: 'JP',
       assetType: 'stock',
       active: true,
       popularity: 100,
     },
     {
-      canonicalCode: '000001.SZ',
-      displayCode: '000001',
-      nameZh: '平安银行',
-      pinyinFull: 'pinganyinxing',
-      pinyinAbbr: 'payh',
-      aliases: ['平银'],
-      market: 'CN',
+      canonicalCode: '6758.T',
+      displayCode: '6758.T',
+      nameZh: '索尼集团',
+      pinyinFull: 'suonijituan',
+      pinyinAbbr: 'snjt',
+      aliases: ['索尼'],
+      market: 'JP',
       assetType: 'stock',
       active: true,
       popularity: 90,
@@ -69,13 +69,13 @@ describe('stockIndexLoader', () => {
       popularity: 98,
     },
     {
-      canonicalCode: '600000.SH',
-      displayCode: '600000',
-      nameZh: '浦发银行',
-      pinyinFull: 'pufayinxing',
-      pinyinAbbr: 'pfyh',
-      aliases: ['浦发'],
-      market: 'CN',
+      canonicalCode: '9984.T',
+      displayCode: '9984.T',
+      nameZh: '软银集团',
+      pinyinFull: 'ruanyinjituan',
+      pinyinAbbr: 'ryjt',
+      aliases: ['软银'],
+      market: 'JP',
       assetType: 'stock',
       active: false,
       popularity: 80,
@@ -103,8 +103,8 @@ describe('stockIndexLoader', () => {
 
     test('successfully loads compressed format index (tuple format)', async () => {
       const compressedData = [
-        ['600519.SH', '600519', '贵州茅台', 'guizhoumaotai', 'gzmt', ['茅台'], 'CN', 'stock', true, 100],
-        ['000001.SZ', '000001', '平安银行', 'pinganyinxing', 'payh', ['平银'], 'CN', 'stock', true, 90],
+        ['7203.T', '7203.T', '丰田汽车', 'fengtianqiche', 'ftqc', ['丰田'], 'JP', 'stock', true, 100],
+        ['6758.T', '6758.T', '索尼集团', 'suonijituan', 'snjt', ['索尼'], 'JP', 'stock', true, 90],
       ];
 
       mockFetch.mockResolvedValueOnce({
@@ -117,8 +117,8 @@ describe('stockIndexLoader', () => {
       expect(result.loaded).toBe(true);
       expect(result.fallback).toBe(false);
       expect(result.data).toHaveLength(2);
-      expect(result.data[0].canonicalCode).toBe('600519.SH');
-      expect(result.data[0].nameZh).toBe('贵州茅台');
+      expect(result.data[0].canonicalCode).toBe('7203.T');
+      expect(result.data[0].nameZh).toBe('丰田汽车');
     });
 
     test('returns fallback mode on network error', async () => {
@@ -222,13 +222,13 @@ describe('stockIndexLoader', () => {
       const withIndex = [
         ...mockIndexData,
         {
-          canonicalCode: 'sh000300',
-          displayCode: 'sh000300',
-          nameZh: '沪深300',
-          pinyinFull: 'hushen300',
-          pinyinAbbr: 'hs300',
-          aliases: ['000300.SH'],
-          market: 'CN',
+          canonicalCode: 'SPX',
+          displayCode: 'SPX',
+          nameZh: '标普500',
+          pinyinFull: 'biaopu500',
+          pinyinAbbr: 'bp500',
+          aliases: ['^GSPC'],
+          market: 'INDEX',
           assetType: 'index',
           active: true,
           popularity: 100,
@@ -247,16 +247,16 @@ describe('stockIndexLoader', () => {
       // Registered index rows flow to autocomplete/search/group consumers.
       expect(result.data.some(item => item.assetType === 'index')).toBe(true);
       const indexRow = result.data.find(item => item.assetType === 'index');
-      expect(indexRow?.canonicalCode).toBe('sh000300');
-      expect(indexRow?.nameZh).toBe('沪深300');
+      expect(indexRow?.canonicalCode).toBe('SPX');
+      expect(indexRow?.nameZh).toBe('标普500');
       // Stock rows are preserved.
       expect(result.data).toHaveLength(mockIndexData.length + 1);
     });
 
     test('keeps index rows from compressed tuple payload', async () => {
       const compressedWithIndex = [
-        ['600519.SH', '600519', '贵州茅台', 'guizhoumaotai', 'gzmt', ['茅台'], 'CN', 'stock', true, 100],
-        ['sh000300', 'sh000300', '沪深300', 'hushen300', 'hs300', ['000300.SH'], 'CN', 'index', true, 100],
+        ['7203.T', '7203.T', '丰田汽车', 'fengtianqiche', 'ftqc', ['丰田'], 'JP', 'stock', true, 100],
+        ['SPX', 'SPX', '标普500', 'biaopu500', 'bp500', ['^GSPC'], 'INDEX', 'index', true, 100],
       ];
 
       mockFetch.mockResolvedValueOnce({
@@ -268,9 +268,9 @@ describe('stockIndexLoader', () => {
 
       expect(result.loaded).toBe(true);
       expect(result.data).toHaveLength(2);
-      expect(result.data[0].canonicalCode).toBe('600519.SH');
-      expect(result.data[1].canonicalCode).toBe('sh000300');
-      expect(result.data[1].nameZh).toBe('沪深300');
+      expect(result.data[0].canonicalCode).toBe('7203.T');
+      expect(result.data[1].canonicalCode).toBe('SPX');
+      expect(result.data[1].nameZh).toBe('标普500');
     });
   });
 
@@ -280,13 +280,13 @@ describe('stockIndexLoader', () => {
 
       expect(compressed).toHaveLength(mockIndexData.length);
       expect(compressed[0]).toEqual([
-        '600519.SH',
-        '600519',
-        '贵州茅台',
-        'guizhoumaotai',
-        'gzmt',
-        ['茅台'],
-        'CN',
+        '7203.T',
+        '7203.T',
+        '丰田汽车',
+        'fengtianqiche',
+        'ftqc',
+        ['丰田'],
+        'JP',
         'stock',
         true,
         100,
@@ -343,10 +343,10 @@ describe('stockIndexLoader', () => {
 
   describe('findStockInIndex - Find stock', () => {
     test('finds existing stock', () => {
-      const result = findStockInIndex('600519.SH', mockIndexData);
+      const result = findStockInIndex('7203.T', mockIndexData);
       expect(result).not.toBeNull();
-      expect(result?.canonicalCode).toBe('600519.SH');
-      expect(result?.nameZh).toBe('贵州茅台');
+      expect(result?.canonicalCode).toBe('7203.T');
+      expect(result?.nameZh).toBe('丰田汽车');
     });
 
     test('returns null for non-existent stock', () => {
@@ -355,18 +355,18 @@ describe('stockIndexLoader', () => {
     });
 
     test('finds inactive stock', () => {
-      const result = findStockInIndex('600000.SH', mockIndexData);
+      const result = findStockInIndex('9984.T', mockIndexData);
       expect(result).not.toBeNull();
       expect(result?.active).toBe(false);
     });
 
     test('handles empty index', () => {
-      const result = findStockInIndex('600519.SH', []);
+      const result = findStockInIndex('7203.T', []);
       expect(result).toBeNull();
     });
 
     test('case-sensitive search', () => {
-      const result = findStockInIndex('600519.sh', mockIndexData);
+      const result = findStockInIndex('7203.t', mockIndexData);
       expect(result).toBeNull();
     });
   });
@@ -376,7 +376,7 @@ describe('stockIndexLoader', () => {
       const result = getPopularStocks(mockIndexData, 3);
 
       expect(result).toHaveLength(3);
-      expect(result[0].canonicalCode).toBe('600519.SH'); // popularity: 100
+      expect(result[0].canonicalCode).toBe('7203.T'); // popularity: 100
       expect(result[1].canonicalCode).toBe('AAPL.US');   // popularity: 98
       expect(result[2].canonicalCode).toBe('00700.HK'); // popularity: 95
     });
@@ -384,7 +384,7 @@ describe('stockIndexLoader', () => {
     test('filters out inactive stocks', () => {
       const result = getPopularStocks(mockIndexData, 10);
 
-      // 600000.SH is inactive, should not appear
+      // 9984.T is inactive, should not appear
       const hasInactive = result.some(item => !item.active);
       expect(hasInactive).toBe(false);
     });
@@ -463,8 +463,8 @@ describe('stockIndexLoader', () => {
     test('groups different markets correctly', () => {
       const result = groupStocksByMarket(mockIndexData);
 
-      expect(result.size).toBe(3); // CN, HK, US
-      expect(result.get('CN')).toHaveLength(2);
+      expect(result.size).toBe(3); // JP, HK, US
+      expect(result.get('JP')).toHaveLength(2);
       expect(result.get('HK')).toHaveLength(1);
       expect(result.get('US')).toHaveLength(1);
     });
@@ -472,8 +472,8 @@ describe('stockIndexLoader', () => {
     test('filters out inactive stocks', () => {
       const result = groupStocksByMarket(mockIndexData);
 
-      const cnStocks = result.get('CN')!;
-      const allActive = cnStocks.every(item => item.active);
+      const jpStocks = result.get('JP')!;
+      const allActive = jpStocks.every(item => item.active);
       expect(allActive).toBe(true);
     });
 
@@ -505,24 +505,24 @@ describe('stockIndexLoader', () => {
     test('returns independent arrays for groups', () => {
       const result = groupStocksByMarket(mockIndexData);
 
-      const cnStocks = result.get('CN')!;
-      const originalLength = cnStocks.length;
+      const jpStocks = result.get('JP')!;
+      const originalLength = jpStocks.length;
 
       // Modifying returned array should not affect original data
-      cnStocks.pop();
+      jpStocks.pop();
 
       const result2 = groupStocksByMarket(mockIndexData);
-      const cnStocks2 = result2.get('CN')!;
+      const jpStocks2 = result2.get('JP')!;
 
-      expect(cnStocks2.length).toBe(originalLength);
+      expect(jpStocks2.length).toBe(originalLength);
     });
 
     test('maintains order within groups', () => {
       const result = groupStocksByMarket(mockIndexData);
 
-      const cnStocks = result.get('CN')!;
-      expect(cnStocks[0].canonicalCode).toBe('600519.SH');
-      expect(cnStocks[1].canonicalCode).toBe('000001.SZ');
+      const jpStocks = result.get('JP')!;
+      expect(jpStocks[0].canonicalCode).toBe('7203.T');
+      expect(jpStocks[1].canonicalCode).toBe('6758.T');
     });
   });
 

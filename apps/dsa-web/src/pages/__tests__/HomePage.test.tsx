@@ -417,6 +417,32 @@ describe('HomePage', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('股票代码'));
   });
 
+  it('shows the A-share rejection message for 600519 and does not start an analysis', async () => {
+    vi.mocked(historyApi.getList).mockResolvedValue({
+      total: 0,
+      page: 1,
+      limit: 20,
+      items: [],
+    });
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('开始分析')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('股票代码'), { target: { value: '600519' } });
+    await act(async () => {
+      useStockPoolStore.getState().setQuery('600519');
+      await useStockPoolStore.getState().submitAnalysis();
+    });
+
+    expect(await screen.findByText(/已不再支持陆股（沪深京）代码：600519/)).toBeInTheDocument();
+    expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
+    expect(useStockPoolStore.getState().isAnalyzing).toBe(false);
+  });
+
   it('leaves recent records to the phone history list below 768px instead of repeating them in the start panel', async () => {
     stubViewport(390);
     const records = Array.from({ length: 7 }, (_, index) => ({
@@ -903,46 +929,6 @@ describe('HomePage', () => {
       expect.objectContaining({ stockCode: '000016.SH', limit: 1 }),
       expect.anything(),
     );
-  });
-
-  it('fails open to stock identity after the index registry load fails (PR #2312)', async () => {
-    stockIndexItems = [];
-    stockIndexLoading = false;
-    stockIndexLoaded = false;
-    stockIndexFallback = true;
-    vi.mocked(systemConfigApi.getWatchlist).mockResolvedValue(['000016.SH']);
-    vi.mocked(historyApi.getStockBarList).mockResolvedValue({
-      total: 1,
-      items: [{
-        id: 63,
-        stockCode: '000016',
-        stockName: '深康佳A',
-        reportType: 'detailed',
-        sentimentScore: 75,
-        operationAdvice: '买入',
-        analysisCount: 1,
-        lastAnalysisTime: '2026-03-19T09:00:00+08:00',
-        assetType: 'stock',
-      }],
-    });
-    vi.mocked(historyApi.getList).mockResolvedValue({
-      total: 0,
-      page: 1,
-      limit: 20,
-      items: [],
-    });
-
-    render(
-      <MemoryRouter>
-        <HomeWithShellSlot />
-      </MemoryRouter>,
-    );
-
-    fireEvent.click(await screen.findByRole('tab', { name: '自选' }));
-
-    const row = await screen.findByTestId('watchlist-row-000016.SH');
-    expect(row).toHaveTextContent('深康佳A');
-    expect(screen.getByRole('button', { name: '分析全部' })).toBeEnabled();
   });
 
   it('does not open details when removing a watchlist row', async () => {
@@ -2698,7 +2684,7 @@ describe('HomePage', () => {
       items: [],
     });
     vi.mocked(analysisApi.analyzeAsync).mockRejectedValue(
-      new DuplicateTaskError('600519', 'task-1', '股票 600519 正在分析中'),
+      new DuplicateTaskError('AAPL', 'task-1', '股票 AAPL 正在分析中'),
     );
 
     render(
@@ -2708,7 +2694,7 @@ describe('HomePage', () => {
     );
 
     const input = await screen.findByLabelText('股票代码');
-    fireEvent.change(input, { target: { value: '600519' } });
+    fireEvent.change(input, { target: { value: 'AAPL' } });
     // Night desk: the analyze action is the inverse neutral primary button, never a --primary fill.
     const analyzeButton = within(screen.getByTestId('shell-top-bar-slot')).getByRole('button', { name: '分析' });
     expect(analyzeButton).toHaveAttribute('data-variant', 'primary');
@@ -2717,9 +2703,9 @@ describe('HomePage', () => {
     fireEvent.click(analyzeButton);
 
     await waitFor(() => {
-      expect(screen.getByText(/股票 600519 正在分析中/)).toBeInTheDocument();
+      expect(screen.getByText(/股票 AAPL 正在分析中/)).toBeInTheDocument();
     });
-    expect(screen.getByText(/股票 600519 正在分析中/).closest('[role="alert"]')).toBeInTheDocument();
+    expect(screen.getByText(/股票 AAPL 正在分析中/).closest('[role="alert"]')).toBeInTheDocument();
   });
 
   it('dismisses the duplicate task banner when its close button is clicked', async () => {
@@ -3624,7 +3610,7 @@ describe('HomePage', () => {
     expect(vi.mocked(analysisApi.analyzeAsync).mock.calls[0]?.[0].stockCodes).not.toContain('600519');
   });
 
-  it('triggers reanalyze for the current report even if the search input has other text', async () => {
+  it('refuses to re-analyze a legacy mainland A-share report and shows the rejection message', async () => {
     vi.mocked(historyApi.getList).mockResolvedValue({
       total: 1,
       page: 1,
@@ -3632,6 +3618,32 @@ describe('HomePage', () => {
       items: [historyItem],
     });
     vi.mocked(historyApi.getDetail).mockResolvedValue(historyReport);
+
+    render(
+      <MemoryRouter>
+        <HomeWithShellSlot />
+      </MemoryRouter>,
+    );
+
+    // The stored 600519 report still renders (legacy records stay readable).
+    await screen.findByText('趋势维持强势');
+    fireEvent.click(screen.getByRole('button', { name: '重新分析' }));
+
+    expect(await screen.findByText(/已不再支持陆股（沪深京）代码：600519/)).toBeInTheDocument();
+    expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
+  });
+
+  it('triggers reanalyze for the current report even if the search input has other text', async () => {
+    vi.mocked(historyApi.getList).mockResolvedValue({
+      total: 1,
+      page: 1,
+      limit: 20,
+      items: [{ ...historyItem, stockCode: 'MSFT', stockName: '微软' }],
+    });
+    vi.mocked(historyApi.getDetail).mockResolvedValue({
+      ...historyReport,
+      meta: { ...historyReport.meta, stockCode: 'MSFT', stockName: '微软' },
+    });
     vi.mocked(analysisApi.analyzeAsync).mockResolvedValue({
       taskId: 'task-re-1',
       status: 'pending',
@@ -3656,8 +3668,8 @@ describe('HomePage', () => {
 
     // Verify that analyzeAsync is called with the report's stock code, not the search box text
     expect(analysisApi.analyzeAsync).toHaveBeenCalledWith(expect.objectContaining({
-      stockCode: '600519',
-      originalQuery: '600519',
+      stockCode: 'MSFT',
+      originalQuery: 'MSFT',
       forceRefresh: true,
     }));
     expect(vi.mocked(analysisApi.analyzeAsync).mock.calls[0]?.[0]).not.toHaveProperty('reportLanguage');
@@ -3990,12 +4002,12 @@ describe('HomePage', () => {
     fireEvent.click(await screen.findByRole('radio', { name: /成长质量/ }));
 
     const input = screen.getByLabelText('股票代码');
-    fireEvent.change(input, { target: { value: '600519' } });
+    fireEvent.change(input, { target: { value: 'AAPL' } });
     fireEvent.click(screen.getByRole('button', { name: '分析' }));
 
     await waitFor(() => {
       expect(analysisApi.analyzeAsync).toHaveBeenCalledWith(expect.objectContaining({
-        stockCode: '600519',
+        stockCode: 'AAPL',
         skills: ['growth_quality'],
       }));
     });

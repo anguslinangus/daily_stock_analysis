@@ -5,12 +5,17 @@ export type PortfolioSide = 'buy' | 'sell';
 export type PortfolioCashDirection = 'in' | 'out';
 export type PortfolioCorporateActionType = 'cash_dividend' | 'split_adjustment';
 
+/** Stored account market; `cn` is the retired mainland A-share market (read/delete only). */
+export type PortfolioMarket = 'cn' | 'hk' | 'us' | 'jp' | 'kr' | 'tw';
+/** Markets accepted by create/trade requests (mainland A-share removed). */
+export type PortfolioWriteMarket = Exclude<PortfolioMarket, 'cn'>;
+
 export interface PortfolioAccountItem {
   id: number;
   ownerId?: string | null;
   name: string;
   broker?: string | null;
-  market: 'cn' | 'hk' | 'us' | 'jp' | 'kr' | 'tw';
+  market: PortfolioMarket;
   baseCurrency: string;
   isActive: boolean;
   createdAt?: string | null;
@@ -24,7 +29,7 @@ export interface PortfolioAccountListResponse {
 export interface PortfolioAccountCreateRequest {
   name: string;
   broker?: string;
-  market: 'cn' | 'hk' | 'us' | 'jp' | 'kr' | 'tw';
+  market: PortfolioWriteMarket;
   /** Omit to use the backend BASE_CURRENCY. */
   baseCurrency?: string;
   ownerId?: string;
@@ -198,7 +203,7 @@ export interface PortfolioTradeCreateRequest {
   price: number;
   fee?: number;
   tax?: number;
-  market?: 'cn' | 'hk' | 'us' | 'jp' | 'kr' | 'tw';
+  market?: PortfolioWriteMarket;
   currency?: string;
   tradeUid?: string;
   note?: string;
@@ -218,7 +223,7 @@ export interface PortfolioCorporateActionCreateRequest {
   symbol: string;
   effectiveDate: string;
   actionType: PortfolioCorporateActionType;
-  market?: 'cn' | 'hk' | 'us' | 'jp' | 'kr' | 'tw';
+  market?: PortfolioWriteMarket;
   currency?: string;
   cashDividendPerShare?: number;
   splitRatio?: number;

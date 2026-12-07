@@ -10,7 +10,10 @@ export type DecisionSignalSourceType = 'analysis' | 'agent' | 'alert' | 'market_
 export type DecisionSignalStatus = 'active' | 'expired' | 'invalidated' | 'closed' | 'archived';
 export type DecisionSignalPlanQuality = 'complete' | 'partial' | 'minimal' | 'unknown';
 export type DecisionSignalHorizon = 'intraday' | '1d' | '3d' | '5d' | '10d' | 'swing' | 'long';
+/** Stored signals may carry the retired `cn` market (read-only). */
 export type DecisionSignalMarket = 'cn' | 'hk' | 'us' | 'jp' | 'kr' | 'tw';
+/** Markets accepted when creating a signal (mainland A-share removed). */
+export type DecisionSignalWriteMarket = Exclude<DecisionSignalMarket, 'cn'>;
 export type DecisionSignalOutcomeEvalStatus = 'completed' | 'unable';
 export type DecisionSignalOutcomeValue = 'hit' | 'miss' | 'neutral';
 export type DecisionSignalFeedbackValue = 'useful' | 'not_useful';
@@ -57,7 +60,7 @@ export interface DecisionSignalItem {
 export interface DecisionSignalCreateRequest {
   stockCode: string;
   stockName?: string | null;
-  market: DecisionSignalMarket;
+  market: DecisionSignalWriteMarket;
   sourceType: DecisionSignalSourceType;
   sourceAgent?: string | null;
   sourceReportId?: number | null;

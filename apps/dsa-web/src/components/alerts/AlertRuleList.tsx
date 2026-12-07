@@ -18,7 +18,7 @@ import {
   ALERT_TYPE_FILTER_OPTIONS,
   ALERT_TYPE_LABELS,
 } from '../../locales/featureText';
-import type { AlertRuleItem, AlertType, MarketRegion } from '../../types/alerts';
+import type { AlertRuleItem, AlertType, StoredMarketRegion } from '../../types/alerts';
 import {
   ALERT_CELL,
   ALERT_HEAD,
@@ -92,7 +92,7 @@ function isCoolingDown(rule: AlertRuleItem): boolean {
 function formatTarget(rule: AlertRuleItem, language: UiLanguage): React.ReactNode {
   if (rule.targetScope === 'watchlist') return 'default';
   if (!rule.target?.trim()) return <MissingValue />;
-  if (rule.targetScope === 'market') return ALERT_MARKET_REGION_LABELS[language][rule.target as MarketRegion] ?? rule.target;
+  if (rule.targetScope === 'market') return ALERT_MARKET_REGION_LABELS[language][rule.target as StoredMarketRegion] ?? rule.target;
   if (rule.targetScope === 'portfolio_account' || rule.targetScope === 'portfolio_holdings') {
     const text = ALERT_LIST_TEXT[language];
     return rule.target === 'all'

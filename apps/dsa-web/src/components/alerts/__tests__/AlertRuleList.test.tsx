@@ -262,7 +262,8 @@ describe('AlertRuleList', () => {
       ],
     });
 
-    expect(screen.getByText('A 股')).toBeInTheDocument();
+    // Stored cn market rules stay listed with the retired label.
+    expect(screen.getByText('陆股（已停用）')).toBeInTheDocument();
     expect(screen.getByText('美股')).toBeInTheDocument();
     expect(screen.getAllByText('大盘市场').length).toBeGreaterThan(0);
     expect(screen.getAllByText('大盘红绿灯状态').length).toBeGreaterThan(0);

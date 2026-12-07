@@ -1,5 +1,5 @@
 import type { BacktestPhaseFilter } from '../types/backtest';
-import type { AlertTargetScope, AlertType, MarketLightStatus, MarketRegion, PortfolioStopLossMode } from '../types/alerts';
+import type { AlertTargetScope, AlertType, MarketLightStatus, MarketRegion, PortfolioStopLossMode, StoredMarketRegion } from '../types/alerts';
 import type { PortfolioCashDirection, PortfolioCorporateActionType, PortfolioSide } from '../types/portfolio';
 import { formatUiText, type UiLanguage } from '../i18n/uiText';
 
@@ -41,7 +41,8 @@ export const ALERT_TYPE_LABELS: Record<UiLanguage, Record<AlertType, string>> = 
 });
 export const ALERT_SEVERITY_LABELS: Record<UiLanguage, Record<string, string>> = withZhTw('ALERT_SEVERITY_LABELS', { zh: { info: '提示', warning: '警告', critical: '严重' }, en: { info: 'Info', warning: 'Warning', critical: 'Critical' } });
 export const ALERT_SCOPE_LABELS: Record<UiLanguage, Record<AlertTargetScope, string>> = withZhTw('ALERT_SCOPE_LABELS', { zh: { single_symbol: '单标的', watchlist: '自选股', portfolio_holdings: '持仓标的', portfolio_account: '持仓账户', market: '大盘市场' }, en: { single_symbol: 'Single symbol', watchlist: 'Watchlist', portfolio_holdings: 'Portfolio holdings', portfolio_account: 'Portfolio account', market: 'Market' } });
-export const ALERT_MARKET_REGION_LABELS: Record<UiLanguage, Record<MarketRegion, string>> = withZhTw('ALERT_MARKET_REGION_LABELS', { zh: { cn: 'A 股', hk: '港股', us: '美股' }, en: { cn: 'A-shares', hk: 'Hong Kong', us: 'US' } });
+/** 含既有規則的 cn（只讀顯示為已停用）；可選選項見 ALERT_MARKET_REGION_OPTIONS。 */
+export const ALERT_MARKET_REGION_LABELS: Record<UiLanguage, Record<StoredMarketRegion, string>> = withZhTw('ALERT_MARKET_REGION_LABELS', { zh: { cn: '陆股（已停用）', hk: '港股', us: '美股' }, en: { cn: 'CN (retired)', hk: 'Hong Kong', us: 'US' } });
 export const ALERT_MARKET_LIGHT_STATUS_LABELS: Record<UiLanguage, Record<MarketLightStatus, string>> = withZhTw('ALERT_MARKET_LIGHT_STATUS_LABELS', { zh: { yellow: '黄灯', red: '红灯' }, en: { yellow: 'Yellow', red: 'Red' } });
 export const ALERT_DIRECTION_LABELS = withZhTw('ALERT_DIRECTION_LABELS', {
   zh: { abovePrice: '上破', belowPrice: '下破', upChange: '上涨', downChange: '下跌', aboveThreshold: '上穿', belowThreshold: '下穿', bullishCross: '金叉', bearishCross: '死叉', stopLossNear: '接近止损', stopLossBreach: '已触发止损' },
@@ -54,8 +55,8 @@ export const ALERT_LIST_TEXT = withZhTw('ALERT_LIST_TEXT', {
 export const ALERT_ENABLED_FILTER_OPTIONS: Record<UiLanguage, Array<Option<'all' | 'enabled' | 'disabled'>>> = withZhTw('ALERT_ENABLED_FILTER_OPTIONS', { zh: [{ value: 'all', label: '全部状态' }, { value: 'enabled', label: '已启用' }, { value: 'disabled', label: '已停用' }], en: [{ value: 'all', label: 'All statuses' }, { value: 'enabled', label: 'Enabled' }, { value: 'disabled', label: 'Disabled' }] });
 export const ALERT_TYPE_FILTER_OPTIONS: Record<UiLanguage, Array<Option<'all' | AlertType>>> = withZhTw('ALERT_TYPE_FILTER_OPTIONS', { zh: [{ value: 'all', label: '全部类型' }, ...alertTypes.map((value) => ({ value, label: ALERT_TYPE_LABELS.zh[value] }))], en: [{ value: 'all', label: 'All types' }, ...alertTypes.map((value) => ({ value, label: ALERT_TYPE_LABELS.en[value] }))] });
 export const ALERT_FORM_TEXT = withZhTw('ALERT_FORM_TEXT', {
-  zh: { accountLoadFailed: '账户加载失败', allAccounts: '全部账户', cardTitle: '创建告警规则', cardSubtitle: 'Web 告警中心', ruleName: '规则名称', ruleNamePlaceholder: '可选，例如 茅台价格突破', targetScope: '目标范围', targetCode: '标的代码', target: '目标', marketRegion: '市场区域', account: '账户', ruleType: '规则类型', severity: '严重级别', direction: '方向', priceThreshold: '价格阈值', changePctThreshold: '涨跌幅阈值（%）', volumeMultiplier: '成交量放大倍数', crossDirection: '交叉方向', thresholdDirection: '阈值方向', maDirection: '穿越方向', maWindow: '均线周期', rsiPeriod: 'RSI 周期', rsiThreshold: 'RSI 阈值', fastPeriod: '快线周期', slowPeriod: '慢线周期', signalPeriod: '信号周期', kdjPeriod: 'KDJ 周期', kPeriod: 'K 平滑周期', dPeriod: 'D 平滑周期', cciPeriod: 'CCI 周期', cciThreshold: 'CCI 阈值', stopLossMode: '止损模式', triggerStatus: '触发状态', scoreDropThreshold: 'Score 下降阈值', enableAfterCreate: '创建后立即启用', creating: '创建中…', create: '创建规则', positiveNumber: '{label}必须是大于 0 的数字', integerRange: '{label}必须是 {min} 到 {max} 的整数', required: '{label}不能为空', finiteNumber: '{label}必须是有效数字', rsiRange: 'RSI 阈值必须在 0 到 100 之间', requiredBarsLimit: '{label} 周期组合需要 {requiredBars} 根日线，最多支持 {max} 根', fastLessThanSlow: '快线周期必须小于慢线周期', noMarketStatus: '至少选择一个红绿灯状态', invalidStockCode: '股票代码格式不正确' },
-  en: { accountLoadFailed: 'Account loading failed', allAccounts: 'All accounts', cardTitle: 'Create alert rule', cardSubtitle: 'Web alert center', ruleName: 'Rule name', ruleNamePlaceholder: 'Optional, e.g. Moutai price crossing', targetScope: 'Target scope', targetCode: 'Symbol', target: 'Target', marketRegion: 'Market region', account: 'Account', ruleType: 'Rule type', severity: 'Severity', direction: 'Direction', priceThreshold: 'Price threshold', changePctThreshold: 'Change threshold (%)', volumeMultiplier: 'Volume multiplier', crossDirection: 'Cross direction', thresholdDirection: 'Threshold direction', maDirection: 'Cross direction', maWindow: 'MA window', rsiPeriod: 'RSI period', rsiThreshold: 'RSI threshold', fastPeriod: 'Fast period', slowPeriod: 'Slow period', signalPeriod: 'Signal period', kdjPeriod: 'KDJ period', kPeriod: 'K smoothing period', dPeriod: 'D smoothing period', cciPeriod: 'CCI period', cciThreshold: 'CCI threshold', stopLossMode: 'Stop-loss mode', triggerStatus: 'Trigger status', scoreDropThreshold: 'Score drop threshold', enableAfterCreate: 'Enable immediately', creating: 'Creating…', create: 'Create rule', positiveNumber: '{label} must be a number greater than 0', integerRange: '{label} must be an integer from {min} to {max}', required: '{label} is required', finiteNumber: '{label} must be a valid number', rsiRange: 'RSI threshold must be between 0 and 100', requiredBarsLimit: '{label} requires {requiredBars} daily bars, up to {max} are supported', fastLessThanSlow: 'Fast period must be less than slow period', noMarketStatus: 'Select at least one traffic light status', invalidStockCode: 'Invalid stock code format' },
+  zh: { accountLoadFailed: '账户加载失败', allAccounts: '全部账户', cardTitle: '创建告警规则', cardSubtitle: 'Web 告警中心', ruleName: '规则名称', ruleNamePlaceholder: '可选，例如 苹果价格突破', targetScope: '目标范围', targetCode: '标的代码', target: '目标', marketRegion: '市场区域', account: '账户', ruleType: '规则类型', severity: '严重级别', direction: '方向', priceThreshold: '价格阈值', changePctThreshold: '涨跌幅阈值（%）', volumeMultiplier: '成交量放大倍数', crossDirection: '交叉方向', thresholdDirection: '阈值方向', maDirection: '穿越方向', maWindow: '均线周期', rsiPeriod: 'RSI 周期', rsiThreshold: 'RSI 阈值', fastPeriod: '快线周期', slowPeriod: '慢线周期', signalPeriod: '信号周期', kdjPeriod: 'KDJ 周期', kPeriod: 'K 平滑周期', dPeriod: 'D 平滑周期', cciPeriod: 'CCI 周期', cciThreshold: 'CCI 阈值', stopLossMode: '止损模式', triggerStatus: '触发状态', scoreDropThreshold: 'Score 下降阈值', enableAfterCreate: '创建后立即启用', creating: '创建中…', create: '创建规则', positiveNumber: '{label}必须是大于 0 的数字', integerRange: '{label}必须是 {min} 到 {max} 的整数', required: '{label}不能为空', finiteNumber: '{label}必须是有效数字', rsiRange: 'RSI 阈值必须在 0 到 100 之间', requiredBarsLimit: '{label} 周期组合需要 {requiredBars} 根日线，最多支持 {max} 根', fastLessThanSlow: '快线周期必须小于慢线周期', noMarketStatus: '至少选择一个红绿灯状态', invalidStockCode: '股票代码格式不正确' },
+  en: { accountLoadFailed: 'Account loading failed', allAccounts: 'All accounts', cardTitle: 'Create alert rule', cardSubtitle: 'Web alert center', ruleName: 'Rule name', ruleNamePlaceholder: 'Optional, e.g. Apple price crossing', targetScope: 'Target scope', targetCode: 'Symbol', target: 'Target', marketRegion: 'Market region', account: 'Account', ruleType: 'Rule type', severity: 'Severity', direction: 'Direction', priceThreshold: 'Price threshold', changePctThreshold: 'Change threshold (%)', volumeMultiplier: 'Volume multiplier', crossDirection: 'Cross direction', thresholdDirection: 'Threshold direction', maDirection: 'Cross direction', maWindow: 'MA window', rsiPeriod: 'RSI period', rsiThreshold: 'RSI threshold', fastPeriod: 'Fast period', slowPeriod: 'Slow period', signalPeriod: 'Signal period', kdjPeriod: 'KDJ period', kPeriod: 'K smoothing period', dPeriod: 'D smoothing period', cciPeriod: 'CCI period', cciThreshold: 'CCI threshold', stopLossMode: 'Stop-loss mode', triggerStatus: 'Trigger status', scoreDropThreshold: 'Score drop threshold', enableAfterCreate: 'Enable immediately', creating: 'Creating…', create: 'Create rule', positiveNumber: '{label} must be a number greater than 0', integerRange: '{label} must be an integer from {min} to {max}', required: '{label} is required', finiteNumber: '{label} must be a valid number', rsiRange: 'RSI threshold must be between 0 and 100', requiredBarsLimit: '{label} requires {requiredBars} daily bars, up to {max} are supported', fastLessThanSlow: 'Fast period must be less than slow period', noMarketStatus: 'Select at least one traffic light status', invalidStockCode: 'Invalid stock code format' },
 } as const);
 export const ALERT_SYMBOL_TYPE_OPTIONS: Record<UiLanguage, Array<Option<AlertType>>> = withZhTw('ALERT_SYMBOL_TYPE_OPTIONS', { zh: symbolAlertTypes.map((value) => ({ value, label: ALERT_TYPE_LABELS.zh[value] })), en: symbolAlertTypes.map((value) => ({ value, label: ALERT_TYPE_LABELS.en[value] })) });
 export const ALERT_PORTFOLIO_TYPE_OPTIONS: Record<UiLanguage, Array<Option<AlertType>>> = withZhTw('ALERT_PORTFOLIO_TYPE_OPTIONS', { zh: portfolioAlertTypes.map((value) => ({ value, label: ALERT_TYPE_LABELS.zh[value] })), en: portfolioAlertTypes.map((value) => ({ value, label: ALERT_TYPE_LABELS.en[value] })) });
@@ -67,7 +68,7 @@ export const ALERT_CHANGE_DIRECTION_OPTIONS: Record<UiLanguage, Array<Option<'up
 export const ALERT_THRESHOLD_DIRECTION_OPTIONS: Record<UiLanguage, Array<Option<'above' | 'below'>>> = withZhTw('ALERT_THRESHOLD_DIRECTION_OPTIONS', { zh: [{ value: 'above', label: '上穿' }, { value: 'below', label: '下穿' }], en: [{ value: 'above', label: 'Crosses above' }, { value: 'below', label: 'Crosses below' }] });
 export const ALERT_CROSS_DIRECTION_OPTIONS: Record<UiLanguage, Array<Option<'bullish_cross' | 'bearish_cross'>>> = withZhTw('ALERT_CROSS_DIRECTION_OPTIONS', { zh: [{ value: 'bullish_cross', label: '金叉' }, { value: 'bearish_cross', label: '死叉' }], en: [{ value: 'bullish_cross', label: 'Bullish cross' }, { value: 'bearish_cross', label: 'Bearish cross' }] });
 export const ALERT_STOP_LOSS_MODE_OPTIONS: Record<UiLanguage, Array<Option<PortfolioStopLossMode>>> = withZhTw('ALERT_STOP_LOSS_MODE_OPTIONS', { zh: [{ value: 'near', label: '接近止损' }, { value: 'breach', label: '已触发止损' }], en: [{ value: 'near', label: 'Near stop loss' }, { value: 'breach', label: 'Stop loss breached' }] });
-export const ALERT_MARKET_REGION_OPTIONS: Record<UiLanguage, Array<Option<MarketRegion>>> = withZhTw('ALERT_MARKET_REGION_OPTIONS', { zh: [{ value: 'cn', label: 'A 股（cn）' }, { value: 'hk', label: '港股（hk）' }, { value: 'us', label: '美股（us）' }], en: [{ value: 'cn', label: 'A-shares (cn)' }, { value: 'hk', label: 'Hong Kong (hk)' }, { value: 'us', label: 'US (us)' }] });
+export const ALERT_MARKET_REGION_OPTIONS: Record<UiLanguage, Array<Option<MarketRegion>>> = withZhTw('ALERT_MARKET_REGION_OPTIONS', { zh: [{ value: 'us', label: '美股（us）' }, { value: 'hk', label: '港股（hk）' }], en: [{ value: 'us', label: 'US (us)' }, { value: 'hk', label: 'Hong Kong (hk)' }] });
 export const ALERT_MARKET_LIGHT_STATUS_OPTIONS: Record<UiLanguage, Array<Option<MarketLightStatus>>> = withZhTw('ALERT_MARKET_LIGHT_STATUS_OPTIONS', { zh: [{ value: 'red', label: '红灯' }, { value: 'yellow', label: '黄灯' }], en: [{ value: 'red', label: 'Red' }, { value: 'yellow', label: 'Yellow' }] });
 
 export const PORTFOLIO_TEXT = withZhTw('PORTFOLIO_TEXT', {
@@ -170,9 +171,10 @@ export const PORTFOLIO_ENTRY_TEXT = withZhTw('PORTFOLIO_ENTRY_TEXT', {
     accountCreateFailedTitle: '创建账户失败',
     accountCreateSuccessTitle: '创建账户成功',
     accountNamePlaceholder: '账户名称（必填）',
-    brokerPlaceholder: '券商（可选，如 Demo/华泰）',
+    brokerPlaceholder: '券商（可选，如 Demo/IBKR）',
     baseCurrencyPlaceholder: '基准币',
-    marketCn: '市场：A 股（cn）',
+    marketCnRetired: '陆股（已停用）',
+    legacyCnTradeDisabled: '陆股（已停用）账户只能查看与删除，不能新增交易',
     marketHk: '市场：港股（hk）',
     marketUs: '市场：美股（us）',
     marketJp: '市场：日股（jp）',
@@ -181,7 +183,7 @@ export const PORTFOLIO_ENTRY_TEXT = withZhTw('PORTFOLIO_ENTRY_TEXT', {
     creatingAccount: '创建中…',
     submitCreateAccount: '创建账户',
     tradeEntryTitle: '手工录入：交易',
-    symbolExamplePlaceholder: '股票代码（例如 600519）',
+    symbolExamplePlaceholder: '股票代码（例如 AAPL、HK00700、2330.TW）',
     quantityRequired: '数量（必填）',
     priceRequired: '成交价（必填）',
     feeOptional: '手续费（可选）',
@@ -269,7 +271,8 @@ export const PORTFOLIO_ENTRY_TEXT = withZhTw('PORTFOLIO_ENTRY_TEXT', {
     accountNamePlaceholder: 'Account name (required)',
     brokerPlaceholder: 'Broker (optional)',
     baseCurrencyPlaceholder: 'Base currency',
-    marketCn: 'Market: A-shares (cn)',
+    marketCnRetired: 'CN (retired)',
+    legacyCnTradeDisabled: 'CN (retired) accounts are read-only and can only be deleted; new trades are disabled',
     marketHk: 'Market: Hong Kong (hk)',
     marketUs: 'Market: US (us)',
     marketJp: 'Market: Japan (jp)',
@@ -278,7 +281,7 @@ export const PORTFOLIO_ENTRY_TEXT = withZhTw('PORTFOLIO_ENTRY_TEXT', {
     creatingAccount: 'Creating…',
     submitCreateAccount: 'Create account',
     tradeEntryTitle: 'Manual entry: Trade',
-    symbolExamplePlaceholder: 'Stock code (e.g. 600519)',
+    symbolExamplePlaceholder: 'Stock code (e.g. AAPL, HK00700, 2330.TW)',
     quantityRequired: 'Quantity *',
     priceRequired: 'Price *',
     feeOptional: 'Fee',
@@ -412,24 +415,24 @@ export function dataCenterWarningLabel(language: UiLanguage, warning: string): s
   return warning;
 }
 
-export type ChatQuickQuestionId = 'chanMoutai' | 'waveCatl' | 'trendByd' | 'boxSmic' | 'trendTencent' | 'emotionEastmoney';
+export type ChatQuickQuestionId = 'chanApple' | 'waveNvidia' | 'trendTesla' | 'boxMicrosoft' | 'trendTencent' | 'growthAmazon';
 /** 問股空狀態的快捷問題：label 為按鈕文字（亦為送出的問題），stockName 為隨問題附帶的股票名稱提示。 */
 export const CHAT_QUICK_QUESTION_TEXT: Record<UiLanguage, Record<ChatQuickQuestionId, { label: string; stockName: string }>> = withZhTw('CHAT_QUICK_QUESTION_TEXT', {
   zh: {
-    chanMoutai: { label: '用缠论分析茅台', stockName: '贵州茅台' },
-    waveCatl: { label: '波浪理论看宁德时代', stockName: '宁德时代' },
-    trendByd: { label: '分析比亚迪趋势', stockName: '比亚迪' },
-    boxSmic: { label: '用箱体震荡分析 A 股中芯国际 688981', stockName: '中芯国际' },
+    chanApple: { label: '用缠论分析苹果 AAPL', stockName: '苹果' },
+    waveNvidia: { label: '波浪理论看英伟达 NVDA', stockName: '英伟达' },
+    trendTesla: { label: '分析特斯拉 TSLA 趋势', stockName: '特斯拉' },
+    boxMicrosoft: { label: '用箱体震荡分析微软 MSFT', stockName: '微软' },
     trendTencent: { label: '分析腾讯 hk00700', stockName: '腾讯控股' },
-    emotionEastmoney: { label: '用情绪周期分析东方财富', stockName: '东方财富' },
+    growthAmazon: { label: '用成长质量分析亚马逊 AMZN', stockName: '亚马逊' },
   },
   en: {
-    chanMoutai: { label: 'Analyze Kweichow Moutai with Chan theory', stockName: 'Kweichow Moutai' },
-    waveCatl: { label: 'Wave theory view on CATL', stockName: 'CATL' },
-    trendByd: { label: 'Analyze the BYD trend', stockName: 'BYD' },
-    boxSmic: { label: 'Analyze A-share SMIC 688981 with box oscillation', stockName: 'SMIC' },
+    chanApple: { label: 'Analyze Apple AAPL with Chan theory', stockName: 'Apple' },
+    waveNvidia: { label: 'Wave theory view on NVIDIA NVDA', stockName: 'NVIDIA' },
+    trendTesla: { label: 'Analyze the Tesla TSLA trend', stockName: 'Tesla' },
+    boxMicrosoft: { label: 'Analyze Microsoft MSFT with box oscillation', stockName: 'Microsoft' },
     trendTencent: { label: 'Analyze Tencent hk00700', stockName: 'Tencent Holdings' },
-    emotionEastmoney: { label: 'Analyze East Money with the emotion cycle', stockName: 'East Money Information' },
+    growthAmazon: { label: 'Analyze Amazon AMZN for growth quality', stockName: 'Amazon' },
   },
 });
 
@@ -553,12 +556,12 @@ export function screeningExplanationQualityLabel(language: UiLanguage, quality: 
   return SCREENING_EXPLANATION_QUALITY_LABELS[language][value] ?? value;
 }
 
-export type StockSuggestionMarket = 'CN' | 'HK' | 'US' | 'JP' | 'KR' | 'INDEX' | 'ETF' | 'BSE';
+export type StockSuggestionMarket = 'HK' | 'US' | 'JP' | 'KR' | 'INDEX' | 'ETF';
 export type StockSuggestionMatchType = 'exact' | 'prefix' | 'contains' | 'fuzzy';
 
 export const STOCK_SUGGESTION_MARKET_LABELS: Record<UiLanguage, Record<StockSuggestionMarket, string>> = withZhTw('STOCK_SUGGESTION_MARKET_LABELS', {
-  zh: { CN: 'A股', HK: '港股', US: '美股', JP: '日股', KR: '韩股', INDEX: '指数', ETF: 'ETF', BSE: '北交所' },
-  en: { CN: 'A-share', HK: 'HK', US: 'US', JP: 'JP', KR: 'KR', INDEX: 'Index', ETF: 'ETF', BSE: 'BSE' },
+  zh: { HK: '港股', US: '美股', JP: '日股', KR: '韩股', INDEX: '指数', ETF: 'ETF' },
+  en: { HK: 'HK', US: 'US', JP: 'JP', KR: 'KR', INDEX: 'Index', ETF: 'ETF' },
 });
 
 export const STOCK_SUGGESTION_MATCH_LABELS: Record<UiLanguage, Record<StockSuggestionMatchType, string>> = withZhTw('STOCK_SUGGESTION_MATCH_LABELS', {

@@ -47,13 +47,13 @@ vi.mock('../../../hooks/useAutocomplete', () => ({
 
 const mockIndex: StockIndexItem[] = [
   {
-    canonicalCode: "600519.SH",
-    displayCode: "600519",
-    nameZh: "贵州茅台",
-    pinyinFull: "guizhoumaotai",
-    pinyinAbbr: "gzmt",
-    aliases: ["茅台"],
-    market: "CN",
+    canonicalCode: "01810.HK",
+    displayCode: "01810",
+    nameZh: "小米集团",
+    pinyinFull: "xiaomijituan",
+    pinyinAbbr: "xmjt",
+    aliases: ["小米"],
+    market: "HK",
     assetType: "stock",
     active: true,
     popularity: 100,
@@ -62,10 +62,10 @@ const mockIndex: StockIndexItem[] = [
 
 const mockSuggestions: StockSuggestion[] = [
   {
-    canonicalCode: "600519.SH",
-    displayCode: "600519",
-    nameZh: "贵州茅台",
-    market: "CN",
+    canonicalCode: "01810.HK",
+    displayCode: "01810",
+    nameZh: "小米集团",
+    market: "HK",
     matchType: "exact" as const,
     matchField: "code" as const,
     score: 100,
@@ -77,16 +77,6 @@ const hkSuggestion = {
   displayCode: "00700",
   nameZh: "腾讯控股",
   market: "HK" as const,
-  matchType: "exact" as const,
-  matchField: "code" as const,
-  score: 100,
-};
-
-const bseSuggestion = {
-  canonicalCode: "920493.BJ",
-  displayCode: "920493",
-  nameZh: "示例北交所股票",
-  market: "BSE" as const,
   matchType: "exact" as const,
   matchField: "code" as const,
   score: 100,
@@ -228,13 +218,13 @@ describe('StockAutocomplete', () => {
   it('renders the current value', () => {
     render(
       <StockAutocomplete
-        value="600519"
+        value="01810"
         onChange={mockOnChange}
         onSubmit={mockOnSubmit}
       />
     );
 
-    const input = screen.getByDisplayValue('600519');
+    const input = screen.getByDisplayValue('01810');
     expect(input).toBeInTheDocument();
   });
 
@@ -262,9 +252,9 @@ describe('StockAutocomplete', () => {
     );
 
     const input = screen.getByRole('combobox');
-    fireEvent.change(input, { target: { value: '600519' } });
+    fireEvent.change(input, { target: { value: '01810' } });
 
-    expect(mockOnChange).toHaveBeenCalledWith('600519');
+    expect(mockOnChange).toHaveBeenCalledWith('01810');
   });
 
   it('applies a custom class name', () => {
@@ -382,16 +372,16 @@ describe('StockAutocomplete', () => {
 
       render(
         <StockAutocomplete
-          value="600519"
+          value="01810"
           onChange={mockOnChange}
           onSubmit={mockOnSubmit}
         />
       );
 
-      const input = screen.getByDisplayValue('600519');
+      const input = screen.getByDisplayValue('01810');
       fireEvent.keyDown(input, { key: 'Enter' });
 
-      expect(mockOnSubmit).toHaveBeenCalledWith('600519');
+      expect(mockOnSubmit).toHaveBeenCalledWith('01810');
     });
 
     it('applies an accessible label to the fallback input', () => {
@@ -448,14 +438,14 @@ describe('StockAutocomplete', () => {
       render(
         <form onSubmit={formSubmit}>
           <StockAutocomplete
-            value="600519"
+            value="01810"
             onChange={mockOnChange}
             onSubmit={mockOnSubmit}
           />
         </form>
       );
 
-      fireEvent.keyDown(screen.getByDisplayValue('600519'), { key: 'Enter' });
+      fireEvent.keyDown(screen.getByDisplayValue('01810'), { key: 'Enter' });
 
       expect(mockOnSubmit).toHaveBeenCalledTimes(1);
       expect(formSubmit).not.toHaveBeenCalled();
@@ -546,10 +536,10 @@ describe('StockAutocomplete', () => {
       const input = screen.getByDisplayValue('6005');
       fireEvent.keyDown(input, { key: 'Enter' });
 
-      expect(mockOnChange).toHaveBeenCalledWith('600519');
-      expect(mockOnSubmit).toHaveBeenCalledWith('600519.SH', '贵州茅台', 'autocomplete', {
-        market: 'CN',
-        displayCode: '600519',
+      expect(mockOnChange).toHaveBeenCalledWith('01810');
+      expect(mockOnSubmit).toHaveBeenCalledWith('01810.HK', '小米集团', 'autocomplete', {
+        market: 'HK',
+        displayCode: '01810',
       });
     });
 
@@ -587,43 +577,6 @@ describe('StockAutocomplete', () => {
       expect(mockOnSubmit).toHaveBeenCalledWith('00700.HK', '腾讯控股', 'autocomplete', {
         market: 'HK',
         displayCode: '00700',
-      });
-    });
-
-    it('submits the highlighted BSE suggestion using the canonical .BJ code', () => {
-      autocompleteHookImpl = () => ({
-        query: '',
-        setQuery: vi.fn(),
-        suggestions: [bseSuggestion],
-        isOpen: true,
-        highlightedIndex: 0,
-        setHighlightedIndex: vi.fn(),
-        highlightPrevious: vi.fn(),
-        highlightNext: vi.fn(),
-        handleSelect: vi.fn(),
-        close: vi.fn(),
-        reset: vi.fn(),
-        isComposing: false,
-        setIsComposing: vi.fn(),
-        runtimeFallback: false,
-        error: null,
-      });
-
-      render(
-        <StockAutocomplete
-          value="920493"
-          onChange={mockOnChange}
-          onSubmit={mockOnSubmit}
-        />
-      );
-
-      const input = screen.getByDisplayValue('920493');
-      fireEvent.keyDown(input, { key: 'Enter' });
-
-      expect(mockOnChange).toHaveBeenCalledWith('920493');
-      expect(mockOnSubmit).toHaveBeenCalledWith('920493.BJ', '示例北交所股票', 'autocomplete', {
-        market: 'BSE',
-        displayCode: '920493',
       });
     });
   });

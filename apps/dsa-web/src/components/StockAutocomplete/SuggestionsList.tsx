@@ -85,14 +85,12 @@ export function SuggestionsList({
 }
 
 const MARKET_BADGE_CONFIG = {
-  CN: { className: 'border-border bg-hover text-secondary-text' },
   HK: { className: 'border-border bg-hover text-secondary-text' },
   US: { className: 'border-border bg-hover text-secondary-text' },
   JP: { className: 'border-border bg-hover text-secondary-text' },
   KR: { className: 'border-border bg-hover text-secondary-text' },
   INDEX: { className: 'border-border bg-hover text-secondary-text' },
   ETF: { className: 'border-border bg-hover text-secondary-text' },
-  BSE: { className: 'border-border bg-hover text-secondary-text' },
 } as const;
 
 function MarketBadge({ market }: { market: string }) {

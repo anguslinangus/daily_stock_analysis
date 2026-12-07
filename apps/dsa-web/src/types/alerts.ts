@@ -20,7 +20,10 @@ export type AlertSeverity = 'info' | 'warning' | 'critical';
 export type AlertTargetScope = 'single_symbol' | 'watchlist' | 'portfolio_holdings' | 'portfolio_account' | 'market';
 export type AlertDirection = 'above' | 'below' | 'up' | 'down' | 'bullish_cross' | 'bearish_cross';
 export type PortfolioStopLossMode = 'near' | 'breach';
-export type MarketRegion = 'cn' | 'hk' | 'us';
+/** Market regions selectable for new market alerts (mainland A-share removed). */
+export type MarketRegion = 'hk' | 'us';
+/** Stored rule targets may still carry the retired `cn` region; read-only. */
+export type StoredMarketRegion = MarketRegion | 'cn';
 export type MarketLightStatus = 'yellow' | 'red';
 export type AlertDryRunStatus = 'triggered' | 'not_triggered' | 'evaluation_error';
 export type AlertTriggerStatus = 'triggered' | 'skipped' | 'degraded' | 'failed';

@@ -4,26 +4,27 @@
  * Stock data index for autocomplete functionality
  */
 
-export type Market = 'CN' | 'HK' | 'US' | 'JP' | 'KR' | 'INDEX' | 'ETF' | 'BSE';
+/** Mainland A-share (CN) and Beijing (BSE) rows were removed from the frozen index. */
+export type Market = 'HK' | 'US' | 'JP' | 'KR' | 'INDEX' | 'ETF';
 export type AssetType = 'stock' | 'index' | 'etf';
 
 /**
  * Stock index item (full format)
  */
 export interface StockIndexItem {
-  /** Canonical code: 600519.SH */
+  /** Canonical code: 00700.HK */
   canonicalCode: string;
-  /** Display code: 600519 */
+  /** Display code: 00700 */
   displayCode: string;
-  /** Chinese name: 贵州茅台 */
+  /** Chinese name: 腾讯控股 */
   nameZh: string;
-  /** English name: Kweichow Moutai */
+  /** English name: Tencent Holdings */
   nameEn?: string;
-  /** Pinyin full: guizhoumaotai */
+  /** Pinyin full: tengxunkonggu */
   pinyinFull?: string;
-  /** Pinyin abbreviation: gzmt */
+  /** Pinyin abbreviation: txkg */
   pinyinAbbr?: string;
-  /** Aliases: ["茅台"] */
+  /** Aliases: ["腾讯"] */
   aliases?: string[];
   /** Market */
   market: Market;

@@ -503,14 +503,14 @@ describe('stockPoolStore', () => {
 
   it('surfaces duplicate task errors without replacing the dashboard error state', async () => {
     vi.mocked(analysisApi.analyzeAsync).mockRejectedValue(
-      new DuplicateTaskError('600519', 'task-1', '股票 600519 正在分析中'),
+      new DuplicateTaskError('AAPL', 'task-1', '股票 AAPL 正在分析中'),
     );
 
-    useStockPoolStore.getState().setQuery('600519');
+    useStockPoolStore.getState().setQuery('AAPL');
     await useStockPoolStore.getState().submitAnalysis();
 
     const state = useStockPoolStore.getState();
-    expect(state.duplicateError).toContain('600519');
+    expect(state.duplicateError).toContain('AAPL');
     expect(state.error).toBeNull();
     expect(state.isAnalyzing).toBe(false);
   });
@@ -531,11 +531,25 @@ describe('stockPoolStore', () => {
     await useStockPoolStore.getState().submitAnalysis({ uiLanguage: 'en' });
     expect(useStockPoolStore.getState().inputError).toBe('Enter a valid stock code or stock name');
 
-    vi.mocked(analysisApi.analyzeAsync).mockRejectedValue(new DuplicateTaskError('600519', 'task-1'));
-    useStockPoolStore.getState().setQuery('600519');
+    vi.mocked(analysisApi.analyzeAsync).mockRejectedValue(new DuplicateTaskError('AAPL', 'task-1'));
+    useStockPoolStore.getState().setQuery('AAPL');
     await useStockPoolStore.getState().submitAnalysis({ uiLanguage: 'zh-TW' });
-    expect(useStockPoolStore.getState().duplicateError).toBe('股票 600519 正在分析中，請等待完成');
+    expect(useStockPoolStore.getState().duplicateError).toBe('股票 AAPL 正在分析中，請等待完成');
   });
+
+  it.each(['600519', 'SH600519', '000001.SZ', 'csi930955'])(
+    'rejects mainland A-share input %s locally without calling the API',
+    async (input) => {
+      useStockPoolStore.getState().setQuery(input);
+      await useStockPoolStore.getState().submitAnalysis({ uiLanguage: 'zh-TW' });
+
+      const state = useStockPoolStore.getState();
+      expect(state.inputError).toContain('已不再支援陸股');
+      expect(state.inputError).toContain(input);
+      expect(state.isAnalyzing).toBe(false);
+      expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
+    },
+  );
 
   it('accepts HK suffix codes from autocomplete without local validation errors', async () => {
     vi.mocked(analysisApi.analyzeAsync).mockResolvedValue({
@@ -565,60 +579,21 @@ describe('stockPoolStore', () => {
     }));
   });
 
-  it('accepts a registered SH index canonical from autocomplete without local validation errors', async () => {
-    vi.mocked(analysisApi.analyzeAsync).mockResolvedValue({
-      taskId: 'task-index-1',
-      stockCode: 'sh000016',
-      status: 'pending',
-      message: 'accepted',
-    } as never);
-
+  it.each([
+    ['sh000016', '上证50'],
+    ['csi930955', '红利低波100'],
+  ])('rejects a stale mainland index pick %s from autocomplete without calling the API', async (code, name) => {
     await useStockPoolStore.getState().submitAnalysis({
-      stockCode: 'sh000016',
-      stockName: '上证50',
-      originalQuery: 'sh000016',
+      stockCode: code,
+      stockName: name,
+      originalQuery: code,
       selectionSource: 'autocomplete',
     });
 
     const state = useStockPoolStore.getState();
-    expect(state.inputError).toBeUndefined();
+    expect(state.inputError).toContain('已不再支持陆股');
     expect(state.isAnalyzing).toBe(false);
-    expect(analysisApi.analyzeAsync).toHaveBeenCalledWith(expect.objectContaining({
-      stockCode: 'SH000016',
-      reportType: 'detailed',
-      stockName: '上证50',
-      originalQuery: 'sh000016',
-      selectionSource: 'autocomplete',
-      notify: true,
-    }));
-  });
-
-  it('accepts a registered CSI index canonical from autocomplete', async () => {
-    vi.mocked(analysisApi.analyzeAsync).mockResolvedValue({
-      taskId: 'task-csi-1',
-      stockCode: 'csi930955',
-      status: 'pending',
-      message: 'accepted',
-    } as never);
-
-    await useStockPoolStore.getState().submitAnalysis({
-      stockCode: 'csi930955',
-      stockName: '红利低波100',
-      originalQuery: 'csi930955',
-      selectionSource: 'autocomplete',
-    });
-
-    const state = useStockPoolStore.getState();
-    expect(state.inputError).toBeUndefined();
-    expect(state.isAnalyzing).toBe(false);
-    expect(analysisApi.analyzeAsync).toHaveBeenCalledWith(expect.objectContaining({
-      stockCode: 'CSI930955',
-      reportType: 'detailed',
-      stockName: '红利低波100',
-      originalQuery: 'csi930955',
-      selectionSource: 'autocomplete',
-      notify: true,
-    }));
+    expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
   });
 
   it('merges newly discovered history items during silent refresh', async () => {
@@ -1350,12 +1325,12 @@ describe('stockPoolStore', () => {
     } as never);
 
     await useStockPoolStore.getState().submitAnalysis({
-      stockCode: '600519',
+      stockCode: 'AAPL',
       forceRefresh: true,
     });
 
     expect(analysisApi.analyzeAsync).toHaveBeenCalledWith(expect.objectContaining({
-      stockCode: '600519',
+      stockCode: 'AAPL',
       forceRefresh: true,
     }));
   });

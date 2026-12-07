@@ -58,22 +58,13 @@ export function extractStockCodesFromMessage(
   message: string,
   index?: ReadonlyArray<StockIndexItem>,
 ): string[] {
-  // Explicit dotted CSI/SH/SZ and csi-prefixed forms MUST precede the fallbacks so
-  // a registered alias is captured as one token; the registry hit suppresses its
-  // inner bare digits (a registry miss leaves the baseline patterns untouched).
+  // Mainland A-share forms (SH/SZ/BJ prefixes, .SH/.SZ suffixes, CSI indices,
+  // bare six digits) are no longer extracted: the backend rejects them.
   const patterns = [
-    /\b(\d{6}\.(?:CSI|SH|SZ))\b/gi,
-    /\b(CSI\d{6})\b/gi,
-    /\b(30\d{4}\.SZ)\b/gi,
-    /\b(68\d{4}\.SH)\b/gi,
-    /\b(00\d{4}\.SZ)\b/gi,
-    /\b(60\d{4}\.SH)\b/gi,
-    /\b(SH\d{6})\b/gi,
-    /\b(SZ\d{6})\b/gi,
-    /\b(BJ\d{6})\b/gi,
     /\b(hk\d{4,5})\b/gi,
     /\b(\d{1,5}\.HK)\b/gi,
-    /\b(\d{5,6})\b/g,
+    /\b(\d{4,6}\.(?:TW|TWO))\b/gi,
+    /\b(\d{5})\b/g,
     /\b([A-Z]{2,5}\.[A-Z]{1,2})\b/g,
     /\b([A-Z]{2,5})\b/g,
   ];
@@ -128,12 +119,6 @@ export function extractStockCodesFromMessage(
         seen.add(registeredCanonical);
         stockCodes.push(registeredCanonical);
       }
-      continue;
-    }
-    // Priority 0-1 forms are REGISTRY-ONLY: on a miss, drop the whole token
-    // (no accepted span) so the legacy patterns beneath keep the no-registry
-    // baseline (930955.CSI → ['930955'], csi930955 → []).
-    if (match.priority <= 1) {
       continue;
     }
     const { valid, normalized } = validateStockCode(match.value);

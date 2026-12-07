@@ -143,7 +143,7 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "market": "大盤市場"
   },
   "ALERT_MARKET_REGION_LABELS": {
-    "cn": "A 股",
+    "cn": "陸股（已停用）",
     "hk": "港股",
     "us": "美股"
   },
@@ -282,7 +282,7 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "cardTitle": "建立警示規則",
     "cardSubtitle": "Web 警示中心",
     "ruleName": "規則名稱",
-    "ruleNamePlaceholder": "可選，例如 茅台價格突破",
+    "ruleNamePlaceholder": "可選，例如 蘋果價格突破",
     "targetScope": "目標範圍",
     "targetCode": "標的代碼",
     "target": "目標",
@@ -474,16 +474,12 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
   ],
   "ALERT_MARKET_REGION_OPTIONS": [
     {
-      "value": "cn",
-      "label": "A 股（cn）"
+      "value": "us",
+      "label": "美股（us）"
     },
     {
       "value": "hk",
       "label": "港股（hk）"
-    },
-    {
-      "value": "us",
-      "label": "美股（us）"
     }
   ],
   "ALERT_MARKET_LIGHT_STATUS_OPTIONS": [
@@ -643,9 +639,10 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "accountCreateFailedTitle": "建立帳戶失敗",
     "accountCreateSuccessTitle": "建立帳戶成功",
     "accountNamePlaceholder": "帳戶名稱（必填）",
-    "brokerPlaceholder": "券商（可選，如 Demo/華泰）",
+    "brokerPlaceholder": "券商（可選，如 Demo/IBKR）",
     "baseCurrencyPlaceholder": "基準幣",
-    "marketCn": "市場：A 股（cn）",
+    "marketCnRetired": "陸股（已停用）",
+    "legacyCnTradeDisabled": "陸股（已停用）帳戶只能檢視與刪除，不能新增交易",
     "marketHk": "市場：港股（hk）",
     "marketUs": "市場：美股（us）",
     "marketJp": "市場：日股（jp）",
@@ -654,7 +651,7 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "creatingAccount": "建立中…",
     "submitCreateAccount": "建立帳戶",
     "tradeEntryTitle": "手動輸入：交易",
-    "symbolExamplePlaceholder": "股票代碼（例如 600519）",
+    "symbolExamplePlaceholder": "股票代碼（例如 AAPL、HK00700、2330.TW）",
     "quantityRequired": "數量（必填）",
     "priceRequired": "成交價（必填）",
     "feeOptional": "手續費（可選）",
@@ -750,29 +747,29 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "source_status": "{source} 狀態：{status}"
   },
   "CHAT_QUICK_QUESTION_TEXT": {
-    "chanMoutai": {
-      "label": "用纏論分析茅台",
-      "stockName": "貴州茅台"
+    "chanApple": {
+      "label": "用纏論分析蘋果 AAPL",
+      "stockName": "蘋果"
     },
-    "waveCatl": {
-      "label": "波浪理論看寧德時代",
-      "stockName": "寧德時代"
+    "waveNvidia": {
+      "label": "波浪理論看輝達 NVDA",
+      "stockName": "輝達"
     },
-    "trendByd": {
-      "label": "分析比亞迪趨勢",
-      "stockName": "比亞迪"
+    "trendTesla": {
+      "label": "分析特斯拉 TSLA 趨勢",
+      "stockName": "特斯拉"
     },
-    "boxSmic": {
-      "label": "用箱體震盪分析 A 股中芯國際 688981",
-      "stockName": "中芯國際"
+    "boxMicrosoft": {
+      "label": "用箱體震盪分析微軟 MSFT",
+      "stockName": "微軟"
     },
     "trendTencent": {
       "label": "分析騰訊 hk00700",
       "stockName": "騰訊控股"
     },
-    "emotionEastmoney": {
-      "label": "用情緒週期分析東方財富",
-      "stockName": "東方財富"
+    "growthAmazon": {
+      "label": "用成長品質分析亞馬遜 AMZN",
+      "stockName": "亞馬遜"
     }
   },
   "AGENT_SKILL_LABELS": {
@@ -895,14 +892,12 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "partial": "部分"
   },
   "STOCK_SUGGESTION_MARKET_LABELS": {
-    "CN": "A股",
     "HK": "港股",
     "US": "美股",
     "JP": "日股",
     "KR": "韓股",
     "INDEX": "指數",
-    "ETF": "ETF",
-    "BSE": "北交所"
+    "ETF": "ETF"
   },
   "STOCK_SUGGESTION_MATCH_LABELS": {
     "exact": "精確",

@@ -10,28 +10,29 @@ import {
 } from '../stockCode';
 
 describe('normalizeStockCode', () => {
-  it('keeps clean A-share codes as-is', () => {
+  it('keeps bare six-digit codes as-is (rejected upstream by validation)', () => {
     expect(normalizeStockCode('600519')).toBe('600519');
     expect(normalizeStockCode('000001')).toBe('000001');
     expect(normalizeStockCode('920748')).toBe('920748');
   });
 
-  it('strips SH/SZ prefix', () => {
-    expect(normalizeStockCode('SH600519')).toBe('600519');
-    expect(normalizeStockCode('SZ000001')).toBe('000001');
-    expect(normalizeStockCode('BJ920748')).toBe('920748');
+  it('no longer strips mainland SH/SZ/BJ prefixes', () => {
+    expect(normalizeStockCode('SH600519')).toBe('SH600519');
+    expect(normalizeStockCode('SZ000001')).toBe('SZ000001');
+    expect(normalizeStockCode('BJ920748')).toBe('BJ920748');
   });
 
-  it('strips dotted SH/SZ/BJ prefix', () => {
-    expect(normalizeStockCode('SH.600519')).toBe('600519');
-    expect(normalizeStockCode('SZ.000001')).toBe('000001');
-    expect(normalizeStockCode('BJ.920748')).toBe('920748');
+  it('no longer strips dotted SH/SZ/BJ prefixes', () => {
+    expect(normalizeStockCode('SH.600519')).toBe('SH.600519');
+    expect(normalizeStockCode('SZ.000001')).toBe('SZ.000001');
+    expect(normalizeStockCode('BJ.920748')).toBe('BJ.920748');
   });
 
-  it('strips .SH/.SZ/.BJ suffix', () => {
-    expect(normalizeStockCode('600519.SH')).toBe('600519');
-    expect(normalizeStockCode('000001.SZ')).toBe('000001');
-    expect(normalizeStockCode('920748.BJ')).toBe('920748');
+  it('no longer strips .SH/.SZ/.SS/.BJ suffixes', () => {
+    expect(normalizeStockCode('600519.SH')).toBe('600519.SH');
+    expect(normalizeStockCode('600519.SS')).toBe('600519.SS');
+    expect(normalizeStockCode('000001.SZ')).toBe('000001.SZ');
+    expect(normalizeStockCode('920748.BJ')).toBe('920748.BJ');
   });
 
   it('normalizes HK prefix to 5-digit form', () => {
@@ -76,16 +77,16 @@ describe('normalizeStockCode', () => {
     expect(normalizeStockCode('2330')).toBe('2330');
   });
 
-  it('is case-insensitive for prefixes', () => {
-    expect(normalizeStockCode('sh600519')).toBe('600519');
-    expect(normalizeStockCode('sz000001')).toBe('000001');
+  it('keeps lowercase mainland prefixes untouched', () => {
+    expect(normalizeStockCode('sh600519')).toBe('sh600519');
+    expect(normalizeStockCode('sz000001')).toBe('sz000001');
   });
 
-  it('handles same-stock variants as equivalent', () => {
+  it('no longer folds mainland A-share variants into one code', () => {
     const codes = ['600519', 'SH600519', '600519.SH', 'SH.600519'];
     const normalized = codes.map(normalizeStockCode);
-    expect(new Set(normalized).size).toBe(1);
-    expect(normalized[0]).toBe('600519');
+    expect(new Set(normalized).size).toBe(4);
+    expect(areStockCodesEquivalent('600519', '600519.SH')).toBe(false);
   });
 
   it('handles HK variants as equivalent', () => {
@@ -109,7 +110,8 @@ describe('normalizeStockCode', () => {
   it('finds raw watchlist entries that match normalized current codes', () => {
     const codes = ['600519', '00700', 'aapl'];
 
-    expect(includesStockCode(codes, '600519.SH')).toBe(true);
+    expect(includesStockCode(codes, '600519.SH')).toBe(false);
+    expect(includesStockCode(codes, '600519')).toBe(true);
     expect(includesStockCode(codes, 'HK00700')).toBe(true);
     expect(includesStockCode(codes, '00700.HK')).toBe(true);
     expect(includesStockCode(codes, 'AAPL')).toBe(true);
@@ -152,10 +154,10 @@ describe('asset-aware identity keys (PR #2312)', () => {
   });
 
   it('keeps legacy stock normalization for stock/unknown codes', () => {
-    expect(toAssetAwareCodeKey('SH600519', 'stock')).toBe('600519');
-    expect(toAssetAwareCodeKey('600519.SH', undefined)).toBe('600519');
+    expect(toAssetAwareCodeKey('SH600519', 'stock')).toBe('SH600519');
+    expect(toAssetAwareCodeKey('600519.SH', undefined)).toBe('600519.SH');
     expect(toAssetAwareCodeKey('00700.HK', undefined)).toBe('HK00700');
-    expect(toAssetAwareCodeKey('sh600519', undefined)).toBe('600519');
+    expect(toAssetAwareCodeKey('sh600519', undefined)).toBe('SH600519');
   });
 
   it('resolves raw codes only through exact registry hits', () => {
@@ -181,7 +183,8 @@ describe('asset-aware identity keys (PR #2312)', () => {
     expect(areAssetAwareCodesEquivalent('000016.SH', 'index', 'sh000016', 'index')).toBe(false);
     expect(areAssetAwareCodesEquivalent('000016.SH', 'index', '000016', 'stock')).toBe(false);
     expect(areAssetAwareCodesEquivalent('sh000016', 'index', '000016', 'stock')).toBe(false);
-    expect(areAssetAwareCodesEquivalent('SH600519', 'stock', '600519', 'stock')).toBe(true);
+    // Mainland prefixes are no longer stripped, so SH600519 no longer folds with 600519.
+    expect(areAssetAwareCodesEquivalent('SH600519', 'stock', '600519', 'stock')).toBe(false);
     expect(areAssetAwareCodesEquivalent('', 'index', 'sh000016', 'index')).toBe(false);
   });
 

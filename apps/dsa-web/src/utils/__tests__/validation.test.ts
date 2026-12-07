@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  isMainlandAShareCode,
   isObviouslyInvalidStockQuery,
   looksLikeStockCode,
   validateStockCode,
@@ -29,36 +30,52 @@ describe('stock code validation', () => {
   );
 
   test.each([
-    ['sh000016', 'SH000016'],
-    ['sh000300', 'SH000300'],
-    ['sz399001', 'SZ399001'],
-  ])('accepts registered SH/SZ index canonical %s', (input, normalized) => {
+    ['2330.TW', '2330.TW'],
+    ['6488.two', '6488.TWO'],
+  ])('accepts Taiwan Yahoo suffix code %s', (input, normalized) => {
     expect(looksLikeStockCode(input)).toBe(true);
     expect(validateStockCode(input)).toEqual({
       valid: true,
       normalized,
     });
-    expect(isObviouslyInvalidStockQuery(input)).toBe(false);
   });
 
+  // Mainland A-share forms (bare 6 digits, SH/SZ/BJ prefixes, .SH/.SZ/.SS/.BJ
+  // suffixes, CSI and SH/SZ index codes) are rejected with the explicit
+  // "no longer supported" message, mirroring the backend gate.
   test.each([
-    ['csi930955', 'CSI930955'],
-    ['930955.CSI', '930955.CSI'],
-    ['CSI930955', 'CSI930955'],
-  ])('accepts registered CSI index forms %s', (input, normalized) => {
-    expect(looksLikeStockCode(input)).toBe(true);
-    expect(validateStockCode(input)).toEqual({
-      valid: true,
-      normalized,
-    });
-    expect(isObviouslyInvalidStockQuery(input)).toBe(false);
+    '600519',
+    'SH600519',
+    'sh.600519',
+    '600519.SH',
+    '600519.SS',
+    '000001.SZ',
+    '830799.BJ',
+    '920001',
+    'sh000016',
+    'sh000300',
+    'sz399001',
+    'csi930955',
+    '930955.CSI',
+    'CSI930955',
+    '930956.CSI',
+  ])('rejects mainland A-share form %s with the unsupported-market message', (input) => {
+    expect(isMainlandAShareCode(input)).toBe(true);
+    expect(looksLikeStockCode(input)).toBe(false);
+    const zh = validateStockCode(input);
+    expect(zh.valid).toBe(false);
+    expect(zh.message).toContain('已不再支持陆股');
+    expect(zh.message).toContain(input);
+    expect(zh.message).toContain('.TW');
+    const en = validateStockCode(input, 'en');
+    expect(en.valid).toBe(false);
+    expect(en.message).toContain('no longer supported');
   });
 
-  test('rejects unregistered CSI forms that are not registered index canonicals', () => {
-    // 930956.CSI is not in the registry; the Web validation layer is
-    // format-based (registered rows pass), while the API returns a 4xx for
-    // unregistered CSI at the backend boundary.
-    expect(looksLikeStockCode('930956.CSI')).toBe(true);
-    expect(validateStockCode('930956.CSI').valid).toBe(true);
-  });
+  test.each(['AAPL', 'HK00700', '00700.HK', '7203.T', '005930.KS', '2330.TW'])(
+    'does not flag non-mainland code %s as A-share',
+    (input) => {
+      expect(isMainlandAShareCode(input)).toBe(false);
+    },
+  );
 });

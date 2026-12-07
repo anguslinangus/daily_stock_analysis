@@ -603,7 +603,8 @@ const PctFigure: React.FC<{ value: number | null | undefined; available: boolean
 );
 
 const DECISION_SIGNAL_MARKETS = new Set<DecisionSignalMarket>(['cn', 'hk', 'us', 'jp', 'kr', 'tw']);
-type PortfolioAccountMarket = 'cn' | 'hk' | 'us' | 'jp' | 'kr' | 'tw';
+// New accounts cannot pick the retired mainland A-share market; stored `cn` accounts stay readable.
+type PortfolioAccountMarket = 'hk' | 'us' | 'jp' | 'kr' | 'tw';
 
 function toDecisionSignalMarket(value: string | null | undefined): DecisionSignalMarket | undefined {
   const normalized = String(value || '').toLowerCase();
@@ -675,7 +676,7 @@ const PortfolioPage: React.FC = () => {
   const [accountForm, setAccountForm] = useState({
     name: '',
     broker: 'Demo',
-    market: 'cn' as PortfolioAccountMarket,
+    market: 'us' as PortfolioAccountMarket,
     // '' follows the snapshot currency (the backend BASE_CURRENCY) until the user picks one.
     baseCurrency: '',
   });
@@ -766,6 +767,8 @@ const PortfolioPage: React.FC = () => {
   const writableAccount = selectedAccount === 'all' ? undefined : accounts.find((item) => item.id === selectedAccount);
   const writableAccountId = writableAccount?.id;
   const writeBlocked = !writableAccountId;
+  // Legacy `cn` accounts are read/delete only: the backend rejects new trades for them.
+  const isLegacyCnAccount = writableAccount?.market === 'cn';
   const canDeleteSelectedAccount = Boolean(writableAccountId) && !isLoading && !fxRefreshing && !accountDeleteLoading;
   const totalEventPages = Math.max(1, Math.ceil(eventTotal / DEFAULT_PAGE_SIZE));
   const currentEventCount = eventType === 'trade'
@@ -1138,6 +1141,10 @@ const PortfolioPage: React.FC = () => {
   const submitTrade = async () => {
     if (!writableAccountId) {
       setWriteWarning(entryText.selectAccountForWrite);
+      return;
+    }
+    if (isLegacyCnAccount) {
+      setWriteWarning(entryText.legacyCnTradeDisabled);
       return;
     }
     try {
@@ -1575,7 +1582,7 @@ const PortfolioPage: React.FC = () => {
                   <option value="all">{text.allAccounts}</option>
                   {accounts.map((account) => (
                     <option key={account.id} value={account.id}>
-                      {account.name} (#{account.id})
+                      {account.name} (#{account.id}){account.market === 'cn' ? ` · ${entryText.marketCnRetired}` : ''}
                     </option>
                   ))}
                 </select>
@@ -1731,7 +1738,6 @@ const PortfolioPage: React.FC = () => {
                 value={accountForm.market}
                 onChange={(e) => setAccountForm((prev) => ({ ...prev, market: e.target.value as PortfolioAccountMarket }))}
               >
-                <option value="cn">{entryText.marketCn}</option>
                 <option value="hk">{entryText.marketHk}</option>
                 <option value="us">{entryText.marketUs}</option>
                 <option value="jp">{entryText.marketJp}</option>
@@ -2194,8 +2200,8 @@ const PortfolioPage: React.FC = () => {
                 onChange={(e) => setTradeForm((prev) => ({ ...prev, tax: e.target.value }))} />
             </div>
             <p className="text-xs text-secondary">{entryText.feeHint}</p>
-            <Button type="submit" variant="secondary" className="w-full" wrapperClassName="w-full" disabled={!writableAccountId}
-              disabledReason={noAccountReason} isLoading={entrySubmitting === 'trade'} loadingText={t('portfolio.pending.submitting')}>
+            <Button type="submit" variant="secondary" className="w-full" wrapperClassName="w-full" disabled={!writableAccountId || isLegacyCnAccount}
+              disabledReason={isLegacyCnAccount ? entryText.legacyCnTradeDisabled : noAccountReason} isLoading={entrySubmitting === 'trade'} loadingText={t('portfolio.pending.submitting')}>
               {entryText.submitTrade}
             </Button>
           </form>

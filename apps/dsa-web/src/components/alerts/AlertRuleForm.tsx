@@ -28,7 +28,7 @@ import {
   ALERT_TARGET_SCOPE_OPTIONS,
   ALERT_THRESHOLD_DIRECTION_OPTIONS,
 } from '../../locales/featureText';
-import { validateStockCode } from '../../utils/validation';
+import { isMainlandAShareCode, validateStockCode } from '../../utils/validation';
 import { Button, Checkbox, Input, Select } from '../common';
 import { DeskPanel } from '../report/DeskPanel';
 
@@ -89,7 +89,7 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
   const [targetScope, setTargetScope] = useState<AlertTargetScope>('single_symbol');
   const [target, setTarget] = useState('');
   const [portfolioTarget, setPortfolioTarget] = useState('all');
-  const [marketRegion, setMarketRegion] = useState<MarketRegion>('cn');
+  const [marketRegion, setMarketRegion] = useState<MarketRegion>('us');
   const [accounts, setAccounts] = useState<PortfolioAccountItem[]>([]);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const [alertType, setAlertType] = useState<AlertType>('price_cross');
@@ -258,6 +258,7 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
     if (targetScope !== 'single_symbol') return null;
     const targetValidation = validateStockCode(value, language);
     if (targetValidation.valid) return null;
+    if (isMainlandAShareCode(value)) return targetValidation.message ?? text.invalidStockCode;
     return language === 'en' ? text.invalidStockCode : (targetValidation.message ?? text.invalidStockCode);
   };
 
@@ -352,7 +353,7 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
     setTargetScope(nextScope);
     setAlertType(nextType);
     setPortfolioTarget('all');
-    setMarketRegion('cn');
+    setMarketRegion('us');
     resetParameters(nextType);
     setFormError(null);
     setFieldErrors({});
@@ -401,7 +402,7 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
     setName('');
     setTarget('');
     setPortfolioTarget('all');
-    setMarketRegion('cn');
+    setMarketRegion('us');
     setPrice('');
     setChangePct('');
     setMultiplier('');
@@ -427,7 +428,7 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ onSubmit, isSubmit
           value={target}
           {...fieldProps('target')}
           onChange={(event) => updateField('target', event.target.value, setTarget)}
-          placeholder="600519 / AAPL / hk00700"
+          placeholder="AAPL / HK00700 / 2330.TW"
           disabled={isSubmitting}
         />
       );

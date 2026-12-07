@@ -51,12 +51,12 @@ type QuickQuestion = {
 
 // Label and stock name come from CHAT_QUICK_QUESTION_TEXT in the current interface language.
 const QUICK_QUESTION_DEFS: Array<{ id: ChatQuickQuestionId; skill: string; stockCode: string }> = [
-  { id: 'chanMoutai', skill: 'chan_theory', stockCode: '600519' },
-  { id: 'waveCatl', skill: 'wave_theory', stockCode: '300750' },
-  { id: 'trendByd', skill: 'bull_trend', stockCode: '002594' },
-  { id: 'boxSmic', skill: 'box_oscillation', stockCode: '688981' },
+  { id: 'chanApple', skill: 'chan_theory', stockCode: 'AAPL' },
+  { id: 'waveNvidia', skill: 'wave_theory', stockCode: 'NVDA' },
+  { id: 'trendTesla', skill: 'bull_trend', stockCode: 'TSLA' },
+  { id: 'boxMicrosoft', skill: 'box_oscillation', stockCode: 'MSFT' },
   { id: 'trendTencent', skill: 'bull_trend', stockCode: 'HK00700' },
-  { id: 'emotionEastmoney', skill: 'emotion_cycle', stockCode: '300059' },
+  { id: 'growthAmazon', skill: 'growth_quality', stockCode: 'AMZN' },
 ];
 
 const getQuickQuestions = (language: UiLanguage): QuickQuestion[] => QUICK_QUESTION_DEFS.map(({ id, skill, stockCode }) => {
@@ -504,7 +504,7 @@ const ChatPage: React.FC = () => {
     setDeleteConfirmId(null);
   }, [deleteConfirmId, sessionId, loadSessions, handleStartNewChat]);
 
-  // Handle follow-up from report page: ?stock=600519&name=贵州茅台&recordId=xxx
+  // Handle follow-up from report page: ?stock=AAPL&name=苹果&recordId=xxx
   useEffect(() => {
     const rawStockCode = searchParams.get('stock');
     if (!rawStockCode) {

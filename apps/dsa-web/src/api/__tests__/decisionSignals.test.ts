@@ -33,9 +33,9 @@ describe('decisionSignalsApi', () => {
       data: {
         item: {
           id: 11,
-          stock_code: '600519',
-          stock_name: '贵州茅台',
-          market: 'cn',
+          stock_code: 'AAPL',
+          stock_name: '苹果',
+          market: 'us',
           source_type: 'analysis',
           source_agent: null,
           source_report_id: 3001,
@@ -71,9 +71,9 @@ describe('decisionSignalsApi', () => {
     });
 
     const response = await decisionSignalsApi.create({
-      stockCode: '600519',
-      stockName: '贵州茅台',
-      market: 'cn',
+      stockCode: 'AAPL',
+      stockName: '苹果',
+      market: 'us',
       sourceType: 'analysis',
       sourceReportId: 3001,
       traceId: 'trace-3001',
@@ -104,9 +104,9 @@ describe('decisionSignalsApi', () => {
     });
 
     expect(post).toHaveBeenCalledWith('/api/v1/decision-signals', {
-      stock_code: '600519',
-      stock_name: '贵州茅台',
-      market: 'cn',
+      stock_code: 'AAPL',
+      stock_name: '苹果',
+      market: 'us',
       source_type: 'analysis',
       source_report_id: 3001,
       trace_id: 'trace-3001',

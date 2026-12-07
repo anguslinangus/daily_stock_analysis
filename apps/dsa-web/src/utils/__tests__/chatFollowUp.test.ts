@@ -23,13 +23,20 @@ describe('chat follow-up context', () => {
     expect('market_structure_context' in context).toBe(matches);
   });
 
-  test('uses exact registry identity aliases without conflating SH and SZ stocks', () => {
+  test('uses exact registry identity aliases without conflating HK and US stocks', () => {
+    const index = [{ canonicalCode: '00700.HK', displayCode: '00700', assetType: 'stock' as const }];
+    const report = { meta: { stockCode: '00700.HK', assetType: 'stock' },
+      summary: { analysisSummary: 'stock report' } } as AnalysisReport;
+    expect(buildChatFollowUpContext('00700', null, report, index)).toHaveProperty('previous_analysis_summary');
+    expect(buildChatFollowUpContext('HK00700', null, report, index)).toHaveProperty('previous_analysis_summary');
+    expect(buildChatFollowUpContext('AAPL', null, report, index)).not.toHaveProperty('previous_analysis_summary');
+  });
+
+  test('does not fold mainland SH/SZ prefixed forms into a stored code', () => {
     const index = [{ canonicalCode: '000001.SZ', displayCode: '000001', assetType: 'stock' as const }];
     const report = { meta: { stockCode: '000001.SZ', assetType: 'stock' },
       summary: { analysisSummary: 'stock report' } } as AnalysisReport;
-    expect(buildChatFollowUpContext('000001', null, report, index)).toHaveProperty('previous_analysis_summary');
-    expect(buildChatFollowUpContext('SZ000001', null, report, index)).toHaveProperty('previous_analysis_summary');
-    expect(buildChatFollowUpContext('SH000001', null, report, index)).not.toHaveProperty('previous_analysis_summary');
+    expect(buildChatFollowUpContext('SZ000001', null, report, index)).not.toHaveProperty('previous_analysis_summary');
   });
   test('includes market_structure_context in snake_case for history follow-up', () => {
     const report = {

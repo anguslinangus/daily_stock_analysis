@@ -179,7 +179,7 @@ describe('zh-TW Taiwan terminology', () => {
     expect(UI_TEXT['zh-TW']['stockTrend.backToCurrentReport']).toBe('返回目前報告');
     expect(UI_TEXT['zh-TW']['settings.setupGuideConfigureLlm']).toBe('設定模型');
     expect(UI_TEXT['zh-TW']['settings.llm.quickAddHint']).toBe('先選擇預設服務商，再一鍵建立設定草稿。');
-    expect(UI_TEXT['zh-TW']['chat.emptyDescriptionDefault']).toContain('「茅台現在能買嗎」');
+    expect(UI_TEXT['zh-TW']['chat.emptyDescriptionDefault']).toContain('「蘋果現在能買嗎」');
     expect(PORTFOLIO_TEXT['zh-TW'].stopLossWarning).toBe('停損接近警示');
   });
 

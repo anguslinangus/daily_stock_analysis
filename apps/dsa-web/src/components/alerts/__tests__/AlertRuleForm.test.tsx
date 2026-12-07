@@ -37,22 +37,40 @@ describe('AlertRuleForm', () => {
   it('submits a price_cross rule payload', async () => {
     render(<AlertRuleForm onSubmit={onSubmit} />);
 
-    fireEvent.change(screen.getByLabelText('规则名称'), { target: { value: '茅台价格突破' } });
-    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: '600519' } });
+    fireEvent.change(screen.getByLabelText('规则名称'), { target: { value: '苹果价格突破' } });
+    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'AAPL' } });
     fireEvent.change(screen.getByLabelText('价格阈值'), { target: { value: '1800' } });
     fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
 
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith({
-        name: '茅台价格突破',
+        name: '苹果价格突破',
         targetScope: 'single_symbol',
-        target: '600519',
+        target: 'AAPL',
         alertType: 'price_cross',
         parameters: { direction: 'above', price: 1800 },
         severity: 'warning',
         enabled: true,
       });
     });
+  });
+
+  it('rejects a mainland A-share target with the unsupported-market message', async () => {
+    render(<AlertRuleForm onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: '600519' } });
+    fireEvent.change(screen.getByLabelText('价格阈值'), { target: { value: '1800' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
+
+    expect(await screen.findByText(/已不再支持陆股（沪深京）代码：600519/)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('defaults new market light rules to the US region', async () => {
+    render(<AlertRuleForm onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText('目标范围'), { target: { value: 'market' } });
+    expect(screen.getByLabelText('市场区域')).toHaveValue('us');
   });
 
   it('submits a price_change_percent rule payload', async () => {
@@ -97,7 +115,7 @@ describe('AlertRuleForm', () => {
   it('submits technical indicator rule payloads', async () => {
     render(<AlertRuleForm onSubmit={onSubmit} />);
 
-    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: '600519' } });
+    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'AAPL' } });
     fireEvent.change(screen.getByLabelText('规则类型'), { target: { value: 'macd_cross' } });
     fireEvent.change(screen.getByLabelText('交叉方向'), { target: { value: 'bearish_cross' } });
     fireEvent.change(screen.getByLabelText('快线周期'), { target: { value: '6' } });
@@ -107,7 +125,7 @@ describe('AlertRuleForm', () => {
 
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
-        target: '600519',
+        target: 'AAPL',
         alertType: 'macd_cross',
         parameters: {
           direction: 'bearish_cross',
@@ -161,7 +179,7 @@ describe('AlertRuleForm', () => {
   it('rejects invalid technical indicator boundaries before submit', () => {
     render(<AlertRuleForm onSubmit={onSubmit} />);
 
-    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: '600519' } });
+    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'AAPL' } });
     fireEvent.change(screen.getByLabelText('规则类型'), { target: { value: 'rsi_threshold' } });
     fireEvent.change(screen.getByLabelText('RSI 阈值'), { target: { value: '200' } });
     fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
@@ -173,7 +191,7 @@ describe('AlertRuleForm', () => {
   it('re-evaluates the MACD fast < slow check when either period changes', () => {
     render(<AlertRuleForm onSubmit={onSubmit} />);
 
-    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: '600519' } });
+    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'AAPL' } });
     fireEvent.change(screen.getByLabelText('规则类型'), { target: { value: 'macd_cross' } });
     fireEvent.change(screen.getByLabelText('快线周期'), { target: { value: '30' } });
     fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
@@ -198,7 +216,7 @@ describe('AlertRuleForm', () => {
   it('rejects indicator period combinations that exceed fetchable history', () => {
     render(<AlertRuleForm onSubmit={onSubmit} />);
 
-    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: '600519' } });
+    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'AAPL' } });
     fireEvent.change(screen.getByLabelText('规则类型'), { target: { value: 'macd_cross' } });
     fireEvent.change(screen.getByLabelText('快线周期'), { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText('慢线周期'), { target: { value: '250' } });
@@ -212,7 +230,7 @@ describe('AlertRuleForm', () => {
   it('rejects empty required technical indicator thresholds before submit', () => {
     render(<AlertRuleForm onSubmit={onSubmit} />);
 
-    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: '600519' } });
+    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'AAPL' } });
     fireEvent.change(screen.getByLabelText('规则类型'), { target: { value: 'rsi_threshold' } });
     fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
 
@@ -229,7 +247,7 @@ describe('AlertRuleForm', () => {
   it('rejects invalid numeric thresholds before submit', () => {
     render(<AlertRuleForm onSubmit={onSubmit} />);
 
-    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: '600519' } });
+    fireEvent.change(screen.getByLabelText('标的代码'), { target: { value: 'AAPL' } });
     fireEvent.change(screen.getByLabelText('价格阈值'), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: '创建规则' }));
 
@@ -328,7 +346,7 @@ describe('AlertRuleForm', () => {
 
     fireEvent.change(screen.getByLabelText('目标范围'), { target: { value: 'market' } });
 
-    expect(screen.getByRole('option', { name: 'A 股（cn）' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'A 股（cn）' })).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: '港股（hk）' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: '美股（us）' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: '日股（jp）' })).not.toBeInTheDocument();
@@ -339,7 +357,7 @@ describe('AlertRuleForm', () => {
     render(<AlertRuleForm onSubmit={onSubmit} />);
 
     fireEvent.change(screen.getByLabelText('目标范围'), { target: { value: 'market' } });
-    expect(screen.getByRole('option', { name: 'A 股（cn）' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'A 股（cn）' })).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: '港股（hk）' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: '美股（us）' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: '日股（jp）' })).not.toBeInTheDocument();
@@ -362,7 +380,7 @@ describe('AlertRuleForm', () => {
 
     fireEvent.change(screen.getByLabelText('Target scope'), { target: { value: 'market' } });
 
-    expect(screen.getByRole('option', { name: 'A-shares (cn)' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'A-shares (cn)' })).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Hong Kong (hk)' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'US (us)' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Japan (jp)' })).not.toBeInTheDocument();

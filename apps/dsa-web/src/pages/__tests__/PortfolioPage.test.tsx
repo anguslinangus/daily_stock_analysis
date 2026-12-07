@@ -2153,6 +2153,40 @@ describe('PortfolioPage FX refresh', () => {
     expect(screen.getByRole('button', { name: '解析文件' })).toHaveAccessibleDescription('请先选择 CSV 文件。');
   });
 
+  it('labels a stored cn account as retired and disables adding trades to it', async () => {
+    getAccounts.mockResolvedValue(makeAccounts([
+      { id: 1, name: 'Legacy A', market: 'cn', baseCurrency: 'CNY' },
+      { id: 2, name: 'US Main', market: 'us', baseCurrency: 'USD' },
+    ]));
+    render(<PortfolioPage />);
+    await waitForInitialLoad();
+
+    const accountSelect = screen.getAllByRole('combobox')[0];
+    expect(within(accountSelect).getByRole('option', { name: 'Legacy A (#1) · 陆股（已停用）' })).toBeInTheDocument();
+    expect(within(accountSelect).getByRole('option', { name: 'US Main (#2)' })).toBeInTheDocument();
+
+    fireEvent.change(accountSelect, { target: { value: '1' } });
+    const submit = await screen.findByRole('button', { name: '提交交易' });
+    await waitFor(() => expect(submit).toBeDisabled());
+    expect(submit).toHaveAccessibleDescription('陆股（已停用）账户只能查看与删除，不能新增交易');
+    // Deleting the legacy account stays available.
+    expect(screen.getByRole('button', { name: /删除账户/ })).toBeEnabled();
+    fireEvent.submit(submit.closest('form') as HTMLFormElement);
+    expect(createTrade).not.toHaveBeenCalled();
+
+    fireEvent.change(accountSelect, { target: { value: '2' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: '提交交易' })).toBeEnabled());
+  });
+
+  it('does not offer the retired cn market when creating an account', async () => {
+    render(<PortfolioPage />);
+    await waitForInitialLoad();
+    fireEvent.click(screen.getByRole('button', { name: '新建账户' }));
+
+    expect(screen.queryByRole('option', { name: /A 股（cn）|陆股/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '市场：美股（us）' })).toBeInTheDocument();
+  });
+
   it('asks to create an account (not to choose one) when no account exists', async () => {
     getAccounts.mockResolvedValue(makeAccounts([]));
     render(<PortfolioPage />);
@@ -2461,15 +2495,15 @@ describe('PortfolioPage FX refresh', () => {
 
   it('matches holding signals by stock-code equivalence and leaves unmatched rows empty', async () => {
     getSnapshot.mockResolvedValueOnce(makeSnapshot({ positions: [
-      { symbol: '600519', market: 'cn', currency: 'CNY', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
-      { symbol: 'SH600519', market: 'cn', currency: 'CNY', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'CNY', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
+      { symbol: '01810', market: 'hk', currency: 'HKD', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'HKD', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
+      { symbol: '1810.HK', market: 'hk', currency: 'HKD', quantity: 1, avgCost: 1500, totalCost: 1500, lastPrice: 1600, marketValueBase: 1600, unrealizedPnlBase: 100, unrealizedPnlPct: 6.67, valuationCurrency: 'HKD', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
       { symbol: '00700.HK', market: 'hk', currency: 'HKD', quantity: 10, avgCost: 400, totalCost: 4000, lastPrice: 420, marketValueBase: 4200, unrealizedPnlBase: 200, unrealizedPnlPct: 5, valuationCurrency: 'HKD', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
       { symbol: 'AAPL', market: 'us', currency: 'USD', quantity: 2, avgCost: 180, totalCost: 360, lastPrice: 190, marketValueBase: 380, unrealizedPnlBase: 20, unrealizedPnlPct: 5.56, valuationCurrency: 'USD', priceSource: 'history_close', priceDate: '2026-06-17', priceStale: false, priceAvailable: true },
     ] }));
     getLatestDecisionSignals.mockImplementation(async (stockCode: string) => {
-      if (stockCode.includes('600519')) {
+      if (stockCode.includes('1810')) {
         return {
-          items: [makeDecisionSignal({ id: 1, stockCode: '600519', market: 'cn', riskSummary: 'A 股风险' })],
+          items: [makeDecisionSignal({ id: 1, stockCode: 'HK01810', market: 'hk', riskSummary: '小米风险' })],
           total: 1,
           page: 1,
           pageSize: 1,
@@ -2488,10 +2522,10 @@ describe('PortfolioPage FX refresh', () => {
 
     render(<PortfolioPage />);
 
-    expect(await screen.findAllByText('A 股风险')).toHaveLength(2);
+    expect(await screen.findAllByText('小米风险')).toHaveLength(2);
     expect(screen.getByText('港股风险')).toBeInTheDocument();
     const latestLookupSymbols = getLatestDecisionSignals.mock.calls.map(([stockCode]) => String(stockCode));
-    expect(latestLookupSymbols.filter((stockCode) => stockCode.includes('600519'))).toEqual(['600519']);
+    expect(latestLookupSymbols.filter((stockCode) => stockCode.includes('1810'))).toEqual(['01810']);
     expect(getLatestDecisionSignals).toHaveBeenCalledTimes(3);
     expect(getLatestDecisionSignals).toHaveBeenCalledWith('00700.HK', {
       market: 'hk',
@@ -2866,7 +2900,7 @@ describe('PortfolioPage FX refresh', () => {
     expect(screen.getByPlaceholderText('Account name (required)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
 
-    const tradeForm = screen.getByPlaceholderText('Stock code (e.g. 600519)').closest('form');
+    const tradeForm = screen.getByPlaceholderText('Stock code (e.g. AAPL, HK00700, 2330.TW)').closest('form');
     expect(tradeForm?.textContent).not.toMatch(/[\u3400-\u9fff]/);
     expect(screen.getByText('Broker CSV import')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'huatai (Huatai)' })).toBeInTheDocument();
