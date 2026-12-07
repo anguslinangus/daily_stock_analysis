@@ -289,19 +289,19 @@ def test_frontend_index_responses_are_not_cacheable(tmp_path: Path) -> None:
         assert response.headers["expires"] == "0"
 
 
-def _write_stock_index(path: Path, name: str = "平安银行", size: int = 1) -> None:
+def _write_stock_index(path: Path, name: str = "腾讯控股", size: int = 1) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
             [
                 [
-                    f"{index:06d}.SZ",
-                    f"{index:06d}",
+                    f"{index:05d}.HK",
+                    f"{index:05d}",
                     name,
-                    "pinganyinhang",
-                    "payh",
+                    "tengxunkonggu",
+                    "txkg",
                     [],
-                    "CN",
+                    "HK",
                     "stock",
                     True,
                     100,

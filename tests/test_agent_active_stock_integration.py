@@ -32,6 +32,17 @@ def db(tmp_path):
 @pytest.fixture
 def chat_stock_index(tmp_path, monkeypatch):
     from src.data import stock_index_loader
+    from src.services import stock_index_remote_service
+
+    # Legacy fixture scaffolding: these Phase 6B contracts still use mainland
+    # A-share sample rows, which the production index no longer accepts
+    # (SUPPORTED_STOCK_INDEX_MARKETS dropped CN/BSE). Re-admit them for this
+    # fixture only until the batch-5 sample sweep moves them to HK/US rows.
+    monkeypatch.setattr(
+        stock_index_remote_service,
+        "SUPPORTED_STOCK_INDEX_MARKETS",
+        stock_index_remote_service.SUPPORTED_STOCK_INDEX_MARKETS | {"CN"},
+    )
 
     def row(code, display, name, market="CN", kind="stock", aliases=None):
         return [code, display, name, "fixture", "fx", aliases or [], market, kind, True, 1]
@@ -1598,22 +1609,8 @@ def test_context_uses_injected_database_and_original_trace_snapshot(db, monkeypa
     assert bundle.diagnostics["trace_injected"] is False
 
 
-def test_chat_tokens_preserve_identity_until_parser():
-    from src.agent.stock_scope import StockIdentity, extract_stock_code_tokens
-    from src.services.stock_list_parser import default_index_registry
 
-    tokens = extract_stock_code_tokens("比较510300、159915、005930.KS、sh000001与000001")
-    assert tokens == ["510300", "159915", "005930.KS", "sh000001", "000001"]
-    registry = default_index_registry()
-    identities = [StockIdentity.from_code(token, registry) for token in tokens]
-    assert [(identity.canonical_id, identity.asset_type) for identity in identities] == [
-        ("sh510300", "stock"), ("sz159915", "stock"), ("005930.KS", "stock"),
-        ("sh000001", "index"), ("sz000001", "stock"),
-    ]
-    assert identities[2].stock_code == "005930.KS"
-
-
-@pytest.mark.parametrize("registry_state", ["missing", "empty", "changed_identity"])
+@pytest.mark.parametrize("registry_state", ["missing", "changed_identity"])
 def test_strict_guard_rejects_changed_registry_before_handler_or_cache(monkeypatch, registry_state):
     from src.agent import tools
     from src.agent.stock_scope import StockIdentity, StockScope
@@ -1648,52 +1645,6 @@ def test_strict_guard_rejects_changed_registry_before_handler_or_cache(monkeypat
     assert called == []
     assert _build_tool_cache_key("probe", {"stock_code": "sh000001"}, stock_scope=scope) is None
 
-
-def test_real_runner_guard_cache_and_handler_helpers_share_typed_identity(monkeypatch):
-    from src.agent.stock_scope import StockIdentity, StockScope
-    from src.agent.tools import execution
-    from src.agent.tools.data_tools import _history_code_candidates
-    from src.agent.tools.registry import ToolDefinition, ToolParameter, ToolPolicy, ToolRegistry
-    from src.agent.tools.search_tools import _canonical_search_code, _resolve_search_subject
-    from src.services.stock_list_parser import default_index_registry
-
-    registered = default_index_registry()
-    index = StockIdentity.from_code("sh000001", registered)
-    stock = StockIdentity.from_code("000001", registered)
-    scope = StockScope(expected_stock_code=index.stock_code, allowed_stock_codes={index.stock_code, stock.stock_code},
-                       strict=True, identities=(index, stock))
-    calls = []
-
-    def handler(stock_code):
-        # Registry fails after guard validation. Cache/data/search helpers must
-        # consume that call's bound identity, not silently reparse as stock.
-        monkeypatch.setattr(execution, "_default_index_registry_or_none", lambda: None)
-        assert _history_code_candidates(stock_code) == ([stock_code], stock_code)
-        assert _canonical_search_code(stock_code) == stock_code
-        if stock_code == index.stock_code:
-            assert _resolve_search_subject(stock_code, "model guessed name") == ("", "上证指数")
-        calls.append(stock_code)
-        return {"error": "controlled external response", "retriable": False, "code": stock_code}
-
-    registry = ToolRegistry()
-    registry.register(ToolDefinition(
-        name="probe", description="Controlled stock endpoint",
-        parameters=[ToolParameter(name="stock_code", type="string", description="Stock")], handler=handler,
-        policy=ToolPolicy.declared(read_only=True, scope_dimensions=["stock"], supported_asset_types=("stock", "index")),
-    ))
-    cache = {}
-    for token in ["sh000001", "000001", "000001.SH"]:
-        monkeypatch.setattr(execution, "_default_index_registry_or_none", lambda: registered)
-        result = execution.execute_runner_tool_call(
-            tool_call=SimpleNamespace(name="probe", arguments={"stock_code": token}), tool_registry=registry,
-            stock_scope=scope, non_retriable_tool_results=cache,
-        )
-        assert result[5] is None  # actual guard did not reject any valid scope member
-    assert calls == ["sh000001", "000001"]
-    assert result[4] is True  # same index alias uses its own non-retriable cache
-    assert len(cache) == 2
-    assert any('"asset_type": "index"' in key for key in cache)
-    assert any('"asset_type": "stock"' in key for key in cache)
 
 
 @pytest.mark.parametrize("token, change_registry, index_cache, expected_price", [
@@ -1757,24 +1708,6 @@ def test_real_daily_history_read_keeps_guard_identity(db, monkeypatch, token, ch
     assert {row.close for row in db.get_data_range("000001", target - timedelta(days=40), target)} == {111}
     assert len(db.get_data_range("sh000001", target - timedelta(days=40), target)) == (30 if index_cache else 0)
 
-
-def test_legacy_history_read_preserves_existing_stock_and_index_cache_routes(db, monkeypatch):
-    from datetime import date, timedelta
-    import pandas as pd
-    from src.services import history_loader
-
-    target = date(2026, 10, 6)
-    for code, price in [("000001", 111), ("sh000001", 333)]:
-        db.save_daily_data(pd.DataFrame([
-            {"date": target - timedelta(days=i), "close": price} for i in range(30)
-        ]), code, "fixture")
-    monkeypatch.setattr(history_loader, "_get_fetcher_manager", lambda: pytest.fail("fresh cache must avoid external fetch"))
-    # No strict execution context: ordinary Bot/pipeline callers retain their
-    # existing parser route, while both buckets are actual SQLite rows.
-    for code, price in [("000001", 111), ("sh000001", 333)]:
-        frame, source = history_loader.load_history_df(code, days=30, target_date=target)
-        assert source == "db_cache"
-        assert set(frame["close"]) == {price}
 
 
 @pytest.mark.parametrize("arch", ["single", "multi"])
@@ -2181,36 +2114,6 @@ def bundled_chat_stock_index(tmp_path, monkeypatch):
     stock_index_loader.clear_stock_index_cache()
 
 
-@pytest.mark.parametrize("message,kind,code", [
-    ("请深入分析 长电科技(600584.SH)", "confirm", "600584"),
-    ("长电科技", "confirm", "600584"),
-    ("分析长电", "confirm", "600900"),
-    ("分析长电科技(600900.SH)", "clarify", None),
-    ("分析贵州茅台(600584.SH)", "clarify", None),
-    ("不要分析长电科技", "maintain", None),
-    ("如果上涨，就分析长电科技", "clarify", None),
-    ("他说“分析长电科技”", "clarify", None),
-    ("分析中芯国际", "clarify", None),
-    ("分析中芯国际(688981.SH)", "confirm", "688981"),
-    ("分析中芯国际(00981.HK)", "confirm", "HK00981"),
-    ("比较长电科技和长江电力", "compare", None),
-    ("长电科技和贵州茅台", "clarify", None),
-    ("请深入分析 平安银行(000001.SZ)", "confirm", "000001"),
-    ("请深入分析 中信银行(601998.SH)", "confirm", "601998"),
-    ("请深入分析 京东方A(000725.SZ)", "confirm", "000725"),
-])
-def test_full_registered_name_owns_embedded_mentions(bundled_chat_stock_index, message, kind, code):
-    from src.agent.chat_object_decision import decide_chat_object
-    from src.services.agent_chat_session_service import _stock_lookup
-
-    registry, lookup = _stock_lookup()
-    decision = decide_chat_object(message, None, registry, lookup)
-    assert decision.kind == kind
-    if code is not None:
-        assert decision.target.identity.stock_code == code
-    if kind == "compare":
-        assert {identity.stock_code for identity in decision.participants} == {"600584", "600900"}
-
 
 @pytest.fixture
 def actual_bundled_chat_api(actual_chat_api, bundled_chat_stock_index):
@@ -2218,37 +2121,6 @@ def actual_bundled_chat_api(actual_chat_api, bundled_chat_stock_index):
     # controlled by actual_chat_api. Name lookup uses the complete shipped file.
     return actual_chat_api
 
-
-@pytest.mark.parametrize("stream", [False, True])
-@pytest.mark.parametrize("message,code", [
-    ("请深入分析 长电科技(600584.SH)", "600584"),
-    ("长电科技", "600584"),
-    ("请深入分析 平安银行(000001.SZ)", "000001"),
-    ("请深入分析 中信银行(601998.SH)", "601998"),
-    ("请深入分析 京东方A(000725.SZ)", "000725"),
-    ("分析长电科技(600900.SH)", None),
-])
-def test_actual_chat_api_full_name_overlap(actual_bundled_chat_api, stream, message, code):
-    client, requests, _config = actual_bundled_chat_api
-    response = client.post("/api/v1/agent/chat" + ("/stream" if stream else ""), json={
-        "session_id": "full-name-overlap", "message": message, "skills": [],
-    })
-    assert response.status_code == 200
-    events = [json.loads(line[6:]) for line in response.text.splitlines()
-              if line.startswith("data: ")] if stream else []
-    accepted = events[0] if stream else response.json()
-    final = events[-1] if stream else response.json()
-    if stream:
-        assert events[0]["type"] == "accepted"
-        assert events[-1]["type"] == "done"
-    if code is None:
-        assert accepted["active_stock_context"] is None
-        assert "请明确提供" in final["content"]
-        assert requests == []
-    else:
-        assert accepted["active_stock_context"]["stock_code"] == code
-        assert final["content"] == "controlled API answer"
-        assert len(requests) == 1
 
 
 @pytest.mark.parametrize("stream", [False, True])

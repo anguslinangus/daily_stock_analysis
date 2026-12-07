@@ -23,16 +23,16 @@ def reset_remote_stock_index_state() -> None:
     service._reset_remote_stock_index_state_for_tests()
 
 
-def _stock_index_payload(size: int = 100, *, name: str = "平安银行") -> list[list[object]]:
+def _stock_index_payload(size: int = 100, *, name: str = "腾讯控股") -> list[list[object]]:
     return [
         [
-            f"{index:06d}.SZ",
-            f"{index:06d}",
+            f"{index:05d}.HK",
+            f"{index:05d}",
             name,
-            "pinganyinhang",
-            "payh",
+            "tengxunkonggu",
+            "txkg",
             [],
-            "CN",
+            "HK",
             "stock",
             True,
             100,
@@ -41,12 +41,12 @@ def _stock_index_payload(size: int = 100, *, name: str = "平安银行") -> list
     ]
 
 
-def _bse_stock_index_payload(size: int = 100) -> list[list[object]]:
+def _a_share_stock_index_payload(market: str, size: int = 100) -> list[list[object]]:
     payload = _stock_index_payload(size=size)
-    payload[0][0] = "920964.BJ"
-    payload[0][1] = "920964"
-    payload[0][2] = "润农节水"
-    payload[0][6] = "BSE"
+    payload[0][0] = "920964.BJ" if market == "BSE" else "600519.SH"
+    payload[0][1] = "920964" if market == "BSE" else "600519"
+    payload[0][2] = "润农节水" if market == "BSE" else "贵州茅台"
+    payload[0][6] = market
     return payload
 
 
@@ -67,7 +67,7 @@ def test_refresh_remote_stock_index_cache_writes_valid_payload(tmp_path: Path) -
 
     assert result.refreshed is True
     assert result.cache_path == cache_path
-    assert json.loads(cache_path.read_text(encoding="utf-8"))[0][2] == "平安银行"
+    assert json.loads(cache_path.read_text(encoding="utf-8"))[0][2] == "腾讯控股"
     get.assert_called_once_with(service.DEFAULT_STOCK_INDEX_REMOTE_URL, timeout=10)
 
 
@@ -81,7 +81,7 @@ def test_refresh_remote_stock_index_cache_decodes_remote_payload_as_utf8(tmp_pat
         result = service.refresh_remote_stock_index_cache(settings)
 
     assert result.refreshed is True
-    assert json.loads(cache_path.read_text(encoding="utf-8"))[0][2] == "平安银行"
+    assert json.loads(cache_path.read_text(encoding="utf-8"))[0][2] == "腾讯控股"
 
 
 def test_refresh_remote_stock_index_cache_clears_backend_loader_cache(tmp_path: Path) -> None:
@@ -158,7 +158,7 @@ def test_refresh_remote_stock_index_cache_rejects_invalid_remote_payload(tmp_pat
     cache_path.write_text(json.dumps(_stock_index_payload(name="旧缓存"), ensure_ascii=False), encoding="utf-8")
     settings = service.RemoteStockIndexSettings(cache_path=cache_path, ttl_hours=0)
 
-    with patch.object(service.requests, "get", return_value=_response([["000001.SZ"]])):
+    with patch.object(service.requests, "get", return_value=_response([["00700.HK"]])):
         result = service.refresh_remote_stock_index_cache(settings)
 
     assert result.cache_path == cache_path
@@ -166,10 +166,13 @@ def test_refresh_remote_stock_index_cache_rejects_invalid_remote_payload(tmp_pat
     assert json.loads(cache_path.read_text(encoding="utf-8"))[0][2] == "旧缓存"
 
 
-def test_validate_stock_index_payload_accepts_bse_market() -> None:
-    payload = _bse_stock_index_payload()
+@pytest.mark.parametrize("market", ["CN", "BSE"])
+def test_validate_stock_index_payload_rejects_mainland_a_share_markets(market: str) -> None:
+    payload = _a_share_stock_index_payload(market)
 
-    assert service.validate_stock_index_payload(payload) is payload
+    assert market not in service.SUPPORTED_STOCK_INDEX_MARKETS
+    with pytest.raises(ValueError, match="unsupported market"):
+        service.validate_stock_index_payload(payload)
 
 
 def test_validate_stock_index_payload_accepts_jp_and_kr_markets() -> None:
@@ -228,7 +231,7 @@ def test_settings_from_config_uses_internal_remote_url_only() -> None:
     "payload",
     [
         {},
-        [["000001.SZ"]],
+        [["00700.HK"]],
         _stock_index_payload(size=99),
     ],
 )

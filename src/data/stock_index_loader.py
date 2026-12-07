@@ -87,9 +87,7 @@ def _build_lookup_keys(canonical_code: str, display_code: str) -> Iterable[str]:
 
     if "." in canonical_upper:
         base, suffix = canonical_upper.rsplit(".", 1)
-        if suffix in {"SH", "SZ", "SS", "BJ"} and base.isdigit():
-            _add_lookup_key(keys, base)
-        elif suffix == "HK" and base.isdigit() and 1 <= len(base) <= 5:
+        if suffix == "HK" and base.isdigit() and 1 <= len(base) <= 5:
             digits = base.zfill(5)
             _add_lookup_key(keys, digits)
             _add_lookup_key(keys, f"HK{digits}")
@@ -168,9 +166,9 @@ def _build_stock_code_candidates(raw_items: list) -> dict[str, set[str]]:
             if len(item) > 6
             else ""
         )
-        if indexed_market not in {"cn", "hk", "jp", "kr"}:
+        if indexed_market not in {"hk", "jp", "kr"}:
             indexed_market = get_suffix_market(canonical_code) or ""
-        if indexed_market not in {"cn", "hk", "jp", "kr"}:
+        if indexed_market not in {"hk", "jp", "kr"}:
             continue
 
         if indexed_market in {"jp", "kr"}:
@@ -184,10 +182,6 @@ def _build_stock_code_candidates(raw_items: list) -> dict[str, set[str]]:
             base = canonical_code.removesuffix(".HK")
             if base.isdigit():
                 _add_code_lookup(candidates, base.lstrip("0") or "0", canonical_code)
-        elif indexed_market == "cn":
-            base = canonical_code.rsplit(".", 1)[0]
-            if base.isdigit() and len(base) == 6:
-                _add_code_lookup(candidates, base, canonical_code)
 
     return candidates
 
@@ -495,8 +489,14 @@ def _load_active_index_rows() -> list:
             except (OSError, TypeError, ValueError) as exc:
                 logger.debug("[股票索引] 解析指数行失败 %s: %s", index_path, exc)
 
-        # All candidates failed or were skipped — empty registry + WARNING.
-        logger.warning("[股票索引] 所有指数候选均失败，指数注册表为空")
+        # No candidate carries index rows. The bundled index no longer ships
+        # any (the only index rows were mainland CN/CSI indices), so a valid
+        # stock-only payload is the normal state; warn only when every
+        # candidate failed to load.
+        if stock_only_fallback is None:
+            logger.warning("[股票索引] 所有指数候选均失败，指数注册表为空")
+        else:
+            logger.debug("[股票索引] 指数候选均无指数行，指数注册表为空")
         _ACTIVE_INDEX_ROWS_CACHE = []
         _CHAT_INDEX_PAYLOAD_CACHE = stock_only_fallback or []
         return _ACTIVE_INDEX_ROWS_CACHE

@@ -178,8 +178,7 @@ TAG_UNKNOWN_NUMBER = "unknown_number"  # 任意位裸数字（代码/指数/价�
 TAG_STOCK_CODE = "stock_code"          # 库命中的股票代码（stocks 附完整 code/name/market 三元组）
 
 # 代码辨认失败态按市场细分（_identify_stock_codes 产出）：
-#   wrong_{market}_code   — 确定不存在：形态非法（交易所静态规则），或该市场库已
-#                           全量（A 股 AkShare 已并入）仍未命中
+#   wrong_{market}_code   — 确定不存在：形态非法（交易所静态规则）
 #   unknown_{market}_code — 存疑：该市场库非全量（hk/us 本地精选库）未命中，
 #                           交下游 LLM 判断，绝不硬猜
 _CODE_TAG_MARKETS = ("a", "hk", "us")

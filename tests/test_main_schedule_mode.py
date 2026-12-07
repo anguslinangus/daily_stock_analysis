@@ -215,39 +215,6 @@ class MainScheduleModeTestCase(unittest.TestCase):
         self.assertEqual(effective_region, "jp,kr")
         self.assertFalse(should_skip_all)
 
-    def test_compute_trading_day_filter_filters_registered_indices_on_cn_holiday(self) -> None:
-        """Index codes whose ``get_market_for_stock`` returns None must still
-        participate in CN trading-day filtering via ``parse_analysis_target``
-        (INDEX -> market=cn). On a CN holiday the indices are dropped, a US
-        stock whose market is open stays, and a market-unknown non-index code
-        stays (fail-open unchanged)."""
-        args = self._make_args()
-        config = self._make_config(
-            trading_day_check_enabled=True,
-            market_review_enabled=False,
-            database_path=str(Path(self.temp_dir.name) / "stock_analysis.db"),
-        )
-
-        stock_codes = ["sh000016", "csi930955", "930955.CSI", "AAPL", "XYZ123"]
-
-        def fake_market(code: str):
-            return "us" if code == "AAPL" else None
-
-        with patch(
-            "src.core.trading_calendar.get_market_for_stock",
-            side_effect=fake_market,
-        ), patch("src.core.trading_calendar.get_open_markets_today", return_value={"us"}):
-            filtered_codes, effective_region, should_skip_all = main._compute_trading_day_filter(
-                config,
-                args,
-                stock_codes,
-            )
-
-        # 已登记指数按 market=cn 参与过滤，CN 休市时被剔除；AAPL 因 US 开市保留；
-        # 市场未知的非指数 code（XYZ123）继续 fail-open 保留。
-        self.assertEqual(filtered_codes, ["AAPL", "XYZ123"])
-        self.assertIsNone(effective_region)
-        self.assertFalse(should_skip_all)
 
     def test_public_webui_bind_warns_when_auth_is_disabled(self) -> None:
         with patch("src.auth.is_auth_enabled", return_value=False), \

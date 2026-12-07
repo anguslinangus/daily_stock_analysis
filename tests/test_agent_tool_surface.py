@@ -432,48 +432,6 @@ def _register_quote_tool(registry: ToolRegistry) -> None:
     )
 
 
-def test_index_canonical_passes_and_bare_same_code_rejected_with_default_registry() -> None:
-    # Real ToolSurface WITHOUT any index-registry injection: the guard resolves
-    # the default bundled registry once, so an explicit index scope
-    # (`sh000016`) admits its canonical/dotted alias forms but rejects the bare
-    # same-code stock (`000016`) with the existing `stock_scope_violation`.
-    tool_registry = ToolRegistry()
-    _register_quote_tool(tool_registry)
-    surface = ToolSurface(tool_registry)
-    scope = StockScope(expected_stock_code="sh000016", allowed_stock_codes={"sh000016"})
-
-    for alias in ("sh000016", "000016.SH", "SH000016"):
-        ok = surface.execute_tool(
-            "quote",
-            {"stock_code": alias},
-            ToolAccessContext(stock_scope=scope),
-        )
-        assert ok["ok"] is True, alias
-        assert ok["result"] == {"code": alias}
-
-    rejected = surface.execute_tool(
-        "quote",
-        {"stock_code": "000016"},
-        ToolAccessContext(stock_scope=scope),
-    )
-    assert rejected["ok"] is False
-    assert rejected["error"]["code"] == "stock_scope_violation"
-    assert rejected["error"]["details"]["requested_stock_code"] == "000016"
-
-
-def test_tool_cache_key_isolates_index_canonical_from_bare_same_code() -> None:
-    from src.agent.tools.execution import _build_tool_cache_key
-
-    index_key = _build_tool_cache_key("quote", {"stock_code": "sh000016"})
-    alias_key = _build_tool_cache_key("quote", {"stock_code": "000016.SH"})
-    bare_key = _build_tool_cache_key("quote", {"stock_code": "000016"})
-
-    assert index_key is not None
-    assert index_key == alias_key
-    assert index_key != bare_key
-    # No stock_code in the arguments -> legacy key, no registry resolution.
-    assert _build_tool_cache_key("quote", {"limit": 5}) == "quote:{\"limit\": 5}"
-
 
 def test_normalize_tool_stock_code_registry_seam() -> None:
     from src.agent.tools.execution import _normalize_tool_stock_code

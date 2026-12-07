@@ -4156,33 +4156,6 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         self.assertIsNone(response.tasks[0].asset_type)
 
-    def test_task_info_to_dict_exposes_parser_asset_type(self) -> None:
-        from src.services.stock_list_parser import parse_analysis_target
-
-        queue = AnalysisTaskQueue(max_workers=1)
-        queue._executor = type("ExecutorStub", (), {"submit": lambda self, *args, **kwargs: Future()})()
-
-        index_target = parse_analysis_target("sh000016")
-
-        index_tasks, _ = queue.submit_tasks_batch(
-            ["sh000016"],
-            analysis_targets=[index_target],
-            report_type="detailed",
-        )
-        plain_tasks, _ = queue.submit_tasks_batch(
-            ["000016"],
-            report_type="detailed",
-        )
-
-        # Index targets are carried on TaskInfo, so the SSE/task payload exposes
-        # the parser asset type. Stock targets are intentionally NOT carried
-        # downstream (PR #2303 contract: stock semantics unchanged), so the
-        # optional field is simply omitted there.
-        index_payload = index_tasks[0].to_dict()
-        plain_payload = plain_tasks[0].to_dict()
-
-        self.assertEqual(index_payload["asset_type"], "index")
-        self.assertNotIn("asset_type", plain_payload)
 
     def test_batch_accepted_item_exposes_parser_asset_type(self) -> None:
         """Valid asset_type literals pass through verbatim on batch accepted items."""
@@ -4566,114 +4539,6 @@ class BatchTaskQueueContractTestCase(unittest.TestCase):
         queue._executor = type("ExecutorStub", (), {"submit": lambda self, *args, **kwargs: Future()})()
         return queue
 
-    def test_index_and_same_digit_stock_do_not_collapse_in_task_queue(self) -> None:
-        from src.services.stock_list_parser import parse_analysis_target
-
-        index_target = parse_analysis_target("sh000016")
-        self.assertEqual(index_target.asset_type, "index")
-        queue = self._executor_stub_queue()
-
-        accepted, duplicates = queue.submit_tasks_batch(
-            ["sh000016", "000016"],
-            analysis_targets=[index_target, None],
-            report_type="detailed",
-        )
-
-        self.assertEqual(duplicates, [])
-        self.assertEqual(len(accepted), 2)
-        codes = sorted(task.stock_code for task in accepted)
-        self.assertEqual(codes, ["000016", "sh000016"])
-        # The index task keeps a canonical-id dedupe key; the stock keeps its
-        # code-based key, so neither collapses with the other.
-        index_task = next(task for task in accepted if task.stock_code == "sh000016")
-        stock_task = next(task for task in accepted if task.stock_code == "000016")
-        self.assertEqual(index_task.dedupe_key, "sh000016")
-        self.assertNotEqual(stock_task.dedupe_key, "sh000016")
-        self.assertIs(index_task.analysis_target, index_target)
-
-    def test_alias_index_input_submits_canonical_task_info(self) -> None:
-        """``000300.CSI`` (a registered alias of ``sh000300``) must submit a
-        task whose stock_code / to_dict().stock_code / dedupe_key are all the
-        parser canonical ``sh000300`` with asset_type ``index`` — locking the
-        REST/SSE premise that consumers only ever receive canonical index
-        codes (the frontend only case-folds them)."""
-        from src.services.stock_list_parser import parse_analysis_target
-
-        target = parse_analysis_target("000300.CSI")
-        self.assertEqual(target.asset_type, "index")
-        self.assertEqual(target.canonical_id, "sh000300")
-
-        queue = self._executor_stub_queue()
-        accepted, duplicates = queue.submit_tasks_batch(
-            ["000300.CSI"],
-            analysis_targets=[target],
-            report_type="detailed",
-        )
-
-        self.assertEqual(duplicates, [])
-        self.assertEqual(len(accepted), 1)
-        task = accepted[0]
-        self.assertEqual(task.stock_code, "sh000300")
-        self.assertEqual(task.to_dict()["stock_code"], "sh000300")
-        self.assertEqual(task.to_dict()["asset_type"], "index")
-        self.assertEqual(task.dedupe_key, "sh000300")
-        self.assertIs(task.analysis_target, target)
-
-    def test_csi_aliases_converge_to_single_task_queue_key(self) -> None:
-        from src.services.stock_list_parser import parse_analysis_target
-
-        a = parse_analysis_target("930955.CSI")
-        b = parse_analysis_target("csi930955")
-        self.assertEqual(a.asset_type, "index")
-        self.assertEqual(b.asset_type, "index")
-        self.assertEqual(a.canonical_id, "csi930955")
-        self.assertEqual(b.canonical_id, "csi930955")
-
-        queue = self._executor_stub_queue()
-        accepted, duplicates = queue.submit_tasks_batch(
-            ["930955.CSI", "csi930955"],
-            analysis_targets=[a, b],
-            report_type="detailed",
-        )
-
-        self.assertEqual(len(accepted), 1)
-        self.assertEqual(len(duplicates), 1)
-        self.assertEqual(accepted[0].stock_code, "csi930955")
-        self.assertEqual(accepted[0].dedupe_key, "csi930955")
-
-    def test_mixed_quad_batch_produces_four_independent_tasks(self) -> None:
-        from src.services.stock_list_parser import parse_analysis_target
-
-        index_sh = parse_analysis_target("sh000016")
-        stock_bare = parse_analysis_target("000016")
-        stock_600 = parse_analysis_target("600519")
-        index_csi = parse_analysis_target("930955.CSI")
-        for target in (index_sh, index_csi):
-            self.assertEqual(target.asset_type, "index")
-        for target in (stock_bare, stock_600):
-            self.assertEqual(target.asset_type, "stock")
-
-        queue = self._executor_stub_queue()
-        accepted, duplicates = queue.submit_tasks_batch(
-            ["sh000016", "000016", "600519", "930955.CSI"],
-            analysis_targets=[index_sh, stock_bare, stock_600, index_csi],
-            report_type="detailed",
-        )
-
-        self.assertEqual(duplicates, [])
-        self.assertEqual(len(accepted), 4)
-        # Index targets keep their parser canonical id (lowercase), so CSI alias
-        # input is submitted under its canonical identity.
-        self.assertEqual(
-            sorted(task.stock_code for task in accepted),
-            ["000016", "600519", "csi930955", "sh000016"],
-        )
-        # INDEX keys are canonical ids; STOCK keys stay code-based and distinct.
-        keys = {task.stock_code: task.dedupe_key for task in accepted}
-        self.assertEqual(keys["sh000016"], "sh000016")
-        self.assertEqual(keys["csi930955"], "csi930955")
-        self.assertNotEqual(keys["000016"], "sh000016")
-        self.assertNotEqual(keys["600519"], "csi930955")
 
     def test_stock_dedup_semantics_unchanged_with_analysis_targets_none(self) -> None:
         queue = self._executor_stub_queue()
@@ -4719,37 +4584,6 @@ class BatchTaskQueueContractTestCase(unittest.TestCase):
             service_instance.analyze_stock.call_args.kwargs["analysis_target"],
             index_target,
         )
-
-    def test_worker_failure_removes_index_task_by_stored_dedupe_key(self) -> None:
-        from src.services.stock_list_parser import parse_analysis_target
-
-        index_target = parse_analysis_target("sh000016")
-        queue = self._executor_stub_queue()
-        accepted, _ = queue.submit_tasks_batch(
-            ["sh000016"],
-            analysis_targets=[index_target],
-            report_type="detailed",
-        )
-        task = accepted[0]
-        self.assertIn("sh000016", queue._analyzing_stocks)
-
-        service_instance = MagicMock()
-        service_instance.analyze_stock.side_effect = RuntimeError("boom")
-        with patch("src.services.analysis_service.AnalysisService", return_value=service_instance):
-            queue._execute_task(
-                task.task_id,
-                task.stock_code,
-                task.report_type,
-                False,
-                True,
-                None,
-                None,
-                index_target,
-            )
-
-        # The failure branch must clear the stored canonical-id key so the index
-        # does not linger in the analyzing set (a residue would force 409 forever).
-        self.assertNotIn("sh000016", queue._analyzing_stocks)
 
 
 class ImageStockExtractorContractTestCase(unittest.TestCase):

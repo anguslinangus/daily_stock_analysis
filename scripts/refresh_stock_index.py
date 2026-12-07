@@ -2,10 +2,14 @@
 # -*- coding: utf-8 -*-
 """Refresh local stock autocomplete index assets.
 
-Default flow:
-1. Fetch Tushare stock lists into ``data/`` with ``--a-rk`` for A-share name correction.
-2. Generate ``apps/dsa-web/public/stocks.index.json`` from CSV plus JP/KR seed rows.
-3. Copy the generated index to ``static/stocks.index.json`` for backend use.
+Flow:
+1. Generate ``apps/dsa-web/public/stocks.index.json`` from the existing
+   ``data/stock_list_{hk,us}.csv`` files plus JP/KR seed rows.
+2. Copy the generated index to ``static/stocks.index.json`` for backend use.
+
+The Tushare fetch step was removed together with mainland A-share support; the
+index is frozen until a new HK/US list source is introduced. ``--skip-fetch``
+is still accepted for backwards compatibility and is now the only behaviour.
 """
 
 from __future__ import annotations
@@ -30,22 +34,6 @@ def _run(command: Sequence[str]) -> None:
     subprocess.run(command, cwd=REPO_ROOT, check=True, env=env)
 
 
-def _has_tushare_token() -> bool:
-    env_path = REPO_ROOT / ".env"
-    try:
-        from dotenv import load_dotenv  # type: ignore
-    except ImportError:
-        if env_path.is_file():
-            for line in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
-                key, sep, value = line.partition("=")
-                if sep and key.strip() == "TUSHARE_TOKEN" and value.strip().strip("'\""):
-                    return True
-        return bool(os.getenv("TUSHARE_TOKEN", "").strip())
-
-    load_dotenv(env_path)
-    return bool(os.getenv("TUSHARE_TOKEN", "").strip())
-
-
 def _sync_static_index() -> None:
     if not WEB_INDEX_PATH.is_file():
         raise FileNotFoundError(f"generated Web index not found: {WEB_INDEX_PATH}")
@@ -59,23 +47,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--skip-fetch",
         action="store_true",
-        help="跳过 Tushare 抓取，仅用现有 data/stock_list_*.csv 重新生成索引",
+        help="兼容旧参数：索引一律由现有 data/stock_list_*.csv 重新生成（不再抓取）",
     )
-    args = parser.parse_args(argv)
+    parser.parse_args(argv)
 
     try:
-        if args.skip_fetch:
-            print("[refresh_stock_index] skip Tushare fetch; using existing CSV files")
-        else:
-            if not _has_tushare_token():
-                print(
-                    "[refresh_stock_index] ERROR: missing TUSHARE_TOKEN. "
-                    "Set it in .env or environment, or rerun with --skip-fetch.",
-                    file=sys.stderr,
-                )
-                return 2
-            _run([sys.executable, "scripts/fetch_tushare_stock_list.py", "--a-rk"])
-
+        print("[refresh_stock_index] using existing CSV files")
         _run([sys.executable, "scripts/generate_index_from_csv.py", "--source", "tushare"])
         _sync_static_index()
 

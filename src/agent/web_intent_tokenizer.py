@@ -7,9 +7,7 @@ Web Chat 意图识别层 — 六步分词管道（Intent Tokenizer）。
 意图判定，只负责"识别出消息里有什么"。
 
 == 六步管道（_preprocess_text，按执行顺序）==
-  Step 1   多股票实体扫描（仅全名精确匹配，8~2 字窗口，含改名旧称；入口
-           extend_AkShare 把 AkShare 全量并入 stockDB——扩展点钉死在全
-           管道最前）
+  Step 1   多股票实体扫描（仅全名精确匹配，8~2 字窗口，含改名旧称）
   Step 2   特殊标点与空白切分（排除 * - .，可能出现在股票名/代码中；仅
            作用于 Step 1 的 gap）
   Step 3   代码形字符串提取（unknown_code；任意位裸数字 → unknown_number）
@@ -25,7 +23,6 @@ Step 6 混合匹配但要求整段 TAG 全覆盖（交叉验证）才产出，�
 == 关键不变量 ==
   - 实体扫描（Step 1）先于一切切分类步骤：全名一旦被撕裂即无法复原，
     含代码形/关键词子串的全名（"TCL科技"/"恒生电子"）必须先被整名消费。
-    AkShare 扩展因此钉死在管道最前，Steps 1~6 自始面对同一合并后库视图。
   - 输入侧 NFKC 宽度归一 + 窗口匹配时删去输入端空格："贵 州 茅 台" 与
     常规书写同样整名命中（库侧源数据归一属 resolver 层，后续 PR 引入）。
   - token 层代码身份的规范拼写单一定义点 ``_canonical_stock_code``（a=6
@@ -76,14 +73,12 @@ from src.agent.web_intent_types import (
 from src.services.name_to_code_resolver import (
     Stock,  # (code/name/market)
     US_stock_code_match,  # 美股代码匹配
-    _db_lock,  # stockDB 读锁：与下游 extend_AkShare 的并发合并串行
-    extend_AkShare,  # Step 1 入口调用：合并 AkShare 全量进 stockDB（幂等）
+    _db_lock,  # stockDB 读锁
     is_known_stock_name,  # 本地名称表成员判定（不联网）
-    is_market_db_complete,  # 市场库全量判定（wrong/unknown 细分依据）
     lookup_stock_by_code,  # 代码查库（stock_code 三元组来源）
     resolver_name_to_code_list,
     stockAliases,  # 改名旧称（code→{旧名}）：实体索引与 resolver 口径对齐
-    stockDB,  # 全局名称库（code→name，可被 AkShare 原地扩充）
+    stockDB,  # 全局名称库（code→name，本地精选港股/美股）
 )
 from src.services.stock_code_utils import (  # 交易所推断权威实现（无 agent 反向依赖）
     _infer_cn_exchange,
@@ -165,12 +160,11 @@ def _build_entity_index() -> Tuple[List[str], Dict[str, List[Tuple[str, str, str
     """构建实体扫描索引：全名列表 + 名称 → [(code, market, 规范名)]。
 
     含 stockAliases 改名旧称（与 resolver 口径对齐），别名命中同样展示当前
-    规范名。每消息重建一次（stockDB 可能被 AkShare 扩充改变，不能跨消息
-    缓存）；只读当时的 stockDB，绝不主动发起扩展。
+    规范名。每消息重建一次；只读当时的 stockDB。
     """
     names: List[str] = []
     name_codes: Dict[str, List[Tuple[str, str, str]]] = {}
-    # 持锁迭代：与并发请求的 extend_AkShare 原地合并串行，防 dict 迭代崩溃
+    # 持锁迭代：与并发读路径共用同一把锁
     with _db_lock:
         for code, name in stockDB.items():
             if not name or not code:
@@ -303,12 +297,8 @@ def _extract_full_names_first(normalized: str) -> List[Token]:
     """Step 1: 对整条归一后消息做多股票全名精确匹配扫描（管道首步）。
 
     实体扫描先于一切切分类步骤（全名撕裂后无法复原，见模块 docstring）。
-    入口先 ``extend_AkShare``（幂等）把 AkShare 全量并入 stockDB——首条
-    冷消息即与暖态产出一致。直接以整条消息为扫描对象（不经逐 token 包装），
-    实体索引每消息只构建一次。
+    直接以整条消息为扫描对象（不经逐 token 包装），实体索引每消息只构建一次。
     """
-    if any("\u3400" <= ch <= "\u9fff" for ch in normalized):
-        extend_AkShare()
     return _split_by_stock_entities(normalized)
 
 
@@ -488,7 +478,7 @@ def _multi_match(text: str) -> List[Token]:
     """Step 6 子函数：多策略智能匹配（关键词/名称库精确/子串/拼音/模糊）；
     无法完全匹配则原样返回（宁可不做也不做错）。
 
-    前置条件：AkShare 扩展与全名精确消费由管道 Step 1 独占承担——直接
+    前置条件：全名精确消费由管道 Step 1 独占承担——直接
     调用本函数喂冷库长文本会重新暴露无记忆化 DFS 的指数回溯面，调用方应
     走 ``_preprocess_text``。"""
     if not text:
@@ -764,10 +754,7 @@ def _identify_one_code(t: Token) -> Token:
         if stock is not None:
             # 规范化拼写（hk00700 → HK00700、600519.SH → 600519）
             return Token(canonical, TAG_STOCK_CODE, stocks=(stock,))
-        if is_market_db_complete(market):
-            # 该市场库已全量仍未命中（如 A 股 AkShare 已并入）：确定不存在
-            return Token(text, wrong_code_tag(market))
-        # 库非全量（A 股未扩展 / hk/us 本地精选库）：存疑交下游 LLM 判断
+        # 本地精选库非全量（hk/us）：未命中存疑交下游 LLM 判断
         return Token(text, unknown_code_tag(market))
 
     # 无标注防御路径（管道契约下不出现：Step 3 裸数字 → unknown_number）
@@ -779,8 +766,6 @@ def _identify_one_code(t: Token) -> Token:
     if stock is not None:
         return Token(canonical, TAG_STOCK_CODE, stocks=(stock,))
     market = _shape_market(text, canonical)
-    if is_market_db_complete(market):
-        return Token(text, wrong_code_tag(market))
     return Token(text, unknown_code_tag(market))
 
 

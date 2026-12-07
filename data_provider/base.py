@@ -1827,15 +1827,6 @@ class DataFetcherManager:
                 continue
         return []
 
-    # ------------------------------------------------------------------
-    # Board membership was an A-share-only lookup. The stub stays for the
-    # portfolio risk sector classification of legacy cn positions, which
-    # still calls it; every market returns an empty list.
-    # ------------------------------------------------------------------
-    def get_belong_boards(self, stock_code: str) -> List[Dict[str, Any]]:
-        """Board membership is A-share only; always empty."""
-        return []
-
     def _run_with_timeout(
         self,
         task: Callable[[], Any],

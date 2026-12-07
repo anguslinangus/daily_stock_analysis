@@ -82,16 +82,6 @@ class IndexRealtimeRoutingTestCase(unittest.TestCase):
 
 
 class HistoryCodeCandidatesIndexTestCase(unittest.TestCase):
-    def test_index_canonical_bucket_preserved(self):
-        from src.services.history_loader import _history_code_candidates as hc
-
-        candidates, normalized = hc("sh000016")
-        self.assertEqual(normalized, "sh000016")
-        self.assertIn("sh000016", candidates)
-
-        candidates, normalized = hc("csi930955")
-        self.assertEqual(normalized, "csi930955")
-        self.assertIn("csi930955", candidates)
 
     def test_stock_candidates_unchanged(self):
         from src.services.history_loader import _history_code_candidates as hc
@@ -100,14 +90,6 @@ class HistoryCodeCandidatesIndexTestCase(unittest.TestCase):
         self.assertEqual(normalized, "600519")
         _, normalized = hc("1810.HK")
         self.assertEqual(normalized, "HK01810")
-
-    def test_data_tools_candidates_preserve_index_canonical(self):
-        from src.agent.tools.data_tools import _history_code_candidates as dc
-
-        _, normalized = dc("sh000016")
-        self.assertEqual(normalized, "sh000016")
-        _, normalized = dc("csi930955")
-        self.assertEqual(normalized, "csi930955")
 
 
 class AugmentRealtimeIndexMarketTestCase(unittest.TestCase):

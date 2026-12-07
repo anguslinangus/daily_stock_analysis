@@ -4,9 +4,7 @@
 from __future__ import annotations
 
 import logging
-import time
 from datetime import date, timedelta
-from threading import Lock
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.config import Config, get_config
@@ -23,13 +21,6 @@ DEFENSIVE_DECISION_SIGNAL_ACTIONS = ("sell", "reduce", "alert")
 class PortfolioRiskService:
     """Compute portfolio risk blocks on top of replayed snapshot data."""
 
-    # Board membership rarely changes, but each lookup goes through the provider
-    # rate limiter and the risk endpoint builds
-    # a new service per request, so non-empty results are shared per process.
-    _BELONG_BOARDS_CACHE_TTL_SECONDS = 24 * 60 * 60
-    _belong_boards_cache_lock = Lock()
-    _belong_boards_cache: Dict[str, Tuple[float, List[Dict[str, Any]]]] = {}
-
     def __init__(
         self,
         *,
@@ -42,8 +33,6 @@ class PortfolioRiskService:
         self.portfolio_service = portfolio_service or PortfolioService(repo=self.repo)
         self.decision_signal_service = decision_signal_service or DecisionSignalService(portfolio_repo=self.repo)
         self.config = config or get_config()
-        self._data_manager = None
-        self._data_manager_init_error = ""
 
     def get_risk_report(
         self,
@@ -417,91 +406,12 @@ class PortfolioRiskService:
         if cache_key in board_cache:
             return board_cache[cache_key]
 
-        if market != "cn":
-            coverage["unclassified_count"] += 1
-            board_cache[cache_key] = "UNCLASSIFIED"
-            return board_cache[cache_key]
-
-        try:
-            boards = self._fetch_belong_boards(symbol)
-            sector_name = self._pick_primary_board_name(boards)
-            if sector_name:
-                coverage["classified_count"] += 1
-                board_cache[cache_key] = sector_name
-                return board_cache[cache_key]
-        except Exception as exc:
-            coverage["failed_count"] += 1
-            errors.append(f"{symbol}: {exc}")
-
+        # Board membership was an A-share-only lookup (removed with mainland
+        # A-share support); every market, including legacy cn positions, is
+        # reported as unclassified.
         coverage["unclassified_count"] += 1
         board_cache[cache_key] = "UNCLASSIFIED"
         return board_cache[cache_key]
-
-    @classmethod
-    def clear_belong_boards_cache_for_tests(cls) -> None:
-        with cls._belong_boards_cache_lock:
-            cls._belong_boards_cache.clear()
-
-    def _fetch_belong_boards(self, symbol: str) -> List[Dict[str, Any]]:
-        cls = self.__class__
-        now = time.monotonic()
-        with cls._belong_boards_cache_lock:
-            cached = cls._belong_boards_cache.get(symbol)
-        if cached and cached[0] > now:
-            return [dict(item) for item in cached[1]]
-
-        manager = self._get_data_manager()
-        if manager is None:
-            return []
-        result = manager.get_belong_boards(symbol)
-        if not isinstance(result, list):
-            return []
-        if result:
-            # Empty or failed lookups are not cached, so the next request retries them.
-            expires_at = time.monotonic() + cls._BELONG_BOARDS_CACHE_TTL_SECONDS
-            with cls._belong_boards_cache_lock:
-                for key in [key for key, value in cls._belong_boards_cache.items() if value[0] <= now]:
-                    cls._belong_boards_cache.pop(key, None)
-                cls._belong_boards_cache[symbol] = (
-                    expires_at,
-                    [dict(item) for item in result if isinstance(item, dict)],
-                )
-        return result
-
-    @staticmethod
-    def _pick_primary_board_name(boards: List[Dict[str, Any]]) -> Optional[str]:
-        if not boards:
-            return None
-
-        preferred: Optional[str] = None
-        fallback: Optional[str] = None
-        for item in boards:
-            if not isinstance(item, dict):
-                continue
-            name = str(item.get("name") or "").strip()
-            if not name:
-                continue
-            if fallback is None:
-                fallback = name
-            type_text = str(item.get("type") or "").strip().lower()
-            if "行业" in type_text or "industry" in type_text:
-                preferred = name
-                break
-        return preferred or fallback
-
-    def _get_data_manager(self):
-        if self._data_manager is not None:
-            return self._data_manager
-        if self._data_manager_init_error:
-            return None
-        try:
-            from data_provider import DataFetcherManager
-
-            self._data_manager = DataFetcherManager()
-            return self._data_manager
-        except Exception as exc:  # pragma: no cover - fail-open initialization
-            self._data_manager_init_error = str(exc)
-            return None
 
     def _build_drawdown(
         self,

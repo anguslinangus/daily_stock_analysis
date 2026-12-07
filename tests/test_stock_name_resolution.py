@@ -29,7 +29,8 @@ class TestLookupStaticStockName:
         assert lookup_static_stock_name("IBM.AMEX", custom_suffix_map) == "IBM公司"
         assert lookup_static_stock_name("IBM.ARCA", custom_suffix_map) == "IBM公司"
         assert lookup_static_stock_name("aapl") == "苹果"
-        assert lookup_static_stock_name("600519") == "贵州茅台"
+        # Mainland A-share names were removed from the static table.
+        assert lookup_static_stock_name("600519") is None
 
     def test_does_not_conflate_cn_index_suffix_and_rejects_placeholders(self) -> None:
         # 000001 in STOCK_NAME_MAP is Ping An Bank; 000001.SH must not resolve to Ping An Bank.
@@ -274,10 +275,10 @@ class TestOpenReviewCounterexamplesStockName:
         manager.get_realtime_quote = MagicMock()
 
         with patch("data_provider.base.get_index_stock_name", return_value=None):
-            manager.prefetch_stock_names(["HK02142", "600519"], use_bulk=False)
+            manager.prefetch_stock_names(["HK02142", "AAPL"], use_bulk=False)
 
         ticker_factory.assert_not_called()
-        assert manager._stock_name_cache["600519"] == "贵州茅台"
+        assert manager._stock_name_cache["AAPL"] == "苹果"
 
     @patch("yfinance.Ticker")
     def test_data_fetcher_manager_routes_all_us_exchange_suffixes_to_us_fetchers_only(

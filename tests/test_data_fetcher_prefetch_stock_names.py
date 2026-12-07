@@ -70,14 +70,13 @@ class TestPrefetchStockNames(unittest.TestCase):
         manager.get_stock_name = MagicMock(return_value="")
 
         DataFetcherManager.prefetch_stock_names(
-            manager, ["SH600519", "000001", "sh000016"], use_bulk=False
+            manager, ["SH600519", "000001"], use_bulk=False
         )
 
         manager.get_stock_name.assert_has_calls(
             [
                 call("600519", allow_realtime=False),
                 call("000001", allow_realtime=False),
-                call("sh000016", allow_realtime=False),
             ]
         )
 
@@ -100,12 +99,12 @@ class TestPrefetchStockNames(unittest.TestCase):
         manager.get_realtime_quote = MagicMock()
 
         with patch("data_provider.base.get_index_stock_name", return_value=None):
-            name = DataFetcherManager.get_stock_name(manager, "600519", allow_realtime=False)
+            name = DataFetcherManager.get_stock_name(manager, "AAPL", allow_realtime=False)
 
-        self.assertEqual(name, "贵州茅台")
+        self.assertEqual(name, "苹果")
         manager.get_realtime_quote.assert_not_called()
         remote_fetcher.get_stock_name.assert_not_called()
-        self.assertEqual(manager._stock_name_cache["600519"], "贵州茅台")
+        self.assertEqual(manager._stock_name_cache["AAPL"], "苹果")
 
     def test_get_stock_name_prefers_index_mapping_before_remote_fetchers(self):
         manager = DataFetcherManager.__new__(DataFetcherManager)

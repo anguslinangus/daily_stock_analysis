@@ -133,10 +133,11 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         self.assertIn(".TW", response.text)
         self.assertEqual(len(stub.calls), 0)
 
-    def test_registered_cn_index_name_is_rejected(self):
-        """A registered CN index display name resolves to a CN index and is rejected."""
+    def test_retired_cn_index_name_is_not_submitted(self):
+        """CN index names are no longer registered: the name does not resolve
+        and no task is submitted."""
         response, stub = self._dispatch("/analyze 上证50")
-        self.assertIn("已不再支持陆股", response.text)
+        self.assertIn("无法识别标的", response.text)
         self.assertEqual(len(stub.calls), 0)
 
     def test_a_share_stock_code_is_rejected(self):
@@ -146,17 +147,11 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         self.assertIn(".TW", response.text)
         self.assertEqual(len(stub.calls), 0)
 
-    def test_a_share_stock_name_is_rejected_after_resolution(self):
-        """Deterministic: the AkShare/network online map is stubbed empty so
-        the real top-level ``resolve_name_to_code`` runs its local tables
-        only and still resolves 贵州茅台 to its legacy code."""
-        response, stub = None, None
-        with patch(
-            "src.services.name_to_code_resolver._get_akshare_name_to_code",
-            return_value={},
-        ):
-            response, stub = self._dispatch("/analyze 贵州茅台")
-        self.assertIn("已不再支持陆股", response.text)
+    def test_a_share_stock_name_is_not_resolved_or_submitted(self):
+        """The local name table no longer carries mainland A-share names, so
+        贵州茅台 does not resolve and no task is submitted."""
+        response, stub = self._dispatch("/analyze 贵州茅台")
+        self.assertIn("无法识别标的", response.text)
         self.assertEqual(len(stub.calls), 0)
 
     def test_hk_and_us_stock_keep_legacy_code(self):
@@ -223,14 +218,8 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         self.assertEqual(len(stub.calls), 0)
 
     def test_unknown_name_returns_error_and_does_not_submit(self):
-        """Deterministic: the AkShare/network online map is stubbed empty so
-        the real ``resolve_name_to_code`` runs its local tables only."""
-        response, stub = None, None
-        with patch(
-            "src.services.name_to_code_resolver._get_akshare_name_to_code",
-            return_value={},
-        ):
-            response, stub = self._dispatch("/analyze 不存在标的")
+        """The real ``resolve_name_to_code`` runs its local tables only."""
+        response, stub = self._dispatch("/analyze 不存在标的")
         self.assertIn("无法识别标的", response.text)
         self.assertEqual(len(stub.calls), 0)
 

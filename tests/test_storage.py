@@ -1750,38 +1750,6 @@ class TestStorage(unittest.TestCase):
             Config.reset_instance()
             self._cleanup_temp_dir(db_dir)
 
-    def test_canonical_id_backfill_preserves_duplicate_alias_rows(self):
-        """AC 9: multiple rows sharing canonical_id + date coexist (plain index)."""
-        DatabaseManager.reset_instance()
-        db_dir, db_path = self._make_temp_db_path()
-
-        try:
-            self._create_legacy_stock_daily_without_canonical_id(db_path)
-            with sqlite3.connect(db_path) as conn:
-                # Two distinct code aliases for the same underlying, same date.
-                conn.executemany(
-                    """INSERT INTO stock_daily (code, date, close) VALUES (?, ?, ?)""",
-                    [
-                        ("sh000300", "2026-01-01", 4000.0),
-                        ("000300.SH", "2026-01-01", 4001.0),
-                    ],
-                )
-
-            DatabaseManager(db_url=f"sqlite:///{db_path}")
-
-            with sqlite3.connect(db_path) as conn:
-                rows = conn.execute(
-                    "SELECT code, canonical_id FROM stock_daily ORDER BY id"
-                ).fetchall()
-
-            self.assertEqual(len(rows), 2)
-            # Both survive — the plain index allows duplicate canonical_ids.
-            canonical_ids = {row[1] for row in rows}
-            self.assertEqual(canonical_ids, {"sh000300"})
-        finally:
-            DatabaseManager.reset_instance()
-            Config.reset_instance()
-            self._cleanup_temp_dir(db_dir)
 
     def test_canonical_id_backfill_survives_per_row_derivation_failure(self):
         """D1 degrade: one unparseable row must not trap the batch scan loop.
@@ -2072,46 +2040,6 @@ class TestStorage(unittest.TestCase):
             DatabaseManager.reset_instance()
             self._cleanup_temp_dir(db_dir)
 
-    def test_save_daily_data_explicit_index_forms_derive_index_canonical_id(self):
-        """Explicit index forms (``sh000300`` / ``000300.SH``)
-        derive to the index canonical_id ``sh000300``, while the bare code
-        ``000300`` derives to the stock-path ``sz000300``. Explicit index and
-        bare stock are intentionally different buckets."""
-        DatabaseManager.reset_instance()
-        db_dir, db_path = self._make_temp_db_path()
-        db = DatabaseManager(db_url=f"sqlite:///{db_path}")
-
-        try:
-            df = pd.DataFrame(
-                [
-                    {
-                        'date': date(2026, 4, 6),
-                        'open': 10, 'high': 11, 'low': 9, 'close': 10.5,
-                        'volume': 100, 'amount': 1050, 'pct_chg': 1.2,
-                        'ma5': 10.1, 'ma10': 10.2, 'ma20': 10.3, 'volume_ratio': 1.0,
-                    }
-                ]
-            )
-            for code in ("000300", "sh000300", "000300.SH"):
-                db.save_daily_data(df, code=code, data_source="test")
-
-            with db.get_session() as session:
-                rows = session.execute(
-                    select(StockDaily).order_by(StockDaily.id)
-                ).scalars().all()
-
-            self.assertEqual(len(rows), 3)
-            self.assertEqual(
-                {row.code: row.canonical_id for row in rows},
-                {
-                    "000300": "sz000300",
-                    "sh000300": "sh000300",
-                    "000300.SH": "sh000300",
-                },
-            )
-        finally:
-            DatabaseManager.reset_instance()
-            self._cleanup_temp_dir(db_dir)
 
     def test_canonical_id_migration_raises_when_column_inspection_fails(self):
         """AC: inspect() failure on stock_daily must raise (no silent downgrade).
@@ -2158,18 +2086,6 @@ class TestStorage(unittest.TestCase):
     # canonical_id repair
     # ------------------------------------------------------------------
 
-    def test_derive_canonical_id_bare_conflict_stays_stock(self):
-        """``_derive_canonical_id`` returns the parser stock
-        canonical for bare conflict codes, never the index canonical."""
-        DatabaseManager.reset_instance()
-        db = DatabaseManager(db_url="sqlite:///:memory:")
-        try:
-            self.assertEqual(db._derive_canonical_id("000016"), "sz000016")
-            self.assertEqual(db._derive_canonical_id("930955"), "bj930955")
-            self.assertEqual(db._derive_canonical_id("sh000016"), "sh000016")
-            self.assertEqual(db._derive_canonical_id("930955.CSI"), "csi930955")
-        finally:
-            DatabaseManager.reset_instance()
 
     def test_derive_canonical_id_rejects_unregistered_csi(self):
         """PR #2267 review fix: an unsupported identity (unregistered
@@ -2186,89 +2102,6 @@ class TestStorage(unittest.TestCase):
         finally:
             DatabaseManager.reset_instance()
 
-    def test_canonical_id_repair_fixes_bare_misbucketed_rows(self):
-        """Rows whose bare code has an erroneous index canonical are
-        repaired to the parser stock canonical; explicit index rows and
-        correct stock rows are untouched."""
-        DatabaseManager.reset_instance()
-        db_dir, db_path = self._make_temp_db_path()
-
-        try:
-            self._create_legacy_stock_daily_with_canonical_id(db_path)
-            with sqlite3.connect(db_path) as conn:
-                conn.executemany(
-                    """INSERT INTO stock_daily (code, date, close, canonical_id)
-                    VALUES (?, ?, ?, ?)""",
-                    [
-                        # Mis-bucketed bare codes (old index-aware derivation).
-                        ("000001", "2026-01-01", 1.0, "sh000001"),
-                        ("000016", "2026-01-02", 2.0, "sh000016"),
-                        ("000688", "2026-01-03", 3.0, "sh000688"),
-                        ("930955", "2026-01-04", 4.0, "csi930955"),
-                        # Explicit index rows — must NOT be modified.
-                        ("sh000016", "2026-01-05", 5.0, "sh000016"),
-                        ("930955.CSI", "2026-01-06", 6.0, "csi930955"),
-                        # Correct stock row — must NOT be modified.
-                        ("600519", "2026-01-07", 7.0, "sh600519"),
-                        # Unrelated row — must NOT be modified.
-                        ("AAPL", "2026-01-08", 8.0, "AAPL"),
-                    ],
-                )
-
-            DatabaseManager(db_url=f"sqlite:///{db_path}")
-
-            with sqlite3.connect(db_path) as conn:
-                rows = dict(
-                    conn.execute(
-                        "SELECT code, canonical_id FROM stock_daily ORDER BY id"
-                    ).fetchall()
-                )
-
-            self.assertEqual(rows["000001"], "sz000001")
-            self.assertEqual(rows["000016"], "sz000016")
-            self.assertEqual(rows["000688"], "sz000688")
-            self.assertEqual(rows["930955"], "bj930955")
-            # Explicit index rows preserved.
-            self.assertEqual(rows["sh000016"], "sh000016")
-            self.assertEqual(rows["930955.CSI"], "csi930955")
-            # Correct stock + unrelated rows preserved.
-            self.assertEqual(rows["600519"], "sh600519")
-            self.assertEqual(rows["AAPL"], "AAPL")
-        finally:
-            DatabaseManager.reset_instance()
-            Config.reset_instance()
-            self._cleanup_temp_dir(db_dir)
-
-    def test_canonical_id_repair_is_idempotent(self):
-        """Running the repair a second time repairs 0 rows."""
-        DatabaseManager.reset_instance()
-        db_dir, db_path = self._make_temp_db_path()
-
-        try:
-            self._create_legacy_stock_daily_with_canonical_id(db_path)
-            with sqlite3.connect(db_path) as conn:
-                conn.execute(
-                    "INSERT INTO stock_daily (code, date, close, canonical_id) "
-                    "VALUES (?, ?, ?, ?)",
-                    ("000016", "2026-01-01", 2.0, "sh000016"),
-                )
-
-            DatabaseManager(db_url=f"sqlite:///{db_path}")
-            with sqlite3.connect(db_path) as conn:
-                first = conn.execute(
-                    "SELECT canonical_id FROM stock_daily WHERE code='000016'"
-                ).fetchone()[0]
-            self.assertEqual(first, "sz000016")
-
-            DatabaseManager.reset_instance()
-            with self.assertLogs("src.storage", level="INFO") as logs:
-                DatabaseManager(db_url=f"sqlite:///{db_path}")
-            log_text = "\n".join(logs.output)
-            self.assertIn("repaired_count=0", log_text)
-        finally:
-            DatabaseManager.reset_instance()
-            Config.reset_instance()
-            self._cleanup_temp_dir(db_dir)
 
     def test_canonical_id_repair_skips_when_registry_empty(self):
         """When the index registry is empty the repair is a no-op and
@@ -2304,91 +2137,6 @@ class TestStorage(unittest.TestCase):
             Config.reset_instance()
             self._cleanup_temp_dir(db_dir)
 
-    def test_canonical_id_repair_handles_concurrent_rewrite_safely(self):
-        """A conditional UPDATE that loses the race (row already
-        rewritten) is skipped, not double-counted."""
-        DatabaseManager.reset_instance()
-        db_dir, db_path = self._make_temp_db_path()
-
-        try:
-            self._create_legacy_stock_daily_with_canonical_id(db_path)
-            with sqlite3.connect(db_path) as conn:
-                conn.execute(
-                    "INSERT INTO stock_daily (code, date, close, canonical_id) "
-                    "VALUES (?, ?, ?, ?)",
-                    ("000016", "2026-01-01", 2.0, "sh000016"),
-                )
-
-            real_parse = stock_list_parser_module.parse_analysis_target
-
-            def racing_parse(code):
-                # Simulate a concurrent writer that already fixed the row.
-                if code == "000016":
-                    with sqlite3.connect(db_path) as conn:
-                        conn.execute(
-                            "UPDATE stock_daily SET canonical_id='sz000016' "
-                            "WHERE code='000016'"
-                        )
-                        conn.commit()
-                return real_parse(code)
-
-            with patch(
-                "src.services.stock_list_parser.parse_analysis_target",
-                side_effect=racing_parse,
-            ):
-                DatabaseManager(db_url=f"sqlite:///{db_path}")
-
-            with sqlite3.connect(db_path) as conn:
-                canonical_id = conn.execute(
-                    "SELECT canonical_id FROM stock_daily WHERE code='000016'"
-                ).fetchone()[0]
-            self.assertEqual(canonical_id, "sz000016")
-        finally:
-            DatabaseManager.reset_instance()
-            Config.reset_instance()
-            self._cleanup_temp_dir(db_dir)
-
-    def test_canonical_id_repair_queries_only_relevant_rows(self):
-        """Gap 6: the repair SQL filters to rows whose canonical_id is in the
-        active index set, so rows with unrelated canonical_ids are never
-        scanned/derived."""
-        DatabaseManager.reset_instance()
-        db_dir, db_path = self._make_temp_db_path()
-
-        try:
-            self._create_legacy_stock_daily_with_canonical_id(db_path)
-            with sqlite3.connect(db_path) as conn:
-                conn.executemany(
-                    """INSERT INTO stock_daily (code, date, close, canonical_id)
-                    VALUES (?, ?, ?, ?)""",
-                    [
-                        # Mis-bucketed bare code — must be repaired.
-                        ("000016", "2026-01-01", 2.0, "sh000016"),
-                        # Unrelated canonical — must NOT be touched.
-                        ("600519", "2026-01-02", 7.0, "sh600519"),
-                        ("AAPL", "2026-01-03", 8.0, "AAPL"),
-                        # Explicit index row — must NOT be touched.
-                        ("sh000016", "2026-01-04", 5.0, "sh000016"),
-                    ],
-                )
-
-            DatabaseManager(db_url=f"sqlite:///{db_path}")
-
-            with sqlite3.connect(db_path) as conn:
-                rows = dict(
-                    conn.execute(
-                        "SELECT code, canonical_id FROM stock_daily ORDER BY id"
-                    ).fetchall()
-                )
-            # Only the mis-bucketed bare code is repaired.
-            self.assertEqual(rows["000016"], "sz000016")
-            self.assertEqual(rows["600519"], "sh600519")
-            self.assertEqual(rows["AAPL"], "AAPL")
-            self.assertEqual(rows["sh000016"], "sh000016")
-        finally:
-            DatabaseManager.reset_instance()
-            Config.reset_instance()
-            self._cleanup_temp_dir(db_dir)
 
 if __name__ == '__main__':
     unittest.main()

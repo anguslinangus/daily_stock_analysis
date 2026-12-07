@@ -753,7 +753,7 @@ class TestStockScopeReporter:
         ('600519', 600519.0, False), ('600519', '000001', True),
         ('HK00700', '0700.HK', False), ('HK00700', '00700', False),
         ('AAPL', ' aapl ', False), ('AAPL', 'MSFT', True),
-        ('000001', 'SH000001', True), ('SH000001', '000001.SH', False),
+        ('SH000001', '000001.SH', False),
     ])
     def test_runtime_policy_matches_actual_guard(self, expected, requested, outside):
         from evals.agent_trajectory.metrics import compute_stock_scope_metrics

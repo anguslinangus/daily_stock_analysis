@@ -71,31 +71,112 @@ _MOCK_AKSHARE_A_SHARES = {
 
 
 @pytest.fixture(autouse=True)
-def _mock_akshare_extension():
-    with patch(
-        "src.services.name_to_code_resolver._get_akshare_name_to_code",
-        return_value=_MOCK_AKSHARE_A_SHARES,
-    ):
-        yield
-
-
-@pytest.fixture(autouse=True)
 def _restore_resolver_state():
     """快照/还原 name_to_code_resolver 模块级可变状态，用例间互不泄漏。"""
     from src.services import name_to_code_resolver as resolver_mod
 
     db = dict(resolver_mod.stockDB)
     aliases = {code: set(names) for code, names in resolver_mod.stockAliases.items()}
-    merged = resolver_mod._akshare_merged
     yield
     resolver_mod.stockDB.clear()
     resolver_mod.stockDB.update(db)
     resolver_mod.stockAliases.clear()
     resolver_mod.stockAliases.update(aliases)
-    resolver_mod._akshare_merged = merged
     # stockDB 原地增删，按对象身份缓存的名称/拼音列表可能已陈旧，强制重建
     resolver_mod._names_cache[:] = [None, None, None]
     resolver_mod._pinyin_cache[:] = [None, None]
+
+
+# 本模块的分词/意图用例沿用 A 股样本名称：生产名称表已移除陆股区块与
+# AkShare 扩充，这里以测试数据注入（与原 AkShare mock 同角色），只服务
+# web_intent 分词层仍保留的 A 股代码形态规则。
+_LEGACY_A_SHARE_FIXTURE_NAMES = {
+    "600519": "贵州茅台",
+    "000001": "平安银行",
+    "300750": "宁德时代",
+    "002594": "比亚迪",
+    "600036": "招商银行",
+    "601318": "中国平安",
+    "000858": "五粮液",
+    "600276": "恒瑞医药",
+    "601012": "隆基绿能",
+    "002475": "立讯精密",
+    "300059": "东方财富",
+    "002415": "海康威视",
+    "600900": "长江电力",
+    "601166": "兴业银行",
+    "600028": "中国石化",
+    "600030": "中信证券",
+    "600031": "三一重工",
+    "600050": "中国联通",
+    "600104": "上汽集团",
+    "600111": "北方稀土",
+    "600150": "中国船舶",
+    "600309": "万华化学",
+    "600406": "国电南瑞",
+    "600690": "海尔智家",
+    "600760": "中航沈飞",
+    "600809": "山西汾酒",
+    "600887": "伊利股份",
+    "600930": "华电新能",
+    "601088": "中国神华",
+    "601127": "赛力斯",
+    "601211": "国泰海通",
+    "601225": "陕西煤业",
+    "601288": "农业银行",
+    "601328": "交通银行",
+    "601398": "工商银行",
+    "601601": "中国太保",
+    "601628": "中国人寿",
+    "601658": "邮储银行",
+    "601668": "中国建筑",
+    "601728": "中国电信",
+    "601816": "京沪高铁",
+    "601857": "中国石油",
+    "601888": "中国中免",
+    "601899": "紫金矿业",
+    "601919": "中远海控",
+    "601985": "中国核电",
+    "601988": "中国银行",
+    "603019": "中科曙光",
+    "603259": "药明康德",
+    "603501": "豪威集团",
+    "603993": "洛阳钼业",
+    "688008": "澜起科技",
+    "688012": "中微公司",
+    "688041": "海光信息",
+    "688111": "金山办公",
+    "688256": "寒武纪",
+    "688981": "中芯国际",
+}
+
+
+def _legacy_infer_code_market(code: str):
+    """Test scaffolding: the web_intent tokenizer still models Market.A
+    (``_market_of_code`` 6 位→a); production ``_infer_code_market`` no longer
+    returns "a". Keep the two aligned for these fixture names only."""
+    c = code.strip()
+    if c.isdigit() and len(c) == 6:
+        return "a"
+    return _ORIGINAL_INFER_CODE_MARKET(code)
+
+
+from src.services import name_to_code_resolver as _resolver_mod_for_fixture  # noqa: E402
+
+_ORIGINAL_INFER_CODE_MARKET = _resolver_mod_for_fixture._infer_code_market
+
+
+@pytest.fixture(autouse=True)
+def _seed_legacy_a_share_fixture_names(_restore_resolver_state, monkeypatch):
+    from src.services import name_to_code_resolver as resolver_mod
+
+    monkeypatch.setattr(resolver_mod, "_infer_code_market", _legacy_infer_code_market)
+
+    for code, name in {**_LEGACY_A_SHARE_FIXTURE_NAMES, **{c: n for n, c in _MOCK_AKSHARE_A_SHARES.items()}}.items():
+        resolver_mod.stockDB[code] = resolver_mod._normalize_stock_name(name)
+    resolver_mod._names_cache[:] = [None, None, None]
+    resolver_mod._pinyin_cache[:] = [None, None]
+    yield
 
 
 # =========================================================================
@@ -391,18 +472,9 @@ class TestIdentifyStockCodes:
         assert self._identify("OK") == [Token("OK", unknown_code_tag("us"))]
 
     def test_absent_ashare_code_before_extension_unknown(self, monkeypatch):
-        # A 股库未扩展（_akshare_merged 为 None）：格式合法但库未命中 → 存疑
-        from src.services import name_to_code_resolver as resolver_mod
-
-        monkeypatch.setattr(resolver_mod, "_akshare_merged", None)
+        # 本地名称表非全量：格式合法但库未命中 → 存疑（交下游，入口闸门拒绝陆股）
         assert self._identify("SH603999") == [Token("SH603999", unknown_code_tag("a"))]
 
-    def test_absent_ashare_code_after_extension_wrong(self, monkeypatch):
-        # AkShare 已并入仍命中失败 → 确定不存在 wrong_a_code
-        from src.services import name_to_code_resolver as resolver_mod
-
-        monkeypatch.setattr(resolver_mod, "_akshare_merged", {"贵州茅台": "600519"})
-        assert self._identify("SH603999") == [Token("SH603999", wrong_code_tag("a"))]
 
     def test_hk_absent_code_always_unknown(self):
         # 港股本地库永不视为全量：格式合法但库未命中（HK39999）→ 存疑
@@ -593,6 +665,17 @@ class TestHkCodeIdentityInvariant:
 # Step 1 实体扫描前置 — 含 ASCII 大写子串的库内全名不被代码形提取撕裂
 # =========================================================================
 
+def _seed_stock_names(mapping):
+    """Insert fixture names into the local name table (replaces the removed
+    AkShare extension mock); restored by ``_restore_resolver_state``."""
+    from src.services import name_to_code_resolver as resolver_mod
+
+    for name, code in mapping.items():
+        resolver_mod.stockDB[code] = resolver_mod._normalize_stock_name(name)
+    resolver_mod._names_cache[:] = [None, None, None]
+    resolver_mod._pinyin_cache[:] = [None, None]
+
+
 class TestAsciiContainedFullName:
     """P1-1 回归：库内全名含形同美股 ticker 的大写 ASCII 子串（"TCL科技"
     的 "TCL"）时，Step 1 实体扫描（管道首步，入口先扩展）必须整名消费。
@@ -603,16 +686,9 @@ class TestAsciiContainedFullName:
     _TCL_MOCK = {"TCL科技": "000100"}
 
     def _run(self, msg):
-        """冷启动前提：重置扩展态，首条消息即在 Step 1 入口面对扩展。"""
-        from src.services import name_to_code_resolver as resolver_mod
-
-        with patch(
-            "src.services.name_to_code_resolver._get_akshare_name_to_code",
-            return_value=self._TCL_MOCK,
-        ):
-            resolver_mod._akshare_merged = None
-            resolver_mod._names_cache[:] = [None, None, None]
-            _, tokens = _preprocess_text(msg)
+        """把夹 ASCII 的全名注入本地名称表后跑完整管道。"""
+        _seed_stock_names(self._TCL_MOCK)
+        _, tokens = _preprocess_text(msg)
         return _identify_stock_codes(tokens)
 
     def test_in_sentence_cold_start(self):
@@ -1059,12 +1135,10 @@ class TestDfsBacktrackingColdStart:
             calls["n"] += 1
             return orig(fragment)
 
+        _seed_stock_names({_BACKTRACK_NAME: "601633"})
         with patch(
             "src.agent.web_intent_tokenizer.resolver_name_to_code_list",
             _counting,
-        ), patch(
-            "src.services.name_to_code_resolver._get_akshare_name_to_code",
-            return_value={_BACKTRACK_NAME: "601633"},
         ):
             _, tokens = _preprocess_text(text)
         return tokens, calls["n"]
@@ -1262,12 +1336,8 @@ class TestStPrefixNames:
         from src.services import name_to_code_resolver as resolver_mod
 
         assert "*ST美丽" not in set(resolver_mod.stockDB.values())
-        with patch(
-            "src.services.name_to_code_resolver._get_akshare_name_to_code",
-            return_value={"*ST美丽": "000010"},
-        ):
-            resolver_mod._akshare_merged = None
-            _, tokens = _preprocess_text("*ST美丽怎么样")
+        _seed_stock_names({"*ST美丽": "000010"})
+        _, tokens = _preprocess_text("*ST美丽怎么样")
         assert [(t.text, t.tag) for t in tokens] == [
             ("*ST美丽", TAG_STOCK_NAME), ("怎么样", TAG_QUESTION)
         ]
@@ -1420,9 +1490,6 @@ class TestPreprocessPipeline:
         # 预先完成扩展（模拟进程 lifespan warmup）：stockDB 到达扩展终态后
         # 管道跨调用产出确定一致。未预热的首条 CJK 消息由 Step 6 在扩展库上
         # 兜底解析，resolve 级结果一致，但 token 边界可能与后续消息不同
-        from src.services import name_to_code_resolver as resolver_mod
-
-        resolver_mod.extend_AkShare()
         _, tokens1 = _preprocess_text("对比茅台和酒鬼酒的基本面")
         _, tokens2 = _preprocess_text("对比茅台和酒鬼酒的基本面")
         assert [(t.text, t.tag) for t in tokens1] == [(t.text, t.tag) for t in tokens2]

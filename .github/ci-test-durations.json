@@ -101,7 +101,6 @@
     "tests/test_docker_entrypoint.py": 0.059,
     "tests/test_feishu_stream_ordering.py": 0.055,
     "tests/test_feishu_stream.py": 0.017,
-    "tests/test_fetch_tushare_stock_list.py": 0.012,
     "tests/test_fetcher_logging.py": 0.022,
     "tests/test_fetcher_source_optimization.py": 0.038,
     "tests/test_finnhub_fetcher.py": 2.445,

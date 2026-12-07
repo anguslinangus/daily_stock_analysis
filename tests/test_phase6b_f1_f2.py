@@ -130,7 +130,7 @@ def test_f1_legacy_get_and_next_accept_keep_actual_provenance(action_chat_api, d
 @pytest.mark.parametrize("token, only_other_market, runner, marker", [
     ("005930", False, False, 11), ("005930", True, False, None),
     ("005930.KS", False, False, 77), ("600519", False, False, 33),
-    ("sh000001", False, False, None), ("300750", False, False, None),
+    ("300750", False, False, None),
     ("005930", False, True, 11),
 ])
 def test_f2_validated_target_reaches_summary_recent_and_sql(db, monkeypatch, token, only_other_market, runner, marker):
@@ -200,9 +200,6 @@ def test_f2_validated_target_reaches_summary_recent_and_sql(db, monkeypatch, tok
     record(f"F2-{token}-other{only_other_market}-runner{runner}", {"parser": dataclasses.asdict(parse_analysis_target(token, registry)),
            "accepted": accepted, "scope": resolved.stock_scope.as_log_payload(), "observations": observations,
            "sql": sql, "result": result})
-    if token == "sh000001":
-        assert not ok and error["code"] == "stock_tool_unsupported" and not sql
-        return
     assert ok and not error and sql
     if token == "005930":
         assert accepted["active_stock_context"]["canonical_id"] == "sz005930"

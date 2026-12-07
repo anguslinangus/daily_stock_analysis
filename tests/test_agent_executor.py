@@ -589,21 +589,6 @@ class TestAgentExecutor(unittest.TestCase):
                 self.assertEqual(result.stock_scope.mode, "switch")
                 self.assertEqual(result.stock_scope.expected_stock_code, "000016")
 
-    def test_resolve_stock_scope_default_index_registry_production_branch(self):
-        cases = [
-            ("sh000016", "sh000016"),
-            ("000016.SH", "sh000016"),
-            ("930955.CSI", "csi930955"),
-            ("sz399300", "sh000300"),
-        ]
-        for form, expected in cases:
-            with self.subTest(form=form):
-                result = resolve_stock_scope(
-                    f"换成 {form} 看看",
-                    {"stock_code": "600519", "stock_name": "贵州茅台"},
-                )
-                self.assertEqual(result.stock_scope.mode, "switch")
-                self.assertEqual(result.stock_scope.expected_stock_code, expected)
 
     def test_resolve_stock_scope_default_registry_failure_falls_back_to_stock(self):
         with patch(
