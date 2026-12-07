@@ -8,12 +8,12 @@
 
 ### Q1: 美股代码（如 AMD, AAPL）分析时价格显示不正确？
 
-**现象**：输入美股代码后，显示的价格明显不对（如 AMD 显示 7.33 元），或被误识别为 A 股。
+**现象**：输入美股代码后，显示的价格明显不对，或代码被识别为其他市场。
 
-**原因**：早期版本代码匹配逻辑优先尝试国内 A 股规则，导致代码冲突。
+**原因**：早期版本的代码匹配规则存在跨市场冲突。
 
 **解决方案**：
-1. 已在 v2.3.0 修复，系统现在支持美股代码自动识别
+1. 当前版本按市场后缀/字母代码自动识别美股，美股行情走 YFinance（配置 Longbridge 后可补强字段）
 2. 如仍有问题，可在 `.env` 中设置：
    ```bash
    YFINANCE_PRIORITY=0
@@ -28,43 +28,41 @@
 
 **现象**：分析报告中量比数据缺失，影响 AI 对缩放量的判断。
 
-**原因**：默认的某些实时行情源（如新浪接口）不提供量比字段。
+**原因**：YFinance 行情不直接提供量比字段。
 
 **解决方案**：
-1. 已在 v2.3.0 修复，腾讯接口现已支持量比解析
-2. 推荐配置实时行情源优先级：
-   ```bash
-   REALTIME_SOURCE_PRIORITY=tencent,akshare_sina,efinance,akshare_em
-   ```
-3. 系统已内置 5 日均量计算作为兜底逻辑
+1. 系统已内置 5 日均量计算作为兜底逻辑
+2. 港股/美股可配置 Longbridge（`LONGBRIDGE_*`）补齐量比、换手率、PE 等字段；港股还可配置 Futu OpenD，并通过 `FUTU_HK_REALTIME_SOURCE_PRIORITY`（默认 `futu,longbridge,yfinance`）调整实时行情优先级
 
 > 相关 Issue: [#155](https://github.com/ZhuLinsen/daily_stock_analysis/issues/155)
 
 ---
 
-### Q3: Tushare 获取数据失败，提示 Token 不对？
+### Q3: 输入 6 位数字代码（如 600519）提示 `unsupported_market_cn`？
 
-**现象**：日志显示 `Tushare 获取数据失败: 您的token不对，请确认`
+**现象**：API 返回 HTTP 400（错误码 `unsupported_market_cn`），CLI `--stocks` 以退出码 1 结束，或日志提示 `STOCK_LIST` 中的代码被跳过。
+
+**原因**：本项目已移除陆股（沪深京 A 股）支持，裸 6 位数字及 `SH` / `SZ` / `BJ` 前后缀代码会被拒绝。
 
 **解决方案**：
-1. **无 Tushare 账号**：无需配置 `TUSHARE_TOKEN`，系统会自动使用免费数据源（AkShare、Efinance）
-2. **有 Tushare 账号**：确认 Token 是否正确，可在 [Tushare Pro](https://tushare.pro/weborder/#/login?reg=834638 ) 个人中心查看
-3. 本项目所有核心功能均可在无 Tushare 的情况下正常运行
+1. 改用支持市场的代码：港股 `HK00700`、美股 `AAPL`、日股 `7203.T`、韩股 `005930.KS`、台股 `2330.TW` / `6488.TWO`
+2. 台股请务必带 `.TW` / `.TWO` 后缀，韩股请带 `.KS` / `.KQ` 后缀
+3. 旧 `.env` 中的 `TUSHARE_TOKEN` 等陆股数据源配置会被忽略，可直接删除
 
 ---
 
 ### Q4: 数据获取被限流或返回为空？
 
-**现象**：日志显示 `熔断器触发` 或数据返回 `None`，或出现 `RemoteDisconnected`、`push2his.eastmoney.com` 连接被关闭等
+**现象**：日志显示 `熔断器触发` 或数据返回 `None`，或出现 `RemoteDisconnected` 等连接被关闭的错误
 
-**原因**：免费数据源（东方财富、新浪等）有反爬机制，短时间大量请求会被限流。
+**原因**：免费数据源（如 Yahoo Finance）有限流机制，短时间大量请求会被限流。
 
 **解决方案**：
 1. 系统已内置多数据源自动切换和熔断保护
 2. 减少自选股数量，或增加请求间隔
 3. 避免频繁手动触发分析
-4. 若东财接口频繁失败，可设置 `ENABLE_EASTMONEY_PATCH=true` 启用东财补丁（注入 NID 令牌与随机 User-Agent，降低被限流概率）
-5. 将 `MAX_WORKERS=1` 改为串行获取，减少对东财的并发压力
+4. 将 `MAX_WORKERS=1` 改为串行获取，减少并发压力
+5. 港股/美股可配置 Futu OpenD 或 Longbridge 降低对免费源的依赖
 
 ---
 
@@ -317,7 +315,7 @@ OPENAI_MODEL=deepseek-v4-flash
 
 ---
 
-### Q14.1: Docker 中网络/DNS 解析失败（如 api.tushare.pro、searchapi.eastmoney.com 无法解析）？
+### Q14.1: Docker 中网络/DNS 解析失败（如 query1.finance.yahoo.com 等域名无法解析）？
 
 **现象**：日志显示 `Temporary failure in name resolution` 或 `NameResolutionError`，股票数据 API 和大模型 API 均无法访问。
 

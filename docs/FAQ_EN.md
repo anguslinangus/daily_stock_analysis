@@ -8,12 +8,12 @@ This document compiles common issues encountered by users and their solutions.
 
 ### Q1: US stock codes (e.g., AMD, AAPL) show incorrect prices during analysis?
 
-**Symptom**: After entering US stock codes, displayed prices are clearly wrong (e.g., AMD showing 7.33 yuan), or being misidentified as A-shares.
+**Symptom**: After entering US stock codes, displayed prices are clearly wrong, or the code is recognized as another market.
 
-**Cause**: Earlier version code matching logic prioritized A-share rules, causing code conflicts.
+**Cause**: Earlier versions had cross-market conflicts in code matching rules.
 
 **Solution**:
-1. Fixed in v2.3.0, system now supports automatic US stock code recognition
+1. The current version recognizes US tickers automatically; US quotes come from YFinance (Longbridge can enrich fields when configured)
 2. If issues persist, set in `.env`:
    ```bash
    YFINANCE_PRIORITY=0
@@ -28,28 +28,26 @@ This document compiles common issues encountered by users and their solutions.
 
 **Symptom**: Volume ratio data missing in analysis reports, affecting AI's judgment on volume changes.
 
-**Cause**: Some default real-time quote sources (e.g., Sina interface) don't provide volume ratio field.
+**Cause**: YFinance quotes don't provide a volume ratio field directly.
 
 **Solution**:
-1. Fixed in v2.3.0, Tencent interface now supports volume ratio parsing
-2. Recommended real-time quote source priority:
-   ```bash
-   REALTIME_SOURCE_PRIORITY=tencent,akshare_sina,efinance,akshare_em
-   ```
-3. System has built-in 5-day average volume calculation as fallback
+1. The system has a built-in 5-day average volume calculation as fallback
+2. For HK/US stocks, configure Longbridge (`LONGBRIDGE_*`) to fill volume ratio, turnover rate, PE, etc.; for HK stocks you can also configure Futu OpenD and tune `FUTU_HK_REALTIME_SOURCE_PRIORITY` (default `futu,longbridge,yfinance`)
 
 > Related Issue: [#155](https://github.com/ZhuLinsen/daily_stock_analysis/issues/155)
 
 ---
 
-### Q3: Tushare data fetch failed, showing Token error?
+### Q3: A 6-digit code (e.g., 600519) returns `unsupported_market_cn`?
 
-**Symptom**: Log shows `Tushare data fetch failed: Your token is incorrect, please verify`
+**Symptom**: The API returns HTTP 400 (error code `unsupported_market_cn`), CLI `--stocks` exits with code 1, or logs say a `STOCK_LIST` code was skipped.
+
+**Cause**: Mainland China A-share (Shanghai/Shenzhen/Beijing) support has been removed. Bare 6-digit codes and codes with `SH` / `SZ` / `BJ` prefixes or suffixes are rejected.
 
 **Solution**:
-1. **No Tushare account**: No need to configure `TUSHARE_TOKEN`, system will automatically use free data sources (AkShare, Efinance)
-2. **Have Tushare account**: Verify Token is correct, check in [Tushare Pro](https://tushare.pro/weborder/#/login?reg=834638) personal center
-3. All core features of this project work normally without Tushare
+1. Use codes from supported markets: HK `HK00700`, US `AAPL`, Japan `7203.T`, Korea `005930.KS`, Taiwan `2330.TW` / `6488.TWO`
+2. Taiwan codes must carry `.TW` / `.TWO`; Korea codes must carry `.KS` / `.KQ`
+3. Old A-share data-source keys in `.env` such as `TUSHARE_TOKEN` are ignored and can be deleted
 
 ---
 
@@ -57,12 +55,13 @@ This document compiles common issues encountered by users and their solutions.
 
 **Symptom**: Log shows `Circuit breaker triggered` or data returns `None`
 
-**Cause**: Free data sources (Eastmoney, Sina, etc.) have anti-scraping mechanisms, high-frequency requests get rate-limited.
+**Cause**: Free data sources (e.g., Yahoo Finance) are rate-limited; high-frequency requests get throttled.
 
 **Solution**:
 1. System has built-in multi-source auto-switching and circuit breaker protection
 2. Reduce watchlist size, or increase request intervals
 3. Avoid frequently manually triggering analysis
+4. For HK/US stocks, configure Futu OpenD or Longbridge to reduce reliance on free sources
 
 ---
 

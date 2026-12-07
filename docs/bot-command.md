@@ -185,7 +185,7 @@ class CommandDispatcher:
 
 |------|------|------|------|
 
-| /analyze | /a, 分析 | 分析指定股票或已登记指数 | `/analyze 600519`、`/analyze sh000016`、`/analyze 上证50` |
+| /analyze | /a, 分析 | 分析指定股票 | `/analyze AAPL`、`/analyze HK00700`、`/analyze 2330.TW` |
 
 | /market | /m, 大盘 | 大盘复盘 | `/market` |
 
@@ -197,28 +197,13 @@ class CommandDispatcher:
 
 ### `/analyze` 支持边界
 
-- 股票：A 股 6 位数字（`600519`）、港股 `HK+5 位数字`（`hk00700`）、美股 1-5 个字母（`AAPL`、`usfd`→`USFD`）。股票名称（`贵州茅台`）由本次 Bot 入口新暴露：复用既有名称解析器（`resolve_name_to_code`）解析后提交 legacy code，不携带结构化 target。
-- 已登记指数：显式代码（`sh000016`）、CSI alias（`930955.CSI` 收敛为 `csi930955`）、注册中文名（`上证50`）均可提交；指数以结构化 `AnalysisTarget` 贯穿到分析 Pipeline，`sh000016` 不会被改写为 `SH000016`。
-- 未登记 CSI（如 `930956.CSI`）、旧闸门拒绝的代码形态（如 `12345`、裸 `00700`、`600519.SH`、未登记 `sh999999`）或无法识别的名称：返回明确错误，不提交任务。
-- 注册表内存在等价名称歧义时：要求改用显式代码，不猜测、不进入股票名称兜底。
+- 股票：港股 `HK+5 位数字`（`hk00700`）、美股 1-5 个字母（`AAPL`、`usfd`→`USFD`）、日股 `7203.T`、韩股 `005930.KS`、台股 `2330.TW` / `6488.TWO`。股票名称（如 `腾讯控股`）复用既有名称解析器（`resolve_name_to_code`）解析后提交代码。
+- 陆股（沪深京）代码，如裸 6 位数字、`SH600519`、`000001.SZ`、`830799.BJ`、`sh000016` 等陆股指数代码，以及解析到陆股代码的名称：直接返回“已不再支持陆股”错误（`unsupported_market_cn`），不提交任务。
+- 旧闸门拒绝的代码形态（如 `12345`、裸 `00700`）或无法识别的名称：返回明确错误，不提交任务。
 
 ### Bot 指数入口在线 E2E smoke（`scripts/smoke_bot_index_entry.py`）
 
-用于从真实 `CommandDispatcher.dispatch_async -> AnalyzeCommand -> TaskService -> StockAnalysisPipeline` 在线贯穿单标的分析，覆盖 `SH.000016` / `上证50` / `930955.CSI` 三条矩阵场景，不经过任何 webhook transport（不 mock 在线依赖、不 dry-run）。
-
-运行（单 target 参数，`--timeout` 默认 900 秒）：
-
-```powershell
-.venv\Scripts\python.exe scripts/smoke_bot_index_entry.py "SH.000016"
-.venv\Scripts\python.exe scripts/smoke_bot_index_entry.py "上证50"
-.venv\Scripts\python.exe scripts/smoke_bot_index_entry.py "930955.CSI"
-```
-
-进程职责：worker 独立子进程提交并轮询（同进程 `TaskService`），输出单行 `E2E_EVENT {json}` 事件（`phase=submitted|completed|failed|timeout`，含 `target`，按阶段附加 `task_id`/`stock_code`/`result`/`error`）；父进程只负责 deadline、进程树清理和退出码（0=成功 / 1=失败 / 124=超时）。
-
-失败语义：任务失败、completed 但结果不完整（canonical code 或注册名称与矩阵期望不符，或 `analysis_summary`/`operation_advice`/`trend_prediction` 任一为空或仅空白）即输出 `failed` 事件并不为零退出；超时清理进程树（Windows `taskkill /T /F`，POSIX 杀进程组），清理成功输出 `timeout` 事件并退出 124，清理失败则输出含清理错误的 `failed` 事件并退出 1，不回滚 DB / 报告 / 通知等既有副作用。用户 Ctrl-C 中止时父进程同样先清理进程树：清理成功透传中断，清理失败输出含清理错误的 `failed` 事件并退出 1，绝不静默吞掉清理失败。worker 的期望 code/name 来自脚本内置的矩阵权威映射（`SH.000016`/`上证50` → `sh000016`/`上证50`，`930955.CSI` → `csi930955`/`红利低波100`），不信任响应或任务结果自报身份：提交响应的 `stock_code` 与期望不符时输出含期望值与实际值的显式 mismatch 错误（failed 事件同时携带结构化 `stock_code` 实际值）；矩阵之外的 target 与非正 `--timeout` 在提交与子进程 spawn 之前即被拒绝（参数/输入错误，退出码 2）。worker 意外异常（dispatch/轮询/事件序列化）输出 `failed` 事件并退出 1（异常证据保留在 stderr），`KeyboardInterrupt` 不按普通失败处理；父进程将 worker 的任意其他退出码归一化为 1，运行时契约只暴露 0 / 1 / 124。父进程以内部 `--worker` flag 显式拉起子进程，不依赖环境变量。
-
-前置条件：需要网络与数据源/AI 凭据配置齐全（在线链路）。本脚本不属于离线 gate，不进入 CI。
+该脚本内置的矩阵目标均为陆股指数（`SH.000016` / `上证50` / `930955.CSI`），在陆股支持移除后会被 `/analyze` 以 `unsupported_market_cn` 拒绝，当前不适用于验证。前置条件：需要网络与数据源/AI 凭据配置齐全（在线链路）。本脚本不属于离线 gate，不进入 CI。
 
 ## 五、`/status` 与模型配置诊断说明
 

@@ -260,7 +260,7 @@
               "text/event-stream": {
                 "schema": {
                   "type": "string",
-                  "example": "event: task_created\ndata: {\"task_id\": \"abc123\", \"stock_code\": \"600519\", \"status\": \"pending\"}\n\n"
+                  "example": "event: task_created\ndata: {\"task_id\": \"abc123\", \"stock_code\": \"AAPL\", \"status\": \"pending\"}\n\n"
                 }
               }
             }
@@ -2951,7 +2951,7 @@
           "stock_code": {
             "type": "string",
             "description": "单只股票代码",
-            "example": "600519"
+            "example": "AAPL"
           },
           "stock_codes": {
             "type": "array",
@@ -2960,8 +2960,8 @@
               "type": "string"
             },
             "example": [
-              "600519",
-              "000858"
+              "AAPL",
+              "HK00700"
             ]
           },
           "report_type": {
@@ -3316,12 +3316,12 @@
           },
           "message": {
             "type": "string",
-            "example": "股票 600519 正在分析中",
+            "example": "股票 AAPL 正在分析中",
             "description": "错误信息"
           },
           "stock_code": {
             "type": "string",
-            "example": "600519",
+            "example": "AAPL",
             "description": "股票代码"
           },
           "existing_task_id": {

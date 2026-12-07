@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [改进] 移除陆股（沪深京）市场支持（BREAKING）：仅支持港股、美股、日股、韩股、台股；分析、自选股、警示、持股交易、决策信号、Agent 问股与机器人遇到陆股代码（如 600519、000001.SZ、SH600519、830799.BJ）回 HTTP 400 / 错误码 `unsupported_market_cn`，`--stocks` 含陆股时结束码 1，`STOCK_LIST` 与 Futu 持仓导入略过陆股并记录一次日志；既有 `market=cn` 的历史、持仓账户、决策信号仍可读取与删除，但不可新增写入，Web 显示「陆股（已停用）」
+- [改进] 移除陆股数据源与依赖：删除 akshare、tushare、efinance、baostock、pytdx、tickflow、mini-racer 与 TickPlus、妙想、腾讯直连、东财补丁等 fetcher；港股改由 Futu、Longbridge、YFinance 提供（`FUTU_HK_REALTIME_SOURCE_PRIORITY` 默认 `futu,longbridge,yfinance`，旧值中的 `akshare` 忽略并警告一次）；Docker 与桌面打包不再收集 AkShare 资料与 MiniRacer
+- [改进] 移除陆股专属功能：筹码分布（旧报告中的 `chip_structure` 仍可渲染）、ETF 轮动（`--etf-rotation`）、陆股大盘复盘与市场宽度/涨跌停/板块排行、选股热点（`/api/v1/screening/hotspots`）与陆股快照；选股改为仅美股（`market=cn` 回 422），内置策略门槛以 USD 声明，金额门槛按 7.2 换算取整，价格区间（约 $3–$220）刻意未做汇率换算
+- [改进] 默认值调整：`BASE_CURRENCY` 未设置时为 `USD`；`MARKET_REVIEW_REGION` 未设置时为 `us`，`both` 为 hk,us,jp,kr,tw，旧值 `cn` 略过并警告一次；`.env.example` 的 `STOCK_LIST` 示例改为 `AAPL,NVDA,HK00700`；每日分析工作流默认大盘区域改为 `us`、缺省自选股改为 `AAPL`
+- [改进] 移除陆股相关设置键（旧 `.env` 中保留也会被忽略、不报错）：`TUSHARE_TOKEN`、`TUSHARE_HTTP_URL`、`TICKFLOW_*`、`TICKPLUS_*`、`MX_APIKEY`、`MX_PRIORITY`、`PYTDX_*`、`EFINANCE_*`、`AKSHARE_*`、`BAOSTOCK_PRIORITY`、`TENCENT_PRIORITY`、`ENABLE_CHIP_DISTRIBUTION`、`ENABLE_EASTMONEY_PATCH`、`REALTIME_SOURCE_PRIORITY`、`SNAPSHOT_SOURCE_PRIORITY`、`SCREENING_EASTMONEY_*`、`SCREENING_HOTSPOT_*`、`SCREENING_SNAPSHOT_CALL_TIMEOUT_SEC`、`INDUSTRY_PROVIDER*`、`PREFETCH_REALTIME_QUOTES`、`ETF_ROTATION_*`、`STOCK_INDEX_REMOTE_UPDATE_ENABLED`；`GET /api/v1/system/config/schema` 不再返回这些键
+- [改进] 股票自动补全索引冻结：内置 `stocks.index.json` 不含陆股/北交所/中证指数列，移除从 GitHub main 远程自动更新索引的功能（旧 `data/cache/stocks.index.json` 不再读取）；`scripts/generate_index_from_csv.py` 移除陆股名称清理与 `--source tushare/akshare` 选项，`scripts/fetch_tushare_stock_list.py` 已删除；启动时指数注册表为空不再记录 WARNING
+- [文档] 同步市场范围文档：重写 `docs/market-support.md`，更新完整指南、FAQ、机器人命令、数据源稳定性、选股引擎等文档的示例与设置说明，删除 `docs/TUSHARE_STOCK_LIST_GUIDE.md`、`docs/etf-rotation.md`、`docs/tickplus.md`
 - [修复] Telegram 推送不再显示 `贵州茅台\(600519\)` 这类多余反斜线：旧版 Markdown 只接受下划线、星号、反引号与左方括号的转义，现仅在链接外转义 `[`（推送器与报告格式化共用同一函数）
 - [修复] 机器人 `/strategies`（`/skills`、`策略`）不再因导入已移除的 `DEFAULT_AGENT_SKILLS` 而失败；启用标记改用与分析流程相同的「配置或默认策略」规则，`AGENT_SKILLS=all` 视为全部启用
 - [改进] 推送、机器人、命令行、提示词、分享图与文档统一去除 emoji，状态改用 ■ 通过 / □ 待查 / ◆ 不符 与【信号】文字（推送格式为行为变更，详见 docs/notifications.md）

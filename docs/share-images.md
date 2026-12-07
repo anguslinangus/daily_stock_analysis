@@ -87,7 +87,7 @@ npx playwright install chromium
 模板仍接受项目生成的 Markdown；新链路会额外传入 `AnalysisResult.to_dict()` 或 `market_review_payload`。仅调试兼容回退时，可以准备一份最小个股报告：
 
 ```markdown
-## 贵州茅台 (600519)
+## 苹果 (AAPL)
 
 > 2026-07-31 15:00 | 评分: **72** | 看多
 
@@ -104,10 +104,10 @@ npx playwright install chromium
 
 | 点位类型 | 价格 |
 | --- | --- |
-| 理想买入点 | 1420-1450 |
-| 次优买入点 | 1380-1400 |
-| 止损位 | 1350 |
-| 目标位 | 1580 |
+| 理想买入点 | 220-225 |
+| 次优买入点 | 212-216 |
+| 止损位 | 205 |
+| 目标位 | 245 |
 ```
 
 生成 HTML 预览：

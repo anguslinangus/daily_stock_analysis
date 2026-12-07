@@ -9,7 +9,7 @@
 | 术语 | 当前含义 | 当前主要消费方 | P0 边界 |
 | --- | --- | --- | --- |
 | `storage.get_analysis_context()` | `src/storage.py` 中从数据库最近两天 OHLCV 生成的技术面简上下文，包含 `today`、`yesterday`、`volume_change_ratio`、`price_change_ratio`、`ma_status` 等。当前实现接收 `target_date`，但实际仍取最新两天数据。 | 普通分析主链路、Agent 工具 `get_analysis_context` | 记录为历史技术面输入来源，不把它直接等同于未来 pack。 |
-| `enhanced_context` | 普通分析中由 `src/core/pipeline.py` 基于 DB 简上下文、实时行情、筹码、趋势、基本面和语言信息增强后的 prompt 上下文。 | `src/analyzer.py` prompt 渲染、`_build_context_snapshot()` | 记录当前 prompt 输入面；P0 不改变字段名或结构。 |
+| `enhanced_context` | 普通分析中由 `src/core/pipeline.py` 基于 DB 简上下文、实时行情、趋势、基本面和语言信息增强后的 prompt 上下文。 | `src/analyzer.py` prompt 渲染、`_build_context_snapshot()` | 记录当前 prompt 输入面；P0 不改变字段名或结构。 |
 | `analysis_history.context_snapshot` | 分析完成后写入历史表的持久化快照。普通分析通常包含 `enhanced_context`、`news_content`、`realtime_quote_raw`、`chip_distribution_raw`；Agent 路径保存 `initial_context`。 | 历史详情、同步 analysis/status 响应、回测、部分基本面 fallback 展示 | 记录为持久化消费面；必须保留 `context_snapshot.enhanced_context.date` 兼容。 |
 | Agent executor message context | `AgentExecutor._build_user_message()` 注入首轮用户消息的上下文，适用于 `AGENT_ARCH=single` 路径，目前包含股票代码、报告类型、输出语言、`realtime_quote`、`chip_distribution`、`news_context`。 | 单 Agent 首轮 LLM 消息 | 记录当前首轮可见字段；P0 不补 runtime 注入。 |
 | Agent orchestrator `AgentContext` | `AgentOrchestrator._build_context()` 写入多 Agent 共享上下文，适用于 `AGENT_ARCH=multi` 路径，可预注入 `realtime_quote`、`daily_history`、`chip_distribution`、`trend_result`、`news_context`。 | Technical / Intel / Risk / Decision 多 Agent 链路 | 记录为 orchestrator 内部共享数据面；不预注入 `fundamental_context`，`trend_result` 是否存在取决于 caller 是否传入。 |
@@ -61,7 +61,7 @@ P1 Block Catalog：
 | `fundamentals` | 估值、成长、盈利、财报和股东回报 | P1 不新增基本面 fetcher。 |
 | `news` | 新闻、公告、舆情和催化事件输入 | P1 不改变新闻搜索。 |
 | `portfolio` | 是否持仓、账户摘要、成本、数量、仓位和 stale 摘要 | P1 不纳入交易流水、现金流水或完整账户隐私数据。 |
-| `chip` / `capital_flow` | 筹码、资金流和主力行为 | 后续扩展键，P1 只允许契约表达。 |
+| `chip` / `capital_flow` | 筹码（已停用，固定 `not_supported`）、资金流和主力行为 | 后续扩展键，P1 只允许契约表达。 |
 | `events` / `market_context` | 风险事件、市场宽度、指数、板块和热点环境 | 后续扩展键，不把 `market_review` / `market_light` 作为首版单股 pack。 |
 
 `phase` 字段只接收 #1386 `MarketPhaseContext.to_dict()` 产物，保持 `Dict[str, Any]`，不重新定义 phase enum 或 phase 子模型。
@@ -83,12 +83,12 @@ P2 block 组装边界：
 - `subject` 仍只写 `code`、`stock_name`、`market` 三字段，不扩 `AnalysisSubject`。
 - `phase` 只接收传入的 `MarketPhaseContext.to_dict()` 产物，不从 `enhanced_context` 反推。
 - `quote` 从 `realtime_quote` 组装；缺失为 `missing`；`source=fallback` 或显式 `fallback_from` 映射为 `fallback`，但 `source` 保留真实成功源；`fallback_from` 只在 artifact/metadata 显式提供时填写，否则只记录稳定 warning code，不伪造 provider 链。
-- `quote` 的降级判定以 `source_role` 区分“预期的来源选择”与“真正的降级”：`DataFetcherManager._enrich_realtime_quote` 在所有即时报价返回路径上统一写入 `source_role`（有 `fallback_from` 为 `fallback`，否则为 `primary_for_market`），`_try_fetcher_quote` 成功时写入实际提供者 `source_provider`（如 `yfinance`、`longbridge`、`akshare_hk`），补字段来源不会覆写它；各数据源原有的 `source` 值（含 YFinance / Finnhub / AlphaVantage 的 `fallback`）保持不变。builder 规则：有 `fallback_from` → `fallback`；`source=fallback` 且 `source_role` 不是 `primary_for_market`（含没有 `source_role` 的旧 artifact）→ `fallback` 并带 `realtime_provider_fallback`；其余 → `available`。`source=fallback` 且有 `source_provider` 时，block / item 的 `source` 显示 `source_provider`；quote block metadata 在有值时带出白名单 `source_role`。因此未配置长桥时美股与日 / 韩 / 台股由 YFinance 首选成功取得的报价显示为 `available`，长桥失败改由 YFinance 接手仍为 `fallback`。港股是已知例外（后续另案评估）：港股路由按 `futu,longbridge,akshare,yfinance` 顺序尝试，未配置长桥时长桥仍会被记为失败首选，因此 AkShare 接手的报价带 `fallback_from=longbridge`，仍显示为 `fallback`。
+- `quote` 的降级判定以 `source_role` 区分“预期的来源选择”与“真正的降级”：`DataFetcherManager._enrich_realtime_quote` 在所有即时报价返回路径上统一写入 `source_role`（有 `fallback_from` 为 `fallback`，否则为 `primary_for_market`），`_try_fetcher_quote` 成功时写入实际提供者 `source_provider`（如 `yfinance`、`longbridge`、`futu`），补字段来源不会覆写它；各数据源原有的 `source` 值（含 YFinance / Finnhub / AlphaVantage 的 `fallback`）保持不变。builder 规则：有 `fallback_from` → `fallback`；`source=fallback` 且 `source_role` 不是 `primary_for_market`（含没有 `source_role` 的旧 artifact）→ `fallback` 并带 `realtime_provider_fallback`；其余 → `available`。`source=fallback` 且有 `source_provider` 时，block / item 的 `source` 显示 `source_provider`；quote block metadata 在有值时带出白名单 `source_role`。因此未配置长桥时美股与日 / 韩 / 台股由 YFinance 首选成功取得的报价显示为 `available`，长桥失败改由 YFinance 接手仍为 `fallback`。港股是已知例外（后续另案评估）：港股路由按 `FUTU_HK_REALTIME_SOURCE_PRIORITY`（默认 `futu,longbridge,yfinance`）顺序尝试，未配置长桥时长桥仍会被记为失败首选，因此 YFinance 接手的报价带 `fallback_from=longbridge`，仍显示为 `fallback`。
 - `quote` 会透传 #1386 P3 的 `fetched_at`、`provider_timestamp`、`is_stale`、`stale_seconds`、`fallback_from`。状态优先级固定为 `STALE > FALLBACK > AVAILABLE`：`is_stale=True`、`price_stale`、`quote_stale`、`quote_stale_seconds` 等显式 marker 标为 `stale`；`stale_seconds` 且 `is_stale=False` 只是元数据，不单独推断 stale。builder 只映射上游 artifact，不做质量评分。
 - `daily_bars` 只表达完整日线窗口，优先读 `base_context.today`、`base_context.yesterday`、`base_context.date`、`base_context.data_missing`；date-only 放入 `value` 或 `metadata`，不写入 `timestamp`。
 - `enhanced_context.today` 上的 `is_partial_bar`、`is_estimated`、`estimated_fields` 优先进入 `technical`；缺失时仍兼容 `enhanced_context.today.data_source` 为 `realtime:*` 的旧 heuristic。partial/estimated 只进入 `technical`，`daily_bars` 不承载 partial/estimated，warning 使用 `intraday_realtime_overlay`。
 - `technical` 优先复用 `trend_result.to_dict()`；无 trend artifact 时为 `missing`。
-- `chip` 复用 `chip_data.to_dict()`；无 chip artifact 默认 `missing`，只有输入 metadata/artifact 明确 not_supported 时才标 `not_supported`。筹码分布支持市场集合定义在 `data_provider/base.py` 的 `CHIP_DISTRIBUTION_SUPPORTED_MARKETS`（目前只有 `cn`），由 `is_chip_distribution_supported_market()` 判定（市场无法判定时 fail-open 视为支持）。`StockAnalysisPipeline.analyze_stock` 对已知且不支持的市场（`us`、`hk`、`jp`、`kr`、`tw`）不调用 `get_chip_distribution`，`_build_legacy_analysis_artifacts` / `_build_agent_analysis_artifacts` 在无 chip 数据时于 artifacts metadata 写入 `chip_not_supported: true`，chip block 因此为 `not_supported`、原因码 `chip_not_supported`；A 股与无法判定市场的 metadata 不含此键，缺失仍为 `missing` / `chip_distribution_missing`。指数目标、A 股 ETF 与 `ENABLE_CHIP_DISTRIBUTION=false` 仍维持 `missing`。市场判定使用 `src/core/trading_calendar.py::get_market_for_stock`，可识别美股 class-share 横线写法（`BRK-B`）与 `data_provider/base.py::_US_EXCHANGE_SUFFIXES` 后缀（`PLTR.US`、`.N`、`.O`）。已知不一致：数据源路由用的 `data_provider/base.py::_market_tag` / `is_us_stock_code` 仍不识别 `BRK-B` / `PLTR.US`（会落到 `cn`），因此这类写法的行情 / 日线路由不变；本次只让 pipeline 的市场判定（含筹码跳过、市场阶段）正确，数据源路由的统一另案处理。
+- `chip` 块保留在契约中以兼容固定评分块，但筹码分布原为 A 股专属数据源，已随陆股支持移除：`_build_chip_block` 对所有市场固定返回 `not_supported`，原因码 `chip_not_supported`。市场判定使用 `src/core/trading_calendar.py::get_market_for_stock`，可识别美股 class-share 横线写法（`BRK-B`）与 `data_provider/base.py::_US_EXCHANGE_SUFFIXES` 后缀（`PLTR.US`、`.N`、`.O`）。
 - `fundamentals` 只读 `fundamental_context` 参数；`ok` 映射为 `available`，`not_supported` 映射为 `not_supported`，`partial` 映射为 `partial`，P5 后 `failed` 映射为 `fetch_failed` + 稳定 reason code `fundamental_pipeline_failed`；不写入 `errors[]` 原文。
 - `news` 非空白字符串为 `available`，空白或缺失为 `missing`；`news_result_count` 写入 pack metadata。
 
@@ -183,7 +183,7 @@ P6 不改变 P1-P5 的运行时行为，只把已经落地的契约、可见性�
 | 数据面 | 位置 | 可见性 | P6 边界 |
 | --- | --- | --- | --- |
 | 内部完整 pack | `AnalysisContextPack` / `AnalysisContextBuilder` 产物 | 仅内部运行态使用 | 不作为公共 API，不写入历史，不承诺外部稳定 wire contract。 |
-| LLM 低敏摘要 | `analysis_context_pack_summary` | 普通分析、single Agent、multi-agent Prompt | 只包含 subject、pack version、block status/source/warnings/missing reason、新闻结果数和数据限制；不包含 `items.value`、新闻正文、趋势/筹码/基本面 raw payload、secret、token 或 webhook。 |
+| LLM 低敏摘要 | `analysis_context_pack_summary` | 普通分析、single Agent、multi-agent Prompt | 只包含 subject、pack version、block status/source/warnings/missing reason、新闻结果数和数据限制；不包含 `items.value`、新闻正文、趋势/基本面 raw payload、secret、token 或 webhook。 |
 | 公共低敏 overview | `report.details.analysis_context_pack_overview` | 历史详情、同步分析响应、completed task status、Web 报告页 | 只输出白名单字段和 `data_quality` 低敏评分；不输出完整 pack、Prompt summary 或 raw payload。 |
 | 历史上下文快照 | `analysis_history.context_snapshot` | 持久化后供历史/API/Web/诊断读取 | `details.context_snapshot` 经 `sanitize_context_snapshot_for_api()` 剥离 `analysis_context_pack_overview` 和 `market_phase_summary`，避免 raw 面板重复公开稳定摘要。 |
 
@@ -191,7 +191,7 @@ P6 不改变 P1-P5 的运行时行为，只把已经落地的契约、可见性�
 
 | 消费面 | 暴露内容 | 不暴露内容 |
 | --- | --- | --- |
-| LLM Prompt | `analysis_context_pack_summary` 低敏状态摘要和数据限制 | 完整 pack、`items.value`、新闻正文、趋势/筹码/基本面 raw payload、secret/token/webhook |
+| LLM Prompt | `analysis_context_pack_summary` 低敏状态摘要和数据限制 | 完整 pack、`items.value`、新闻正文、趋势/基本面 raw payload、secret/token/webhook |
 | `GET /api/v1/history/{record_id}` | `report.details.analysis_context_pack_overview` | 完整 pack、Prompt summary、raw `analysis_context_pack_overview` duplicate |
 | 同步 `POST /api/v1/analysis/analyze` | `report.details.analysis_context_pack_overview`，前提是本次历史已持久化 `analysis_history.context_snapshot` | 完整 pack、Prompt summary |
 | completed `GET /api/v1/analysis/status/{task_id}` | `status.result.report.details.analysis_context_pack_overview` | 完整 pack、Prompt summary |
@@ -231,7 +231,7 @@ P6 不改变 P1-P5 的运行时行为，只把已经落地的契约、可见性�
 | --- | --- | --- |
 | `available` | 字段存在，来源和时间戳可解释，当前路径可正常使用。 | 实时行情返回价格和来源；历史 K 线窗口满足计算需求。 |
 | `missing` | 当前路径需要该字段，但实际未取到或为空。 | DB 无最近日线，普通分析进入 `data_missing` 结果。 |
-| `not_supported` | 当前市场、数据源或路径不支持该字段，不应误报为错误。 | 某些市场无筹码分布或资金流。 |
+| `not_supported` | 当前市场、数据源或路径不支持该字段，不应误报为错误。 | 某些市场无资金流；筹码分布对所有市场均不支持。 |
 | `fallback` | 首选来源不可用，使用了备用来源或旧路径。 | 持仓价格从实时行情 fallback 到历史收盘价。 |
 | `stale` | 字段存在，但时间新鲜度不足。 | 持仓估值中的 `price_stale` / `fx_stale`。 |
 | `estimated` | 字段是估算值，不应当作完整事实。 | 盘中用实时价补今日 bar 后生成技术估计。 |
@@ -259,7 +259,7 @@ P6 不改变 P1-P5 的运行时行为，只把已经落地的契约、可见性�
 
 ### 普通分析
 
-普通分析主链路在 `src/core/pipeline.py` 中组装输入：先读取 `storage.get_analysis_context()`，再按可用性补充实时行情、筹码、趋势分析、新闻、基本面和报告语言，最后交给 `src/analyzer.py` 渲染 prompt。当前重复点主要是实时字段同时存在于 `enhanced_context.realtime`、`realtime_quote_raw` 和报告 meta；命名上存在 `source`、`data_source`、`realtime_source` 等多种来源字段。
+普通分析主链路在 `src/core/pipeline.py` 中组装输入：先读取 `storage.get_analysis_context()`，再按可用性补充实时行情、趋势分析、新闻、基本面和报告语言，最后交给 `src/analyzer.py` 渲染 prompt。当前重复点主要是实时字段同时存在于 `enhanced_context.realtime`、`realtime_quote_raw` 和报告 meta；命名上存在 `source`、`data_source`、`realtime_source` 等多种来源字段。
 
 首版 pack 可从普通分析路径抽取单股核心身份、行情、日线、技术、新闻、基本面和数据质量摘要；P0 不改变 `_enhance_context()`、`_build_context_snapshot()` 或 analyzer prompt。
 
@@ -267,7 +267,7 @@ P6 不改变 P1-P5 的运行时行为，只把已经落地的契约、可见性�
 
 Agent 有三层需要分开记录的数据面。`src/core/pipeline.py` 的 Agent 路径会构造 `initial_context`，固定包含 `fundamental_context`，并在可用时加入 `trend_result`，最终作为 Agent 路径的 `context_snapshot` 持久化。`AgentExecutor._build_user_message()` 只适用于 `AGENT_ARCH=single`，首轮消息只显式注入 `realtime_quote`、`chip_distribution`、`news_context` 等已取上下文，不显式注入 `fundamental_context` 或 `trend_result`。`AgentOrchestrator._build_context()` 适用于 `AGENT_ARCH=multi`，可预注入 `realtime_quote`、`daily_history`、`chip_distribution`、`trend_result`、`news_context`，这些进入 `AgentContext` 的字段会作为 pre-fetched data 注入 stage agent 消息；但 orchestrator 不预注入 `fundamental_context`。`trend_result` 不是天然存在，取决于 caller 是否传入。
 
-Agent 工具还会独立调用 `get_realtime_quote`、`get_daily_history`、`get_chip_distribution`、`get_analysis_context`、`get_stock_info` 等工具，容易与普通分析前置获取产生重复请求。当前 pack 生成只在 Agent 历史预取后复用 `storage.get_analysis_context()` 的日线可用性状态，不复用或暴露完整工具级 pack cache；P5 再决定是否做更深的数据质量评分与工具缓存复用。
+Agent 工具还会独立调用 `get_realtime_quote`、`get_daily_history`、`get_analysis_context`、`get_stock_info` 等工具，容易与普通分析前置获取产生重复请求。当前 pack 生成只在 Agent 历史预取后复用 `storage.get_analysis_context()` 的日线可用性状态，不复用或暴露完整工具级 pack cache；P5 再决定是否做更深的数据质量评分与工具缓存复用。
 
 ### 告警
 

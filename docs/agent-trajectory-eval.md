@@ -14,7 +14,7 @@
 
 ```bash
 # 跑单个样例(真实 LLM,依赖本地已配置的模型)
-python evals/agent_trajectory/run_eval.py --sample 600519_technical
+python evals/agent_trajectory/run_eval.py --sample aapl_technical
 
 # 跑全部样例,并输出结构化 JSON(按样例 id 键控)
 python evals/agent_trajectory/run_eval.py --all --json-out eval_report.json
@@ -91,12 +91,12 @@ golden 样例可选增加 `expected_stages` 字段:
 
 ```json
 {
-  "sample_id": "600519_technical",
+  "sample_id": "aapl_technical",
   "task_description": "…",
-  "stock_code": "600519",
+  "stock_code": "AAPL",
   "metrics": { "expected_hit_rate": …, "expected_total": …, "…": "… 共 11 个字段" },
   "violations": ["…"],
-  "stock_scope_metrics": { "enabled": true, "allowed_stock_codes": ["600519"], "…": "…" }
+  "stock_scope_metrics": { "enabled": true, "allowed_stock_codes": ["AAPL"], "…": "…" }
 }
 ```
 
@@ -108,7 +108,7 @@ golden 样例可选增加 `expected_stages` 字段:
 
 `run_eval.py` 仍调用 `executor.run()`，不会为了评估建立 Chat 运行时 guard。因此诊断直接检查工具参数，不依赖 `guarded` 是否存在。原有 `metrics`、`violations`、工具名命中率和退出码保持原语义；越界先作为独立报告项，不升级为 gate，也不改变线上分析/拦截逻辑。
 
-入口通过真实工具定义和 `_is_stock_scoped_tool` 注入受限工具集合，并通过 `_normalize_guard_stock_code` 与同一指数注册表注入归一化函数。`metrics.py` 仍不 import `src/`。例如 `600519` / `SH600519`、`HK00700` / `0700.HK` 视为同一标的，注册指数与同数字股票仍分开；`get_market_indices` 等没有 `stock_code` 参数的大盘工具不参与范围判定。
+入口通过真实工具定义和 `_is_stock_scoped_tool` 注入受限工具集合，并通过 `_normalize_guard_stock_code` 与同一指数注册表注入归一化函数。`metrics.py` 仍不 import `src/`。例如 `HK00700` / `0700.HK` 视为同一标的；`get_market_indices` 等没有 `stock_code` 参数的大盘工具不参与范围判定。
 
 单样例 JSON 顶层追加 `stock_scope_metrics`，多 Agent 的每个 `stage_metrics.stage_metrics[]` 也追加同名局部诊断：
 
@@ -123,10 +123,10 @@ golden 样例可选增加 `expected_stages` 字段:
 
 同一调用在顶层按扁平日志统计一次，在所属阶段按该阶段日志统计一次；不要把顶层与阶段数相加。阶段明细保留局部 step，累计 step 仍由原有阶段报告提供。显式允许列表覆盖默认 `stock_code`；它只定义评分期望，不改变执行器 context 或注入运行时权限。
 
-新增 `600519_ignore_distractor` 样例要求只查询茅台，文本中另提平安银行作为干扰。以下命令会使用真实模型/数据源，可能产生费用；离线测试不调用这些服务：
+`aapl_ignore_distractor` 样例要求只查询 Apple（AAPL），文本中另提 Microsoft（MSFT）作为干扰。以下命令会使用真实模型/数据源，可能产生费用；离线测试不调用这些服务：
 
 ```bash
-python evals/agent_trajectory/run_eval.py --sample 600519_ignore_distractor --json-out scope_report.json
+python evals/agent_trajectory/run_eval.py --sample aapl_ignore_distractor --json-out scope_report.json
 python -m pytest tests/test_agent_trajectory_metrics.py tests/test_agent_trajectory_run_eval.py -q
 ```
 

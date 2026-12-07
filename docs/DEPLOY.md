@@ -1,6 +1,6 @@
 # 部署指南
 
-本文档介绍如何将 A股自选股智能分析系统部署到服务器。
+本文档介绍如何将股票自选股智能分析系统部署到服务器。
 
 ## 部署方案对比
 
@@ -179,7 +179,7 @@ sudo vim /etc/systemd/system/stock-analyzer.service
 内容：
 ```ini
 [Unit]
-Description=A股自选股智能分析系统
+Description=股票自选股智能分析系统
 After=network.target
 
 [Service]
@@ -448,7 +448,7 @@ git push -u origin main
 | `EMAIL_PASSWORD` | 邮箱授权码 | 可选* |
 | `SERVERCHAN3_SENDKEY` | Server酱³ Sendkey | 可选* |
 | `CUSTOM_WEBHOOK_URLS` | 自定义 Webhook（多个逗号分隔） | 可选* |
-| `STOCK_LIST` | 自选股列表，如 `600519,300750` | 是 |
+| `STOCK_LIST` | 自选股列表，如 `AAPL,NVDA,HK00700` | 是 |
 | `SERPAPI_API_KEYS` | SerpAPI Key | 推荐 |
 | `ANSPIRE_API_KEYS` | [Anspire](https://open.anspire.cn/dsa?share_code=QFBC0FYC) API Key（可选，模型与搜索共用；可用性以账号权限为准） | 可选 |
 | `TAVILY_API_KEYS` | Tavily 搜索 API Key | 可选 |
@@ -457,7 +457,6 @@ git push -u origin main
 | `MINIMAX_API_KEYS` | MiniMax Coding Plan Web Search | 可选 |
 | `SEARXNG_BASE_URLS` | SearXNG 自建实例（无配额兜底，需在 settings.yml 启用 format: json）；留空时仅在显式启用公共实例发现后使用 `searx.space` | 可选 |
 | `SEARXNG_PUBLIC_INSTANCES_ENABLED` | 是否在 `SEARXNG_BASE_URLS` 为空时自动从 `searx.space` 获取公共实例（默认 `false`） | 可选 |
-| `TUSHARE_TOKEN` | Tushare Token | 可选 |
 | `GEMINI_MODEL` | 模型名称（默认 gemini-3.6-flash） | 可选 |
 
 > *注：通知渠道至少配置一个，支持多渠道同时推送

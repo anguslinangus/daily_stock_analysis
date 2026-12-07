@@ -4,7 +4,7 @@ DSA 将选股能力作为主项目的一部分维护。实现参考 [AlphaSift](
 
 ## 代码边界
 
-- `src/services/screening/`：快照、日 K、策略加载、过滤、评分、风险、LLM 重排与热点实现。
+- `src/services/screening/`：快照、日 K、策略加载、过滤、评分、风险、LLM 重排实现。
 - `src/services/screening/strategies/`：随 DSA 版本发布的策略 YAML。
 - `src/services/screening/pipeline.py`：筛选流程的直接入口。
 - `src/services/screening_service.py`：DSA 业务编排，直接调用 pipeline，负责配置、数据源上下文、响应归一化、缓存与错误映射。
@@ -12,7 +12,7 @@ DSA 将选股能力作为主项目的一部分维护。实现参考 [AlphaSift](
 - `api/v1/endpoints/screening.py`：`/api/v1/screening` API。
 - `apps/dsa-web/src/api/screening.ts` 与 `StockScreeningPage.tsx`：Web 调用与展示。
 
-服务层静态调用 `screening.pipeline`、`screening.strategy` 和 `screening.hotspot`。核心逻辑不通过模块名探测、动态适配器或多套路由分发，因此代码结构、错误边界和打包收集目标均由主项目直接定义。
+服务层静态调用 `screening.pipeline` 和 `screening.strategy`。核心逻辑不通过模块名探测、动态适配器或多套路由分发，因此代码结构、错误边界和打包收集目标均由主项目直接定义。
 
 ## 配置
 
@@ -22,23 +22,21 @@ DSA 将选股能力作为主项目的一部分维护。实现参考 [AlphaSift](
 SCREENING_ENABLED=false
 ```
 
-Web“基础设置”页展示“选股”开关。导航始终保留“选股”入口；关闭时页面展示开启提示，选股 API 继续拒绝业务请求。页面加载状态时不会显示“未开启”或允许开启操作；状态请求失败时显示“状态未知”和重试入口，不把网络失败当作配置关闭。只有确认已开启且引擎可用后，才允许运行策略和热点任务。打开入口或重试状态不会自动修改配置或提交选股任务。
+Web“基础设置”页展示“选股”开关。导航始终保留“选股”入口；关闭时页面展示开启提示，选股 API 继续拒绝业务请求。页面加载状态时不会显示“未开启”或允许开启操作；状态请求失败时显示“状态未知”和重试入口，不把网络失败当作配置关闭。只有确认已开启且引擎可用后，才允许运行选股任务。打开入口或重试状态不会自动修改配置或提交选股任务。
+
+当前选股仅支持美股（`market=us`）：全市场快照通过 yfinance 获取 S&P 500 成分股（失败时依次回退 `SCREENING_US_TICKERS` 与内置美股大盘股列表）。请求 `market=cn` 会返回 `422`；陆股快照源、热点题材与行业/概念映射已随陆股支持一并移除，旧 `.env` 中的 `SCREENING_EASTMONEY_*`、`SCREENING_HOTSPOT_*`、`SCREENING_SNAPSHOT_CALL_TIMEOUT_SEC` 会被忽略。
 
 常用可选项：
 
 ```dotenv
 SCREENING_DATA_DIR=data/screening
-SCREENING_SNAPSHOT_CACHE_TTL_SEC=300
+SCREENING_DAILY_HISTORY_CACHE_DIR=data/screening/daily_history
 SCREENING_SOURCE_CALL_TIMEOUT_SEC=
-SCREENING_HOTSPOT_CALL_TIMEOUT_SEC=8
-SCREENING_HOTSPOT_SEARCH_TIMEOUT_SEC=12
-SCREENING_SNAPSHOT_CALL_TIMEOUT_SEC=60
 SCREENING_DAILY_CALL_TIMEOUT_SEC=20
-SCREENING_EASTMONEY_MIN_INTERVAL_SEC=1.0
-SCREENING_EASTMONEY_JITTER_SEC=0.3
+SCREENING_US_TICKERS=
 ```
 
-路径、缓存、超时和限流项只影响选股链路。`SCREENING_SNAPSHOT_CACHE_TTL_SEC` 默认 300 秒，设为 `0` 可关闭新鲜快照复用。`SCREENING_HOTSPOT_CALL_TIMEOUT_SEC` 的正数值是默认热点 provider 单次板块、成分股或直接详情 fallback 调用的总预算，后续 fallback 和并行成分股源共用同一截止时间，并把剩余时间传入可终止的 AkShare 子进程与 HTTP socket；设为 `0/off/disabled` 只关闭这层总预算，各真实数据源仍保留自身硬超时。`SCREENING_HOTSPOT_SEARCH_TIMEOUT_SEC` 是用户主动新闻搜索的端到端截止时间，缓存 owner 等待、重新竞争和 provider 子进程共享同一个绝对 deadline；`0/off/disabled` 会回退到安全默认值 12 秒，而不是无限等待。完整示例以 `.env.example` 为准。
+路径、超时项只影响选股链路。`SCREENING_SOURCE_CALL_TIMEOUT_SEC` 为第三方数据源调用的全局兜底超时，设为 `0/off/disabled` 可关闭 caller-side timeout；日线专项值 `SCREENING_DAILY_CALL_TIMEOUT_SEC` 优先于全局值。`SCREENING_US_TICKERS` 为逗号分隔的美股代码列表，仅在 S&P 500 成分获取失败时作为股票池回退。完整示例以 `.env.example` 为准。
 
 ## API 契约
 
@@ -46,8 +44,6 @@ SCREENING_EASTMONEY_JITTER_SEC=0.3
 | --- | --- | --- |
 | `/api/v1/screening/status` | GET | 返回开关、引擎状态、契约版本、参考项目和数据源健康信息 |
 | `/api/v1/screening/strategies` | GET | 返回选股策略 |
-| `/api/v1/screening/hotspots` | GET | 读取缓存或显式刷新热点题材 |
-| `/api/v1/screening/hotspots/{topic}` | GET | 返回题材路线、成分股与核心股；`include_search=true` 时按需搜索近期消息 |
 | `/api/v1/screening/screen/check` | POST | 用调用方提供的单条快照，逐项检查策略硬过滤条件；不抓取行情 |
 | `/api/v1/screening/screen` | POST | 同步执行选股；可传匿名 `variant_seed` 在每次运行中生成有界的近分候选组合 |
 | `/api/v1/screening/screen/tasks` | POST | 提交后台选股任务；请求字段与同步接口一致 |
@@ -62,14 +58,14 @@ SCREENING_EASTMONEY_JITTER_SEC=0.3
 
 快照或日线硬过滤后没有候选的运行也保留当次策略的归一化因子权重，与非空结果一致；权重由实际执行策略在管线出口生成，服务响应和历史记录不重新读取策略目录补填缺失权重。这些元数据记录选股配置，不表示被淘汰的候选已经完成评分。
 
-`POST /api/v1/screening/screen/check` 供脚本/API 客户端解释任意一条快照为什么通过或未通过策略硬过滤。需要开启 `SCREENING_ENABLED`；与已有选股接口共用管理员认证中间件，启用认证时无有效会话返回 `401`。策略 ID 从当前启用的策略目录查找，并校验 `market`（`cn`/`us`）是否在该策略的 `market_scope` 内。
+`POST /api/v1/screening/screen/check` 供脚本/API 客户端解释任意一条快照为什么通过或未通过策略硬过滤。需要开启 `SCREENING_ENABLED`；与已有选股接口共用管理员认证中间件，启用认证时无有效会话返回 `401`。策略 ID 从当前启用的策略目录查找，并校验 `market`（当前仅 `us`）是否在该策略的 `market_scope` 内。
 
 ```json
 {
   "strategy": "dual_low",
-  "market": "cn",
+  "market": "us",
   "snapshot": {
-    "code": "600000", "name": "Example", "price": 10,
+    "code": "AAPL", "name": "Example", "price": 10,
     "amount": 100000000, "total_mv": 10000000000,
     "pe_ratio": 8, "pb_ratio": 1, "change_pct": 0
   }
@@ -100,8 +96,7 @@ SCREENING_EASTMONEY_JITTER_SEC=0.3
   -> 用户按需进入 DSA 单股深度分析
 ```
 
-- 全市场快照在短 TTL 内优先复用最近成功结果；新缓存会记录完整且有序的数据源优先级，只在当前优先级与写入时一致时复用，因此同一来源链中的后备源结果可以加速后续请求，修改来源配置后则会重新读取实时数据。缓存过期后按配置优先级逐源尝试，单一数据源失败后继续降级，并记录 source health 与 last-good 缓存。当前 Sina、Efinance、AkShare/东财和 Tushare 快照接口均不提供增量游标或变更序列，因此 TTL 内可以零请求复用，TTL 到期后仍需重新读取全表；本地比较前后差异不能减少上游传输量，不作为“增量拉取”宣传。
-- 有 `TUSHARE_TOKEN` 时默认优先 Tushare，否则默认从 Sina 开始；显式 `SNAPSHOT_SOURCE_PRIORITY` 始终优先。
+- 全市场快照仅支持美股：通过 yfinance 拉取 S&P 500 成分股行情（失败时回退 `SCREENING_US_TICKERS` 或内置大盘股列表），实时源不可用时按既有 last-good 缓存降级并标记 stale/fallback。
 - 日 K 优先通过请求级 fetcher 复用 DSA 历史行情链路，无结果时再走筛选引擎的数据源降级；该桥接不会替换进程级函数，因此重叠选股请求之间不会共享 wrapper 或阻塞彼此。
 - 存在可用的 LLM 配置时，重排前对快照评分前 3 个候选补充 DSA 行情、基本面、新闻与事件（每类搜索最多 3 条），让事件风险可以进入既有 LLM `risk/risk_flags` 与后续风险评分。仅因子排序时继续使用 `pre_rank_light`，新闻和事件仍在名单确定后获取；不新增关键词否决或风险阈值。
 - 提示词中的新闻/事件证据包含有界标题、摘要、来源、链接，并保留已有的原始发布时间与检索时间；搜索适配器将上游结果的 `retrieved_at` 原样传递至排序、最终响应与运行历史，缺少时间字段时保持未知，不使用适配或缓存读取时刻补造检索时间。真实搜索结果模型包含可空 `retrieved_at`：供应商实际查询成功时记录 UTC 检索完成时间，后续日期归一化、过滤、相关性排序及缓存复用均保留原值；已有时间不会覆盖，旧结果缺少时间仍为未知。检索时间不代表事件发生或发布的时间。未采集、无结果、查询失败都不代表已排除风险，模型应区分证据覆盖差异与真实风险。已有提示词长度预算仍可能压缩证据，并记录裁剪说明。
@@ -110,10 +105,6 @@ SCREENING_EASTMONEY_JITTER_SEC=0.3
 - 该改进让有限候选的事件证据参与 LLM 排序，不等于全市场事件硬过滤或已确认的自动事件风控；LLM 不可用时保留原有因子排序和降级提示，因子模式不依据事后搜索结果改写名单。
 - 默认本地 `scorecard` 会覆盖完整短名单，保证所有可能进入近分轮换的候选使用同一最终评分口径；多个后置分析器串联时，每一步完成后都会按最新分数重排，因此后续 `dsa` 与 `external_http` 的 `POST_ANALYSIS_MAX_PICKS` 上限作用于当前真实前列。远程状态按实际提交候选记录，外部响应中的超限代码不会改写未提交候选；启用远程分析时轮换只会在已完成相同分析的候选之间发生。
 - 模型、渠道、base URL、额外 headers、fallback、timeout 和 token 上限在单次调用范围内注入，不改写用户配置；主模型即使 HTTP 调用成功，但返回空内容、非 JSON 或覆盖率不足，也会继续尝试已配置的备用模型。最终 JSON 必须在 `content` 块或 `output` 块中；`reasoning_content`（链式思考）被视为内部辅助，不作为最终结果。
-- 热点榜单刷新与选股长流程可并行执行；列表默认不批量预取详情，用户选中具体题材时才加载该题材详情；显式刷新后若继续保留当前题材，Web 会同步绕过详情缓存重拉该题材，保证榜单与详情来自同次刷新。
-- 热点成分股并行获取东方财富与同花顺数据，并按固定数据源优先级合并，避免响应先后改变重复股票的字段：正数 `SCREENING_HOTSPOT_CALL_TIMEOUT_SEC` 作为默认 provider 整次调用的共享预算，板块列表、成分股以及引擎失败后的直接详情 fallback 都进入该预算；AkShare/东方财富的可终止子进程与同花顺 HTTP connect/read timeout 每一步只使用剩余时间，fallback 不会重新获得完整预算。直接详情 fallback 不再额外启动无法由该预算强制回收的实时行情预取，行情字段以已受控的成分股源结果为准。超时子进程会 terminate/kill 并回收；进程级并发槽限制活跃任务数量，方法返回前会等待已接纳的 worker 结束，不遗留后台线程。关闭整次调用预算时，各单源仍保留默认硬超时；单源失败不会阻止另一源和本地核心股回退。
-- “搜索最新消息”复用 DSA 原生搜索服务的 provider 优先级、SearXNG 公共实例能力、结果缓存与请求合并，同一缓存键只有 owner 可以启动供应商链；owner 未产出可缓存结果时，等待者重新竞争且未获得所有权的请求继续等待，但缓存等待、抢占和 provider 执行共用请求的绝对 deadline，不会在排队后重新获得完整超时。搜索只补充有链接的事件/催化，不从网页内容推断板块成分股；增强记录分别追加到展示路线和原始时间线，不覆盖已有 `timeline`。搜索由用户主动触发，摘要在本地确定性压缩，不调用 LLM；响应以 `available`、`no_results`、`unavailable` 区分有结果、有效空结果和超时/容量/供应商失败，Web 不会再把运行失败提示成“没有近期消息”。搜索增强仅存在于本次响应，不写入或续期共享热点详情缓存，默认详情请求不会看到搜索状态或增加搜索等待。供应商子进程在启动、执行或清理任一阶段失败时都会释放进程级容量。
-- 热点实时请求失败时优先使用 last-good cache；无缓存时返回稳定空态与明确错误。
 
 ## 结果轮换
 
@@ -125,14 +116,11 @@ Web 会在浏览器本地生成一个不含用户信息的匿名种子，并随�
 
 | 数据 | 位置 | 有效期/行为 |
 | --- | --- | --- |
-| 全市场快照 | `data/screening/snapshot.last_good.json` | 默认 5 分钟内直接复用且不标记 fallback；过期后请求实时源，实时源全部失败时仍可按最大陈旧时间约束回退并标记 stale/fallback |
+| 美股快照 | yfinance 实时获取 | 实时源失败时按既有 last-good 缓存降级并标记 stale/fallback |
 | 个股日 K | `data/screening/daily_history/` | 按代码、来源和回看窗口分键，默认 TTL 24 小时，并核验最新已收盘交易日及缓存获取时段；刷新失败时可使用旧数据并标记 stale |
-| 行业/概念映射 | `data/screening/industry_provider_cache/` | 默认 TTL 24 小时，并保存板块热度历史用于趋势计算 |
-| 热点列表与历史 | `data/screening/hotspots.json`、`hotspot.history.jsonl` | 显式刷新写入；实时失败时回退最近可用快照 |
-| 热点详情 | `data/screening/hotspot_details/` | 默认 TTL 30 分钟；只缓存结构化基础详情，显式消息搜索不写入或续期该缓存；实时失败时可回退过期详情并返回陈旧时长 |
 | DSA 实时行情 | `DataFetcherManager` 的行情缓存 | 默认 TTL 10 分钟，沿用 `REALTIME_CACHE_TTL` |
 | DSA 基本面/资金流 | `DataFetcherManager` 的基本面缓存 | 默认 TTL 120 秒，沿用 `FUNDAMENTAL_CACHE_TTL_SECONDS` |
-| DSA 新闻/公告事件 | `SearchService` 内存缓存 | 成功结果默认 TTL 10 分钟；同题材并发请求在父进程合并，实际供应商链在限流、可终止的子进程中执行；服务重启后重新查询 |
+| DSA 新闻/公告事件 | `SearchService` 内存缓存 | 成功结果默认 TTL 10 分钟；服务重启后重新查询 |
 | 完整选股结果 | DSA 数据库 `screening_runs` 表 | 完成后按 `run_id` 幂等写入；数据库写入失败不阻断选股主流程 |
 
 候选上下文模块也支持 24 小时文件缓存，但 DSA 集成默认关闭其独立新闻/公告抓取，改用 DSA 自己的资讯、基本面和实时行情链路，避免同一候选重复请求两套数据源。
@@ -164,12 +152,12 @@ DSA 中存在两类用途不同的策略文件：
 ## DSA 原生能力复用
 
 - 行情：日 K 优先调用 DSA `DataFetcherManager`，无结果才进入筛选模块自己的多源 fallback；最终候选继续补 DSA 实时行情。
-- 基本面与资讯：最终候选复用 DSA 基本面上下文和 `SearchService`；资本流向来自 DSA 基本面上下文，重要公告/业绩/减持事件调用 DSA `search_stock_events`，热点消息搜索沿用其数据源优先级、时效过滤、缓存和同请求合并，仅将真实供应商调用隔离到可终止子进程，不重复维护独立资讯入口。
+- 基本面与资讯：最终候选复用 DSA 基本面上下文和 `SearchService`；资本流向来自 DSA 基本面上下文，重要公告/业绩/减持事件调用 DSA `search_stock_events`，不重复维护独立资讯入口。
 - 模型：沿用 DSA LiteLLM 模型、渠道、fallback、base URL、额外 headers、超时和 token 配置。
 - 任务与页面：复用 DSA 后台任务队列、Web 轮询和桌面端同源 Web 资源。
 - 存储与后续分析：运行结果写入 DSA 数据库；候选可进入 DSA 原生单股分析并携带策略 skill。
 
-对照固定参考提交，快照、日 K、美股、行业/概念、热点、候选新闻/公告/资金流、字段标准化、过滤、评分、风险、排序和数据源熔断等原始数据与选股能力均已纳入；其中公告/事件和资金流在 DSA 编排层分别接入原生事件搜索与基本面上下文。参考项目另外提供独立 CLI/server、JSON 文件 store、报告渲染、doctor、运行/数据源历史和 T+N 评估：本实现只吸收 DSA 确实缺少的运行历史与数据源历史，并接到 DSA 数据库；CLI/server 不重复建设。后续选股 T+N 评估应接入 DSA 已有 BacktestService，避免形成第二套回测真源；当前服务评估单股分析记录。实时 source health 已在 `/status` 返回，历史稳定性由 `/source-history` 补齐。
+对照固定参考提交，美股快照、日 K、候选新闻/公告/资金流、字段标准化、过滤、评分、风险、排序和数据源熔断等原始数据与选股能力均已纳入；其中公告/事件和资金流在 DSA 编排层分别接入原生事件搜索与基本面上下文。参考项目另外提供独立 CLI/server、JSON 文件 store、报告渲染、doctor、运行/数据源历史和 T+N 评估：本实现只吸收 DSA 确实缺少的运行历史与数据源历史，并接到 DSA 数据库；CLI/server 不重复建设。后续选股 T+N 评估应接入 DSA 已有 BacktestService，避免形成第二套回测真源；当前服务评估单股分析记录。实时 source health 已在 `/status` 返回，历史稳定性由 `/source-history` 补齐。
 
 ## 收益
 
@@ -185,7 +173,7 @@ DSA 中存在两类用途不同的策略文件：
 | --- | --- | --- |
 | 主仓库维护面扩大 | 数据源或策略问题由 DSA 直接承担 | 模块边界、契约测试和 CI 打包探针共同约束 |
 | 与参考项目逐渐分叉 | 上游修复不能直接覆盖 | 固定参考 revision，逐模块比较并选择性移植 |
-| 数据源限流或字段变化 | 快照、热点或日 K 降级 | timeout、retry、source health 与 last-good cache |
+| 数据源限流或字段变化 | 快照或日 K 降级 | timeout、retry、source health 与 last-good cache |
 | LLM 超时或格式异常 | 重排不可用或解释字段缺失 | 非结构化响应继续尝试备用模型；全部失败时保留因子排序，并返回尝试模型与失败原因 |
 | 结果轮换扩大候选差异 | 临界候选可能因浏览器不同而变化 | 仅轮换近分尾部位，保持硬过滤、风险否决、分值和头部候选不变；无种子时关闭 |
 | 缓存目录变化 | 升级后旧缓存不会自动复用 | 新目录独立为 `data/screening`；升级前按需备份 |
