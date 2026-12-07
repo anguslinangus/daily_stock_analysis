@@ -221,7 +221,7 @@ def test_dsa_post_analyzer_records_attempted_and_capped_statuses(monkeypatch) ->
     picks = [
         Pick(
             rank=index,
-            code=f"00000{index}",
+            code=f"TST{index}",
             name=f"Stock {index}",
             final_score=90.0 - index,
             screen_score=90.0 - index,
@@ -263,10 +263,10 @@ def test_dsa_post_analyzer_records_attempted_and_capped_statuses(monkeypatch) ->
         for pick in analyzed
     }
     assert status_by_code == {
-        "000001": "completed",
-        "000002": "failed",
-        "000003": "skipped",
-        "000004": "skipped",
+        "TST1": "completed",
+        "TST2": "failed",
+        "TST3": "skipped",
+        "TST4": "skipped",
     }
     assert degradation == ["one failure"]
 
@@ -275,7 +275,7 @@ def test_scorecard_reranks_before_capped_dsa_analyzer(monkeypatch) -> None:
     picks = [
         Pick(
             rank=index,
-            code=f"00000{index}",
+            code=f"TST{index}",
             name=f"Stock {index}",
             final_score=91.0 - index,
             screen_score=91.0 - index,
@@ -310,15 +310,15 @@ def test_scorecard_reranks_before_capped_dsa_analyzer(monkeypatch) -> None:
         max_picks=3,
     )
 
-    assert attempted_codes == ["000001", "000004", "000002"]
+    assert attempted_codes == ["TST1", "TST4", "TST2"]
     assert {
         pick.code: pick.post_analysis_status.get("dsa")
         for pick in analyzed
     } == {
-        "000004": "completed",
-        "000001": "completed",
-        "000002": "completed",
-        "000003": "skipped",
+        "TST4": "completed",
+        "TST1": "completed",
+        "TST2": "completed",
+        "TST3": "skipped",
     }
     assert degradation == []
 
@@ -327,7 +327,7 @@ def test_external_post_analyzer_rejects_results_beyond_remote_cap(monkeypatch) -
     picks = [
         Pick(
             rank=index,
-            code=f"00000{index}",
+            code=f"TST{index}",
             name=f"Stock {index}",
             final_score=90.0 - index,
             screen_score=90.0 - index,
@@ -346,9 +346,9 @@ def test_external_post_analyzer_rejects_results_beyond_remote_cap(monkeypatch) -
         return SimpleNamespace(
             raise_for_status=lambda: None,
             json=lambda: [
-                {"code": "000001", "score_delta": 1.0, "risk_flags": ["submitted"]},
-                {"code": "000001", "score_delta": 50.0, "risk_flags": ["duplicate"]},
-                {"code": "000003", "score_delta": 50.0, "risk_flags": ["not-submitted"]},
+                {"code": "TST1", "score_delta": 1.0, "risk_flags": ["submitted"]},
+                {"code": "TST1", "score_delta": 50.0, "risk_flags": ["duplicate"]},
+                {"code": "TST3", "score_delta": 50.0, "risk_flags": ["not-submitted"]},
             ],
         )
 
@@ -363,14 +363,14 @@ def test_external_post_analyzer_rejects_results_beyond_remote_cap(monkeypatch) -
     )
 
     by_code = {pick.code: pick for pick in analyzed}
-    assert [item["code"] for item in captured["payload"]["candidates"]] == ["000001", "000002"]
-    assert by_code["000001"].final_score == 90.0
-    assert by_code["000001"].risk_flags == ["submitted"]
-    assert by_code["000001"].post_analysis_status["external_http"] == "completed"
-    assert by_code["000002"].post_analysis_status["external_http"] == "failed"
-    assert by_code["000003"].final_score == 87.0
-    assert by_code["000003"].risk_flags == []
-    assert by_code["000003"].post_analysis_status["external_http"] == "skipped"
+    assert [item["code"] for item in captured["payload"]["candidates"]] == ["TST1", "TST2"]
+    assert by_code["TST1"].final_score == 90.0
+    assert by_code["TST1"].risk_flags == ["submitted"]
+    assert by_code["TST1"].post_analysis_status["external_http"] == "completed"
+    assert by_code["TST2"].post_analysis_status["external_http"] == "failed"
+    assert by_code["TST3"].final_score == 87.0
+    assert by_code["TST3"].risk_flags == []
+    assert by_code["TST3"].post_analysis_status["external_http"] == "skipped"
     assert degradation == []
 
 
@@ -450,7 +450,7 @@ def test_pipeline_uses_ranker_success_flag_instead_of_partial_llm_scores(monkeyp
 def test_default_scorecard_scores_full_pool_before_seeded_rotation(monkeypatch) -> None:
     snapshot_df = pd.DataFrame([
         {
-            "code": f"00000{index}",
+            "code": f"TST{index}",
             "name": f"Stock {index}",
             "price": 10.0,
             "change_pct": 1.0,
@@ -527,7 +527,7 @@ def test_default_scorecard_scores_full_pool_before_seeded_rotation(monkeypatch) 
 
 def test_dsa_provider_context_respects_host_max_candidates_setting() -> None:
     picks = [
-        Pick(rank=index + 1, code=f"00000{index + 1}", name=f"Stock {index + 1}", final_score=90.0, screen_score=90.0)
+        Pick(rank=index + 1, code=f"TST{index + 1}", name=f"Stock {index + 1}", final_score=90.0, screen_score=90.0)
         for index in range(5)
     ]
     requested_codes: list[str] = []
@@ -541,7 +541,7 @@ def test_dsa_provider_context_respects_host_max_candidates_setting() -> None:
         {"dsa": {"max_candidates": 3, "get_candidate_context": get_candidate_context}},
     )
 
-    assert requested_codes == ["000001", "000002", "000003"]
+    assert requested_codes == ["TST1", "TST2", "TST3"]
     assert all(pick.dsa_context.get("enriched") is True for pick in picks[:3])
     assert all(pick.dsa_context == {} for pick in picks[3:])
     assert notes == ["DSA provider context applied 3 of 3 candidates"]

@@ -392,7 +392,7 @@ class TestFeishuSender(unittest.TestCase):
             "## 📊 分析结果摘要\n\n"
             "| 股票 | 信号 |\n"
             "| --- | --- |\n"
-            "| 600519 | 强势 |\n\n"
+            "| NVDA | 强势 |\n\n"
             "[详情](https://example.com/report)"
         )
 
@@ -403,7 +403,7 @@ class TestFeishuSender(unittest.TestCase):
         rendered = payload["card"]["elements"][0]["text"]["content"]
         self.assertIn("**日报**", rendered)
         self.assertIn("**📊 分析结果摘要**", rendered)
-        self.assertIn("• 股票：600519 | 信号：强势", rendered)
+        self.assertIn("• 股票：NVDA | 信号：强势", rendered)
         self.assertIn("[详情](https://example.com/report)", rendered)
         self.assertNotIn("| --- |", rendered)
 
@@ -981,7 +981,7 @@ class TestEmailSender(unittest.TestCase):
         )
         sender = EmailSender(cfg)
         self.assertEqual(
-            sender.get_receivers_for_stocks(["000001"]),
+            sender.get_receivers_for_stocks(["MSFT"]),
             ["b@qq.com", "c@qq.com"],
         )
 
@@ -990,11 +990,11 @@ class TestEmailSender(unittest.TestCase):
             email_sender="a@qq.com",
             email_password="p",
             email_receivers=["default@qq.com"],
-            stock_email_groups=[(["000001", "600519"], ["group1@qq.com"])],
+            stock_email_groups=[(["MSFT", "NVDA"], ["group1@qq.com"])],
         )
         sender = EmailSender(cfg)
         self.assertEqual(
-            sender.get_receivers_for_stocks(["000001"]),
+            sender.get_receivers_for_stocks(["MSFT"]),
             ["group1@qq.com"],
         )
 
@@ -1003,7 +1003,7 @@ class TestEmailSender(unittest.TestCase):
             email_sender="a@qq.com",
             email_password="p",
             email_receivers=["default@qq.com"],
-            stock_email_groups=[(["000001"], ["group@qq.com"])],
+            stock_email_groups=[(["MSFT"], ["group@qq.com"])],
         )
         sender = EmailSender(cfg)
         self.assertEqual(
@@ -1017,8 +1017,8 @@ class TestEmailSender(unittest.TestCase):
             email_password="p",
             email_receivers=["default@qq.com"],
             stock_email_groups=[
-                (["000001"], ["g1@qq.com"]),
-                (["600519"], ["g2@qq.com"]),
+                (["MSFT"], ["g1@qq.com"]),
+                (["NVDA"], ["g2@qq.com"]),
             ],
         )
         sender = EmailSender(cfg)
@@ -1541,7 +1541,7 @@ class TestCustomWebhookSender(unittest.TestCase):
         """Issue #2503: 4000 CJK chars (~12KB) exceeded APNs 4096-byte payload limit."""
         sender = CustomWebhookSender(_config())
         report = "\n".join(
-            f"> **贵州茅台(600519)** 建议：持有 | 评分 72 | 趋势 <多头> & 量能放大 {i}"
+            f"> **英伟达(NVDA)** 建议：持有 | 评分 72 | 趋势 <多头> & 量能放大 {i}"
             for i in range(300)
         )
         self.assertGreater(len(report.encode("utf-8")), 4096)
@@ -1555,7 +1555,7 @@ class TestCustomWebhookSender(unittest.TestCase):
 
     def test_bark_short_content_is_not_truncated(self):
         sender = CustomWebhookSender(_config())
-        content = "贵州茅台 建议持有" * 50
+        content = "英伟达 建议持有" * 50
 
         payload = sender._build_custom_webhook_payload("https://api.day.app/key", content)
 
@@ -1568,7 +1568,7 @@ class TestCustomWebhookSender(unittest.TestCase):
             ),
         )
         sender = CustomWebhookSender(cfg)
-        report = "贵州茅台建议持有，" * 1000
+        report = "英伟达建议持有，" * 1000
 
         payload = sender._build_custom_webhook_payload("https://api.day.app/key", report)
 
@@ -1578,7 +1578,7 @@ class TestCustomWebhookSender(unittest.TestCase):
     def test_custom_body_template_does_not_truncate_non_bark_url(self):
         cfg = _config(custom_webhook_body_template='{"content":$content_json}')
         sender = CustomWebhookSender(cfg)
-        report = "贵州茅台建议持有，" * 1000
+        report = "英伟达建议持有，" * 1000
 
         payload = sender._build_custom_webhook_payload("https://example.com/hook", report)
 
@@ -1634,7 +1634,7 @@ class TestCustomWebhookSender(unittest.TestCase):
         mock_post.return_value = _response(200)
         sender = CustomWebhookSender(_config(custom_webhook_urls=["https://api.day.app/key"]))
 
-        self.assertTrue(sender.send_to_custom("贵州茅台建议持有，" * 1000))
+        self.assertTrue(sender.send_to_custom("英伟达建议持有，" * 1000))
 
         sent = json.loads(mock_post.call_args.kwargs["data"].decode("utf-8"))
         self.assertEqual(set(sent), {"title", "body", "group"})
@@ -2211,9 +2211,9 @@ class TestTelegramSender(unittest.TestCase):
     def test_convert_to_telegram_markdown_keeps_stock_code_parentheses_bare(self):
         sender = TelegramSender(_config(telegram_bot_token="BOT", telegram_chat_id="CHAT"))
         text = sender._convert_to_telegram_markdown(
-            "**贵州茅台(600519)**: 【减仓】 [详情](https://example.com/r) [P4]"
+            "**英伟达(NVDA)**: 【减仓】 [详情](https://example.com/r) [P4]"
         )
-        self.assertEqual(text, "*贵州茅台(600519)*: 【减仓】 [详情](https://example.com/r) \\[P4]")
+        self.assertEqual(text, "*英伟达(NVDA)*: 【减仓】 [详情](https://example.com/r) \\[P4]")
 
     @mock.patch("src.notification_sender.telegram_sender.requests.post")
     def test_send_uses_legacy_telegram_report_formatter(self, mock_post):
@@ -2225,7 +2225,7 @@ class TestTelegramSender(unittest.TestCase):
             "## 📊 分析结果摘要\n\n"
             "| 股票 | 信号 |\n"
             "| --- | --- |\n"
-            "| 600519 | 强势 |\n\n"
+            "| NVDA | 强势 |\n\n"
             "[详情](https://example.com/report)"
         )
 

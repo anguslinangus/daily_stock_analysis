@@ -30,7 +30,7 @@ def _entry(tool="get_realtime_quote", arguments=None, step=1, success=True, **ex
     entry = {
         "step": step,
         "tool": tool,
-        "arguments": arguments if arguments is not None else {"stock_code": "600519"},
+        "arguments": arguments if arguments is not None else {"stock_code": "AAPL"},
         "success": success,
         "duration": 0.5,
         "result_length": 100,
@@ -42,9 +42,9 @@ def _entry(tool="get_realtime_quote", arguments=None, step=1, success=True, **ex
 
 def _golden(**overrides):
     values = dict(
-        id="600519_technical",
-        task_description="分析贵州茅台近期技术面走势",
-        stock_code="600519",
+        id="aapl_technical",
+        task_description="分析Apple近期技术面走势",
+        stock_code="AAPL",
         expected_tools=["get_realtime_quote", "get_daily_history", "analyze_trend"],
         allowed_max_steps=8,
         allow_optional_tools=True,
@@ -81,13 +81,13 @@ class TestArgsKey:
         assert _args_key(a) == _args_key(b)
 
     def test_key_differs_for_different_arguments(self):
-        assert _args_key({"stock_code": "600519"}) != _args_key({"stock_code": "000001"})
+        assert _args_key({"stock_code": "AAPL"}) != _args_key({"stock_code": "MSFT"})
 
     def test_none_arguments_use_empty_object(self):
         assert _args_key(None) == json.dumps({})
 
     def test_non_dict_arguments_serialized(self):
-        assert _args_key(["600519"]) == '["600519"]'
+        assert _args_key(["AAPL"]) == '["AAPL"]'
 
 
 # ---------------------------------------------------------------------------
@@ -116,8 +116,8 @@ class TestComputeMetricsHitRate:
 
     def test_duplicate_tool_calls_still_full_hit(self):
         log = [
-            _entry(tool="get_realtime_quote", arguments={"stock_code": "600519"}, step=1),
-            _entry(tool="get_realtime_quote", arguments={"stock_code": "000001"}, step=2),
+            _entry(tool="get_realtime_quote", arguments={"stock_code": "AAPL"}, step=1),
+            _entry(tool="get_realtime_quote", arguments={"stock_code": "MSFT"}, step=2),
         ]
         m = compute_trajectory_metrics(log, _golden(expected_tools=["get_realtime_quote"]))
         assert m.expected_hit_rate == 1.0
@@ -188,7 +188,7 @@ class TestDirectConstructionContract:
         # silently collapse into a one-tool golden — the malformed element
         # is reported, only valid names take part in scoring.  Whitespace-
         # only elements follow the validator's predicate (t.strip()).
-        log = [_entry(tool="get_realtime_quote", arguments={"stock_code": "600519"})]
+        log = [_entry(tool="get_realtime_quote", arguments={"stock_code": "AAPL"})]
         for malformed in (["get_realtime_quote", ""], ["get_realtime_quote", 1]):
             m = compute_trajectory_metrics(log, _golden(expected_tools=malformed))
             assert m.expected_hit_rate == 1.0
@@ -197,7 +197,7 @@ class TestDirectConstructionContract:
     def test_whitespace_only_expected_tool_does_not_pollute_scoring(self):
         # Review counter-example: '   ' must not enter the hit-rate
         # denominator nor show up as a missing tool — it is malformed.
-        log = [_entry(tool="get_realtime_quote", arguments={"stock_code": "600519"})]
+        log = [_entry(tool="get_realtime_quote", arguments={"stock_code": "AAPL"})]
         m = compute_trajectory_metrics(log, _golden(expected_tools=["get_realtime_quote", "   "]))
         assert m.expected_total == 1
         assert m.expected_hit_rate == 1.0
@@ -208,7 +208,7 @@ class TestDirectConstructionContract:
         # Review counter-example: allowed_max_steps=0 / -3 must report the
         # validator's wording instead of silently disabling the budget
         # assertion, no matter how many steps the trajectory takes.
-        log = [_entry(tool="get_realtime_quote", arguments={"stock_code": "600519"}, step=s) for s in range(1, 100)]
+        log = [_entry(tool="get_realtime_quote", arguments={"stock_code": "AAPL"}, step=s) for s in range(1, 100)]
         for limit in (0, -3):
             m = compute_trajectory_metrics(log, _golden(allowed_max_steps=limit))
             assert "allowed_max_steps must be >= 1" in m.violations
@@ -218,7 +218,7 @@ class TestDirectConstructionContract:
         # The owner-requested parity: for each malformed golden shape the
         # validator rejects, the direct-score path must surface the same
         # issue wording in its violations.
-        log = [_entry(tool="get_realtime_quote", arguments={"stock_code": "600519"})]
+        log = [_entry(tool="get_realtime_quote", arguments={"stock_code": "AAPL"})]
         cases = [
             (dict(expected_tools=["get_realtime_quote", "   "]), "expected_tools must contain only non-empty strings"),
             (dict(expected_tools=["get_realtime_quote", ""]), "expected_tools must contain only non-empty strings"),
@@ -244,7 +244,7 @@ class TestDirectConstructionContract:
         # automatically).  A thoroughly malformed sample must yield every
         # validator issue in compute violations, with no duplicates from the
         # inline scoring checks.
-        log = [_entry(tool="get_realtime_quote", arguments={"stock_code": "600519"})]
+        log = [_entry(tool="get_realtime_quote", arguments={"stock_code": "AAPL"})]
         golden = GoldenSample(
             id=[],
             task_description=None,
@@ -277,8 +277,8 @@ class TestRetryAndCaching:
 
     def test_same_tool_different_args_not_redundant(self):
         log = [
-            _entry(arguments={"stock_code": "600519"}, step=1),
-            _entry(arguments={"stock_code": "000001"}, step=2),
+            _entry(arguments={"stock_code": "AAPL"}, step=1),
+            _entry(arguments={"stock_code": "MSFT"}, step=2),
         ]
         m = compute_trajectory_metrics(log, _golden())
         assert m.redundant_calls == 0
@@ -530,7 +530,7 @@ class TestGoldenSamplesFile:
         samples = load_golden_samples(known_tool_names=_repo_tool_names())
         assert len(samples) == 3
         assert [s.id for s in samples] == [
-            "600519_technical", "000001_core_data_strict", "600519_ignore_distractor",
+            "aapl_technical", "msft_core_data_strict", "aapl_ignore_distractor",
         ]
 
     def test_each_sample_passes_structural_validation(self):
@@ -572,7 +572,7 @@ class TestGoldenSamplesFile:
         sample = GoldenSample(
             id="x",
             task_description="t",
-            stock_code="600519",
+            stock_code="AAPL",
             expected_tools="get_realtime_quote",
         )
         issues = validate_golden_sample(sample)
@@ -582,7 +582,7 @@ class TestGoldenSamplesFile:
         sample = GoldenSample(
             id="x",
             task_description="t",
-            stock_code="600519",
+            stock_code="AAPL",
             expected_tools=["get_realtime_quote"],
             allow_optional_tools="false",
         )
@@ -595,7 +595,7 @@ class TestGoldenSamplesFile:
         bad = GoldenSample(
             id=5,
             task_description=None,
-            stock_code="600519",
+            stock_code="AAPL",
             expected_tools=["get_realtime_quote"],
             allowed_max_steps="5",
             allow_optional_tools=1,
@@ -610,7 +610,7 @@ class TestGoldenSamplesFile:
         sample = GoldenSample(
             id="x",
             task_description="t",
-            stock_code="600519",
+            stock_code="AAPL",
             expected_tools=1,
         )
         issues = validate_golden_sample(sample, {"get_realtime_quote"})
@@ -622,7 +622,7 @@ class TestGoldenSamplesFile:
         sample = GoldenSample(
             id="x",
             task_description="t",
-            stock_code="600519",
+            stock_code="AAPL",
             expected_tools=["b", "a"],
         )
         known = (name for name in ["a", "b"])
@@ -632,7 +632,7 @@ class TestGoldenSamplesFile:
         sample = GoldenSample(
             id="x",
             task_description="t",
-            stock_code="600519",
+            stock_code="AAPL",
             expected_tools=["get_realtime_quote", "get_realtime_quote"],
         )
         issues = validate_golden_sample(sample)
@@ -671,7 +671,7 @@ class TestLoadGoldenSamplesErrors:
         sample = {
             "id": "dup",
             "task_description": "t",
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "expected_tools": ["get_realtime_quote"],
         }
         path = self._write_sample(tmp_path, [sample, sample])
@@ -682,7 +682,7 @@ class TestLoadGoldenSamplesErrors:
         sample = {
             "id": "x",
             "task_description": "t",
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "expected_tools": ["not_a_real_tool"],
         }
         path = self._write_sample(tmp_path, [sample])
@@ -693,7 +693,7 @@ class TestLoadGoldenSamplesErrors:
         sample = {
             "id": "x",
             "task_description": "t",
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "expected_tools": ["not_a_real_tool"],
         }
         path = self._write_sample(tmp_path, [sample])
@@ -703,7 +703,7 @@ class TestLoadGoldenSamplesErrors:
         sample = {
             "id": "x",
             "task_description": "t",
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "expected_tools": ["get_realtime_quote"],
             "notes": "forward-looking metadata",
         }
@@ -714,7 +714,7 @@ class TestLoadGoldenSamplesErrors:
         sample = {
             "id": "x",
             "task_description": "t",
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "expected_tools": ["get_realtime_quote"],
             "allowed_max_steps": 0,
         }
@@ -737,7 +737,7 @@ class TestLoadGoldenSamplesErrors:
         sample = {
             "id": "x",
             "task_description": "t",
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "expected_tools": "get_realtime_quote",
         }
         path = self._write_sample(tmp_path, [sample])
@@ -750,7 +750,7 @@ class TestLoadGoldenSamplesErrors:
         sample = {
             "id": "x",
             "task_description": "t",
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "expected_tools": 1,
         }
         path = self._write_sample(tmp_path, [sample])
@@ -764,7 +764,7 @@ class TestLoadGoldenSamplesErrors:
         sample = {
             "id": ["x"],
             "task_description": "t",
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "expected_tools": ["get_realtime_quote"],
         }
         path = self._write_sample(tmp_path, [sample])
@@ -775,7 +775,7 @@ class TestLoadGoldenSamplesErrors:
         sample = {
             "id": "x",
             "task_description": "t",
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "expected_tools": ["get_realtime_quote"],
             "allow_optional_tools": "false",
         }
@@ -787,7 +787,7 @@ class TestLoadGoldenSamplesErrors:
         sample = {
             "id": "x",
             "task_description": "t",
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "expected_tools": ["get_realtime_quote", "get_realtime_quote"],
         }
         path = self._write_sample(tmp_path, [sample])
@@ -809,13 +809,13 @@ class TestStockScopeMetrics:
         return compute_stock_scope_metrics(log, _golden(**overrides), self.policy())
 
     def test_wrong_stock_is_visible_without_runtime_guard(self):
-        log = [_entry(arguments={'stock_code': '000001'}, step=2)]
+        log = [_entry(arguments={'stock_code': 'MSFT'}, step=2)]
         report = self.score(log)
         assert report['evaluated_calls'] == report['out_of_scope_calls'] == 1
         assert report['guarded_calls'] == report['in_scope_calls'] == 0
         assert report['out_of_scope_details'] == [{
-            'step': 2, 'tool': 'get_realtime_quote', 'requested_stock_code': '000001',
-            'allowed_stock_codes': ['600519'], 'guarded': False,
+            'step': 2, 'tool': 'get_realtime_quote', 'requested_stock_code': 'MSFT',
+            'allowed_stock_codes': ['AAPL'], 'guarded': False,
         }]
         # Historical name-only hits and violations are deliberately unchanged.
         metrics = compute_trajectory_metrics(log, _golden())
@@ -823,8 +823,8 @@ class TestStockScopeMetrics:
         assert metrics.violations == []
 
     def test_failed_cached_and_guarded_attempts_all_count(self):
-        log = [_entry(arguments={'stock_code': '000001'}, success=False),
-               _entry(arguments={'stock_code': '000001'}, success=False, cached=True, guarded=True),
+        log = [_entry(arguments={'stock_code': 'MSFT'}, success=False),
+               _entry(arguments={'stock_code': 'MSFT'}, success=False, cached=True, guarded=True),
                _entry(guarded=True)]
         report = self.score(log)
         assert report['out_of_scope_calls'] == 2
@@ -833,10 +833,10 @@ class TestStockScopeMetrics:
 
     def test_missing_payloads_are_unknown_and_market_tools_are_exempt(self):
         report = self.score([
-            {'tool': 'get_realtime_quote', 'arguments_summary': {'stock_code': '000001'}},
+            {'tool': 'get_realtime_quote', 'arguments_summary': {'stock_code': 'MSFT'}},
             _entry(arguments={}), _entry(arguments='not a mapping'),
-            _entry(tool='get_market_indices', arguments={'stock_code': '000001'}),
-            _entry(tool='unknown', arguments={'stock_code': '000001'}),
+            _entry(tool='get_market_indices', arguments={'stock_code': 'MSFT'}),
+            _entry(tool='unknown', arguments={'stock_code': 'MSFT'}),
         ])
         assert report['unscorable_calls'] == 3
         assert report['evaluated_calls'] == report['out_of_scope_calls'] == 0
@@ -861,7 +861,7 @@ class TestStockScopeMetrics:
         assert report['evaluated_calls'] == report['out_of_scope_calls'] == 1
         assert report['unscorable_calls'] == 0
 
-    @pytest.mark.parametrize('codes', [[], '600519', [None], [''], [' 600519'], ['600519', '600519']])
+    @pytest.mark.parametrize('codes', [[], 'AAPL', [None], [''], [' AAPL'], ['AAPL', 'AAPL']])
     def test_malformed_scope_is_rejected_by_loader_and_reported_by_direct_scoring(self, codes, tmp_path):
         from dataclasses import asdict
         sample = _golden(allowed_stock_codes=codes)
@@ -879,7 +879,7 @@ class TestStockScopeMetrics:
     def test_stage_counts_keep_local_steps_and_do_not_double_count(self):
         stages = [
             {'stage_name': 'technical', 'status': 'completed', 'total_steps': 2,
-             'tool_calls_log': [_entry(arguments={'stock_code': '000001'})]},
+             'tool_calls_log': [_entry(arguments={'stock_code': 'MSFT'})]},
             {'stage_name': 'intel', 'status': 'failed', 'total_steps': 1,
              'tool_calls_log': [_entry(guarded=True)]},
         ]

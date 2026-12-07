@@ -379,7 +379,7 @@ def test_stock_scope_violation_blocks_handler() -> None:
     result = ToolSurface(registry).execute_tool(
         "quote",
         {"stock_code": "AAPL"},
-        ToolAccessContext(stock_scope=StockScope(expected_stock_code="600519", allowed_stock_codes={"600519"})),
+        ToolAccessContext(stock_scope=StockScope(expected_stock_code="MSFT", allowed_stock_codes={"MSFT"})),
     )
 
     assert result["ok"] is False
@@ -694,7 +694,7 @@ def test_tool_surface_stock_param_without_declared_scope_fails_closed() -> None:
     result = ToolSurface(registry).execute_tool(
         "undeclared_stock",
         {"stock_code": "AAPL"},
-        ToolAccessContext(stock_scope=StockScope(expected_stock_code="600519", allowed_stock_codes={"600519"})),
+        ToolAccessContext(stock_scope=StockScope(expected_stock_code="AAPL", allowed_stock_codes={"AAPL"})),
     )
 
     assert result["ok"] is False
@@ -723,7 +723,7 @@ def test_tool_surface_declared_stock_scope_without_stock_code_fails_closed() -> 
     result = ToolSurface(registry).execute_tool(
         "ticker_tool",
         {"ticker": "AAPL"},
-        ToolAccessContext(stock_scope=StockScope(expected_stock_code="600519", allowed_stock_codes={"600519"})),
+        ToolAccessContext(stock_scope=StockScope(expected_stock_code="AAPL", allowed_stock_codes={"AAPL"})),
     )
 
     assert result["ok"] is False
@@ -795,17 +795,17 @@ def test_analysis_context_honors_cancellation_after_database_read(monkeypatch) -
     class _Database:
         def get_analysis_context(self, _stock_code):
             cancel_event.set()
-            return {"code": "600519"}
+            return {"code": "AAPL"}
 
     monkeypatch.setattr(data_tools, "_get_db", lambda: _Database())
 
     result = ToolSurface(_single_tool_registry(data_tools.get_analysis_context_tool)).execute_tool(
         "get_analysis_context",
-        {"stock_code": "600519"},
+        {"stock_code": "AAPL"},
         ToolAccessContext(
             stock_scope=StockScope(
-                expected_stock_code="600519",
-                allowed_stock_codes={"600519"},
+                expected_stock_code="AAPL",
+                allowed_stock_codes={"AAPL"},
             ),
             cancel_event=cancel_event,
         ),

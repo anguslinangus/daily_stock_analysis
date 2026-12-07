@@ -40,7 +40,7 @@ from src.core.analysis_run_marker import (
 )
 
 
-def _marker_config(temp_dir, stock_list=("600519",), schedule_startup_dedup=True):
+def _marker_config(temp_dir, stock_list=("NVDA",), schedule_startup_dedup=True):
     """Minimal config stand-in: only the attributes the gate/record touch."""
     return SimpleNamespace(
         database_path=str(Path(temp_dir) / "stock_analysis.db"),
@@ -55,7 +55,7 @@ def _raw_marker_payload(**overrides):
         "run_date": date.today().isoformat(),
         "scope": "full",
         "stock_list_fingerprint": "a" * 16,
-        "stock_codes": ["600519"],
+        "stock_codes": ["NVDA"],
         "market_review": {"requested": False, "completed": None},
         "completed_at": "2026-09-28T18:00:00",
         "pid": 4242,
@@ -114,18 +114,18 @@ class AnalysisRunMarkerUnitTestCase(unittest.TestCase):
 
     def test_fingerprint_is_order_insensitive_sha256_prefix(self):
         self.assertEqual(
-            compute_stock_list_fingerprint(["600519", "000001"]),
-            compute_stock_list_fingerprint(["000001", "600519"]),
+            compute_stock_list_fingerprint(["NVDA", "GOOGL"]),
+            compute_stock_list_fingerprint(["GOOGL", "NVDA"]),
         )
         self.assertEqual(
-            len(compute_stock_list_fingerprint(["600519"])), 16
+            len(compute_stock_list_fingerprint(["NVDA"])), 16
         )
         expected_empty = hashlib.sha256(b"").hexdigest()[:16]
         self.assertEqual(compute_stock_list_fingerprint([]), expected_empty)
         self.assertEqual(compute_stock_list_fingerprint(None), expected_empty)
         self.assertNotEqual(
-            compute_stock_list_fingerprint(["600519"]),
-            compute_stock_list_fingerprint(["000001"]),
+            compute_stock_list_fingerprint(["NVDA"]),
+            compute_stock_list_fingerprint(["GOOGL"]),
         )
 
     def test_empty_stock_list_fingerprint_matches_on_both_sides(self):
@@ -153,7 +153,7 @@ class AnalysisRunMarkerUnitTestCase(unittest.TestCase):
         )
         # The covered stock_codes feed the schema-2 coverage gate: the
         # recorded list must equal what this run actually analyzed.
-        self.assertEqual(payload["stock_codes"], ["600519"])
+        self.assertEqual(payload["stock_codes"], ["NVDA"])
         self.assertEqual(
             payload["market_review"],
             {"requested": True, "completed": True},
@@ -178,7 +178,7 @@ class AnalysisRunMarkerUnitTestCase(unittest.TestCase):
         self._record()
         first = self._read_raw_marker()
         second_config = _marker_config(
-            self._tmp.name, stock_list=("000001",)
+            self._tmp.name, stock_list=("GOOGL",)
         )
         self._record(config=second_config)
         second = self._read_raw_marker()
@@ -187,7 +187,7 @@ class AnalysisRunMarkerUnitTestCase(unittest.TestCase):
         )
         self.assertEqual(
             second["stock_list_fingerprint"],
-            compute_stock_list_fingerprint(["000001"]),
+            compute_stock_list_fingerprint(["GOOGL"]),
         )
 
     # -- fail-open / gate decisions ---------------------------------------
@@ -268,19 +268,19 @@ class AnalysisRunMarkerUnitTestCase(unittest.TestCase):
         # Schema-2 semantics: the fingerprint is observability only. The
         # gate must execute (and say why) when the marker's covered
         # stock_codes miss any expected code — here the marker covers only
-        # 000001 while the watchlist expects 600519.
+        # GOOGL while the watchlist expects NVDA.
         self._write_raw_marker(
             _raw_marker_payload(
                 stock_list_fingerprint=compute_stock_list_fingerprint(
-                    ["000001"]
+                    ["GOOGL"]
                 ),
-                stock_codes=["000001"],
+                stock_codes=["GOOGL"],
             )
         )
         decision = should_skip_startup_immediate_run(self.config)
         self.assertFalse(decision.skip, decision.reason)
         self.assertIn("does not cover", decision.reason)
-        self.assertIn("600519", decision.reason)
+        self.assertIn("NVDA", decision.reason)
 
     def test_schema_v1_marker_executes_fail_open(self):
         # Schema 1 markers may stem from partial-failure rounds recorded by
@@ -318,7 +318,7 @@ class AnalysisRunMarkerUnitTestCase(unittest.TestCase):
             stock_list_fingerprint=compute_stock_list_fingerprint(
                 self.config.stock_list
             ),
-            stock_codes="600519",
+            stock_codes="NVDA",
         )
         self._write_raw_marker(payload)
         decision = should_skip_startup_immediate_run(self.config)
@@ -333,7 +333,7 @@ class AnalysisRunMarkerUnitTestCase(unittest.TestCase):
                 stock_list_fingerprint=compute_stock_list_fingerprint(
                     self.config.stock_list
                 ),
-                stock_codes=["600519", "000001"],
+                stock_codes=["NVDA", "GOOGL"],
             )
         )
         decision = should_skip_startup_immediate_run(self.config)
@@ -348,7 +348,7 @@ class AnalysisRunMarkerUnitTestCase(unittest.TestCase):
         # semantics can decide the outcome; the schema version tracks the
         # module constant so this test fails before AND after the schema bump.
         subset_config = _marker_config(
-            self._tmp.name, stock_list=("600519", "AAPL")
+            self._tmp.name, stock_list=("NVDA", "AAPL")
         )
         self._write_raw_marker(
             _raw_marker_payload(
@@ -356,7 +356,7 @@ class AnalysisRunMarkerUnitTestCase(unittest.TestCase):
                 stock_list_fingerprint=compute_stock_list_fingerprint(
                     subset_config.stock_list
                 ),
-                stock_codes=["600519"],
+                stock_codes=["NVDA"],
             )
         )
         decision = should_skip_startup_immediate_run(subset_config)
@@ -378,7 +378,7 @@ class AnalysisRunMarkerUnitTestCase(unittest.TestCase):
         self._record()
         bare_config = SimpleNamespace(
             database_path=str(Path(self._tmp.name) / "stock_analysis.db"),
-            stock_list=["600519"],
+            stock_list=["NVDA"],
         )
         decision = should_skip_startup_immediate_run(bare_config)
         self.assertTrue(decision.skip, decision.reason)
@@ -390,20 +390,20 @@ class AnalysisRunMarkerUnitTestCase(unittest.TestCase):
         before = self._read_raw_marker()
         self._record(
             scope="subset",
-            stock_codes=["000001"],
+            stock_codes=["GOOGL"],
             market_review_requested=False,
             market_review_completed=None,
         )
         after = self._read_raw_marker()
         self.assertEqual(after["scope"], "full")
         self.assertEqual(after["completed_at"], before["completed_at"])
-        self.assertNotIn("000001", after["stock_codes"])
+        self.assertNotIn("GOOGL", after["stock_codes"])
 
     def test_subset_run_writes_when_no_valid_full_marker_exists(self):
-        self._record(scope="subset", stock_codes=["000001"])
+        self._record(scope="subset", stock_codes=["GOOGL"])
         payload = self._read_raw_marker()
         self.assertEqual(payload["scope"], "subset")
-        self.assertEqual(payload["stock_codes"], ["000001"])
+        self.assertEqual(payload["stock_codes"], ["GOOGL"])
 
     def test_record_write_error_does_not_raise(self):
         # A directory at the marker path forces the atomic rename to fail.
@@ -438,7 +438,7 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
         self.env_path.write_text(
             "\n".join(
                 [
-                    "STOCK_LIST=600519",
+                    "STOCK_LIST=NVDA",
                     "SCHEDULE_ENABLED=true",
                     "SCHEDULE_RUN_IMMEDIATELY=true",
                     "SCHEDULE_TIME=23:59",
@@ -535,9 +535,9 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
             "agent_event_monitor_interval_minutes": 5,
             "daily_market_context_enabled": False,
             "market_review_enabled": False,
-            "market_review_region": "cn",
+            "market_review_region": "us",
             "trading_day_check_enabled": False,
-            "stock_list": ["600519"],
+            "stock_list": ["NVDA"],
             "database_path": str(
                 Path(self.temp_dir.name) / "data" / "stock_analysis.db"
             ),
@@ -665,10 +665,10 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
 
     def test_stock_list_change_reopens_the_gate(self):
         # Schema-2 semantics: a marker recorded over a different watchlist
-        # (here fingerprint/codes for 000001) cannot cover the current
-        # expected list (600519), so the gate reopens with a coverage reason.
+        # (here fingerprint/codes for GOOGL) cannot cover the current
+        # expected list (NVDA), so the gate reopens with a coverage reason.
         config = self._make_config()
-        self._preset_full_marker(config, fingerprint_codes=["000001"])
+        self._preset_full_marker(config, fingerprint_codes=["GOOGL"])
         with self._patched_schedule_main(
             config, self._make_args()
         ) as (task, run_immediately, fake_analysis):
@@ -740,7 +740,7 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
         # source of the trading-day filter (offline ZoneInfo + local
         # holiday table), patched here to claim both markets are open.
         config = self._make_config(
-            stock_list=["600519", "AAPL"],
+            stock_list=["NVDA", "AAPL"],
             trading_day_check_enabled=True,
         )
         record_config = SimpleNamespace(
@@ -750,13 +750,13 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
         record_analysis_run_marker(
             record_config,
             scope="full",
-            stock_codes=["600519"],
+            stock_codes=["NVDA"],
             market_review_requested=False,
             market_review_completed=None,
         )
         with patch(
             "src.core.trading_calendar.get_open_markets_today",
-            return_value={"cn", "us"},
+            return_value={"hk", "us"},
         ):
             with self._patched_schedule_main(
                 config, self._make_args()
@@ -800,7 +800,7 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
         self.env_path.write_text(
             "\n".join(
                 [
-                    "STOCK_LIST=600519",
+                    "STOCK_LIST=NVDA",
                     "SCHEDULE_ENABLED=true",
                     "SCHEDULE_RUN_IMMEDIATELY=true",
                     "SCHEDULE_TIME=23:59",
@@ -846,10 +846,10 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
         # old watchlist must not skip a startup whose positions gained a new
         # code; the gate has to consult the real portfolio resolution.
         config = self._make_config()
-        self._preset_full_marker(config)  # covered=["600519"]
+        self._preset_full_marker(config)  # covered=["NVDA"]
         with patch(
             "main._resolve_portfolio_stock_codes",
-            return_value=["600519", "000001"],
+            return_value=["NVDA", "GOOGL"],
         ) as fake_resolver:
             with self._patched_schedule_main(
                 config, self._make_args(portfolio="futu")
@@ -866,17 +866,17 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
                 )
                 joined = self._joined_logs()
                 self.assertIn("启动立即执行去重检查通过", joined)
-                self.assertIn("000001", joined)
+                self.assertIn("GOOGL", joined)
                 self.assertNotIn("启动立即执行已跳过", joined)
 
     def test_covered_portfolio_targets_still_skip(self):
         # Guard against over-fixing: portfolio positions fully covered by
         # today's marker must still skip.
         config = self._make_config()
-        self._preset_full_marker(config)  # covered=["600519"]
+        self._preset_full_marker(config)  # covered=["NVDA"]
         with patch(
             "main._resolve_portfolio_stock_codes",
-            return_value=["600519"],
+            return_value=["NVDA"],
         ):
             with self._patched_schedule_main(
                 config, self._make_args(portfolio="futu")
@@ -895,10 +895,10 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
         # would have analyzed the live positions, so a new position must
         # re-open the gate.
         config = self._make_config(stock_list=[])
-        self._preset_full_marker(config, fingerprint_codes=["600519"])
+        self._preset_full_marker(config, fingerprint_codes=["NVDA"])
         with patch(
             "main._resolve_portfolio_stock_codes",
-            return_value=["600519", "000001"],
+            return_value=["NVDA", "GOOGL"],
         ):
             with self._patched_schedule_main(
                 config, self._make_args(portfolio="futu")
@@ -914,17 +914,17 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
                 )
                 joined = self._joined_logs()
                 self.assertIn("启动立即执行去重检查通过", joined)
-                self.assertIn("000001", joined)
+                self.assertIn("GOOGL", joined)
                 self.assertNotIn("启动立即执行已跳过", joined)
 
     def test_covered_pure_portfolio_targets_still_skip(self):
         # Guard: pure-portfolio deployment whose live positions are fully
         # covered by today's marker must still skip.
         config = self._make_config(stock_list=[])
-        self._preset_full_marker(config, fingerprint_codes=["600519"])
+        self._preset_full_marker(config, fingerprint_codes=["NVDA"])
         with patch(
             "main._resolve_portfolio_stock_codes",
-            return_value=["600519"],
+            return_value=["NVDA"],
         ):
             with self._patched_schedule_main(
                 config, self._make_args(portfolio="futu")
@@ -941,7 +941,7 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
         # coverage: the gate must fail open and let the run decide, never
         # skip on a vacuously-covered empty expected list.
         config = self._make_config(stock_list=[])
-        self._preset_full_marker(config, fingerprint_codes=["600519"])
+        self._preset_full_marker(config, fingerprint_codes=["NVDA"])
         with patch(
             "main._resolve_portfolio_stock_codes",
             return_value=[],
@@ -967,7 +967,7 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
         # ("never miss a run" outranks "never re-run"); the task must not
         # raise either.
         config = self._make_config(stock_list=[])
-        self._preset_full_marker(config, fingerprint_codes=["600519"])
+        self._preset_full_marker(config, fingerprint_codes=["NVDA"])
         with patch(
             "main._resolve_portfolio_stock_codes",
             side_effect=RuntimeError("futu unavailable"),
@@ -991,8 +991,8 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
     def test_process_env_stock_list_with_updated_env_file_reopens_gate(self):
         # Scenario 3: WebUI/.env hot update after the container started with
         # an explicit process-env STOCK_LIST. Bootstrap config keeps the
-        # process value (600519) while refresh_stock_list() at the run entry
-        # prefers the .env file (600519,000001). The gate must mirror that
+        # process value (NVDA) while refresh_stock_list() at the run entry
+        # prefers the .env file (NVDA,GOOGL). The gate must mirror that
         # chain or it would skip with a stale expected list.
         #
         # patch.dict scope: the STOCK_LIST override only needs to cover the
@@ -1005,7 +1005,7 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
         self.env_path.write_text(
             "\n".join(
                 [
-                    "STOCK_LIST=600519,000001",
+                    "STOCK_LIST=NVDA,GOOGL",
                     "DATABASE_PATH="
                     + str(
                         Path(self.temp_dir.name) / "data" / "stock_analysis.db"
@@ -1026,16 +1026,16 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
             encoding="utf-8",
         )
         with patch.dict(os.environ):
-            with patch.dict(os.environ, {"STOCK_LIST": "600519"}):
+            with patch.dict(os.environ, {"STOCK_LIST": "NVDA"}):
                 real_config = self._real_config_from_env()
 
             self.assertEqual(
                 real_config.stock_list,
-                ["600519"],
+                ["NVDA"],
                 "bootstrap config must keep the explicit process-env STOCK_LIST",
             )
 
-            self._preset_full_marker(real_config)  # covered=["600519"]
+            self._preset_full_marker(real_config)  # covered=["NVDA"]
             with self._patched_schedule_main(
                 real_config, self._make_args()
             ) as (task, run_immediately, fake_analysis):
@@ -1050,13 +1050,13 @@ class ScheduleStartupDedupIntegrationTestCase(unittest.TestCase):
                 )
                 self.assertEqual(
                     real_config.stock_list,
-                    ["600519", "000001"],
+                    ["NVDA", "GOOGL"],
                     "the gate must hot-reload STOCK_LIST from the .env file "
                     "like the run entry does",
                 )
                 joined = self._joined_logs()
                 self.assertIn("启动立即执行去重检查通过", joined)
-                self.assertIn("000001", joined)
+                self.assertIn("GOOGL", joined)
                 self.assertNotIn("启动立即执行已跳过", joined)
 
 
@@ -1071,20 +1071,20 @@ class AllStockTargetsSucceededUnitTestCase(unittest.TestCase):
         self.assertTrue(main._all_stock_targets_succeeded([], []))
         self.assertTrue(main._all_stock_targets_succeeded(None, []))
         self.assertTrue(
-            main._all_stock_targets_succeeded(None, [self._result("600519")])
+            main._all_stock_targets_succeeded(None, [self._result("NVDA")])
         )
 
     def test_missing_target_code_fails(self):
-        results = [self._result("600519")]
+        results = [self._result("NVDA")]
         self.assertFalse(
-            main._all_stock_targets_succeeded(["600519", "000001"], results)
+            main._all_stock_targets_succeeded(["NVDA", "GOOGL"], results)
         )
 
     def test_duplicates_and_disorder_still_succeed(self):
-        results = [self._result("000001"), self._result("600519")]
+        results = [self._result("GOOGL"), self._result("NVDA")]
         self.assertTrue(
             main._all_stock_targets_succeeded(
-                ["600519", "600519", "000001"], results
+                ["NVDA", "NVDA", "GOOGL"], results
             )
         )
 
@@ -1094,12 +1094,12 @@ class AllStockTargetsSucceededUnitTestCase(unittest.TestCase):
         # marker are the codes the check actually verified.
         self.assertTrue(
             main._all_stock_targets_succeeded(
-                [600519], [self._result("600519")]
+                [700], [self._result("700")]
             )
         )
         self.assertTrue(
             main._all_stock_targets_succeeded(
-                ["600519"], [self._result(600519)]
+                ["700"], [self._result(700)]
             )
         )
 
@@ -1262,7 +1262,7 @@ class RealRunClosureMarkerTestCase(unittest.TestCase):
     # -- cases ------------------------------------------------------------
 
     def test_partial_stock_failure_must_not_record_full_marker(self):
-        # Blocker OR-COR-0438bcbe: 600519 succeeds, 000001 fails (the fake
+        # Blocker OR-COR-0438bcbe: NVDA succeeds, GOOGL fails (the fake
         # pipeline boundary returns only the successful result, mirroring
         # the real pipeline contract of returning just the successes).
         results = [self._analysis_result("AAPL")]
@@ -1330,7 +1330,7 @@ class SerialStartupDedupRegressionTestCase(unittest.TestCase):
         self.env_path.write_text(
             "\n".join(
                 [
-                    "STOCK_LIST=600519,000001",
+                    "STOCK_LIST=NVDA,GOOGL",
                     "SCHEDULE_ENABLED=true",
                     "SCHEDULE_RUN_IMMEDIATELY=true",
                     "SCHEDULE_TIME=23:59",
@@ -1589,7 +1589,7 @@ class SerialStartupDedupRegressionTestCase(unittest.TestCase):
             {"AAPL", "MSFT"}.issubset(set(payload["stock_codes"])),
             "serial-a: the covered stock_codes "
             f"{payload['stock_codes']} must contain every analyzed "
-            "target 600519/000001",
+            "target NVDA/GOOGL",
         )
 
         # -- Act b: same-parameter restart is deduplicated at startup -----

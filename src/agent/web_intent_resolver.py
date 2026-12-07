@@ -98,12 +98,12 @@ from src.agent.web_intent_tokenizer import (
     _extract_markets_from_tokens, _identify_stock_codes, _preprocess_text,
 )
 from src.agent.web_intent_types import (
-    A_CODE_FIRST_DIGITS, ALL_WEB_INTENTS, BARE_DIGIT_RE,
+    ALL_WEB_INTENTS, BARE_DIGIT_RE,
     BROAD_MARKET_SLOT_NAME, CONFIRMATION_CONFIDENCE_THRESHOLD,
     COORDINATION_PREFIXES, DECLINE_PATTERN, INTENT_WORD_RE, LAST_INTENT_KEY,
     LAST_RESOLUTIONS_KEY, LLM_CONFIDENCE_CAP, LLM_FENCE_RE, LLM_FOLLOWUP_LABEL,
     LLM_SYSTEM_PROMPT, MARKET_NORMALIZE, MARKET_SLOT_NAMES, Market,
-    MAX_RECENT_STOCKS, NUMERIC_UNIT_SUFFIXES, PENDING_ACTIONS_KEY,
+    MAX_RECENT_STOCKS, PENDING_ACTIONS_KEY,
     POSSESSIVE_RE, RECENT_STOCKS_KEY, SEQUENCE_CONNECTIVE_RE,
     SUB_MESSAGE_PUNCT_RE, TAG_ACTION_PORTFOLIO,
     TAG_ACTION_QUOTE, TAG_ACTION_QUOTE_FETCH, TAG_ACTION_RESEARCH, TAG_COMPARISON,
@@ -139,8 +139,8 @@ __all__ = [
 
 
 _CONFIDENCE_EXPLICIT_CODE = 0.9     # 显式代码（含交易所标注形态）：代码即标的
-_CONFIDENCE_KEYWORD_STRONG = 0.85   # 意图关键词与实体共现（"分析茅台"）
-_CONFIDENCE_BARE_NAME = 0.8         # 裸唯一名称（"茅台"）／存疑代码主体
+_CONFIDENCE_KEYWORD_STRONG = 0.85   # 意图关键词与实体共现（"分析苹果"）
+_CONFIDENCE_BARE_NAME = 0.8         # 裸唯一名称（"苹果"）／存疑代码主体
 _CONFIDENCE_CONTEXT_INHERIT = 0.75  # 上下文继承（追问/LLM followup 伪标签）
 _CONFIDENCE_FALLBACK = 0.5          # 规则无可靠结论：必须 LLM 兜底或确认
 _CONFIDENCE_LLM_EXEMPT = 0.8        # tag 全识别 + 该置信度以上：规则视野与判定双完备，免 LLM 复核
@@ -191,7 +191,7 @@ _COMPETING_TAGS = frozenset({
 _AMBIGUOUS_MAX_CANDIDATES = 3
 
 # 并列残留防线的锚点：空段以连接词开头且紧邻前 token 是标的类
-# （"茅台|和西藏建工"）→ 剥离连接词后的文本是并列名称候选，交确认轮补正
+# （"苹果|和西藏建工"）→ 剥离连接词后的文本是并列名称候选，交确认轮补正
 # （连接词前缀表 COORDINATION_PREFIXES 定义于 web_intent_types）
 _COORDINATION_ANCHOR_TAGS = frozenset({
     TAG_STOCK_NAME, TAG_STOCK_CODE, TAG_SECTOR_NAME, TAG_SECTOR_N_STOCK,
@@ -367,7 +367,7 @@ def _split_sub_messages(
 
 def _token_facts(sub_tokens: List[Token]) -> Dict[str, Any]:
     """一次遍历收集判定树所需的全部事实：标签集合、确定实体、歧义组、
-    代码辨认失败/存疑、裸数字（含四重闸门提升）、板块槽位（含泛称回溯
+    代码辨认失败/存疑、裸数字（不提升为代码）、板块槽位（含泛称回溯
     与 combo）、指数、市场词。
     """
     tags: set = set()
@@ -432,20 +432,6 @@ def _token_facts(sub_tokens: List[Token]) -> Dict[str, Any]:
                 unknown_codes.append(t.text)
         elif t.tag == TAG_UNKNOWN_NUMBER:
             unknown_numbers.append(t.text)
-            # 量词闸门只拦无语义标签的量词 token（万元/点/年/股…）；
-            # 已打标签的词是语义成分不是量词——"股价"（action_quote）首字
-            # 撞量词"股"不得误伤代码提升
-            has_unit = (nxt is not None and not nxt.tag
-                        and nxt.text[:1] in NUMERIC_UNIT_SUFFIXES)
-            # 裸数字四重闸门提升：6 位 + 首码白名单 + 非量词后缀 + 查库命中
-            digits = t.text
-            if (not has_unit and len(digits) == 6
-                    and (digits[0] in A_CODE_FIRST_DIGITS
-                         or digits.startswith("92"))):
-                stock = lookup_stock_by_code(digits)
-                if stock is not None:
-                    code_entity = True
-                    _add_stock(stock)
         elif (not t.tag and i > 0
                 and sub_tokens[i - 1].tag in _COORDINATION_ANCHOR_TAGS):
             name = next(
@@ -510,7 +496,7 @@ def _sector_branch(
 def _depth_branch(tags: set, text: str) -> WebIntent:
     """个股主体的 T1/T2 深度裁决（主体判定分支 1/3/7 单点共用）：
     T1 持仓操作词指向个股＝组合语境下的个股评估，持仓主题＋第一人称
-    领属＋无强分析词（"我的茅台仓位重不重"）同——强分析词在场则是
+    领属＋无强分析词（"我的苹果仓位重不重"）同——强分析词在场则是
     答案人人相同的研究维度；T2 强分析词 > 数据词 > 泛动作词，裸个股
     默认分析。坏码/存疑码主体同享此梯：标的可疑只影响确认/透传，
     不改写请求的深度语义。"""
@@ -539,7 +525,7 @@ def _classify_rule(
     升级板块] → 板块 → 追问继承 → 存疑代码 → 无信号闲聊（边界总纲见
     web_intent_types）。板块对象/组合语境未被主体消费时各自独立生成平权
     任务（板块任务不携带 stocks——板块语义排斥个股实体；组合任务与主体
-    任务共享实体解析，"分析茅台的持仓"无领属不生成，是机构持仓研究
+    任务共享实体解析，"分析苹果的持仓"无领属不生成，是机构持仓研究
     维度）。prev_subject 是链式主体线程状态源（上一子消息主体任务的
     (stocks, sectors, ambiguous) 三形态，首片段 None）——追问继承（分支6）
     据此继承前序主体状态。
@@ -592,7 +578,7 @@ def _classify_rule(
     tags = f["tags"]
     # multi_intent_hint＝"单任务表达不完"的自首：数据对象级 quote 词与强
     # 分析/组合词同场（纯取数动词"看下…走势"不算）、组合泛指×显式动作
-    # 词（主体显式如"持仓的茅台股价"不触发）、个股代码×板块对象——
+    # 词（主体显式如"持仓的苹果股价"不触发）、个股代码×板块对象——
     # resolution 只有一个 intent 字段，这类并存交 LLM 多意图复核拆分
     # （多标的单任务由 stocks[] 原生承载，不算自首）
     quote_obj = TAG_ACTION_QUOTE in tags
@@ -859,7 +845,7 @@ def _narrow_group_entities(
     if len(sub_hits) == 1:
         out.append(sub_hits[0])
 
-    # 确定实体命中候选（"平安银行"解析为 000001 且在组内）＋ 裸数字短码
+    # 确定实体命中候选（"腾讯控股"解析为 HK00700 且在组内）＋ 裸数字短码
     # （"09988" → HK09988，扫描 4-6 位数字段）：按代码等值直查（同码取首个）
     by_code: Dict[str, Stock] = {}
     for c in cands:
@@ -979,9 +965,9 @@ def _consume_confirmations(
     """第五步（三步契约与结算规则见模块 docstring）：上轮确认任务 × 本轮
     规则态任务 → 证据驱动结算，二维进出、严格就地。
 
-        last_resolution  = "分析茅台和阿里"        （上轮短路任务，整链未执行）
+        last_resolution  = "分析苹果和阿里"        （上轮短路任务，整链未执行）
         reply_groups     = "港股，分析医药板块"      （聚合项 + 新任务）
-        返回              ≈ "分析茅台和阿里(港股)，分析医药板块"
+        返回              ≈ "分析苹果和阿里(港股)，分析医药板块"
 
         特殊出口：拒绝词（逐子消息锚定、全部片段为完整拒绝形）→ [闲聊]
         （上轮整链作废）；全部确认任务零交互（纯模糊回应）→ 丢弃仍在
@@ -1005,7 +991,7 @@ def _consume_confirmations(
     }
     # 拒绝判定逐子消息锚定匹配（整串拼接丢分隔符会把"算了，不分析
     # 了"拼成用户从未说过的"算了不分析了"）：全部片段都是完整拒绝
-    # 词形才取消——"算了，再看看茅台"类拒绝词＋内容仍按新话题解析
+    # 词形才取消——"算了，再看看苹果"类拒绝词＋内容仍按新话题解析
     texts = [(r.source_request or "".join(r.tokens)).strip()
              for r in reply_tasks]
     if texts and all(DECLINE_PATTERN.match(t) for t in texts):

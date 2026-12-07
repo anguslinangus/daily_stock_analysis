@@ -29,15 +29,15 @@ XIAOHONGSHU_BRANDING = ShareImageBranding(
 
 def test_stock_share_image_uses_configured_xiaohongshu_branding():
     html = build_share_image_html(
-        "# 贵州茅台 600519 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
+        "# 英伟达 NVDA 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
         generated_on=date(2026, 7, 31),
         branding=XIAOHONGSHU_BRANDING,
     )
 
     assert 'class="poster stock"' in html
     assert "个股决策卡" in html
-    assert "贵州茅台" in html
-    assert '<span class="code">600519</span>' in html
+    assert "英伟达" in html
+    assert '<span class="code">NVDA</span>' in html
     assert html.count('class="qr-frame"') == 1
     assert html.count("data:image/jpeg;base64,") == 1
     assert "项目主页二维码" not in html
@@ -54,7 +54,7 @@ def test_stock_share_image_uses_configured_xiaohongshu_branding():
 
 def test_stock_share_image_omits_unconfigured_social_account():
     html = build_share_image_html(
-        "# 贵州茅台 600519 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
+        "# 英伟达 NVDA 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
         generated_on=date(2026, 7, 31),
     )
 
@@ -70,7 +70,7 @@ def test_runtime_branding_defaults_to_bundled_xiaohongshu_qr():
     assert branding.xiaohongshu_id == ""
     assert branding.xiaohongshu_qr_path == DEFAULT_XIAOHONGSHU_QR_PATH
     html = build_share_image_html(
-        "# 贵州茅台 600519 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
+        "# 英伟达 NVDA 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
         generated_on=date(2026, 7, 31),
         branding=branding,
     )
@@ -94,7 +94,7 @@ def test_runtime_branding_does_not_mix_default_qr_with_custom_identity():
     assert branding.xiaohongshu_qr_path == ""
 
     html = build_share_image_html(
-        "# 贵州茅台 600519 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
+        "# 英伟达 NVDA 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
         generated_on=date(2026, 7, 31),
         branding=branding,
     )
@@ -118,7 +118,7 @@ def test_runtime_branding_does_not_mix_default_pair_with_custom_handle_or_url():
     assert branding.xiaohongshu_qr_path == ""
 
     html = build_share_image_html(
-        "# 贵州茅台 600519 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
+        "# 英伟达 NVDA 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
         generated_on=date(2026, 7, 31),
         branding=branding,
     )
@@ -142,7 +142,7 @@ def test_runtime_branding_does_not_mix_default_handle_with_custom_qr():
     assert branding.xiaohongshu_qr_path
 
     html = build_share_image_html(
-        "# 贵州茅台 600519 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
+        "# 英伟达 NVDA 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
         generated_on=date(2026, 7, 31),
         branding=branding,
     )
@@ -168,7 +168,7 @@ def test_runtime_branding_treats_whitespace_only_values_as_unconfigured():
 
 def test_stock_share_image_does_not_link_unsafe_social_url():
     html = build_share_image_html(
-        "# 贵州茅台 600519 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
+        "# 英伟达 NVDA 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
         branding=ShareImageBranding(
             xiaohongshu_url="javascript:alert(1)",
             xiaohongshu_handle="@自定义账号",
@@ -819,7 +819,7 @@ TRACEBACK_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz_TRACEBA
 
 def test_real_single_stock_shape_uses_h2_title_score_and_sniper_contract():
     html = build_share_image_html(
-        """## 🟢 贵州茅台 (600519)
+        """## 🟢 英伟达 (NVDA)
 
 > 2026-07-31 15:30 | 评分: **72** | 看多
 
@@ -839,8 +839,8 @@ def test_real_single_stock_shape_uses_h2_title_score_and_sniper_contract():
         generated_on=date(2026, 7, 31),
     )
 
-    assert "贵州茅台" in html
-    assert '<span class="code">600519</span>' in html
+    assert "英伟达" in html
+    assert '<span class="code">NVDA</span>' in html
     assert "个股决策卡" in html
     assert '<strong>72</strong><small>/100</small>' in html
     assert "回调到支撑区可分批关注" in html
@@ -855,7 +855,7 @@ def test_real_single_stock_shape_uses_h2_title_score_and_sniper_contract():
 
 def test_stock_share_image_reads_notification_service_chinese_market_snapshot_heading():
     html = build_share_image_html(
-        """# 贵州茅台 600519 分析报告
+        """# 英伟达 NVDA 分析报告
 
 ## 核心结论
 
@@ -880,7 +880,7 @@ def test_stock_share_image_reads_notification_service_chinese_market_snapshot_he
 
 def test_stock_share_image_reads_close_only_market_snapshot_column():
     html = build_share_image_html(
-        """# 贵州茅台 600519 分析报告
+        """# 英伟达 NVDA 分析报告
 
 ## 核心结论
 
@@ -904,14 +904,14 @@ def test_stock_share_image_reads_close_only_market_snapshot_column():
 
 def test_partial_stock_payload_preserves_markdown_snapshot_technical_and_trade_points():
     payload = {
-        "name": "贵州茅台",
-        "code": "600519",
+        "name": "英伟达",
+        "code": "NVDA",
         "dashboard": {
             "core_conclusion": {"one_sentence": "等待支撑确认。"},
         },
     }
     html = build_share_image_html(
-        """# 贵州茅台 600519 分析报告
+        """# 英伟达 NVDA 分析报告
 
 ## 核心结论
 
@@ -947,8 +947,8 @@ def test_partial_stock_payload_preserves_markdown_snapshot_technical_and_trade_p
 
 def test_complete_stock_volume_payload_does_not_duplicate_verbose_volume_card():
     payload = {
-        "name": "贵州茅台",
-        "code": "600519",
+        "name": "英伟达",
+        "code": "NVDA",
         "dashboard": {
             "data_perspective": {
                 "volume_analysis": {
@@ -959,7 +959,7 @@ def test_complete_stock_volume_payload_does_not_duplicate_verbose_volume_card():
         },
     }
     html = build_share_image_html(
-        """# 贵州茅台 600519 分析报告
+        """# 英伟达 NVDA 分析报告
 
 ## 核心结论
 
@@ -980,13 +980,13 @@ def test_complete_stock_volume_payload_does_not_duplicate_verbose_volume_card():
 
 def test_stock_payload_market_snapshot_overlays_only_populated_fields():
     payload = {
-        "name": "贵州茅台",
-        "code": "600519",
+        "name": "英伟达",
+        "code": "NVDA",
         "dashboard": {},
         "market_snapshot": {"price": "1430.00", "source": "tencent"},
     }
     html = build_share_image_html(
-        """# 贵州茅台 600519 分析报告
+        """# 英伟达 NVDA 分析报告
 
 ## 核心结论
 
@@ -1012,7 +1012,7 @@ def test_stock_payload_market_snapshot_overlays_only_populated_fields():
 
 def test_stock_share_image_prefers_realtime_price_over_close_in_combined_snapshot():
     html = build_share_image_html(
-        """# 贵州茅台 600519 分析报告
+        """# 英伟达 NVDA 分析报告
 
 ## 核心结论
 
@@ -1034,7 +1034,7 @@ def test_stock_share_image_prefers_realtime_price_over_close_in_combined_snapsho
 
 def test_stock_share_image_reads_chinese_volume_label_from_data_view():
     html = build_share_image_html(
-        """## 🟢 贵州茅台 (600519)
+        """## 🟢 英伟达 (NVDA)
 
 > 2026-07-31 15:30 | 评分: **72** | 看多
 
@@ -1792,7 +1792,7 @@ def test_single_stock_dashboard_uses_numeric_code_prefix_with_trailing_name():
     html = build_share_image_html(
         """# 2026-07-31 决策仪表盘
 
-## 600519 贵州茅台
+## 00700 腾讯控股
 
 > 2026-07-31 15:30 | 评分：**72** | 看多
 
@@ -1805,8 +1805,8 @@ def test_single_stock_dashboard_uses_numeric_code_prefix_with_trailing_name():
 
     assert 'class="poster stock"' in html
     assert "个股决策卡" in html
-    assert "贵州茅台" in html
-    assert '<span class="code">600519</span>' in html
+    assert "腾讯控股" in html
+    assert '<span class="code">00700</span>' in html
 
 
 def test_multi_stock_daily_report_uses_generic_poster_and_keeps_all_stocks():
@@ -1815,11 +1815,11 @@ def test_multi_stock_daily_report_uses_generic_poster_and_keeps_all_stocks():
 
 ## 📈 股票分析报告
 
-### 贵州茅台 (600519)
+### 英伟达 (NVDA)
 
 **操作建议：买入** | **评分：72**
 
-### 宁德时代 (300750)
+### 特斯拉 (TSLA)
 
 **操作建议：观望** | **评分：61**
 """,
@@ -1827,8 +1827,8 @@ def test_multi_stock_daily_report_uses_generic_poster_and_keeps_all_stocks():
     )
 
     assert 'class="poster dashboard"' in html
-    assert "贵州茅台" in html
-    assert "宁德时代" in html
+    assert "英伟达" in html
+    assert "特斯拉" in html
     assert '<span class="code">' not in html
 
 
@@ -1858,7 +1858,7 @@ def test_desktop_backend_build_scripts_bundle_share_image_assets():
 
 def test_share_image_declares_supported_cjk_fonts_and_docker_installs_them():
     html = build_share_image_html(
-        "# 贵州茅台 600519 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
+        "# 英伟达 NVDA 分析报告\n\n## 核心判断\n\n- 趋势偏多\n",
         generated_on=date(2026, 8, 24),
     )
 

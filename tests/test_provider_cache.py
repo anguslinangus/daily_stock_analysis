@@ -277,7 +277,7 @@ def test_anthropic_lowering_adds_cache_control_to_system_prefix_only():
         "model": "anthropic/claude-sonnet-4-6",
         "messages": [
             {"role": "system", "content": "stable rules"},
-            {"role": "user", "content": "dynamic quote 600519"},
+            {"role": "user", "content": "dynamic quote AAPL"},
         ],
     }
     caps = _verified_caps("anthropic", DirectiveSupport(block_cache_control=True))
@@ -293,7 +293,7 @@ def test_anthropic_lowering_adds_cache_control_to_system_prefix_only():
     lowered_messages = result.call_kwargs["messages"]
     assert lowered_messages[0]["content"][0]["cache_control"] == {"type": "ephemeral"}
     assert lowered_messages[0]["content"][0]["text"] == "stable rules"
-    assert lowered_messages[1]["content"] == "dynamic quote 600519"
+    assert lowered_messages[1]["content"] == "dynamic quote AAPL"
     assert original["messages"][0]["content"] == "stable rules"
 
 
@@ -302,7 +302,7 @@ def test_repeated_lowering_from_shared_input_does_not_cross_pollute_results():
         "model": "anthropic/claude-sonnet-4-6",
         "messages": [
             {"role": "system", "content": "stable rules"},
-            {"role": "user", "content": "dynamic quote 600519"},
+            {"role": "user", "content": "dynamic quote AAPL"},
         ],
     }
     before = copy.deepcopy(original)
@@ -465,7 +465,7 @@ def test_debug_diagnostics_do_not_include_raw_prompt_or_request_body(monkeypatch
     monkeypatch.setenv("LLM_USAGE_HMAC_SECRET", "cache-secret")
     original = {
         "model": "openai/gpt-4o",
-        "messages": [{"role": "user", "content": "SECRET_PROMPT 600519 https://hooks.example"}],
+        "messages": [{"role": "user", "content": "SECRET_PROMPT AAPL https://hooks.example"}],
     }
     caps = _verified_caps("openai", DirectiveSupport(prompt_cache_key=True))
 
@@ -478,7 +478,7 @@ def test_debug_diagnostics_do_not_include_raw_prompt_or_request_body(monkeypatch
 
     diagnostics_text = str(result.diagnostics)
     assert "SECRET_PROMPT" not in diagnostics_text
-    assert "600519" not in diagnostics_text
+    assert "AAPL" not in diagnostics_text
     assert "hooks.example" not in diagnostics_text
 
 

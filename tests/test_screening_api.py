@@ -357,7 +357,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
     def test_screen_task_status_rejects_non_screening_task(self) -> None:
         task = TaskInfo(
             task_id="analysis-task-1",
-            stock_code="600519",
+            stock_code="NVDA",
             status=QueueTaskStatus.COMPLETED,
             report_type="detailed",
         )
@@ -405,7 +405,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
                     "result_variant_rotated_slots": 1,
                     "candidates": [
                         {
-                            "code": "600519",
+                            "code": "NVDA",
                             "name": "Kweichow Moutai",
                             "score": 88.5,
                             "llm_score": 90.0,
@@ -472,7 +472,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
         self.assertEqual(payload["result_variant_applied"], True)
         self.assertEqual(payload["result_variant_pool_size"], 4)
         self.assertEqual(payload["result_variant_rotated_slots"], 1)
-        self.assertEqual(payload["candidates"][0]["code"], "600519")
+        self.assertEqual(payload["candidates"][0]["code"], "NVDA")
         self.assertEqual(payload["candidates"][0]["llm_score"], 90.0)
         self.assertEqual(payload["candidates"][0]["llm_thesis"], "LLM likes the setup")
         self.assertEqual(payload["candidates"][0]["risk_level"], "medium")
@@ -490,7 +490,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
         def screen_with_daily_fetch(strategy: str, **kwargs: Any) -> Dict[str, Any]:
             daily_fetcher = kwargs["daily_history_fetcher"]
             daily_df = daily_fetcher(
-                "600519",
+                "NVDA",
                 lookback_days=20,
                 source="akshare",
                 retries=1,
@@ -499,7 +499,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
             captured["context"] = kwargs.get("context")
             return {
                 "strategy": strategy,
-                "candidates": [{"code": "600519", "score": 88.0}],
+                "candidates": [{"code": "NVDA", "score": 88.0}],
             }
 
         fake_module = _make_screening_core(screen=MagicMock(side_effect=screen_with_daily_fetch))
@@ -534,19 +534,19 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
         self.assertEqual(payload["candidate_count"], 1)
         self.assertIn("daily_history", captured["context"]["dsa"]["capabilities"])
         self.assertIs(captured["context"]["dsa"]["get_daily_history"], dsa_history_mock)
-        dsa_history_mock.assert_called_once_with("600519", lookback_days=20)
+        dsa_history_mock.assert_called_once_with("NVDA", lookback_days=20)
         original_daily_fetch.assert_not_called()
         self.assertIs(daily_module.fetch_daily_history, builtin_daily_fetch)
 
     def test_screen_enriches_top_candidates_with_dsa_context(self) -> None:
         config = self._config(enabled=True)
-        fake_manager = SimpleNamespace(get_stock_name=MagicMock(return_value="贵州茅台"))
+        fake_manager = SimpleNamespace(get_stock_name=MagicMock(return_value="英伟达"))
         fake_module = _make_screening_core(
             screen=MagicMock(
                 return_value={
                     "candidates": [
                         {
-                            "code": "600519",
+                            "code": "NVDA",
                             "score": 88.5,
                             "reason": "Screening pick",
                         }
@@ -571,7 +571,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
                 return_value={
                     "success": True,
                     "provider": "test",
-                    "results": [{"title": "贵州茅台最新公告", "source": "测试源"}],
+                    "results": [{"title": "英伟达最新公告", "source": "测试源"}],
                 },
             ),
             patch(
@@ -579,7 +579,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
                 return_value={
                     "success": True,
                     "provider": "test",
-                    "results": [{"title": "贵州茅台年度报告", "source": "测试源"}],
+                    "results": [{"title": "英伟达年度报告", "source": "测试源"}],
                 },
             ),
         ):
@@ -592,11 +592,11 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
             )
 
         candidate = payload["candidates"][0]
-        self.assertEqual(candidate["name"], "贵州茅台")
+        self.assertEqual(candidate["name"], "英伟达")
         self.assertEqual(candidate["price"], 1688.0)
         self.assertTrue(candidate["dsa_context"]["enriched"])
-        self.assertEqual(candidate["dsa_news"][0]["title"], "贵州茅台最新公告")
-        self.assertEqual(candidate["dsa_events"][0]["title"], "贵州茅台年度报告")
+        self.assertEqual(candidate["dsa_news"][0]["title"], "英伟达最新公告")
+        self.assertEqual(candidate["dsa_events"][0]["title"], "英伟达年度报告")
         self.assertIn("DSA行情", candidate["dsa_analysis_summary"])
         self.assertEqual(payload["dsa_enrichment"]["enriched_count"], 1)
 
@@ -607,8 +607,8 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
                 return_value={
                     "candidates": [
                         {
-                            "code": "600519",
-                            "name": "贵州茅台",
+                            "code": "NVDA",
+                            "name": "英伟达",
                             "score": 88.5,
                             "dsa_events": [{"title": "最新事件", "source": "测试源", "published_date": datetime.now().date().isoformat()}],
                             "dsa_context": {
@@ -616,8 +616,8 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
                                 "quote": {"price": 1688.0, "change_pct": 1.2},
                                 "warnings": ["from_screening_provider"],
                             },
-                            "dsa_news": [{"title": "贵州茅台最新公告", "source": "测试源", "published_date": datetime.now().date().isoformat()}],
-                            "dsa_analysis_summary": "DSA新闻: 贵州茅台最新公告",
+                            "dsa_news": [{"title": "英伟达最新公告", "source": "测试源", "published_date": datetime.now().date().isoformat()}],
+                            "dsa_analysis_summary": "DSA新闻: 英伟达最新公告",
                         }
                     ]
                 }
@@ -641,8 +641,8 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
 
         candidate = payload["candidates"][0]
         self.assertTrue(candidate["dsa_context"]["enriched"])
-        self.assertEqual(candidate["dsa_news"][0]["title"], "贵州茅台最新公告")
-        self.assertEqual(candidate["dsa_analysis_summary"], "DSA新闻: 贵州茅台最新公告")
+        self.assertEqual(candidate["dsa_news"][0]["title"], "英伟达最新公告")
+        self.assertEqual(candidate["dsa_analysis_summary"], "DSA新闻: 英伟达最新公告")
         self.assertEqual(payload["dsa_enrichment"]["enriched_count"], 1)
         self.assertEqual(payload["dsa_enrichment"]["warnings"], ["from_screening_provider"])
         quote_mock.assert_not_called()
@@ -657,8 +657,8 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
                 return_value={
                     "candidates": [
                         {
-                            "code": "600519",
-                            "name": "贵州茅台",
+                            "code": "NVDA",
+                            "name": "英伟达",
                             "score": 88.5,
                             "dsa_events": [{"title": "最新事件", "source": "测试源", "published_date": datetime.now().date().isoformat()}],
                             "dsa_context": {
@@ -666,8 +666,8 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
                                 "quote": {"price": 1688.0, "change_pct": 1.2},
                                 "news": {
                                     "success": True,
-                                    "summary": "DSA新闻：贵州茅台最新公告",
-                                    "results": [{"title": "贵州茅台最新公告", "source": "测试源", "published_date": datetime.now().date().isoformat()}],
+                                    "summary": "DSA新闻：英伟达最新公告",
+                                    "results": [{"title": "英伟达最新公告", "source": "测试源", "published_date": datetime.now().date().isoformat()}],
                                 },
                                 "warnings": ["from_screening_provider"],
                             },
@@ -694,8 +694,8 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
             )
 
         candidate = payload["candidates"][0]
-        self.assertEqual(candidate["dsa_news"][0]["title"], "贵州茅台最新公告")
-        self.assertEqual(candidate["dsa_analysis_summary"], "DSA新闻：贵州茅台最新公告")
+        self.assertEqual(candidate["dsa_news"][0]["title"], "英伟达最新公告")
+        self.assertEqual(candidate["dsa_analysis_summary"], "DSA新闻：英伟达最新公告")
         self.assertEqual(payload["dsa_enrichment"]["enriched_count"], 1)
         self.assertEqual(payload["dsa_enrichment"]["warnings"], ["from_screening_provider"])
         quote_mock.assert_not_called()
@@ -710,8 +710,8 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
                 return_value={
                     "candidates": [
                         {
-                            "code": "600519",
-                            "name": "贵州茅台",
+                            "code": "NVDA",
+                            "name": "英伟达",
                             "score": 88.5,
                             "dsa_context": {
                                 "enriched": True,
@@ -733,7 +733,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
                 }
             ),
         )
-        fake_manager = SimpleNamespace(get_stock_name=MagicMock(return_value="贵州茅台"))
+        fake_manager = SimpleNamespace(get_stock_name=MagicMock(return_value="英伟达"))
 
         with (
             _patch_screening_core(fake_module),
@@ -745,7 +745,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
                 return_value={
                     "success": True,
                     "provider": "test",
-                    "results": [{"title": "贵州茅台最新公告", "source": "测试源"}],
+                    "results": [{"title": "英伟达最新公告", "source": "测试源"}],
                 },
             ) as news_mock,
             patch(
@@ -766,13 +766,13 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
         self.assertTrue(candidate["dsa_context"]["news_included"])
         self.assertEqual(candidate["dsa_context"]["quote"]["price"], 1688.0)
         self.assertEqual(candidate["dsa_context"]["fundamentals"]["coverage"]["valuation"], "available")
-        self.assertEqual(candidate["dsa_news"][0]["title"], "贵州茅台最新公告")
+        self.assertEqual(candidate["dsa_news"][0]["title"], "英伟达最新公告")
         quote_mock.assert_not_called()
         fundamentals_mock.assert_not_called()
         news_mock.assert_called_once()
 
     def test_dsa_pre_rank_candidate_context_omits_news(self) -> None:
-        fake_manager = SimpleNamespace(get_stock_name=MagicMock(return_value="贵州茅台"))
+        fake_manager = SimpleNamespace(get_stock_name=MagicMock(return_value="英伟达"))
 
         with (
             patch("src.services.screening_service._get_dsa_fetcher_manager", return_value=fake_manager),
@@ -786,7 +786,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
             ),
             patch("src.services.screening_service.search_dsa_stock_news") as news_mock,
         ):
-            context = screening_service.get_dsa_candidate_context("600519", "贵州茅台")
+            context = screening_service.get_dsa_candidate_context("NVDA", "英伟达")
 
         self.assertEqual(context["profile"], "pre_rank_light")
         self.assertFalse(context["news_included"])
@@ -1302,7 +1302,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
             daily_fetcher = screening_service._build_screening_dsa_daily_history_fetcher()
             self.assertIsNotNone(daily_fetcher)
             result = daily_fetcher(
-                "000001",
+                "MSFT",
                 lookback_days=90,
                 source="auto",
                 retries=4,
@@ -1311,7 +1311,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
             )
 
         self.assertIs(result, expected)
-        self.assertEqual(captured["code"], "000001")
+        self.assertEqual(captured["code"], "MSFT")
         self.assertEqual(captured["lookback_days"], 90)
         self.assertEqual(captured["source"], "auto")
         self.assertEqual(captured["retries"], 4)
@@ -1339,10 +1339,10 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
             self.assertIsNotNone(second_fetcher)
 
             with ThreadPoolExecutor(max_workers=2) as executor:
-                first_future = executor.submit(first_fetcher, "000001", lookback_days=30)
+                first_future = executor.submit(first_fetcher, "MSFT", lookback_days=30)
                 second_future = executor.submit(second_fetcher, "000002", lookback_days=30)
 
-            self.assertEqual(first_future.result(), "fallback:000001")
+            self.assertEqual(first_future.result(), "fallback:MSFT")
             self.assertEqual(second_future.result(), "fallback:000002")
             self.assertIs(daily_module.fetch_daily_history, fallback_fetch)
             self.assertEqual(dsa_mock.call_count, 2)
@@ -1354,7 +1354,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
         import src.services.screening.daily as daily_module
 
         cache_dir = Path("data/screening/daily_history")
-        cache_path = cache_dir / "000001.auto.90.json"
+        cache_path = cache_dir / "MSFT.auto.90.json"
 
         with (
             patch.object(daily_module, "build_market_phase_context", return_value=build_market_phase_context(
@@ -1384,7 +1384,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
             daily_fetcher = screening_service._build_screening_dsa_daily_history_fetcher()
             self.assertIsNotNone(daily_fetcher)
             result = daily_fetcher(
-                "000001",
+                "MSFT",
                 lookback_days=90,
                 source="auto",
                 retries=2,
@@ -1397,14 +1397,14 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
         self.assertEqual(result.attrs["daily_requested_source"], "auto")
         cache_path_mock.assert_called_once_with(
             cache_dir,
-            code="000001",
+            code="MSFT",
             source="auto",
             lookback_days=90,
         )
         cache_write_mock.assert_called_once()
         self.assertEqual(cache_write_mock.call_args.args[0], cache_path)
         self.assertIs(cache_write_mock.call_args.args[1], result)
-        self.assertEqual(cache_write_mock.call_args.kwargs["code"], "000001")
+        self.assertEqual(cache_write_mock.call_args.kwargs["code"], "MSFT")
         self.assertEqual(cache_write_mock.call_args.kwargs["source"], "auto")
         self.assertEqual(cache_write_mock.call_args.kwargs["lookback_days"], 90)
 
@@ -1678,7 +1678,7 @@ class ScreeningOpportunitiesApiTestCase(unittest.TestCase):
                 return_value={
                     "picks": [
                         {
-                            "code": "600519",
+                            "code": "NVDA",
                             "name": "Kweichow Moutai",
                             "score": float("nan"),
                             "ranking_reason": "Screening pick",

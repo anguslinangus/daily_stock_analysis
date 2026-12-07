@@ -172,7 +172,7 @@ class TestAnalyzerGenerateText:
              patch.object(analyzer, "_get_analysis_system_prompt", return_value="system"), \
              patch.object(analyzer, "_get_skill_prompt_sections", return_value=(None, None, True)), \
              patch.object(analyzer, "_format_prompt", return_value="prompt"):
-            result = analyzer.analyze({"code": "600519", "stock_name": "fixture"})
+            result = analyzer.analyze({"code": "NVDA", "stock_name": "fixture"})
 
         assert result.success is True
         assert result.model_used == actual_model
@@ -197,16 +197,16 @@ class TestAnalyzerGenerateText:
 
         zh_markers = _legacy_audit_marker_specs(
             {"date": "2026-06-19"},
-            code="600519",
-            stock_name="贵州茅台",
+            code="NVDA",
+            stock_name="英伟达",
             report_language="zh",
             news_context="news",
             analysis_context_pack_summary="pack summary",
         )
         zh_by_name = {marker["marker_name"]: marker for marker in zh_markers}
 
-        assert zh_by_name["stock_code"]["text"] == "600519"
-        assert zh_by_name["stock_name"]["text"] == "贵州茅台"
+        assert zh_by_name["stock_code"]["text"] == "NVDA"
+        assert zh_by_name["stock_name"]["text"] == "英伟达"
         assert zh_by_name["analysis_date"]["text"] == "2026-06-19"
         assert zh_by_name["market_phase"]["text"] == "## 市场阶段上下文"
         assert zh_by_name["daily_market_context"]["text"] == "## 大盘环境摘要"
@@ -820,7 +820,7 @@ class TestAnalyzerGenerateText:
              patch.object(analyzer, "_format_prompt", return_value="prompt"), \
              patch.object(analyzer, "_build_market_snapshot", return_value={}):
             assert analyzer.is_available() is True
-            result = analyzer.analyze({"code": "600519", "stock_name": "贵州茅台"})
+            result = analyzer.analyze({"code": "NVDA", "stock_name": "英伟达"})
 
         assert result.success is True
         assert result.analysis_summary == "fallback ok"
@@ -861,8 +861,8 @@ class TestAnalyzerGenerateText:
             last_usage={"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30},
         )
         text_fallback_result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=50,
             trend_prediction="震荡",
             operation_advice="持有",
@@ -887,21 +887,21 @@ class TestAnalyzerGenerateText:
              patch.object(analyzer, "_parse_response", return_value=text_fallback_result) as mock_parse, \
              patch.object(analyzer, "_build_market_snapshot", return_value={}), \
              patch("src.analyzer.persist_llm_usage") as mock_persist:
-            result = analyzer.analyze({"code": "600519", "stock_name": "贵州茅台"})
+            result = analyzer.analyze({"code": "NVDA", "stock_name": "英伟达"})
 
         assert result.analysis_summary == "纯文本兜底摘要"
         assert result.raw_response == "这不是 JSON，而是 fallback 模型返回的纯文本分析"
         assert result.model_used == "provider/fallback-model"
         mock_parse.assert_called_once_with(
             "这不是 JSON，而是 fallback 模型返回的纯文本分析",
-            "600519",
-            "贵州茅台",
+            "NVDA",
+            "英伟达",
         )
         mock_persist.assert_called_once_with(
             {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30},
             "provider/fallback-model",
             call_type="analysis",
-            stock_code="600519",
+            stock_code="NVDA",
         )
         primary_backend.generate.assert_called_once()
         fallback_backend.generate.assert_called_once()
@@ -942,7 +942,7 @@ class TestAnalyzerGenerateText:
              patch.object(analyzer, "_call_litellm", return_value=(response_text, "codex_cli", usage)), \
              patch.object(analyzer, "_build_market_snapshot", return_value={}), \
              patch("src.analyzer.persist_llm_usage") as mock_persist:
-            result = analyzer.analyze({"code": "600519", "stock_name": "贵州茅台"})
+            result = analyzer.analyze({"code": "NVDA", "stock_name": "英伟达"})
 
         assert result.success is True
         mock_persist.assert_not_called()
@@ -1196,14 +1196,14 @@ class TestAnalyzerGenerateText:
             "market_group": "cn",
             "analysis_mode": "stock_analysis",
             "dynamic_markers": [
-                {"marker_name": "stock_code", "message_role": "user", "text": "600519"},
+                {"marker_name": "stock_code", "message_role": "user", "text": "NVDA"},
                 {"marker_name": "quote", "message_role": "user", "text": "## 技术面数据"},
             ],
         }
 
         with patch.object(analyzer, "_dispatch_litellm_completion", return_value=stream_response()):
             text, model, usage = analyzer._call_litellm(
-                "## 股票基础信息\n| 股票代码 | **600519** |\n\n## 技术面数据\n",
+                "## 股票基础信息\n| 股票代码 | **NVDA** |\n\n## 技术面数据\n",
                 {"max_tokens": 128, "temperature": 0.2},
                 system_prompt="system prompt",
                 stream=True,
@@ -1221,7 +1221,7 @@ class TestAnalyzerGenerateText:
         assert usage["message_count"] == 2
         markers = json.loads(usage["known_dynamic_marker_positions"])
         assert [marker["marker_name"] for marker in markers] == ["stock_code", "quote"]
-        assert "600519" not in usage["known_dynamic_marker_positions"]
+        assert "NVDA" not in usage["known_dynamic_marker_positions"]
 
     def test_call_litellm_legacy_path_uses_legacy_model_list_for_param_recovery(self):
         with patch("src.analyzer.get_config") as mock_cfg:
@@ -1636,7 +1636,7 @@ class TestAnalyzerGenerateText:
             report_language="zh",
             gemini_request_delay=0,
         )
-        context = {"code": "600519", "stock_name": "贵州茅台"}
+        context = {"code": "NVDA", "stock_name": "英伟达"}
 
         caplog.set_level("ERROR", logger="src.analyzer")
         with patch.object(analyzer, "get_generation_backend_config_error", return_value=None), \
@@ -2216,8 +2216,8 @@ class TestAnalyzerGenerateText:
         )
         prompt = (
             "# 决策仪表盘分析请求\n"
-            "| 股票代码 | **600519** |\n"
-            "| 股票名称 | **贵州茅台** |\n"
+            "| 股票代码 | **NVDA** |\n"
+            "| 股票名称 | **英伟达** |\n"
             "| 分析日期 | 2026-06-19 |\n\n"
             "## 分析任务\n"
             "请输出 JSON。"
@@ -2228,8 +2228,8 @@ class TestAnalyzerGenerateText:
             "market_group": "cn",
             "analysis_mode": "stock_analysis",
             "dynamic_markers": [
-                {"marker_name": "stock_code", "message_role": "user", "text": "600519"},
-                {"marker_name": "stock_name", "message_role": "user", "text": "贵州茅台"},
+                {"marker_name": "stock_code", "message_role": "user", "text": "NVDA"},
+                {"marker_name": "stock_name", "message_role": "user", "text": "英伟达"},
                 {"marker_name": "analysis_date", "message_role": "user", "text": "2026-06-19"},
             ],
         }
@@ -2258,8 +2258,8 @@ class TestAnalyzerGenerateText:
         for marker_name in ("stock_code", "stock_name", "analysis_date"):
             assert markers[marker_name]["message_role"] == "user"
             assert markers[marker_name]["char_offset"] < fixed_rules_offset
-        assert "600519" not in usage["known_dynamic_marker_positions"]
-        assert "贵州茅台" not in usage["known_dynamic_marker_positions"]
+        assert "NVDA" not in usage["known_dynamic_marker_positions"]
+        assert "英伟达" not in usage["known_dynamic_marker_positions"]
         assert "2026-06-19" not in usage["known_dynamic_marker_positions"]
 
     def test_call_litellm_non_stream_preserves_resolved_provider_with_audit_context(self):
@@ -2286,7 +2286,7 @@ class TestAnalyzerGenerateText:
 
         with patch.object(analyzer, "_dispatch_litellm_completion", return_value=response):
             text, model_used, usage = analyzer._call_litellm(
-                "same user prompt 600519",
+                "same user prompt NVDA",
                 {"max_tokens": 128, "temperature": 0.2},
                 system_prompt="system prompt zh cn",
                 audit_context={
@@ -2318,7 +2318,7 @@ class TestAnalyzerGenerateText:
 
         with patch.object(analyzer, "_dispatch_litellm_completion", return_value=response):
             _, _, zh_usage = analyzer._call_litellm(
-                "same user prompt 600519",
+                "same user prompt NVDA",
                 {"max_tokens": 128, "temperature": 0.2},
                 system_prompt="system prompt zh cn",
                 audit_context={
@@ -2326,12 +2326,12 @@ class TestAnalyzerGenerateText:
                     "market_group": "cn",
                     "analysis_mode": "stock_analysis",
                     "dynamic_markers": [
-                        {"marker_name": "stock_code", "message_role": "user", "text": "600519"},
+                        {"marker_name": "stock_code", "message_role": "user", "text": "NVDA"},
                     ],
                 },
             )
             _, _, en_usage = analyzer._call_litellm(
-                "same user prompt 600519",
+                "same user prompt NVDA",
                 {"max_tokens": 128, "temperature": 0.2},
                 system_prompt="system prompt en us",
                 audit_context={
@@ -2339,7 +2339,7 @@ class TestAnalyzerGenerateText:
                     "market_group": "us",
                     "analysis_mode": "stock_analysis",
                     "dynamic_markers": [
-                        {"marker_name": "stock_code", "message_role": "user", "text": "600519"},
+                        {"marker_name": "stock_code", "message_role": "user", "text": "NVDA"},
                     ],
                 },
             )
@@ -2766,16 +2766,16 @@ class TestAnalyzerGenerateText:
 
         progress_updates = []
         first_result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=80,
             trend_prediction="看多",
             operation_advice="持有",
             analysis_summary="首轮结果",
         )
         second_result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=82,
             trend_prediction="看多",
             operation_advice="持有",
@@ -2803,7 +2803,7 @@ class TestAnalyzerGenerateText:
              patch.object(analyzer, "_build_integrity_retry_prompt", return_value="retry prompt"), \
              patch("src.analyzer.persist_llm_usage"):
             result = analyzer.analyze(
-                {"code": "600519", "stock_name": "贵州茅台"},
+                {"code": "NVDA", "stock_name": "英伟达"},
                 progress_callback=lambda progress, message: progress_updates.append((progress, message)),
             )
 
@@ -2828,8 +2828,8 @@ class TestAnalyzerGenerateText:
         from src.analyzer import AnalysisResult
 
         parsed_result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=80,
             trend_prediction="看多",
             operation_advice="持有",
@@ -2894,8 +2894,8 @@ class TestAnalyzerGenerateText:
         from src.analyzer import AnalysisResult
 
         parsed_result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=80,
             trend_prediction="看多",
             operation_advice="持有",
@@ -2909,8 +2909,8 @@ class TestAnalyzerGenerateText:
             )
 
         context = {
-            "code": "600519",
-            "stock_name": "贵州茅台",
+            "code": "NVDA",
+            "stock_name": "英伟达",
             "date": "2026-06-19",
             "today": {
                 "close": 1500,
@@ -2942,7 +2942,7 @@ class TestAnalyzerGenerateText:
              patch("src.analyzer.persist_llm_usage") as mock_usage:
             result = analyzer.analyze(
                 context,
-                news_context="2026-06-18 贵州茅台发布经营公告。",
+                news_context="2026-06-18 英伟达发布经营公告。",
                 analysis_context_pack_summary="## 分析上下文包\n- 估值处于中性区间。",
             )
 
@@ -2969,8 +2969,8 @@ class TestAnalyzerGenerateText:
             assert markers[marker_name]["char_offset"] >= 0
         assert usage_arg["legacy_prompt_mode"] == "skill_aware"
         assert usage_arg["skill_config_hmac"] and len(usage_arg["skill_config_hmac"]) == 64
-        assert "600519" not in usage_arg["known_dynamic_marker_positions"]
-        assert "贵州茅台" not in usage_arg["known_dynamic_marker_positions"]
+        assert "NVDA" not in usage_arg["known_dynamic_marker_positions"]
+        assert "英伟达" not in usage_arg["known_dynamic_marker_positions"]
         assert "2026-06-19" not in usage_arg["known_dynamic_marker_positions"]
 
     def test_parse_response_non_json_returns_failure(self):
@@ -2980,10 +2980,10 @@ class TestAnalyzerGenerateText:
 
         from src.analyzer import GeminiAnalyzer
 
-        result = GeminiAnalyzer._parse_response(analyzer, "这是一段纯文本分析，没有 JSON。", "600519", "贵州茅台")
+        result = GeminiAnalyzer._parse_response(analyzer, "这是一段纯文本分析，没有 JSON。", "NVDA", "英伟达")
         assert result.success is False
         assert result.error_message is not None
-        assert result.code == "600519"
+        assert result.code == "NVDA"
 
     def test_parse_response_malformed_json_returns_failure(self):
         """_parse_response must return success=False when JSON extraction fails."""
@@ -3011,7 +3011,7 @@ class TestAnalyzerGenerateText:
             "operation_advice": "持有",
             "analysis_summary": "测试分析",
         })
-        result = GeminiAnalyzer._parse_response(analyzer, valid_response, "600519", "贵州茅台")
+        result = GeminiAnalyzer._parse_response(analyzer, valid_response, "NVDA", "英伟达")
         assert result.success is True
         assert result.error_message is None
 
@@ -3103,8 +3103,8 @@ class TestAnalyzerGenerateText:
 
         # _parse_response on non-JSON text produces a text fallback result
         text_fallback_result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=50,
             trend_prediction="震荡",
             operation_advice="持有",
@@ -3136,7 +3136,7 @@ class TestAnalyzerGenerateText:
              patch("src.analyzer.persist_llm_usage") as mock_usage:
 
             result = analyzer.analyze(
-                {"code": "600519", "stock_name": "贵州茅台"},
+                {"code": "NVDA", "stock_name": "英伟达"},
                 news_context="some news",
             )
 
@@ -3145,7 +3145,7 @@ class TestAnalyzerGenerateText:
 
         # _parse_response called twice (initial + retry)
         assert mock_parse.call_count == 2
-        mock_parse.assert_called_with("这不是 JSON，而是纯文本分析结果", "600519", "贵州茅台")
+        mock_parse.assert_called_with("这不是 JSON，而是纯文本分析结果", "NVDA", "英伟达")
 
         # Placeholder fill was applied after retry exhaustion
         mock_fill.assert_called_once()
@@ -3157,11 +3157,11 @@ class TestAnalyzerGenerateText:
         assert usage_args[0][0] == {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30}
         assert usage_args[0][1] == "provider/fallback-model"
         assert usage_args[1]["call_type"] == "analysis"
-        assert usage_args[1]["stock_code"] == "600519"
+        assert usage_args[1]["stock_code"] == "NVDA"
 
         # Result is success=False (text fallback), but all fields exist
         assert result.success is False
-        assert result.code == "600519"
+        assert result.code == "NVDA"
         assert result.search_performed is True
 
 
@@ -3245,8 +3245,8 @@ class TestMarketAnalyzerBypassFix:
             date="2026-03-05",
             indices=[
                 MarketIndex(
-                    code="000001",
-                    name="上证指数",
+                    code="SPX",
+                    name="标普500",
                     current=3300.0,
                     change=5.0,
                     change_pct=0.15,
@@ -3267,8 +3267,8 @@ class TestMarketAnalyzerBypassFix:
             date="2026-03-05",
             indices=[
                 MarketIndex(
-                    code="000001",
-                    name="上证指数",
+                    code="SPX",
+                    name="标普500",
                     current=3300.0,
                     change=5.0,
                     change_pct=0.15,
@@ -3310,8 +3310,8 @@ class TestMarketAnalyzerBypassFix:
             date="2026-03-05",
             indices=[
                 MarketIndex(
-                    code="000001",
-                    name="上证指数",
+                    code="SPX",
+                    name="标普500",
                     current=3300.0,
                     change=5.0,
                     change_pct=0.15,
@@ -3334,8 +3334,8 @@ class TestMarketAnalyzerBypassFix:
             date="2026-03-05",
             indices=[
                 MarketIndex(
-                    code="000001",
-                    name="上证指数",
+                    code="SPX",
+                    name="标普500",
                     current=3300.0,
                     change=5.0,
                     change_pct=0.15,
@@ -3430,8 +3430,8 @@ class TestMarketAnalyzerBypassFix:
             date="2026-03-05",
             indices=[
                 MarketIndex(
-                    code="000001",
-                    name="上证指数",
+                    code="SPX",
+                    name="标普500",
                     current=3300.0,
                     change=5.0,
                     change_pct=0.15,
@@ -3931,8 +3931,8 @@ class TestMarketAnalyzerBypassFix:
             date="2026-03-05",
             indices=[
                 MarketIndex(
-                    code="000001",
-                    name="上证指数",
+                    code="SPX",
+                    name="标普500",
                     current=3300.0,
                     change=5.0,
                     change_pct=0.15,
@@ -4714,7 +4714,7 @@ Index text.
             MarketOverview(
                 date="2026-08-01",
                 indices=[
-                    MarketIndex(code="000001", name="上证指数", current=3500, change_pct=0.8),
+                    MarketIndex(code="SPX", name="标普500", current=3500, change_pct=0.8),
                 ],
             ),
             [],
@@ -4761,16 +4761,16 @@ Index text.
         overview = MarketOverview(
             date="2026-03-05",
             indices=[
-                MarketIndex(code="000001", name="上证指数", current=3200.0, change_pct=0.68),
-                MarketIndex(code="399001", name="深证成指", current=9800.0, change_pct=-0.42),
+                MarketIndex(code="SPX", name="标普500", current=3200.0, change_pct=0.68),
+                MarketIndex(code="IXIC", name="纳斯达克综合指数", current=9800.0, change_pct=-0.42),
                 MarketIndex(code="399006", name="创业板指", current=2100.0, change_pct=0.0),
             ],
         )
 
         result = ma._build_indices_block(overview)
 
-        assert "| 上证指数 | 3200.00 | +0.68% |" in result
-        assert "| 深证成指 | 9800.00 | -0.42% |" in result
+        assert "| 标普500 | 3200.00 | +0.68% |" in result
+        assert "| 纳斯达克综合指数 | 9800.00 | -0.42% |" in result
         assert "| 创业板指 | 2100.00 | +0.00% |" in result
 
     def test_indices_block_keeps_green_up_default_color_scheme(self):
@@ -4780,15 +4780,15 @@ Index text.
         overview = MarketOverview(
             date="2026-03-05",
             indices=[
-                MarketIndex(code="000001", name="上证指数", current=3200.0, change_pct=0.68),
-                MarketIndex(code="399001", name="深证成指", current=9800.0, change_pct=-0.42),
+                MarketIndex(code="SPX", name="标普500", current=3200.0, change_pct=0.68),
+                MarketIndex(code="IXIC", name="纳斯达克综合指数", current=9800.0, change_pct=-0.42),
             ],
         )
 
         result = ma._build_indices_block(overview)
 
-        assert "| 上证指数 | 3200.00 | +0.68% |" in result
-        assert "| 深证成指 | 9800.00 | -0.42% |" in result
+        assert "| 标普500 | 3200.00 | +0.68% |" in result
+        assert "| 纳斯达克综合指数 | 9800.00 | -0.42% |" in result
 
     def test_no_private_attribute_access_in_market_analyzer_source(self):
         """Static guard: market_analyzer.py must not access private analyzer attrs."""

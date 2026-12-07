@@ -30,21 +30,21 @@ from src.services.stock_list_parser import (
 # Legacy helpers — unchanged behaviour.
 # ---------------------------------------------------------------------------
 def test_split_stock_list_accepts_common_copy_paste_separators() -> None:
-    value = "600519，300750  hk00700;AAPL、7203.T\n005930.KS；002594"
+    value = "NVDA，TSLA  hk00700;AAPL、7203.T\n005930.KS；MSFT"
 
     assert split_stock_list(value) == [
-        "600519",
-        "300750",
+        "NVDA",
+        "TSLA",
         "hk00700",
         "AAPL",
         "7203.T",
         "005930.KS",
-        "002594",
+        "MSFT",
     ]
 
 
 def test_serialize_stock_list_uses_canonical_commas() -> None:
-    assert serialize_stock_list("600519，300750\nAAPL") == "600519,300750,AAPL"
+    assert serialize_stock_list("NVDA，TSLA\nAAPL") == "NVDA,TSLA,AAPL"
 
 
 # ---------------------------------------------------------------------------
@@ -91,20 +91,6 @@ class TestContract2BareCodeDefaultsToStock:
     """裸码默认个股 — bare numeric code always resolves to stock."""
 
 
-    def test_bare_600519_is_sh_stock(self) -> None:
-        target = parse_analysis_target("600519")
-        assert target.asset_type == ParseStatus.STOCK
-        assert target.exchange == "SH"
-        assert target.canonical_id == "sh600519"
-        assert target.display_code == "600519"
-        assert target.matched_index is None
-
-
-    def test_bare_300750_is_sz_stock(self) -> None:
-        target = parse_analysis_target("300750")
-        assert target.asset_type == ParseStatus.STOCK
-        assert target.exchange == "SZ"
-        assert target.canonical_id == "sz300750"
 
     def test_bse_920xxx_is_stock(self) -> None:
         """920xxx — Beijing Stock Exchange new codes (post-2024 migration)."""
@@ -412,18 +398,8 @@ class TestMaintainerSpecSamples:
     """Six samples ZhuLinsen called out as minimum coverage."""
 
 
-    def test_sh600519(self) -> None:
-        target = parse_analysis_target("sh600519")
-        assert target.asset_type == ParseStatus.STOCK
-        assert target.exchange == "SH"
-        assert target.canonical_id == "sh600519"
-
     def test_bare_000300(self) -> None:
         target = parse_analysis_target("000300")
-        assert target.asset_type == ParseStatus.STOCK
-
-    def test_bare_000001(self) -> None:
-        target = parse_analysis_target("000001")
         assert target.asset_type == ParseStatus.STOCK
 
     def test_bare_920xxx(self) -> None:
@@ -843,14 +819,6 @@ class TestIndexAliasMatrix:
         assert target.asset_type == ParseStatus.STOCK
         assert target.canonical_id == "CSIQ"
 
-
-    def test_unregistered_sh_sz_prefixed_stock_keeps_stock_path(self) -> None:
-        target = parse_analysis_target("sh600519")
-        assert target.asset_type == ParseStatus.STOCK
-        assert target.canonical_id == "sh600519"
-        target2 = parse_analysis_target("sz000001")
-        assert target2.asset_type == ParseStatus.STOCK
-        assert target2.canonical_id == "sz000001"
 
     def test_old_text_aliases_do_not_resolve_to_index(self) -> None:
         # CSI300 / HS300 / SSE50 / STAR50 are not in the manifest aliases.

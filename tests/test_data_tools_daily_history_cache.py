@@ -86,12 +86,12 @@ class DailyHistoryCacheToolTest(unittest.TestCase):
 
     def test_uses_fresh_partial_db_cache_without_fetching(self) -> None:
         target = date(2026, 4, 24)
-        db = _FakeDb({"600519": _rows("600519", target, 30)})
+        db = _FakeDb({"AAPL": _rows("AAPL", target, 30)})
         manager = SimpleNamespace(get_daily_data=MagicMock())
 
         with patch("src.storage.get_db", return_value=db), \
              patch("src.services.history_loader._get_fetcher_manager", return_value=manager):
-            result = self._run_with_frozen_date(target, "600519", days=60)
+            result = self._run_with_frozen_date(target, "AAPL", days=60)
 
         self.assertEqual(result["source"], "db_cache")
         self.assertTrue(result["cache_hit"])
@@ -140,7 +140,7 @@ class DailyHistoryCacheToolTest(unittest.TestCase):
 
     def test_fetches_and_persists_when_cache_is_stale(self) -> None:
         target = date(2026, 4, 24)
-        db = _FakeDb({"600519": _rows("600519", target - timedelta(days=1), 30)})
+        db = _FakeDb({"AAPL": _rows("AAPL", target - timedelta(days=1), 30)})
         df = pd.DataFrame(
             [
                 {"date": target, "open": 1, "high": 2, "low": 0.5, "close": 1.5},
@@ -151,10 +151,10 @@ class DailyHistoryCacheToolTest(unittest.TestCase):
         with patch("src.storage.get_db", return_value=db), \
              patch("src.agent.tools.data_tools._get_db", return_value=db), \
              patch("src.services.history_loader._get_fetcher_manager", return_value=manager):
-            result = self._run_with_frozen_date(target, "600519", days=60)
+            result = self._run_with_frozen_date(target, "AAPL", days=60)
 
-        manager.get_daily_data.assert_called_once_with("600519", days=60)
-        db.save_daily_data.assert_called_once_with(df, "600519", "Fetcher")
+        manager.get_daily_data.assert_called_once_with("AAPL", days=60)
+        db.save_daily_data.assert_called_once_with(df, "AAPL", "Fetcher")
         self.assertFalse(result["cache_hit"])
         self.assertEqual(result["source"], "Fetcher")
 
@@ -171,7 +171,7 @@ class DailyHistoryCacheToolTest(unittest.TestCase):
         with patch("src.storage.get_db", return_value=db), \
              patch("src.agent.tools.data_tools._get_db", return_value=db), \
              patch("src.services.history_loader._get_fetcher_manager", return_value=manager):
-            result = self._run_with_frozen_date(target, "600519", days=60)
+            result = self._run_with_frozen_date(target, "AAPL", days=60)
 
         self.assertEqual(result["total_records"], 1)
         self.assertEqual(result["data"][0]["date"], str(target))
@@ -189,20 +189,20 @@ class DailyHistoryCacheToolTest(unittest.TestCase):
         with patch("src.storage.get_db", return_value=broken_db), \
              patch("src.agent.tools.data_tools._get_db", return_value=broken_db), \
              patch("src.services.history_loader._get_fetcher_manager", return_value=manager):
-            result = self._run_with_frozen_date(target, "600519", days=60)
+            result = self._run_with_frozen_date(target, "AAPL", days=60)
 
-        manager.get_daily_data.assert_called_once_with("600519", days=60)
+        manager.get_daily_data.assert_called_once_with("AAPL", days=60)
         self.assertFalse(result["cache_hit"])
         self.assertEqual(result["source"], "Fetcher")
 
     def test_days_one_cache_hit_with_single_fresh_record(self) -> None:
         target = date(2026, 4, 24)
-        db = _FakeDb({"600519": _rows("600519", target, 1)})
+        db = _FakeDb({"AAPL": _rows("AAPL", target, 1)})
         manager = SimpleNamespace(get_daily_data=MagicMock())
 
         with patch("src.storage.get_db", return_value=db), \
              patch("src.services.history_loader._get_fetcher_manager", return_value=manager):
-            result = self._run_with_frozen_date(target, "600519", days=1)
+            result = self._run_with_frozen_date(target, "AAPL", days=1)
 
         self.assertTrue(result["cache_hit"])
         self.assertEqual(result["actual_records"], 1)
@@ -218,9 +218,9 @@ class DailyHistoryCacheToolTest(unittest.TestCase):
         with patch("src.storage.get_db", return_value=db), \
              patch("src.agent.tools.data_tools._get_db", return_value=db), \
              patch("src.services.history_loader._get_fetcher_manager", return_value=manager):
-            result = self._run_with_frozen_date(target, "600519", days=999)
+            result = self._run_with_frozen_date(target, "AAPL", days=999)
 
-        manager.get_daily_data.assert_called_once_with("600519", days=365)
+        manager.get_daily_data.assert_called_once_with("AAPL", days=365)
         self.assertEqual(result["requested_days"], 999)
         self.assertEqual(result["effective_days"], 365)
         self.assertIn("warning", result)

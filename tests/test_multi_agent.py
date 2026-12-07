@@ -72,34 +72,9 @@ class _FixedSkillWeightService:
 class TestExtractStockCode(unittest.TestCase):
     """Validate stock code extraction from free text."""
 
-    # --- A-share ---
-
-    def test_a_share_plain(self):
-        self.assertEqual(_extract_stock_code("600519"), "600519")
-
-    def test_a_share_chinese_prefix(self):
-        """Critical: Chinese char + digits must still match (no \\b)."""
-        self.assertEqual(_extract_stock_code("分析600519"), "600519")
-
-    def test_a_share_chinese_suffix(self):
-        self.assertEqual(_extract_stock_code("600519怎么样"), "600519")
-
-    def test_a_share_in_sentence(self):
-        self.assertEqual(_extract_stock_code("请帮我看看600519的走势"), "600519")
-
-    def test_a_share_with_prefix_0(self):
-        self.assertEqual(_extract_stock_code("分析000858"), "000858")
-
-    def test_a_share_with_prefix_3(self):
-        self.assertEqual(_extract_stock_code("分析300750"), "300750")
-
     def test_a_share_not_match_7_digits(self):
         """Should not match 7-digit number."""
         self.assertEqual(_extract_stock_code("1234567"), "")
-
-    def test_a_share_embedded_in_longer_number(self):
-        """Should not extract from within a longer number."""
-        self.assertEqual(_extract_stock_code("86006005190001"), "")
 
     # --- HK ---
 
@@ -189,12 +164,6 @@ class TestExtractStockCode(unittest.TestCase):
         self.assertEqual(_extract_stock_code("TTM AAPL 怎么看"), "AAPL")
         self.assertEqual(_extract_stock_code("WHAT IS PE AAPL"), "AAPL")
 
-    # --- Priority: A-share > HK > US ---
-
-    def test_a_share_takes_priority_over_us(self):
-        """When both A-share code and US ticker appear, A-share wins."""
-        self.assertEqual(_extract_stock_code("600519 vs AAPL"), "600519")
-
     # --- Empty / irrelevant ---
 
     def test_empty_string(self):
@@ -231,19 +200,19 @@ class TestStockScopeResolution(unittest.TestCase):
     def test_maintain_keeps_current_stock_for_finance_abbrev_followup(self):
         result = resolve_stock_scope(
             "如果不考虑 TTM 呢",
-            {"stock_code": "600519", "stock_name": "匿名标的"},
+            {"stock_code": "MSFT", "stock_name": "匿名标的"},
         )
 
         self.assertEqual(result.stock_scope.mode, "maintain")
-        self.assertEqual(result.effective_context["stock_code"], "600519")
+        self.assertEqual(result.effective_context["stock_code"], "MSFT")
         self.assertEqual(result.effective_context["stock_name"], "匿名标的")
-        self.assertEqual(result.stock_scope.allowed_stock_codes, {"600519"})
+        self.assertEqual(result.stock_scope.allowed_stock_codes, {"MSFT"})
 
     def test_switch_clears_old_stock_context_fields(self):
         result = resolve_stock_scope(
             "换成 AAPL 看看",
             {
-                "stock_code": "600519",
+                "stock_code": "MSFT",
                 "stock_name": "匿名标的",
                 "previous_analysis_summary": {"summary": "old"},
                 "previous_strategy": {"action": "hold"},
@@ -273,8 +242,8 @@ class TestStockScopeResolution(unittest.TestCase):
 
     def test_switch_allows_single_new_code_when_current_code_is_mentioned(self):
         result = resolve_stock_scope(
-            "换成 AAPL 看看，不考虑 600519",
-            {"stock_code": "600519", "stock_name": "匿名标的"},
+            "换成 AAPL 看看，不考虑 MSFT",
+            {"stock_code": "MSFT", "stock_name": "匿名标的"},
         )
 
         self.assertEqual(result.stock_scope.mode, "switch")
@@ -285,30 +254,30 @@ class TestStockScopeResolution(unittest.TestCase):
 
     def test_compare_allows_multiple_codes_without_polluting_current_context(self):
         result = resolve_stock_scope(
-            "比较 600519 和 AAPL",
-            {"stock_code": "600519", "stock_name": "匿名标的"},
+            "比较 MSFT 和 AAPL",
+            {"stock_code": "MSFT", "stock_name": "匿名标的"},
         )
 
         self.assertEqual(result.stock_scope.mode, "compare")
-        self.assertEqual(result.effective_context["stock_code"], "600519")
+        self.assertEqual(result.effective_context["stock_code"], "MSFT")
         self.assertEqual(result.effective_context["stock_name"], "匿名标的")
-        self.assertEqual(result.stock_scope.allowed_stock_codes, {"600519", "AAPL"})
+        self.assertEqual(result.stock_scope.allowed_stock_codes, {"MSFT", "AAPL"})
 
     def test_compare_allows_plain_five_digit_hk_code(self):
         result = resolve_stock_scope(
             "比较 01810 和 AAPL",
-            {"stock_code": "600519", "stock_name": "匿名标的"},
+            {"stock_code": "MSFT", "stock_name": "匿名标的"},
         )
 
         self.assertEqual(result.stock_scope.mode, "compare")
-        self.assertEqual(result.effective_context["stock_code"], "600519")
+        self.assertEqual(result.effective_context["stock_code"], "MSFT")
         self.assertEqual(result.effective_context["stock_name"], "匿名标的")
-        self.assertEqual(result.stock_scope.allowed_stock_codes, {"600519", "HK01810", "AAPL"})
+        self.assertEqual(result.stock_scope.allowed_stock_codes, {"MSFT", "HK01810", "AAPL"})
 
     def test_compare_hints_allow_multiple_codes_without_switching_context(self):
         cases = [
-            "分析 600519 和 AAPL 的差异",
-            "AAPL 相比 600519 怎么样",
+            "分析 MSFT 和 AAPL 的差异",
+            "AAPL 相比 MSFT 怎么样",
             "和 AAPL 的差异怎么看",
         ]
 
@@ -316,47 +285,47 @@ class TestStockScopeResolution(unittest.TestCase):
             with self.subTest(message=message):
                 result = resolve_stock_scope(
                     message,
-                    {"stock_code": "600519", "stock_name": "匿名标的"},
+                    {"stock_code": "MSFT", "stock_name": "匿名标的"},
                 )
 
                 self.assertEqual(result.stock_scope.mode, "compare")
-                self.assertEqual(result.effective_context["stock_code"], "600519")
+                self.assertEqual(result.effective_context["stock_code"], "MSFT")
                 self.assertEqual(result.effective_context["stock_name"], "匿名标的")
-                self.assertEqual(result.stock_scope.allowed_stock_codes, {"600519", "AAPL"})
+                self.assertEqual(result.stock_scope.allowed_stock_codes, {"MSFT", "AAPL"})
 
     def test_multiple_explicit_codes_are_compare_scope(self):
         cases = [
-            ("AAPL 和 TSLA 哪个更值得买", {"600519", "AAPL", "TSLA"}),
-            ("AAPL 和 TSLA 谁更适合", {"600519", "AAPL", "TSLA"}),
-            ("分析 AAPL 和 TSLA", {"600519", "AAPL", "TSLA"}),
+            ("AAPL 和 TSLA 哪个更值得买", {"MSFT", "AAPL", "TSLA"}),
+            ("AAPL 和 TSLA 谁更适合", {"MSFT", "AAPL", "TSLA"}),
+            ("分析 AAPL 和 TSLA", {"MSFT", "AAPL", "TSLA"}),
         ]
 
         for message, expected_allowed in cases:
             with self.subTest(message=message):
                 result = resolve_stock_scope(
                     message,
-                    {"stock_code": "600519", "stock_name": "匿名标的"},
+                    {"stock_code": "MSFT", "stock_name": "匿名标的"},
                 )
 
                 self.assertEqual(result.stock_scope.mode, "compare")
-                self.assertEqual(result.effective_context["stock_code"], "600519")
+                self.assertEqual(result.effective_context["stock_code"], "MSFT")
                 self.assertEqual(result.effective_context["stock_name"], "匿名标的")
                 self.assertEqual(result.stock_scope.allowed_stock_codes, expected_allowed)
 
     def test_multiple_lowercase_explicit_codes_are_compare_scope_with_choice_hint(self):
         result = resolve_stock_scope(
             "aapl 和 tsla 哪个更值得买",
-            {"stock_code": "600519", "stock_name": "匿名标的"},
+            {"stock_code": "MSFT", "stock_name": "匿名标的"},
         )
 
         self.assertEqual(result.stock_scope.mode, "compare")
-        self.assertEqual(result.effective_context["stock_code"], "600519")
-        self.assertEqual(result.stock_scope.allowed_stock_codes, {"600519", "AAPL", "TSLA"})
+        self.assertEqual(result.effective_context["stock_code"], "MSFT")
+        self.assertEqual(result.stock_scope.allowed_stock_codes, {"MSFT", "AAPL", "TSLA"})
 
     def test_single_stock_difference_phrase_still_switches_context(self):
         result = resolve_stock_scope(
             "分析 AAPL 的差异化优势",
-            {"stock_code": "600519", "stock_name": "匿名标的"},
+            {"stock_code": "MSFT", "stock_name": "匿名标的"},
         )
 
         self.assertEqual(result.stock_scope.mode, "switch")
@@ -376,23 +345,23 @@ class TestStockScopeResolution(unittest.TestCase):
             with self.subTest(message=message):
                 result = resolve_stock_scope(
                     message,
-                    {"stock_code": "600519", "stock_name": "匿名标的"},
+                    {"stock_code": "MSFT", "stock_name": "匿名标的"},
                 )
 
                 self.assertEqual(result.stock_scope.mode, "maintain")
-                self.assertEqual(result.stock_scope.expected_stock_code, "600519")
-                self.assertEqual(result.stock_scope.allowed_stock_codes, {"600519"})
-                self.assertEqual(result.effective_context["stock_code"], "600519")
+                self.assertEqual(result.stock_scope.expected_stock_code, "MSFT")
+                self.assertEqual(result.stock_scope.allowed_stock_codes, {"MSFT"})
+                self.assertEqual(result.effective_context["stock_code"], "MSFT")
 
     def test_dotted_us_ticker_stays_intact_in_scope_resolution(self):
         result = resolve_stock_scope(
             "比较 BRK.B 和 AAPL",
-            {"stock_code": "600519", "stock_name": "匿名标的"},
+            {"stock_code": "MSFT", "stock_name": "匿名标的"},
         )
 
         self.assertEqual(result.stock_scope.mode, "compare")
-        self.assertEqual(result.stock_scope.allowed_stock_codes, {"600519", "BRK.B", "AAPL"})
-        self.assertEqual(result.effective_context["stock_code"], "600519")
+        self.assertEqual(result.stock_scope.allowed_stock_codes, {"MSFT", "BRK.B", "AAPL"})
+        self.assertEqual(result.effective_context["stock_code"], "MSFT")
 
     def test_invalid_context_exchange_token_is_not_trusted_as_current_stock(self):
         result = resolve_stock_scope(
@@ -408,30 +377,20 @@ class TestStockScopeResolution(unittest.TestCase):
 
     def test_compare_does_not_treat_exchange_affixes_as_standalone_tickers(self):
         cases = [
-            ("比较 01810 和 AAPL", {"600519", "HK01810", "AAPL"}, set()),
-            ("比较 1810.HK 和 AAPL", {"600519", "HK01810", "AAPL"}, {"HK"}),
-            ("比较 0700.HK 和 600519", {"600519", "HK00700"}, {"HK"}),
-            ("比较 600519.SH 和 AAPL", {"600519", "AAPL"}, {"SH"}),
-            ("比较 000001.SZ 和 AAPL", {"600519", "000001", "AAPL"}, {"SZ"}),
-            ("比较 600519.SS 和 AAPL", {"600519", "AAPL"}, {"SS"}),
-            ("比较 1810.hk 和 tsla", {"600519", "HK01810", "TSLA"}, {"HK"}),
-            ("比较 SH600519 和 AAPL", {"600519", "AAPL"}, {"SH"}),
-            ("比较 SZ000001 和 AAPL", {"600519", "000001", "AAPL"}, {"SZ"}),
-            ("比较 BJ920748 和 AAPL", {"600519", "920748", "AAPL"}, {"BJ"}),
-            ("比较 HK01810 和 AAPL", {"600519", "HK01810", "AAPL"}, {"HK"}),
-            ("比较 hk01810 和 tsla", {"600519", "HK01810", "TSLA"}, {"HK"}),
-            ("比较 600519 SH 和 AAPL", {"600519", "AAPL"}, {"SH"}),
-            ("比较 000001 SZ 和 AAPL", {"600519", "000001", "AAPL"}, {"SZ"}),
-            ("比较 920748 BJ 和 AAPL", {"600519", "920748", "AAPL"}, {"BJ"}),
-            ("比较 01810 HK 和 AAPL", {"600519", "HK01810", "AAPL"}, {"HK"}),
-            ("比较 600519 SS 和 AAPL", {"600519", "AAPL"}, {"SS"}),
+            ("比较 01810 和 AAPL", {"MSFT", "HK01810", "AAPL"}, set()),
+            ("比较 1810.HK 和 AAPL", {"MSFT", "HK01810", "AAPL"}, {"HK"}),
+            ("比较 0700.HK 和 MSFT", {"MSFT", "HK00700"}, {"HK"}),
+            ("比较 1810.hk 和 tsla", {"MSFT", "HK01810", "TSLA"}, {"HK"}),
+            ("比较 HK01810 和 AAPL", {"MSFT", "HK01810", "AAPL"}, {"HK"}),
+            ("比较 hk01810 和 tsla", {"MSFT", "HK01810", "TSLA"}, {"HK"}),
+            ("比较 01810 HK 和 AAPL", {"MSFT", "HK01810", "AAPL"}, {"HK"}),
         ]
 
         for message, expected_allowed, forbidden_tokens in cases:
             with self.subTest(message=message):
                 result = resolve_stock_scope(
                     message,
-                    {"stock_code": "600519", "stock_name": "匿名标的"},
+                    {"stock_code": "MSFT", "stock_name": "匿名标的"},
                 )
 
                 self.assertEqual(result.stock_scope.mode, "compare")
@@ -442,7 +401,7 @@ class TestStockScopeResolution(unittest.TestCase):
     def test_switch_recognizes_lowercase_us_ticker_with_explicit_hint(self):
         result = resolve_stock_scope(
             "分析tsla",
-            {"stock_code": "600519", "stock_name": "匿名标的"},
+            {"stock_code": "MSFT", "stock_name": "匿名标的"},
         )
 
         self.assertEqual(result.stock_scope.mode, "switch")
@@ -452,13 +411,13 @@ class TestStockScopeResolution(unittest.TestCase):
 
     def test_compare_recognizes_lowercase_us_tickers(self):
         result = resolve_stock_scope(
-            "比较 600519 和 tsla",
-            {"stock_code": "600519", "stock_name": "匿名标的"},
+            "比较 MSFT 和 tsla",
+            {"stock_code": "MSFT", "stock_name": "匿名标的"},
         )
 
         self.assertEqual(result.stock_scope.mode, "compare")
-        self.assertEqual(result.effective_context["stock_code"], "600519")
-        self.assertEqual(result.stock_scope.allowed_stock_codes, {"600519", "TSLA"})
+        self.assertEqual(result.effective_context["stock_code"], "MSFT")
+        self.assertEqual(result.stock_scope.allowed_stock_codes, {"MSFT", "TSLA"})
 
 
 # ============================================================
@@ -469,7 +428,7 @@ class TestAgentContext(unittest.TestCase):
     """Test AgentContext helpers."""
 
     def test_add_opinion(self):
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         op = AgentOpinion(agent_name="tech", signal="buy", confidence=0.8)
         ctx.add_opinion(op)
         self.assertEqual(len(ctx.opinions), 1)
@@ -993,12 +952,12 @@ class TestDecisionAgentPostProcess(unittest.TestCase):
         from src.agent.agents.decision_agent import DecisionAgent
 
         agent = DecisionAgent(tool_registry=MagicMock(), llm_adapter=MagicMock())
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         dashboard = {
             "decision_type": "strong_buy",
             "sentiment_score": 88,
             "analysis_summary": "High conviction",
-            "stock_name": "贵州茅台",
+            "stock_name": "微软",
         }
 
         opinion = agent.post_process(ctx, json.dumps(dashboard))
@@ -1012,7 +971,7 @@ class TestDecisionAgentPostProcess(unittest.TestCase):
         from src.agent.orchestrator import AgentOrchestrator
 
         orch = AgentOrchestrator(tool_registry=MagicMock(), llm_adapter=MagicMock())
-        ctx = AgentContext(query="test", stock_code="600519", stock_name="贵州茅台")
+        ctx = AgentContext(query="test", stock_code="MSFT", stock_name="微软")
         synthesis = {
             "final_signal": "hold",
             "confidence": 0.6,
@@ -1034,7 +993,7 @@ class TestIntelAgentPostProcess(unittest.TestCase):
         from src.agent.agents.intel_agent import IntelAgent
 
         agent = IntelAgent(tool_registry=MagicMock(), llm_adapter=MagicMock())
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         raw = """```json
         {
           "signal": "hold",
@@ -1072,21 +1031,21 @@ class TestOrchestratorModes(unittest.TestCase):
 
     def test_quick_mode(self):
         orch = self._make_orchestrator("quick")
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         chain = orch._build_agent_chain(ctx)
         names = [a.agent_name for a in chain]
         self.assertEqual(names, ["technical", "decision"])
 
     def test_standard_mode(self):
         orch = self._make_orchestrator("standard")
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         chain = orch._build_agent_chain(ctx)
         names = [a.agent_name for a in chain]
         self.assertEqual(names, ["technical", "intel", "decision"])
 
     def test_full_mode(self):
         orch = self._make_orchestrator("full")
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         chain = orch._build_agent_chain(ctx)
         names = [a.agent_name for a in chain]
         self.assertEqual(names, ["technical", "intel", "risk", "decision"])
@@ -1099,21 +1058,21 @@ class TestOrchestratorModes(unittest.TestCase):
         """Default/lowered limits cap agents; raised limits hard-override all agents."""
         orch = self._make_orchestrator("full")
         orch.max_steps = AGENT_MAX_STEPS_DEFAULT
-        high_limit_chain = orch._build_agent_chain(AgentContext(query="test", stock_code="600519"))
+        high_limit_chain = orch._build_agent_chain(AgentContext(query="test", stock_code="MSFT"))
         self.assertEqual(
             {agent.agent_name: agent.max_steps for agent in high_limit_chain},
             {"technical": 6, "intel": 4, "risk": 4, "decision": 3},
         )
 
         orch.max_steps = 5
-        low_limit_chain = orch._build_agent_chain(AgentContext(query="test", stock_code="600519"))
+        low_limit_chain = orch._build_agent_chain(AgentContext(query="test", stock_code="MSFT"))
         self.assertEqual(
             {agent.agent_name: agent.max_steps for agent in low_limit_chain},
             {"technical": 5, "intel": 4, "risk": 4, "decision": 3},
         )
 
         orch.max_steps = AGENT_MAX_STEPS_DEFAULT + 2
-        raised_limit_chain = orch._build_agent_chain(AgentContext(query="test", stock_code="600519"))
+        raised_limit_chain = orch._build_agent_chain(AgentContext(query="test", stock_code="MSFT"))
         self.assertEqual(
             {agent.agent_name: agent.max_steps for agent in raised_limit_chain},
             {"technical": AGENT_MAX_STEPS_DEFAULT + 2, "intel": AGENT_MAX_STEPS_DEFAULT + 2, "risk": AGENT_MAX_STEPS_DEFAULT + 2, "decision": AGENT_MAX_STEPS_DEFAULT + 2},
@@ -1132,16 +1091,16 @@ class TestOrchestratorModes(unittest.TestCase):
     def test_build_context_from_dict(self):
         orch = self._make_orchestrator()
         ctx = orch._build_context(
-            "Analyze 600519",
-            context={"stock_code": "600519", "stock_name": "贵州茅台", "skills": ["bull_trend"]},
+            "Analyze MSFT",
+            context={"stock_code": "MSFT", "stock_name": "微软", "skills": ["bull_trend"]},
         )
-        self.assertEqual(ctx.stock_code, "600519")
-        self.assertEqual(ctx.stock_name, "贵州茅台")
+        self.assertEqual(ctx.stock_code, "MSFT")
+        self.assertEqual(ctx.stock_name, "微软")
         self.assertEqual(ctx.meta["skills_requested"], ["bull_trend"])
 
     def test_specialist_builder_allows_four_requested_skills(self):
         orch = self._make_orchestrator("specialist")
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         ctx.meta["skills_requested"] = [
             "bull_trend",
             "hot_theme",
@@ -1166,10 +1125,10 @@ class TestOrchestratorModes(unittest.TestCase):
         }
 
         ctx = orch._build_context(
-            "Analyze 600519",
+            "Analyze MSFT",
             context={
-                "stock_code": "600519",
-                "stock_name": "贵州茅台",
+                "stock_code": "MSFT",
+                "stock_name": "微软",
                 "market_phase_context": phase_context,
                 "analysis_context_pack_summary": pack_summary,
                 "market_structure_context": market_structure_context,
@@ -1185,16 +1144,16 @@ class TestOrchestratorModes(unittest.TestCase):
 
     def test_build_context_extracts_code_from_query(self):
         orch = self._make_orchestrator()
-        ctx = orch._build_context("分析600519的走势")
-        self.assertEqual(ctx.stock_code, "600519")
+        ctx = orch._build_context("分析MSFT的走势")
+        self.assertEqual(ctx.stock_code, "MSFT")
 
     def test_fallback_summary(self):
         orch = self._make_orchestrator()
-        ctx = AgentContext(query="test", stock_code="600519", stock_name="贵州茅台")
+        ctx = AgentContext(query="test", stock_code="MSFT", stock_name="微软")
         ctx.add_opinion(AgentOpinion(agent_name="tech", signal="buy", confidence=0.8, reasoning="Strong trend"))
         ctx.add_risk_flag("insider", "Minor sell-down", severity="low")
         summary = orch._fallback_summary(ctx)
-        self.assertIn("600519", summary)
+        self.assertIn("MSFT", summary)
         self.assertIn("Strong trend", summary)
         self.assertIn("Minor sell-down", summary)
 
@@ -1402,7 +1361,7 @@ class TestOrchestratorExecution(unittest.TestCase):
 
     def test_execute_pipeline_degrades_on_intel_failure(self):
         orch = self._make_orchestrator()
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.8, reasoning="Strong trend"))
 
         intel = MagicMock(agent_name="intel")
@@ -1419,7 +1378,7 @@ class TestOrchestratorExecution(unittest.TestCase):
     def test_execute_pipeline_degrades_on_skill_agent_failure_and_continues_to_decision(self):
         orch = self._make_orchestrator()
         orch.mode = "specialist"
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.8, reasoning="Strong trend"))
 
         technical = MagicMock(agent_name="technical")
@@ -1444,7 +1403,7 @@ class TestOrchestratorExecution(unittest.TestCase):
 
     def test_pipeline_summary_and_risk_override_share_disabled_override_contract(self):
         orch = self._make_orchestrator(config=SimpleNamespace(agent_risk_override=False))
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         captured_messages = []
 
         def fake_run_agent_loop(messages, **kwargs):
@@ -1489,7 +1448,7 @@ class TestOrchestratorExecution(unittest.TestCase):
 
     def test_pipeline_risk_level_high_is_evidence_not_runtime_override(self):
         orch = self._make_orchestrator(config=SimpleNamespace(agent_risk_override=True))
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         captured_messages = []
 
         def fake_run_agent_loop(messages, **kwargs):
@@ -1533,7 +1492,7 @@ class TestOrchestratorExecution(unittest.TestCase):
 
     def test_pipeline_enabled_risk_veto_is_reflected_in_summary_and_final_dashboard(self):
         orch = self._make_orchestrator(config=SimpleNamespace(agent_risk_override=True))
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         captured_messages = []
 
         def fake_run_agent_loop(messages, **kwargs):
@@ -1582,7 +1541,7 @@ class TestOrchestratorExecution(unittest.TestCase):
 
     def test_pipeline_degraded_directional_input_is_not_reported_as_consensus(self):
         orch = self._make_orchestrator(config=SimpleNamespace(agent_risk_override=True))
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         captured_messages = []
 
         def fake_run_agent_loop(messages, **kwargs):
@@ -1624,7 +1583,7 @@ class TestOrchestratorExecution(unittest.TestCase):
     def test_pipeline_specialist_failure_uses_runtime_non_critical_contract_in_summary(self):
         orch = self._make_orchestrator(config=SimpleNamespace(agent_risk_override=True))
         orch.mode = "specialist"
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         captured_messages = []
 
         def fake_run_agent_loop(messages, **kwargs):
@@ -1670,7 +1629,7 @@ class TestOrchestratorExecution(unittest.TestCase):
         orch = self._make_orchestrator()
         ctx = AgentContext(
             query="test",
-            stock_code="600519",
+            stock_code="MSFT",
             meta={
                 "invalid_opinions": [
                     {
@@ -1734,7 +1693,7 @@ class TestOrchestratorExecution(unittest.TestCase):
 
     def test_execute_pipeline_skips_stage_when_remaining_budget_below_minimum(self):
         orch = self._make_orchestrator(config=SimpleNamespace(agent_orchestrator_timeout_s=20))
-        ctx = AgentContext(query="test", stock_code="600519", stock_name="贵州茅台")
+        ctx = AgentContext(query="test", stock_code="MSFT", stock_name="微软")
 
         technical = MagicMock(agent_name="technical")
 
@@ -1770,7 +1729,7 @@ class TestOrchestratorExecution(unittest.TestCase):
 
     def test_execute_pipeline_skips_toolless_decision_with_low_remaining_budget(self):
         orch = self._make_orchestrator(config=SimpleNamespace(agent_orchestrator_timeout_s=20))
-        ctx = AgentContext(query="test", stock_code="600519", stock_name="贵州茅台")
+        ctx = AgentContext(query="test", stock_code="MSFT", stock_name="微软")
 
         technical = MagicMock(agent_name="technical")
 
@@ -1815,7 +1774,7 @@ class TestOrchestratorExecution(unittest.TestCase):
 
     def test_execute_pipeline_first_stage_still_runs_when_timeout_short(self):
         orch = self._make_orchestrator(config=SimpleNamespace(agent_orchestrator_timeout_s=10))
-        ctx = AgentContext(query="test", stock_code="600519", stock_name="贵州茅台")
+        ctx = AgentContext(query="test", stock_code="MSFT", stock_name="微软")
 
         technical = MagicMock(agent_name="technical")
         technical.run.side_effect = lambda run_ctx, progress_callback=None: self._stage_result("technical")
@@ -1847,12 +1806,12 @@ class TestOrchestratorExecution(unittest.TestCase):
 
     def test_execute_pipeline_timeout_after_decision_preserves_dashboard(self):
         orch = self._make_orchestrator(config=SimpleNamespace(agent_orchestrator_timeout_s=1, agent_risk_override=True))
-        ctx = AgentContext(query="test", stock_code="600519", stock_name="贵州茅台")
+        ctx = AgentContext(query="test", stock_code="MSFT", stock_name="微软")
         decision = MagicMock(agent_name="decision")
 
         def _run_decision(run_ctx, progress_callback=None):
             dashboard = {
-                "stock_name": "贵州茅台",
+                "stock_name": "微软",
                 "decision_type": "strong_buy",
                 "sentiment_score": 88,
                 "operation_advice": {
@@ -2057,7 +2016,7 @@ class TestOrchestratorExecution(unittest.TestCase):
             stage_trajectories=[{"stage_name": "technical", "status": "completed"}],
         )
         with patch.object(orch, "_execute_pipeline", return_value=fake_result):
-            result = orch.run("Analyze 600519")
+            result = orch.run("Analyze MSFT")
 
         self.assertTrue(result.success)
         self.assertEqual(result.content, "done")
@@ -2122,7 +2081,7 @@ class TestOrchestratorExecution(unittest.TestCase):
                             "换成 AAPL 看看",
                             "session-1",
                             context={
-                                "stock_code": "600519",
+                                "stock_code": "MSFT",
                                 "stock_name": "匿名标的",
                                 "previous_analysis_summary": {"summary": "old"},
                             },
@@ -2257,7 +2216,7 @@ class TestOrchestratorExecution(unittest.TestCase):
 
     def test_execute_pipeline_fails_when_dashboard_parse_fails(self):
         orch = self._make_orchestrator()
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         decision = MagicMock(agent_name="decision")
 
         def fake_run(pipeline_ctx, progress_callback=None):
@@ -2274,7 +2233,7 @@ class TestOrchestratorExecution(unittest.TestCase):
 
     def test_execute_pipeline_chat_prefers_free_form_response(self):
         orch = self._make_orchestrator()
-        ctx = AgentContext(query="请总结一下", stock_code="600519")
+        ctx = AgentContext(query="请总结一下", stock_code="MSFT")
         ctx.meta["response_mode"] = "chat"
         decision = MagicMock(agent_name="decision")
 
@@ -2294,7 +2253,7 @@ class TestOrchestratorExecution(unittest.TestCase):
     def test_strategy_agents_are_selected_after_technical_stage(self):
         orch = self._make_orchestrator()
         orch.mode = "specialist"
-        ctx = AgentContext(query="分析600519", stock_code="600519")
+        ctx = AgentContext(query="分析MSFT", stock_code="MSFT")
         ctx.meta["response_mode"] = "chat"
 
         technical = MagicMock(agent_name="technical")
@@ -2354,7 +2313,7 @@ class TestDecisionAgentChatMode(unittest.TestCase):
         from src.agent.agents.decision_agent import DecisionAgent
 
         agent = DecisionAgent(tool_registry=MagicMock(), llm_adapter=MagicMock())
-        ctx = AgentContext(query="帮我总结一下", stock_code="600519")
+        ctx = AgentContext(query="帮我总结一下", stock_code="MSFT")
         ctx.meta["response_mode"] = "chat"
         ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.8, reasoning="趋势偏强"))
 
@@ -2369,7 +2328,7 @@ class TestDecisionAgentChatMode(unittest.TestCase):
         from src.agent.agents.decision_agent import DecisionAgent
 
         agent = DecisionAgent(tool_registry=MagicMock(), llm_adapter=MagicMock())
-        prompt = agent.system_prompt(AgentContext(query="分析 600519", stock_code="600519"))
+        prompt = agent.system_prompt(AgentContext(query="分析 MSFT", stock_code="MSFT"))
 
         self.assertIn("phase_decision", prompt)
         self.assertIn("watch_conditions", prompt)
@@ -2389,7 +2348,7 @@ class TestTechnicalAgentSkillPolicy(unittest.TestCase):
             skill_instructions="### 技能 1: 缠论",
             technical_skill_policy="",
         )
-        prompt = agent.system_prompt(AgentContext(query="分析 600519", stock_code="600519"))
+        prompt = agent.system_prompt(AgentContext(query="分析 MSFT", stock_code="MSFT"))
 
         self.assertNotIn("Bias from MA5 < 2%", prompt)
         self.assertIn("### 技能 1: 缠论", prompt)
@@ -2404,7 +2363,7 @@ class TestTechnicalAgentSkillPolicy(unittest.TestCase):
             skill_instructions="### 技能 1: 默认多头趋势",
             technical_skill_policy=TECHNICAL_SKILL_RULES_EN,
         )
-        prompt = agent.system_prompt(AgentContext(query="分析 600519", stock_code="600519"))
+        prompt = agent.system_prompt(AgentContext(query="分析 MSFT", stock_code="MSFT"))
 
         self.assertIn("Bias from MA5 < 2%", prompt)
         self.assertIn("### 技能 1: 默认多头趋势", prompt)
@@ -2444,11 +2403,11 @@ class TestBaseAgentMessageAssembly(unittest.TestCase):
 
     def test_build_messages_injects_market_phase_before_cached_data(self):
         agent = self._make_agent()
-        ctx = AgentContext(query="hello", stock_code="600519")
+        ctx = AgentContext(query="hello", stock_code="MSFT")
         ctx.meta["market_phase_context"] = {
-            "market": "cn",
+            "market": "us",
             "phase": "intraday",
-            "market_local_time": "2026-03-27T10:00:00+08:00",
+            "market_local_time": "2026-03-27T10:00:00-04:00",
             "effective_daily_bar_date": "2026-03-26",
             "is_partial_bar": True,
             "minutes_to_close": 300,
@@ -2489,10 +2448,10 @@ class TestBaseAgentMessageAssembly(unittest.TestCase):
         from src.agent.runner import RunLoopResult
 
         agent = self._make_agent()
-        ctx = AgentContext(query="hello", stock_code="600519")
+        ctx = AgentContext(query="hello", stock_code="MSFT")
         ctx.meta["stock_scope"] = StockScope(
-            expected_stock_code="600519",
-            allowed_stock_codes={"600519"},
+            expected_stock_code="MSFT",
+            allowed_stock_codes={"MSFT"},
         )
 
         with patch(
@@ -2515,8 +2474,8 @@ class TestEventMonitor(unittest.TestCase):
     def test_round_trip(self):
         from src.agent.events import EventMonitor, PriceAlert, PriceChangeAlert, VolumeAlert
         monitor = EventMonitor()
-        monitor.add_alert(PriceAlert(stock_code="600519", direction="above", price=1800.0))
-        monitor.add_alert(PriceChangeAlert(stock_code="300750", direction="down", change_pct=3.5))
+        monitor.add_alert(PriceAlert(stock_code="MSFT", direction="above", price=1800.0))
+        monitor.add_alert(PriceChangeAlert(stock_code="NVDA", direction="down", change_pct=3.5))
         monitor.add_alert(VolumeAlert(stock_code="000858", multiplier=3.0))
 
         data = monitor.to_dict_list()
@@ -2526,8 +2485,8 @@ class TestEventMonitor(unittest.TestCase):
 
         restored = EventMonitor.from_dict_list(data)
         self.assertEqual(len(restored.rules), 3)
-        self.assertEqual(restored.rules[0].stock_code, "600519")
-        self.assertEqual(restored.rules[1].stock_code, "300750")
+        self.assertEqual(restored.rules[0].stock_code, "MSFT")
+        self.assertEqual(restored.rules[1].stock_code, "NVDA")
         self.assertEqual(restored.rules[2].stock_code, "000858")
 
     def test_serialization_contract_keeps_supported_rule_keys_stable(self):
@@ -2540,8 +2499,8 @@ class TestEventMonitor(unittest.TestCase):
         )
 
         monitor = EventMonitor()
-        monitor.add_alert(PriceAlert(stock_code="600519", direction="above", price=1800.0))
-        monitor.add_alert(PriceChangeAlert(stock_code="300750", direction="down", change_pct=3.5))
+        monitor.add_alert(PriceAlert(stock_code="MSFT", direction="above", price=1800.0))
+        monitor.add_alert(PriceChangeAlert(stock_code="NVDA", direction="down", change_pct=3.5))
         monitor.add_alert(VolumeAlert(stock_code="000858", multiplier=3.0))
         monitor.rules[1].status = AlertStatus.TRIGGERED
         monitor.rules[2].status = AlertStatus.EXPIRED
@@ -2575,7 +2534,7 @@ class TestEventMonitor(unittest.TestCase):
         import time
         from src.agent.events import EventMonitor, PriceAlert
         monitor = EventMonitor()
-        alert = PriceAlert(stock_code="600519", direction="above", price=1800.0, ttl_hours=0.0)
+        alert = PriceAlert(stock_code="MSFT", direction="above", price=1800.0, ttl_hours=0.0)
         alert.created_at = time.time() - 3600  # 1 hour ago
         monitor.rules.append(alert)
         removed = monitor.remove_expired()
@@ -2588,13 +2547,13 @@ class TestEventMonitor(unittest.TestCase):
         monitor = EventMonitor()
 
         with self.assertRaises(ValueError):
-            monitor.add_alert(SentimentAlert(stock_code="600519"))
+            monitor.add_alert(SentimentAlert(stock_code="MSFT"))
 
     def test_from_dict_list_skips_unsupported_placeholder_rule_type(self):
         from src.agent.events import EventMonitor
 
         data = [
-            {"stock_code": "600519", "alert_type": "sentiment_shift"},
+            {"stock_code": "MSFT", "alert_type": "sentiment_shift"},
             {
                 "stock_code": "000858",
                 "alert_type": "volume_spike",
@@ -2612,7 +2571,7 @@ class TestEventMonitor(unittest.TestCase):
 
         data = [
             {
-                "stock_code": "300750",
+                "stock_code": "NVDA",
                 "alert_type": "price_change_percent",
                 "direction": "up",
             }
@@ -2630,28 +2589,28 @@ class TestEventMonitorAsync(unittest.IsolatedAsyncioTestCase):
         from src.agent.events import EventMonitor, PriceAlert
 
         monitor = EventMonitor()
-        rule = PriceAlert(stock_code="600519", direction="above", price=1800.0)
+        rule = PriceAlert(stock_code="MSFT", direction="above", price=1800.0)
         quote = SimpleNamespace(price=1810.0)
 
         with patch("src.agent.events.asyncio.to_thread", new=AsyncMock(return_value=quote)) as to_thread:
             triggered = await monitor._check_price(rule)
 
         self.assertIsNotNone(triggered)
-        self.assertEqual(triggered.rule.stock_code, "600519")
+        self.assertEqual(triggered.rule.stock_code, "MSFT")
         to_thread.assert_awaited_once()
 
     async def test_check_price_change_uses_to_thread_and_triggers(self):
         from src.agent.events import EventMonitor, PriceChangeAlert
 
         monitor = EventMonitor()
-        rule = PriceChangeAlert(stock_code="300750", direction="down", change_pct=3.0)
+        rule = PriceChangeAlert(stock_code="NVDA", direction="down", change_pct=3.0)
         quote = SimpleNamespace(change_pct=-3.25)
 
         with patch("src.agent.events.asyncio.to_thread", new=AsyncMock(return_value=quote)) as to_thread:
             triggered = await monitor._check_price_change(rule)
 
         self.assertIsNotNone(triggered)
-        self.assertEqual(triggered.rule.stock_code, "300750")
+        self.assertEqual(triggered.rule.stock_code, "NVDA")
         self.assertEqual(triggered.current_value, -3.25)
         self.assertIn("current = -3.25%", triggered.message)
         to_thread.assert_awaited_once()
@@ -2672,8 +2631,8 @@ class TestEventMonitorAsync(unittest.IsolatedAsyncioTestCase):
         from src.agent.events import EventMonitor, PriceAlert, PriceChangeAlert
 
         monitor = EventMonitor()
-        monitor.add_alert(PriceAlert(stock_code="600519", direction="above", price=1800.0))
-        monitor.add_alert(PriceChangeAlert(stock_code="600519", direction="up", change_pct=3.0))
+        monitor.add_alert(PriceAlert(stock_code="MSFT", direction="above", price=1800.0))
+        monitor.add_alert(PriceChangeAlert(stock_code="MSFT", direction="up", change_pct=3.0))
         managers = [MagicMock(), MagicMock()]
         for manager in managers:
             manager.get_realtime_quote.return_value = SimpleNamespace(price=1810.0, change_pct=3.25)
@@ -2688,7 +2647,7 @@ class TestEventMonitorAsync(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(manager_factory.call_count, 2)
         for manager in managers:
-            manager.get_realtime_quote.assert_called_once_with("600519")
+            manager.get_realtime_quote.assert_called_once_with("MSFT")
         self.assertEqual(len(triggered), 2)
 
     async def test_check_volume_safe_when_fetch_returns_none(self):
@@ -2696,7 +2655,7 @@ class TestEventMonitorAsync(unittest.IsolatedAsyncioTestCase):
         from src.agent.events import EventMonitor, VolumeAlert
 
         monitor = EventMonitor()
-        rule = VolumeAlert(stock_code="600519", multiplier=2.0)
+        rule = VolumeAlert(stock_code="MSFT", multiplier=2.0)
 
         with patch("src.agent.events.asyncio.to_thread", new=AsyncMock(return_value=None)):
             result = await monitor._check_volume(rule)
@@ -2708,7 +2667,7 @@ class TestEventMonitorAsync(unittest.IsolatedAsyncioTestCase):
         from src.agent.events import EventMonitor, PriceAlert
 
         monitor = EventMonitor()
-        rule = PriceAlert(stock_code="600519", direction="above", price=1800.0)
+        rule = PriceAlert(stock_code="MSFT", direction="above", price=1800.0)
         monitor.add_alert(rule)
 
         callback_values = []
@@ -2731,7 +2690,7 @@ class TestEventMonitorConfigIntegration(unittest.TestCase):
 
         config = SimpleNamespace(
             agent_event_monitor_enabled=True,
-            agent_event_alert_rules_json='[{"stock_code":"600519","alert_type":"price_cross","direction":"above","price":1800}]',
+            agent_event_alert_rules_json='[{"stock_code":"MSFT","alert_type":"price_cross","direction":"above","price":1800}]',
         )
 
         with patch("src.notification.NotificationService", return_value=MagicMock()):
@@ -2739,14 +2698,14 @@ class TestEventMonitorConfigIntegration(unittest.TestCase):
 
         self.assertIsNotNone(monitor)
         self.assertEqual(len(monitor.rules), 1)
-        self.assertEqual(monitor.rules[0].stock_code, "600519")
+        self.assertEqual(monitor.rules[0].stock_code, "MSFT")
 
     def test_configured_event_monitor_notification_uses_alert_route(self):
         from src.agent.events import TriggeredAlert, build_event_monitor_from_config
 
         config = SimpleNamespace(
             agent_event_monitor_enabled=True,
-            agent_event_alert_rules_json='[{"stock_code":"600519","alert_type":"price_cross","direction":"above","price":1800}]',
+            agent_event_alert_rules_json='[{"stock_code":"MSFT","alert_type":"price_cross","direction":"above","price":1800}]',
         )
         notifier = MagicMock()
         notifier.send.return_value = True
@@ -2765,7 +2724,7 @@ class TestEventMonitorConfigIntegration(unittest.TestCase):
         config = SimpleNamespace(
             agent_event_monitor_enabled=True,
             agent_event_alert_rules_json=(
-                '[{"stock_code":"300750","alert_type":"price_change_percent",'
+                '[{"stock_code":"NVDA","alert_type":"price_change_percent",'
                 '"direction":"down","change_pct":3.5}]'
             ),
         )
@@ -2795,7 +2754,7 @@ class TestEventMonitorConfigIntegration(unittest.TestCase):
         config = SimpleNamespace(
             agent_event_monitor_enabled=True,
             agent_event_alert_rules_json=(
-                '[{"stock_code":"600519","alert_type":"price_cross","direction":"above","price":1800},'
+                '[{"stock_code":"MSFT","alert_type":"price_cross","direction":"above","price":1800},'
                 '{"stock_code":"000858","alert_type":"price_cross","status":"bad","direction":"above","price":120}]'
             ),
         )
@@ -2805,7 +2764,7 @@ class TestEventMonitorConfigIntegration(unittest.TestCase):
 
         self.assertIsNotNone(monitor)
         self.assertEqual(len(monitor.rules), 1)
-        self.assertEqual(monitor.rules[0].stock_code, "600519")
+        self.assertEqual(monitor.rules[0].stock_code, "MSFT")
 
     def test_build_event_monitor_skips_unsupported_rule_types(self):
         from src.agent.events import build_event_monitor_from_config
@@ -2813,7 +2772,7 @@ class TestEventMonitorConfigIntegration(unittest.TestCase):
         config = SimpleNamespace(
             agent_event_monitor_enabled=True,
             agent_event_alert_rules_json=(
-                '[{"stock_code":"600519","alert_type":"sentiment_shift"},'
+                '[{"stock_code":"MSFT","alert_type":"sentiment_shift"},'
                 '{"stock_code":"000858","alert_type":"price_cross","direction":"above","price":120}]'
             ),
         )
@@ -2865,7 +2824,7 @@ class TestAgentMemory(unittest.TestCase):
 
         with patch("src.storage.get_db", return_value=db):
             mem = AgentMemory(enabled=True)
-            history = mem.get_stock_history("600519", limit=1)
+            history = mem.get_stock_history("MSFT", limit=1)
 
         self.assertEqual(len(history), 1)
         self.assertEqual(history[0].signal, "buy")
@@ -2909,7 +2868,7 @@ class TestBaseAgentMemoryIntegration(unittest.TestCase):
         memory.get_decision_signal_review.return_value = None
         agent = self._make_agent(memory)
 
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         injected = agent._inject_cached_data(ctx)
 
         self.assertIn("Memory: recent analysis history", injected)
@@ -2918,7 +2877,7 @@ class TestBaseAgentMemoryIntegration(unittest.TestCase):
     def test_market_phase_meta_is_not_injected_as_prefetched_data(self):
         memory = MagicMock(enabled=False)
         agent = self._make_agent(memory)
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         ctx.meta["market_phase_context"] = {"phase": "intraday"}
         ctx.meta["market_structure_context"] = {
             "market_theme_context": {"status": "ok"},
@@ -2948,7 +2907,7 @@ class TestBaseAgentMemoryIntegration(unittest.TestCase):
             total_samples=40,
         )
         agent = self._make_agent(memory)
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
 
         loop_result = SimpleNamespace(
             success=True,
@@ -2992,7 +2951,7 @@ class TestBaseAgentMemoryIntegration(unittest.TestCase):
 
         with patch("src.agent.agents.base_agent.AgentMemory.from_config", return_value=memory):
             agent = DummyStrategyAgent(tool_registry=MagicMock(), llm_adapter=MagicMock())
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
 
         loop_result = SimpleNamespace(
             success=True,
@@ -3008,7 +2967,7 @@ class TestBaseAgentMemoryIntegration(unittest.TestCase):
         self.assertAlmostEqual(result.opinion.confidence, 0.4)
         memory.get_calibration.assert_called_once_with(
             agent_name="strategy_chan_theory",
-            stock_code="600519",
+            stock_code="MSFT",
             skill_id="chan_theory",
         )
 
@@ -3043,7 +3002,7 @@ class TestRiskOverride(unittest.TestCase):
             llm_adapter=MagicMock(),
             config=SimpleNamespace(agent_risk_override=True),
         )
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         ctx.set_data("final_dashboard", self._make_dashboard())
         ctx.add_opinion(AgentOpinion(agent_name="decision", signal="buy", confidence=0.8, reasoning="原始结论"))
         ctx.add_opinion(AgentOpinion(
@@ -3074,7 +3033,7 @@ class TestRiskOverride(unittest.TestCase):
             llm_adapter=MagicMock(),
             config=SimpleNamespace(agent_risk_override=True),
         )
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         dashboard = self._make_dashboard()
         dashboard["decision_type"] = "strong_buy"
         dashboard["sentiment_score"] = 92
@@ -3101,7 +3060,7 @@ class TestRiskOverride(unittest.TestCase):
             llm_adapter=MagicMock(),
             config=SimpleNamespace(agent_risk_override=False),
         )
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         dashboard = self._make_dashboard()
         ctx.set_data("final_dashboard", dashboard)
         ctx.add_opinion(AgentOpinion(
@@ -3125,7 +3084,7 @@ class TestRiskOverride(unittest.TestCase):
             llm_adapter=MagicMock(),
             config=SimpleNamespace(agent_risk_override=True),
         )
-        ctx = AgentContext(query="test", stock_code="600519")
+        ctx = AgentContext(query="test", stock_code="MSFT")
         dashboard = self._make_dashboard()
         ctx.set_data("final_dashboard", dashboard)
         ctx.add_opinion(AgentOpinion(agent_name="decision", signal="buy", confidence=0.8, reasoning="base"))
@@ -3264,7 +3223,7 @@ class TestResearchAgentFilteredRegistry(unittest.TestCase):
         )
         agent = ResearchAgent(tool_registry=MagicMock(), llm_adapter=llm_adapter)
 
-        result = agent._decompose_query("分析 600519", {"stock_code": "600519"})
+        result = agent._decompose_query("分析 MSFT", {"stock_code": "MSFT"})
 
         self.assertEqual(result["questions"], ["Q1", "Q2"])
         llm_adapter.call_text.assert_called_once()
@@ -3281,9 +3240,9 @@ class TestResearchAgentFilteredRegistry(unittest.TestCase):
         agent = ResearchAgent(tool_registry=MagicMock(), llm_adapter=llm_adapter)
 
         result = agent._synthesise_report(
-            "分析 600519",
+            "分析 MSFT",
             [{"question": "Q1", "content": "A1"}],
-            {"stock_code": "600519"},
+            {"stock_code": "MSFT"},
         )
 
         self.assertEqual(result["content"], "Final research report")
@@ -3296,7 +3255,7 @@ class TestResearchAgentFilteredRegistry(unittest.TestCase):
         with patch.object(agent, "_decompose_query", return_value={"questions": ["Q1"], "tokens": 3}), \
              patch.object(agent, "_research_sub_question", return_value={"summary": "done", "tokens": 7}), \
              patch.object(agent, "_synthesise_report", return_value={"content": "fallback", "tokens": 5, "error": "boom"}):
-            result = agent.research("分析 600519")
+            result = agent.research("分析 MSFT")
 
         self.assertFalse(result.success)
         self.assertEqual(result.error, "boom")
@@ -3335,7 +3294,7 @@ class TestResearchAgentFilteredRegistry(unittest.TestCase):
 
         with patch.object(agent, "_decompose_query", return_value={"questions": ["Q1"], "tokens": 3}), \
              patch.object(agent, "_research_sub_question", side_effect=_slow_sub_question):
-            result = agent.research("分析 600519", timeout_seconds=0.01)
+            result = agent.research("分析 MSFT", timeout_seconds=0.01)
 
         self.assertFalse(result.success)
         self.assertTrue(result.timed_out)
@@ -3370,7 +3329,7 @@ class TestAgentResearchEndpoint(unittest.IsolatedAsyncioTestCase):
             patch("src.agent.factory.get_tool_registry", return_value=MagicMock()),
             patch("src.agent.llm_adapter.LLMToolAdapter", return_value=MagicMock()),
         ):
-            response = await agent_research(ResearchRequest(question="600519 风险"))
+            response = await agent_research(ResearchRequest(question="MSFT 风险"))
 
         self.assertFalse(response.success)
         self.assertIn("timed out", response.error)
@@ -3508,7 +3467,7 @@ class TestP1SemanticConvergence(unittest.TestCase):
         """
         from src.agent.agents.decision_agent import DecisionAgent
 
-        ctx = AgentContext(stock_code="600519", stock_name="贵州茅台")
+        ctx = AgentContext(stock_code="MSFT", stock_name="微软")
 
         # 1 valid buy opinion
         valid_op = AgentOpinion(
@@ -4092,8 +4051,8 @@ class TestStrategyEngineE2E(unittest.TestCase):
         }
 
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="MSFT",
+            name="微软",
             sentiment_score=50,
             trend_prediction="震荡",
             operation_advice="观望",
@@ -4197,8 +4156,8 @@ class TestStrategyEngineE2E(unittest.TestCase):
             "summary_params": "bad-shape",
         }
         result = AnalysisResult(
-            code="000001",
-            name="平安银行",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=50,
             trend_prediction="震荡",
             operation_advice="观望",

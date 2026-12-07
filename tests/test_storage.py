@@ -596,22 +596,22 @@ class TestStorage(unittest.TestCase):
                     metadata_json
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     [
-                        ("600519", "cn", "analysis", 1, "trace-1", "buy", "3d", "intraday", "2026-01-01", '{"decision_profile":"balanced"}'),
-                        ("600519", "cn", "analysis", 2, "trace-2", "buy", "3d", "intraday", "2026-01-01", None),
-                        ("600519", "cn", "analysis", 3, "trace-3", "buy", "3d", "intraday", "2026-01-01", ""),
-                        ("600519", "cn", "analysis", 4, "trace-4", "buy", "3d", "intraday", "2026-01-01", "   "),
-                        ("600519", "cn", "analysis", 5, "trace-5", "buy", "3d", "intraday", "2026-01-01", "{not-json"),
-                        ("600519", "cn", "analysis", 6, "trace-6", "buy", "3d", "intraday", "2026-01-01", sqlite3.Binary(b"\xff")),
-                        ("600519", "cn", "analysis", 7, "trace-7", "buy", "3d", "intraday", "2026-01-01", "null"),
-                        ("600519", "cn", "analysis", 8, "trace-8", "buy", "3d", "intraday", "2026-01-01", "[]"),
-                        ("600519", "cn", "analysis", 9, "trace-9", "buy", "3d", "intraday", "2026-01-01", '"balanced"'),
-                        ("600519", "cn", "analysis", 10, "trace-10", "buy", "3d", "intraday", "2026-01-01", "1"),
-                        ("600519", "cn", "analysis", 11, "trace-11", "buy", "3d", "intraday", "2026-01-01", "{}"),
-                        ("600519", "cn", "analysis", 12, "trace-12", "buy", "3d", "intraday", "2026-01-01", '{"decision_profile":null}'),
-                        ("600519", "cn", "analysis", 13, "trace-13", "buy", "3d", "intraday", "2026-01-01", '{"decision_profile":""}'),
-                        ("600519", "cn", "analysis", 14, "trace-14", "buy", "3d", "intraday", "2026-01-01", '{"decision_profile":"   "}'),
-                        ("600519", "cn", "analysis", 15, "trace-15", "buy", "3d", "intraday", "2026-01-01", '{"decision_profile":"reckless"}'),
-                        ("600519", "cn", "analysis", 16, "trace-16", "buy", "3d", "intraday", "2026-01-01", deeply_nested_json),
+                        ("NVDA", "us", "analysis", 1, "trace-1", "buy", "3d", "intraday", "2026-01-01", '{"decision_profile":"balanced"}'),
+                        ("NVDA", "us", "analysis", 2, "trace-2", "buy", "3d", "intraday", "2026-01-01", None),
+                        ("NVDA", "us", "analysis", 3, "trace-3", "buy", "3d", "intraday", "2026-01-01", ""),
+                        ("NVDA", "us", "analysis", 4, "trace-4", "buy", "3d", "intraday", "2026-01-01", "   "),
+                        ("NVDA", "us", "analysis", 5, "trace-5", "buy", "3d", "intraday", "2026-01-01", "{not-json"),
+                        ("NVDA", "us", "analysis", 6, "trace-6", "buy", "3d", "intraday", "2026-01-01", sqlite3.Binary(b"\xff")),
+                        ("NVDA", "us", "analysis", 7, "trace-7", "buy", "3d", "intraday", "2026-01-01", "null"),
+                        ("NVDA", "us", "analysis", 8, "trace-8", "buy", "3d", "intraday", "2026-01-01", "[]"),
+                        ("NVDA", "us", "analysis", 9, "trace-9", "buy", "3d", "intraday", "2026-01-01", '"balanced"'),
+                        ("NVDA", "us", "analysis", 10, "trace-10", "buy", "3d", "intraday", "2026-01-01", "1"),
+                        ("NVDA", "us", "analysis", 11, "trace-11", "buy", "3d", "intraday", "2026-01-01", "{}"),
+                        ("NVDA", "us", "analysis", 12, "trace-12", "buy", "3d", "intraday", "2026-01-01", '{"decision_profile":null}'),
+                        ("NVDA", "us", "analysis", 13, "trace-13", "buy", "3d", "intraday", "2026-01-01", '{"decision_profile":""}'),
+                        ("NVDA", "us", "analysis", 14, "trace-14", "buy", "3d", "intraday", "2026-01-01", '{"decision_profile":"   "}'),
+                        ("NVDA", "us", "analysis", 15, "trace-15", "buy", "3d", "intraday", "2026-01-01", '{"decision_profile":"reckless"}'),
+                        ("NVDA", "us", "analysis", 16, "trace-16", "buy", "3d", "intraday", "2026-01-01", deeply_nested_json),
                     ],
                 )
 
@@ -876,14 +876,14 @@ class TestStorage(unittest.TestCase):
         db = DatabaseManager(db_url="sqlite:///:memory:")
 
         db.save_conversation_message("feishu_u1", "user", "legacy chat")
-        db.save_conversation_message("feishu_u1:ask_600519", "user", "ask session")
+        db.save_conversation_message("feishu_u1:ask_AAPL", "user", "ask session")
 
         sessions = db.get_chat_sessions(
             session_prefix="feishu_u1:",
             extra_session_ids=["feishu_u1"],
         )
 
-        self.assertEqual({item["session_id"] for item in sessions}, {"feishu_u1", "feishu_u1:ask_600519"})
+        self.assertEqual({item["session_id"] for item in sessions}, {"feishu_u1", "feishu_u1:ask_AAPL"})
 
         DatabaseManager.reset_instance()
 
@@ -1458,7 +1458,7 @@ class TestStorage(unittest.TestCase):
                         }
                     ]
                 ),
-                code='600519',
+                code='NVDA',
                 data_source='test',
             )
             with results_lock:
@@ -1477,7 +1477,7 @@ class TestStorage(unittest.TestCase):
                 total = session.execute(
                     select(func.count()).select_from(StockDaily).where(
                         and_(
-                            StockDaily.code == '600519',
+                            StockDaily.code == 'NVDA',
                             StockDaily.date == date(2026, 4, 1),
                         )
                     )
@@ -1997,11 +1997,11 @@ class TestStorage(unittest.TestCase):
                 "src.services.stock_list_parser.parse_analysis_target",
                 side_effect=RuntimeError("parser boom"),
             ):
-                db.save_daily_data(df, code="600519", data_source="test")
+                db.save_daily_data(df, code="NVDA", data_source="test")
             with db.get_session() as session:
                 row = session.execute(
                     select(StockDaily).where(
-                        and_(StockDaily.code == "600519", StockDaily.date == date(2026, 4, 2))
+                        and_(StockDaily.code == "NVDA", StockDaily.date == date(2026, 4, 2))
                     )
                 ).scalar_one()
             self.assertIsNone(row.canonical_id)

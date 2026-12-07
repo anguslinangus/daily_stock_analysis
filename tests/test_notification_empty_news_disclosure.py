@@ -55,7 +55,7 @@ def _make_result(
     from src.analyzer import AnalysisResult
 
     return AnalysisResult(
-        code="600519",
+        code="AAPL",
         name="测试标的",
         sentiment_score=50,
         trend_prediction="震荡",
@@ -555,10 +555,10 @@ class AgentNewsEvidenceTestCase(unittest.TestCase):
         )
         self._install_service(service)
 
-        _handle_search_comprehensive_intel("600519", "测试标的")
+        _handle_search_comprehensive_intel("AAPL", "测试标的")
 
         # pipeline 事后的持久化补查返回完全不同的结果，且不经过证据作用域
-        post_hoc = service.search_stock_news("600519", "测试标的", max_results=5)
+        post_hoc = service.search_stock_news("AAPL", "测试标的", max_results=5)
         self.assertEqual(0, len(post_hoc.results))
 
         self.assertEqual(6, self.accumulator.resolve(search_available=True))
@@ -572,9 +572,9 @@ class AgentNewsEvidenceTestCase(unittest.TestCase):
         )
         self._install_service(service)
 
-        _handle_search_comprehensive_intel("600519", "测试标的")
+        _handle_search_comprehensive_intel("AAPL", "测试标的")
 
-        post_hoc = service.search_stock_news("600519", "测试标的", max_results=5)
+        post_hoc = service.search_stock_news("AAPL", "测试标的", max_results=5)
         self.assertEqual(5, len(post_hoc.results))
 
         self.assertEqual(0, self.accumulator.resolve(search_available=True))
@@ -586,7 +586,7 @@ class AgentNewsEvidenceTestCase(unittest.TestCase):
         service = _StubSearchService(news_count=0, news_success=False)
         self._install_service(service)
 
-        _handle_search_stock_news("600519", "测试标的")
+        _handle_search_stock_news("AAPL", "测试标的")
 
         self.assertEqual(0, self.accumulator.resolve(search_available=True))
 
@@ -597,7 +597,7 @@ class AgentNewsEvidenceTestCase(unittest.TestCase):
         service = _StubSearchService(available=False)
         self._install_service(service)
 
-        _handle_search_stock_news("600519", "测试标的")
+        _handle_search_stock_news("AAPL", "测试标的")
 
         self.assertIsNone(self.accumulator.resolve(search_available=False))
 

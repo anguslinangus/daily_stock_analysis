@@ -68,7 +68,7 @@ class TestTaskService(unittest.TestCase):
         with patch.dict("sys.modules", {"main": fake_main}), patch(
             "src.config.get_config", return_value=SimpleNamespace()
         ):
-            result = service._run_analysis(code="600519", task_id="task-1")
+            result = service._run_analysis(code="AAPL", task_id="task-1")
 
         self.assertFalse(result["success"])
         self.assertEqual(result["error"], "JSON 解析失败")
@@ -148,10 +148,10 @@ class TestTaskService(unittest.TestCase):
 
         service = TaskService()
         service._executor = MagicMock()
-        target = parse_analysis_target("600519")
+        target = parse_analysis_target("AAPL")
 
         with self.assertRaisesRegex(ValueError, "must be an INDEX target"):
-            service.submit_analysis("600519", analysis_target=target)
+            service.submit_analysis("AAPL", analysis_target=target)
         service._executor.submit.assert_not_called()
 
     def test_run_analysis_passes_index_target_to_pipeline(self):

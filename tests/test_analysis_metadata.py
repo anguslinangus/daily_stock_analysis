@@ -280,14 +280,14 @@ class TestSelectionSourceDocumentation:
         """Test that each selection source corresponds to use cases"""
         use_cases = {
             "manual": [
-                "User directly inputs 600519 in input box",
+                "User directly inputs NVDA in input box",
                 "User directly inputs AAPL in input box",
-                "User directly inputs 贵州茅台 in input box",
+                "User directly inputs 英伟达 in input box",
             ],
             "autocomplete": [
-                "User inputs '茅台', selects '贵州茅台' from dropdown",
-                "User inputs 'gzmt', selects '贵州茅台' from dropdown",
-                "User inputs '6005', selects '600519.SH' from dropdown",
+                "User inputs '英伟达', selects '英伟达' from dropdown",
+                "User inputs 'ywd', selects '英伟达' from dropdown",
+                "User inputs 'NVD', selects 'NVDA' from dropdown",
             ],
             "import": [
                 "User batch imports stocks through Excel",

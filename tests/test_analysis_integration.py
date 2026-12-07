@@ -86,7 +86,7 @@ class TestAnalysisIntegration:
         assert kwargs["notify"] is True
 
     def test_trigger_analysis_batch_deduplication(self, client, mock_task_queue):
-        """Test de-duplication across different formats (600519 and 600519.SH)."""
+        """Test de-duplication of repeated codes (AAPL twice)."""
         mock_task_queue.submit_tasks_batch.return_value = ([], [])
 
         client.post(

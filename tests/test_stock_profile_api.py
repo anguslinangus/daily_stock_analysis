@@ -177,7 +177,7 @@ def test_profile_uses_one_canonical_code_and_returns_structured_research() -> No
 
 
 def test_profile_alias_queries_are_unique_by_casefolded_identity() -> None:
-    aliases = StockProfileService._code_aliases("600519", market_hint="cn")
+    aliases = StockProfileService._code_aliases("00700", market_hint="hk")
 
     assert len(aliases) == len({alias.casefold() for alias in aliases})
 
@@ -447,22 +447,22 @@ def test_profile_collects_intelligence_and_monitors_saved_under_legacy_aliases()
     service, dependencies = _service()
 
     def intelligence_by_alias(**kwargs: object) -> dict:
-        if kwargs.get("scope_value") == "600519.SH":
-            return _intelligence("600519.SH", "cn")
+        if kwargs.get("scope_value") == "00700.HK":
+            return _intelligence("00700.HK", "hk")
         return {"items": [], "total": 0}
 
     def rules_by_alias(**kwargs: object) -> dict:
-        if kwargs.get("target") == "SH600519":
+        if kwargs.get("target") == "HK.00700":
             return {"items": [{"id": 88, "enabled": True}], "total": 1}
         return {"items": [], "total": 0}
 
     dependencies["intelligence_service"].list_items.side_effect = intelligence_by_alias
     dependencies["alert_service"].list_rules.side_effect = rules_by_alias
 
-    payload = service.get_profile("600519")
+    payload = service.get_profile("HK00700")
 
     assert payload["intelligence"]["status"] == "fresh"
-    assert payload["intelligence"]["items"][0]["scope_value"] == "600519.SH"
+    assert payload["intelligence"]["items"][0]["scope_value"] == "00700.HK"
     assert payload["monitors"]["data"] == {
         "total_rule_count": 1,
         "enabled_rule_count": 1,
@@ -608,9 +608,9 @@ def test_all_dependency_failures_return_unavailable_profile_instead_of_raising()
     ):
         getattr(dependencies[dependency], method).side_effect = RuntimeError("offline")
 
-    payload = service.get_profile("600519")
+    payload = service.get_profile("AAPL")
 
-    assert payload["market"] == "cn"
+    assert payload["market"] == "us"
     assert payload["evidence_quality"]["status"] == "unavailable"
     assert set(payload["evidence_quality"]["blocks"].values()) == {"unavailable"}
 

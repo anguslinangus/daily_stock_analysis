@@ -11,7 +11,7 @@ from tests.test_agent_active_stock_integration import isolated_database_manager,
 from src.config import Config
 
 
-@pytest.mark.parametrize("analysis_code", ["600519", "600519.SH"])
+@pytest.mark.parametrize("analysis_code", ["HK00700", "00700.HK"])
 def test_normal_backtest_writer_is_readable_by_strict_tool(db, chat_stock_index, monkeypatch, analysis_code):
     from src.agent.factory import get_tool_registry
     from src.agent.tool_surface import ToolSurface
@@ -37,7 +37,7 @@ def test_normal_backtest_writer_is_readable_by_strict_tool(db, chat_stock_index,
         history = AnalysisHistory(code=analysis_code, name="SYNTHETIC writer control", report_type="simple",
                                   operation_advice="买入", created_at=datetime(2024, 3, 4, 16),
                                   context_snapshot=json.dumps({"enhanced_context": {"date": "2024-03-04"},
-                                      "market_phase_summary": {"market": "cn", "phase": "postmarket",
+                                      "market_phase_summary": {"market": "hk", "phase": "postmarket",
                                           "effective_daily_bar_date": "2024-03-04"}}))
         session.add(history)
         for day, close in [(4, 100), (5, 103), (6, 105), (7, 107), (8, 108)]:
@@ -55,10 +55,10 @@ def test_normal_backtest_writer_is_readable_by_strict_tool(db, chat_stock_index,
     assert write["saved"] == write["completed"] == 1 and write["errors"] == write["insufficient"] == 0
     assert [row["code"] for row in results] == [analysis_code]
     assert results[0]["eval_status"] == "completed"
-    assert stock_summaries[0]["code"] == "600519" and stock_summaries[0]["completed_count"] == 1
+    assert stock_summaries[0]["code"] == "HK00700" and stock_summaries[0]["completed_count"] == 1
 
     owner = AgentChatSessionService(db)
-    resolved = owner.prepare_session_turn(Config.get_instance(), "writer-read", "分析600519", [])
+    resolved = owner.prepare_session_turn(Config.get_instance(), "writer-read", "分析HK00700", [])
     accepted = owner.commit_user_turn(resolved)
     before = db.read_chat_session_snapshot("writer-read")
     monkeypatch.setattr(backtest_tools, "_backtest_service", service)
@@ -71,9 +71,9 @@ def test_normal_backtest_writer_is_readable_by_strict_tool(db, chat_stock_index,
     event.listen(db._engine, "before_cursor_execute", observe)
     try:
         read = ToolSurface(get_tool_registry()).execute_tool("get_stock_backtest_summary",
-            {"stock_code": "600519", "eval_window_days": 3}, execution.ToolAccessContext(stock_scope=resolved.stock_scope))
-        target = execution._validated_chat_tool_target(resolved.stock_scope, "600519", default_index_registry()).target
-        page2 = service.get_recent_evaluations(code="600519", eval_window_days=3, limit=1, page=2, analysis_target=target)
+            {"stock_code": "HK00700", "eval_window_days": 3}, execution.ToolAccessContext(stock_scope=resolved.stock_scope))
+        target = execution._validated_chat_tool_target(resolved.stock_scope, "HK00700", default_index_registry()).target
+        page2 = service.get_recent_evaluations(code="HK00700", eval_window_days=3, limit=1, page=2, analysis_target=target)
     finally:
         event.remove(db._engine, "before_cursor_execute", observe)
     record(f"writer-read-{analysis_code}", {"write": write, "stored_results": results, "stored_summaries": summaries,
@@ -83,12 +83,12 @@ def test_normal_backtest_writer_is_readable_by_strict_tool(db, chat_stock_index,
     assert read["ok"] and read["error"] is None
     data = read["result"]
     assert data.get("summary") is not None, "normal numeric summary must remain readable"
-    assert data["summary"]["code"] == "600519"
+    assert data["summary"]["code"] == "HK00700"
     assert data["summary"]["total_evaluations"] == data["summary"]["completed_count"] == data["total"] == 1
     assert len(data["recent_evaluations"]) == 1
     assert data["recent_evaluations"][0]["stock_return_pct"] == results[0]["stock_return_pct"]
     assert page2["total"] == 1 and page2["items"] == []
-    assert accepted["active_stock_context"]["canonical_id"] == target.canonical_id == "sh600519"
+    assert accepted["active_stock_context"]["canonical_id"] == target.canonical_id == "hk00700"
     assert db.read_chat_session_snapshot("writer-read") == before
 
 

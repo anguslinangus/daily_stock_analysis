@@ -56,8 +56,8 @@ class _ThreadUnsafeStockListFetcher:
             time.sleep(0.05)
             return pd.DataFrame(
                 [
-                    {"code": "600519", "name": "贵州茅台"},
-                    {"code": "000001", "name": "平安银行"},
+                    {"code": "NVDA", "name": "英伟达"},
+                    {"code": "MSFT", "name": "微软"},
                 ]
             )
         finally:
@@ -70,13 +70,13 @@ class TestPrefetchStockNames(unittest.TestCase):
         manager.get_stock_name = MagicMock(return_value="")
 
         DataFetcherManager.prefetch_stock_names(
-            manager, ["SH600519", "000001"], use_bulk=False
+            manager, ["00700.HK", "MSFT"], use_bulk=False
         )
 
         manager.get_stock_name.assert_has_calls(
             [
-                call("600519", allow_realtime=False),
-                call("000001", allow_realtime=False),
+                call("HK00700", allow_realtime=False),
+                call("MSFT", allow_realtime=False),
             ]
         )
 
@@ -151,20 +151,20 @@ class TestPrefetchStockNames(unittest.TestCase):
     def test_get_stock_name_preserves_raw_exchange_hint_for_realtime_lookup(self):
         manager = DataFetcherManager.__new__(DataFetcherManager)
         manager._fetchers = []
-        manager.get_realtime_quote = MagicMock(return_value=SimpleNamespace(name="平安银行"))
+        manager.get_realtime_quote = MagicMock(return_value=SimpleNamespace(name="腾讯控股"))
 
         with patch.dict("data_provider.base.STOCK_NAME_MAP", {}, clear=True):
             with patch("data_provider.base.get_index_stock_name", return_value=None):
-                name = DataFetcherManager.get_stock_name(manager, "000001.SZ")
+                name = DataFetcherManager.get_stock_name(manager, "00700.HK")
 
-        self.assertEqual(name, "平安银行")
-        manager.get_realtime_quote.assert_called_once_with("000001.SZ", log_final_failure=False)
+        self.assertEqual(name, "腾讯控股")
+        manager.get_realtime_quote.assert_called_once_with("00700.HK", log_final_failure=False)
 
     def test_fetch_and_save_stock_data_uses_lightweight_name_lookup(self):
         pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
         pipeline.fetcher_manager = MagicMock()
         pipeline.db = MagicMock()
-        pipeline.fetcher_manager.get_stock_name.return_value = "贵州茅台"
+        pipeline.fetcher_manager.get_stock_name.return_value = "英伟达"
         pipeline.db.has_today_data.return_value = False
         pipeline.fetcher_manager.get_daily_data.return_value = (
             pd.DataFrame(
@@ -185,11 +185,11 @@ class TestPrefetchStockNames(unittest.TestCase):
         )
         pipeline.db.save_daily_data.return_value = 1
 
-        success, error = StockAnalysisPipeline.fetch_and_save_stock_data(pipeline, "600519")
+        success, error = StockAnalysisPipeline.fetch_and_save_stock_data(pipeline, "NVDA")
 
         self.assertTrue(success)
         self.assertIsNone(error)
-        pipeline.fetcher_manager.get_stock_name.assert_called_once_with("600519", allow_realtime=False)
+        pipeline.fetcher_manager.get_stock_name.assert_called_once_with("NVDA", allow_realtime=False)
 
     def test_batch_get_stock_names_serializes_shared_fetcher_access(self):
         manager = DataFetcherManager.__new__(DataFetcherManager)
@@ -202,7 +202,7 @@ class TestPrefetchStockNames(unittest.TestCase):
         def worker():
             try:
                 barrier.wait(timeout=1)
-                result = DataFetcherManager.batch_get_stock_names(manager, ["600519", "000001"])
+                result = DataFetcherManager.batch_get_stock_names(manager, ["NVDA", "MSFT"])
                 results.append(result)
             except Exception as exc:  # pragma: no cover - thread collection
                 errors.append(exc)
@@ -216,11 +216,11 @@ class TestPrefetchStockNames(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(len(results), 2)
         for result in results:
-            self.assertEqual(result["600519"], "贵州茅台")
-            self.assertEqual(result["000001"], "平安银行")
+            self.assertEqual(result["NVDA"], "英伟达")
+            self.assertEqual(result["MSFT"], "微软")
         self.assertGreaterEqual(manager._fetchers[0].call_count, 1)
-        self.assertEqual(manager._stock_name_cache["600519"], "贵州茅台")
-        self.assertEqual(manager._stock_name_cache["000001"], "平安银行")
+        self.assertEqual(manager._stock_name_cache["NVDA"], "英伟达")
+        self.assertEqual(manager._stock_name_cache["MSFT"], "微软")
 
 
 if __name__ == "__main__":

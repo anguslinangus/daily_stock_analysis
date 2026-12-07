@@ -30,7 +30,7 @@ def test_search_processing_and_cache_preserve_original_time(published_date):
     service = SearchService(bocha_keys=["test-key"], searxng_public_instances_enabled=False)
     timestamp = "2026-01-02T03:04:05+00:00"
     response = SearchResponse("test", [SearchResult(
-        "贵州茅台 600519 公告", "贵州茅台公司公告", "https://example.test", "test",
+        "苹果 AAPL 公告", "苹果公司公告", "https://example.test", "test",
         published_date=published_date, retrieved_at=timestamp,
     )], "test")
     with patch.object(service._providers[0], "_do_search", return_value=response):
@@ -40,7 +40,7 @@ def test_search_processing_and_cache_preserve_original_time(published_date):
         normalized, search_days=3, max_results=3, keep_unknown=True, log_scope="test",
     )
     ranked = service._rank_news_response(
-        filtered, stock_code="600519", stock_name="贵州茅台",
+        filtered, stock_code="AAPL", stock_name="苹果",
         prefer_chinese=True, max_results=3, log_scope="test",
     )
     assert len(ranked.results) == 1

@@ -365,12 +365,12 @@ class TestNotificationMarkdownFormatters(unittest.TestCase):
         return text.split("```markdown\n", 1)[1].split("\n```", 1)[0]
 
     def test_markdown_tables_to_key_value_rows(self):
-        text = "| 股票 | 评级 |\n| --- | --- |\n| 600519 | 买入 |\n| AAPL | 观望 |"
+        text = "| 股票 | 评级 |\n| --- | --- |\n| NVDA | 买入 |\n| AAPL | 观望 |"
 
         result = markdown_tables_to_key_value_rows(text)
 
         self.assertNotIn("| --- |", result)
-        self.assertIn("• 600519：买入", result)
+        self.assertIn("• NVDA：买入", result)
         self.assertIn("• AAPL：观望", result)
 
     def test_markdown_tables_to_key_value_rows_compacts_report_metric_tables(self):
@@ -416,7 +416,7 @@ class TestNotificationMarkdownFormatters(unittest.TestCase):
             "```\n\n"
             "| 股票 | 评级 |\n"
             "| --- | --- |\n"
-            "| 600519 | 买入 |"
+            "| NVDA | 买入 |"
         )
 
         result = markdown_tables_to_key_value_rows(text)
@@ -424,17 +424,17 @@ class TestNotificationMarkdownFormatters(unittest.TestCase):
         fenced = self._first_fenced_code_body(result)
         self.assertIn("| --- |", fenced)
         self.assertIn("| 示例 | 不应转换 |", fenced)
-        self.assertIn("• 600519：买入", result)
+        self.assertIn("• NVDA：买入", result)
         self.assertNotIn("@@DSA_FENCED_CODE_BLOCK_", result)
 
     def test_feishu_formatter_keeps_legacy_structure_and_converts_table(self):
-        text = "# 日报\n\n> 风险提示\n\n| 股票 | 信号 |\n| --- | --- |\n| 600519 | 强势 |\n\n- 关注量能"
+        text = "# 日报\n\n> 风险提示\n\n| 股票 | 信号 |\n| --- | --- |\n| NVDA | 强势 |\n\n- 关注量能"
 
         result = format_feishu_markdown(text)
 
         self.assertIn("**日报**", result)
         self.assertIn("「风险提示」", result)
-        self.assertIn("• 股票：600519 | 信号：强势", result)
+        self.assertIn("• 股票：NVDA | 信号：强势", result)
         self.assertIn("• 关注量能", result)
 
     def test_feishu_formatter_preserves_empty_table_cells(self):
@@ -451,12 +451,12 @@ class TestNotificationMarkdownFormatters(unittest.TestCase):
         self.assertNotIn(f"Header2{colon}Value3", result)
 
     def test_telegram_formatter_uses_supported_markdown(self):
-        text = "## 日报\n\n| 股票 | 信号 |\n| --- | --- |\n| 600519 | 强势 |\n\n[详情](https://example.com/report)"
+        text = "## 日报\n\n| 股票 | 信号 |\n| --- | --- |\n| NVDA | 强势 |\n\n[详情](https://example.com/report)"
 
         result = format_telegram_markdown(text)
 
         self.assertIn("*日报*", result)
-        self.assertIn("- 600519：强势", result)
+        self.assertIn("- NVDA：强势", result)
         self.assertIn("[详情](https://example.com/report)", result)
 
     def test_telegram_formatter_escapes_non_link_metacharacters(self):
@@ -464,14 +464,14 @@ class TestNotificationMarkdownFormatters(unittest.TestCase):
             "## [P4] 日报\n\n"
             "| 股票 | 信号 |\n"
             "| --- | --- |\n"
-            "| 600519 | [P4] 强势 (观察) |\n\n"
+            "| NVDA | [P4] 强势 (观察) |\n\n"
             "详见 [详情](https://example.com/report)"
         )
 
         result = format_telegram_markdown(text)
 
         self.assertIn("*\\[P4] 日报*", result)
-        self.assertIn("- 600519：\\[P4] 强势 (观察)", result)
+        self.assertIn("- NVDA：\\[P4] 强势 (观察)", result)
         self.assertIn("[详情](https://example.com/report)", result)
         # Legacy Markdown shows a backslash before ] ( ) literally, so they stay bare.
         self.assertNotIn("\\(", result)
@@ -483,21 +483,21 @@ class TestNotificationMarkdownFormatters(unittest.TestCase):
         self.assertEqual(format_telegram_markdown(text), text)
 
     def test_slack_formatter_uses_mrkdwn_links_and_tables(self):
-        text = "## 日报\n\n| 股票 | 信号 |\n| --- | --- |\n| 600519 | 强势 |\n\n[详情](https://example.com/report)"
+        text = "## 日报\n\n| 股票 | 信号 |\n| --- | --- |\n| NVDA | 强势 |\n\n[详情](https://example.com/report)"
 
         result = format_slack_mrkdwn(text)
 
         self.assertIn("*日报*", result)
-        self.assertIn("• 600519：强势", result)
+        self.assertIn("• NVDA：强势", result)
         self.assertIn("<https://example.com/report|详情>", result)
 
     def test_wechat_formatter_keeps_markdown_but_converts_tables(self):
-        text = "## 日报\n\n| 股票 | 信号 |\n| --- | --- |\n| 600519 | 强势 |"
+        text = "## 日报\n\n| 股票 | 信号 |\n| --- | --- |\n| NVDA | 强势 |"
 
         result = format_wechat_markdown(text)
 
         self.assertIn("## 日报", result)
-        self.assertIn("• 600519：强势", result)
+        self.assertIn("• NVDA：强势", result)
         self.assertNotIn("| --- |", result)
 
     def test_platform_formatters_do_not_rewrite_fenced_code_blocks(self):
@@ -512,7 +512,7 @@ class TestNotificationMarkdownFormatters(unittest.TestCase):
             "```\n\n"
             "| 股票 | 信号 |\n"
             "| --- | --- |\n"
-            "| 600519 | 强势 |"
+            "| NVDA | 强势 |"
         )
 
         for formatter in (
@@ -527,5 +527,5 @@ class TestNotificationMarkdownFormatters(unittest.TestCase):
                 self.assertIn("| 示例 | 不应转换 |", fenced)
                 self.assertIn("# not heading", fenced)
                 self.assertIn("[详情](https://example.com/raw)", fenced)
-                self.assertIn("600519：强势", result)
+                self.assertIn("NVDA：强势", result)
                 self.assertNotIn("@@DSA_FENCED_CODE_BLOCK_", result)

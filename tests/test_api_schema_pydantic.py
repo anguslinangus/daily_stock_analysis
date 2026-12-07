@@ -115,13 +115,13 @@ def test_schema_examples_remain_in_openapi_schema() -> None:
         "intraday",
         "postmarket",
     ]
-    assert history_schema["example"]["stock_code"] == "600519"
-    assert quote_schema["example"]["stock_name"] == "贵州茅台"
+    assert history_schema["example"]["stock_code"] == "AAPL"
+    assert quote_schema["example"]["stock_name"] == "苹果"
 
 
 def test_analyze_request_supports_legacy_strategies_dict_input() -> None:
     request = AnalyzeRequest.model_validate({
-        "stock_code": "600519",
+        "stock_code": "NVDA",
         "strategies": ["bull_trend", "growth_quality"],
     })
 
@@ -130,7 +130,7 @@ def test_analyze_request_supports_legacy_strategies_dict_input() -> None:
 
 def test_request_models_accept_report_language_camel_case_alias() -> None:
     analyze_request = AnalyzeRequest.model_validate({
-        "stock_code": "600519",
+        "stock_code": "NVDA",
         "reportLanguage": "en",
     })
     assert analyze_request.report_language == "en"
@@ -215,7 +215,7 @@ def test_market_review_request_rejects_region_over_length_boundary() -> None:
 
 
 def test_analyze_request_analysis_phase_defaults_to_auto() -> None:
-    request = AnalyzeRequest(stock_code="600519")
+    request = AnalyzeRequest(stock_code="NVDA")
 
     assert request.analysis_phase == "auto"
 
@@ -223,7 +223,7 @@ def test_analyze_request_analysis_phase_defaults_to_auto() -> None:
 def test_analyze_request_rejects_invalid_analysis_phase() -> None:
     try:
         AnalyzeRequest.model_validate({
-            "stock_code": "600519",
+            "stock_code": "NVDA",
             "analysis_phase": "lunch_break",
         })
     except Exception as exc:

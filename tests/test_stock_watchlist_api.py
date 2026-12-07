@@ -76,24 +76,24 @@ def test_watchlist_matching_is_case_insensitive_for_us_tickers() -> None:
 
 
 def test_watchlist_reads_common_copy_paste_separators() -> None:
-    service = FakeSystemConfigService("600519，300750  AAPL")
+    service = FakeSystemConfigService("NVDA，TSLA  AAPL")
 
     response = get_watchlist(service=service)
 
-    assert response.stock_codes == ["600519", "300750", "AAPL"]
+    assert response.stock_codes == ["NVDA", "TSLA", "AAPL"]
 
 
 def test_watchlist_add_normalizes_existing_mixed_separators_on_write() -> None:
-    service = FakeSystemConfigService("600519，300750")
+    service = FakeSystemConfigService("NVDA，TSLA")
 
     response = add_to_watchlist(
         WatchlistRequest(stock_code="AAPL"),
         service=service,
     )
 
-    assert response.stock_codes == ["600519", "300750", "AAPL"]
-    assert service.stock_list == "600519,300750,AAPL"
-    assert service.update_calls == ["600519,300750,AAPL"]
+    assert response.stock_codes == ["NVDA", "TSLA", "AAPL"]
+    assert service.stock_list == "NVDA,TSLA,AAPL"
+    assert service.update_calls == ["NVDA,TSLA,AAPL"]
 
 
 @pytest.mark.parametrize(
@@ -110,7 +110,7 @@ def test_watchlist_writes_with_existing_llm_errors_preserve_runtime_overrides(
 ) -> None:
     env_path = tmp_path / ".env"
     env_path.write_text(
-        "STOCK_LIST=600519\n"
+        "STOCK_LIST=NVDA\n"
         "LLM_CHANNELS=primary\n"
         "LLM_PRIMARY_PROTOCOL=openai\n"
         "LLM_PRIMARY_API_KEY=test-secret\n"
@@ -136,9 +136,9 @@ def test_watchlist_writes_with_existing_llm_errors_preserve_runtime_overrides(
             assert service.validate(items=[])["issues"]
 
             added = add_to_watchlist(WatchlistRequest(stock_code="AAPL"), service=service)
-            assert added.stock_codes == ["600519", "AAPL"]
-            assert runtime_config.stock_list == ["600519", "AAPL"]
-            removed = remove_from_watchlist(WatchlistRequest(stock_code="600519"), service=service)
+            assert added.stock_codes == ["NVDA", "AAPL"]
+            assert runtime_config.stock_list == ["NVDA", "AAPL"]
+            removed = remove_from_watchlist(WatchlistRequest(stock_code="NVDA"), service=service)
             assert removed.stock_codes == ["AAPL"]
             assert runtime_config.stock_list == ["AAPL"]
             cleared = remove_from_watchlist(WatchlistRequest(stock_code="AAPL"), service=service)
@@ -184,23 +184,23 @@ def test_watchlist_add_keeps_container_override_when_env_file_lacks_the_key(tmp_
     )
     with patch.dict(os.environ, {
         "ENV_FILE": str(env_path),
-        "STOCK_LIST": "600519",
+        "STOCK_LIST": "NVDA",
         "WEBUI_HOST": "0.0.0.0",
     }, clear=True):
         Config.reset_instance()
         try:
             setup_env()
             runtime_config = Config.get_instance()
-            assert runtime_config.stock_list == ["600519"]
+            assert runtime_config.stock_list == ["NVDA"]
             service = SystemConfigService(manager=ConfigManager(env_path=env_path))
 
             added = add_to_watchlist(WatchlistRequest(stock_code="AAPL"), service=service)
 
-            assert added.stock_codes == ["600519", "AAPL"]
-            assert runtime_config.stock_list == ["600519", "AAPL"]
+            assert added.stock_codes == ["NVDA", "AAPL"]
+            assert runtime_config.stock_list == ["NVDA", "AAPL"]
             # The saved value is authoritative now that the file carries the key.
             assert "STOCK_LIST" in ConfigManager(env_path=env_path).read_config_map()
-            assert os.environ["STOCK_LIST"] == "600519,AAPL"
+            assert os.environ["STOCK_LIST"] == "NVDA,AAPL"
         finally:
             Config.reset_instance()
 
@@ -214,7 +214,7 @@ def test_watchlist_clear_takes_effect_despite_container_override(tmp_path):
     """
     env_path = tmp_path / ".env"
     env_path.write_text(
-        "STOCK_LIST=600519\n"
+        "STOCK_LIST=NVDA\n"
         "LLM_CHANNELS=primary\n"
         "LLM_PRIMARY_PROTOCOL=openai\n"
         "LLM_PRIMARY_API_KEY=test-secret\n"
@@ -224,7 +224,7 @@ def test_watchlist_clear_takes_effect_despite_container_override(tmp_path):
     )
     with patch.dict(os.environ, {
         "ENV_FILE": str(env_path),
-        "STOCK_LIST": "600519",
+        "STOCK_LIST": "NVDA",
     }, clear=True):
         Config.reset_instance()
         try:
@@ -232,7 +232,7 @@ def test_watchlist_clear_takes_effect_despite_container_override(tmp_path):
             runtime_config = Config.get_instance()
             service = SystemConfigService(manager=ConfigManager(env_path=env_path))
 
-            cleared = remove_from_watchlist(WatchlistRequest(stock_code="600519"), service=service)
+            cleared = remove_from_watchlist(WatchlistRequest(stock_code="NVDA"), service=service)
 
             assert cleared.stock_codes == []
             assert runtime_config.stock_list == []

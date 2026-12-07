@@ -203,14 +203,14 @@ class TestAnspireSearchProvider(unittest.TestCase):
                 "msg": "success",
                 "results": [
                     {
-                        "title": "贵州茅台今日股价上涨",
-                        "url": "https://finance.sina.com.cn/stock/600519",
-                        "content": "贵州茅台 (600519) 今日收盘股价上涨 2.5%，成交量放大...",
+                        "title": "苹果今日股价上涨",
+                        "url": "https://finance.sina.com.cn/stock/AAPL",
+                        "content": "苹果 (AAPL) 今日收盘股价上涨 2.5%，成交量放大...",
                     },
                     {
                         "title": "白酒板块持续走强",
                         "url": "https://www.10jqka.com.cn/baijiu",
-                        "content": "白酒板块今日表现强势，贵州茅台、五粮液等个股涨幅居前...",
+                        "content": "白酒板块今日表现强势，苹果、五粮液等个股涨幅居前...",
                     }
                 ]
             }
@@ -218,13 +218,13 @@ class TestAnspireSearchProvider(unittest.TestCase):
         
         mock_requests.get = MagicMock(return_value=fake_response)
         
-        response = self.provider.search("贵州茅台 股票新闻", max_results=5, days=7)
+        response = self.provider.search("苹果 股票新闻", max_results=5, days=7)
         
         # 验证结果
         self.assertTrue(response.success)
         self.assertEqual(response.provider, "Anspire")
         self.assertEqual(len(response.results), 2)
-        self.assertEqual(response.results[0].title, "贵州茅台今日股价上涨")
+        self.assertEqual(response.results[0].title, "苹果今日股价上涨")
         # 假设 source 是从 url 提取的域名
         self.assertEqual(response.results[0].source, "finance.sina.com.cn")
         
@@ -468,7 +468,7 @@ class TestAnspireSearchService(unittest.TestCase):
         # Exercise the service fallback loop with the actual configured provider order.
         for provider in service._providers:
             provider.search = MagicMock(side_effect=result_for(provider, provider.name == "Anspire"))
-        response = service.search_stock_events("600519", "贵州茅台")
+        response = service.search_stock_events("AAPL", "苹果")
         self.assertTrue(response.success)
         self.assertEqual(response.provider, "Anspire")
         self.assertEqual(calls, ["Bocha", "Tavily", "Brave", "SerpAPI", "Anspire"])
@@ -477,7 +477,7 @@ class TestAnspireSearchService(unittest.TestCase):
         service._cache.clear()
         first = service._providers[0]
         first.search = MagicMock(side_effect=result_for(first, True))
-        response = service.search_stock_events("600519", "贵州茅台")
+        response = service.search_stock_events("AAPL", "苹果")
         self.assertEqual(response.provider, "Bocha")
         self.assertEqual(calls, ["Bocha"])
 
@@ -534,7 +534,7 @@ class TestAnspireIntegration(unittest.TestCase):
             self.skipTest("Anspire Provider 未初始化")
         
         # 测试 A 股搜索
-        response = service.search_stock_news("600519", "贵州茅台", max_results=3)
+        response = service.search_stock_news("AAPL", "苹果", max_results=3)
         
         print(f"\n=== Anspire 真实 API 测试结果 ===")
         print(f"搜索状态：{'成功' if response.success else '失败'}")
@@ -631,10 +631,10 @@ def run_manual_test():
     
     # 执行测试搜索
     print("\n" + "=" * 60)
-    print("执行测试搜索：贵州茅台 (600519)")
+    print("执行测试搜索：苹果 (AAPL)")
     print("=" * 60)
     
-    response = service.search_stock_news("600519", "贵州茅台", max_results=3)
+    response = service.search_stock_news("AAPL", "苹果", max_results=3)
     
     print(f"\n搜索结果:")
     print(f"  状态：{'✅ 成功' if response.success else '❌ 失败'}")

@@ -82,7 +82,7 @@ def _make_daily_df() -> pd.DataFrame:
 class TestFetcherSourceOptimization(unittest.TestCase):
     def test_base_fetcher_returns_opt_in_empty_daily_data_without_error(self):
         df = _EmptyRawFetcher().get_daily_data(
-            "000001",
+            "MSFT",
             start_date="2026-05-01",
             end_date="2026-05-08",
         )
@@ -93,7 +93,7 @@ class TestFetcherSourceOptimization(unittest.TestCase):
     def test_base_fetcher_rejects_empty_daily_data_by_default(self):
         with self.assertRaises(DataFetchError):
             _DefaultEmptyRawFetcher().get_daily_data(
-                "000001",
+                "MSFT",
                 start_date="2026-05-01",
                 end_date="2026-05-08",
             )

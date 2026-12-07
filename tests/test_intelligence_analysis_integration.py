@@ -37,7 +37,7 @@ class PersistedIntelligenceAnalysisIntegrationTestCase(unittest.TestCase):
                 "published_at": now,
                 "fetched_at": now,
                 "scope_type": "symbol",
-                "scope_value": "600519",
+                "scope_value": "AAPL",
                 "market": "us",
             },
             {
@@ -65,8 +65,8 @@ class PersistedIntelligenceAnalysisIntegrationTestCase(unittest.TestCase):
         pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
         pipeline.config = self.config
         context = pipeline._load_persisted_intelligence_context(
-            code="600519",
-            stock_name="贵州茅台",
+            code="AAPL",
+            stock_name="苹果",
             market="us",
         )
         self.assertIsNotNone(context)
@@ -82,8 +82,8 @@ class PersistedIntelligenceAnalysisIntegrationTestCase(unittest.TestCase):
 
         with patch("src.core.pipeline.IntelligenceService.refresh_auto_sources", return_value={"ok": True}) as refresh:
             context = pipeline._load_persisted_intelligence_context(
-                code="600519",
-                stock_name="贵州茅台",
+                code="AAPL",
+                stock_name="苹果",
                 market="us",
             )
 
@@ -100,58 +100,13 @@ class PersistedIntelligenceAnalysisIntegrationTestCase(unittest.TestCase):
             service.refresh_auto_sources.return_value = {"ok": True}
             service.list_items.return_value = {"items": [], "total": 0}
             context = pipeline._load_persisted_intelligence_context(
-                code="600519",
-                stock_name="贵州茅台",
+                code="AAPL",
+                stock_name="苹果",
                 market="us",
             )
 
         service_cls.assert_called_once_with(config=pipeline.config)
         self.assertIsNone(context)
-
-    def test_pipeline_loads_symbol_intelligence_with_exchange_alias_scope(self) -> None:
-        repo = IntelligenceRepository()
-        now = datetime.now()
-        repo.upsert_items([
-            {
-                "source_name": "symbol-feed",
-                "source_type": "rss",
-                "title": "SH-prefixed symbol feed",
-                "summary": "Prefixed source should match normalized analysis code.",
-                "url": "https://news.example.com/symbol-sh-prefix",
-                "source": "symbol-feed",
-                "published_at": now,
-                "fetched_at": now,
-                "scope_type": "symbol",
-                "scope_value": "SH600519",
-                "market": "cn",
-            },
-            {
-                "source_name": "symbol-feed",
-                "source_type": "rss",
-                "title": "SH-suffixed symbol feed",
-                "summary": "Suffixed source should match normalized analysis code.",
-                "url": "https://news.example.com/symbol-sh-suffix",
-                "source": "symbol-feed",
-                "published_at": now,
-                "fetched_at": now,
-                "scope_type": "symbol",
-                "scope_value": "600519.SH",
-                "market": "cn",
-            },
-        ])
-
-        pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
-        pipeline.config = self.config
-        context = pipeline._load_persisted_intelligence_context(
-            code="600519",
-            stock_name="贵州茅台",
-            market="cn",
-        )
-
-        self.assertIsNotNone(context)
-        assert context is not None
-        self.assertIn("SH-prefixed symbol feed", context)
-        self.assertIn("SH-suffixed symbol feed", context)
 
     def test_pipeline_loads_hk_symbol_intelligence_with_plain_code_scope(self) -> None:
         repo = IntelligenceRepository()
@@ -252,7 +207,7 @@ class PersistedIntelligenceAnalysisIntegrationTestCase(unittest.TestCase):
                 date="2026-06-17",
                 indices=[
                     MarketIndex(
-                        code="000001",
+                        code="MSFT",
                         name="SSE Composite",
                         current=3200.0,
                         change=10.0,
@@ -317,7 +272,7 @@ class PersistedIntelligenceAnalysisIntegrationTestCase(unittest.TestCase):
                 date="2026-06-17",
                 indices=[
                     MarketIndex(
-                        code="000001",
+                        code="MSFT",
                         name="SSE Composite",
                         current=3200.0,
                         change=10.0,
@@ -349,7 +304,7 @@ class PersistedIntelligenceAnalysisIntegrationTestCase(unittest.TestCase):
                 "published_at": old_time,
                 "fetched_at": now,
                 "scope_type": "symbol",
-                "scope_value": "600519",
+                "scope_value": "AAPL",
                 "market": "us",
             },
             {
@@ -362,7 +317,7 @@ class PersistedIntelligenceAnalysisIntegrationTestCase(unittest.TestCase):
                 "published_at": None,
                 "fetched_at": now,
                 "scope_type": "symbol",
-                "scope_value": "600519",
+                "scope_value": "AAPL",
                 "market": "us",
             },
             {
@@ -396,8 +351,8 @@ class PersistedIntelligenceAnalysisIntegrationTestCase(unittest.TestCase):
         pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
         pipeline.config = self.config
         context = pipeline._load_persisted_intelligence_context(
-            code="600519",
-            stock_name="贵州茅台",
+            code="AAPL",
+            stock_name="苹果",
             market="us",
         )
         assert context is not None

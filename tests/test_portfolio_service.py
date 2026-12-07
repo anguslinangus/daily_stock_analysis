@@ -35,7 +35,7 @@ class PortfolioServiceTestCase(unittest.TestCase):
         self.env_path.write_text(
             "\n".join(
                 [
-                    "STOCK_LIST=600519",
+                    "STOCK_LIST=AAPL",
                     "GEMINI_API_KEY=test",
                     "ADMIN_AUTH_ENABLED=false",
                     f"DATABASE_PATH={self.db_path}",
@@ -948,12 +948,6 @@ class PortfolioServiceTestCase(unittest.TestCase):
         self.assertAlmostEqual(pos["quantity"], 200.0, places=6)
         self.assertAlmostEqual(pos["avg_cost"], 5.0, places=6)
 
-    def test_normalize_symbol_preserves_cn_exchange_prefix_and_suffix(self) -> None:
-        self.assertEqual(self.service._normalize_symbol("sh600519"), "SH600519")
-        self.assertEqual(self.service._normalize_symbol("600519.SH"), "SH600519")
-        self.assertEqual(self.service._normalize_symbol("SZ000001"), "SZ000001")
-        self.assertEqual(self.service._normalize_symbol("000001.SZ"), "SZ000001")
-
     def test_legacy_cn_account_rejects_new_trades_for_any_symbol(self) -> None:
         # Stored cn accounts stay readable but take no new trades (even non-A-share symbols).
         account = self.service.create_account(name="Legacy CN", broker="Demo", market="cn", base_currency="CNY")
@@ -1718,7 +1712,6 @@ class PortfolioServiceTestCase(unittest.TestCase):
                 )
                 aid = account["id"]
                 symbol_map = {
-                    "cn": "600519",
                     "hk": "HK00700",
                     "us": "AAPL",
                     "jp": "7203.T",

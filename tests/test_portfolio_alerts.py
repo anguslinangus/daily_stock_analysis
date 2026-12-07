@@ -149,8 +149,8 @@ class PortfolioAlertsTestCase(unittest.TestCase):
                 {
                     "account_id": 3,
                     "positions": [
-                        {"symbol": "600519", "price_stale": True, "price_available": True},
-                        {"symbol": "000001", "price_stale": True, "price_available": False},
+                        {"symbol": "NVDA", "price_stale": True, "price_available": True},
+                        {"symbol": "GOOGL", "price_stale": True, "price_available": False},
                     ],
                 }
             ],
@@ -166,7 +166,7 @@ class PortfolioAlertsTestCase(unittest.TestCase):
         self.assertEqual(diagnostics["account_id"], 3)
         self.assertTrue(diagnostics["price_stale"])
         self.assertFalse(diagnostics["data_available"])
-        self.assertEqual(diagnostics["top_affected_symbols"], ["600519", "000001"])
+        self.assertEqual(diagnostics["top_affected_symbols"], ["NVDA", "GOOGL"])
 
     def test_portfolio_holdings_expansion_deduplicates_symbols_and_caps(self) -> None:
         snapshot = {
@@ -186,43 +186,16 @@ class PortfolioAlertsTestCase(unittest.TestCase):
         self.assertEqual([item.symbol for item in targets], ["AAPL", "HK00700"])
         self.assertEqual(overflow, 0)
 
-    def test_portfolio_holdings_expansion_preserves_exchange_identity_and_dedupes_equivalent_formats(self) -> None:
-        snapshot = {
-            "accounts": [
-                {
-                    "positions": [
-                        {"symbol": "SH000001", "quantity": 2},
-                        {"symbol": "000001.SH", "quantity": 2},
-                        {"symbol": "SZ000001", "quantity": 1},
-                        {"symbol": "000001.SZ", "quantity": 1},
-                        {"symbol": "000001", "quantity": 3},
-                        {"symbol": "600519.SH", "quantity": 4},
-                        {"symbol": "SH600519", "quantity": 4},
-                    ]
-                },
-            ]
-        }
-
-        targets, overflow = expand_symbol_targets(
-            target_scope="portfolio_holdings",
-            target="all",
-            config=None,
-            portfolio_service=FakePortfolioService(snapshot=snapshot),
-        )
-
-        self.assertEqual([item.symbol for item in targets], ["SH000001", "SZ000001", "000001", "SH600519"])
-        self.assertEqual(overflow, 0)
-
     def test_watchlist_expansion_refreshes_stock_list(self) -> None:
         class Config:
-            stock_list = ["600519", "600519", "aapl"]
+            stock_list = ["NVDA", "NVDA", "aapl"]
 
             def __init__(self):
                 self.refreshed = False
 
             def refresh_stock_list(self):
                 self.refreshed = True
-                self.stock_list = ["000001", "000001", "hk00700"]
+                self.stock_list = ["GOOGL", "GOOGL", "hk00700"]
 
         config = Config()
         targets, overflow = expand_symbol_targets(
@@ -232,7 +205,7 @@ class PortfolioAlertsTestCase(unittest.TestCase):
         )
 
         self.assertTrue(config.refreshed)
-        self.assertEqual([item.symbol for item in targets], ["000001", "HK00700"])
+        self.assertEqual([item.symbol for item in targets], ["GOOGL", "HK00700"])
         self.assertEqual(overflow, 0)
 
 

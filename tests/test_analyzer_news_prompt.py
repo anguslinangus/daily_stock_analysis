@@ -87,7 +87,7 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             default_skill_policy="",
         )
         with patch("src.agent.factory.resolve_skill_prompt_state", return_value=fake_state):
-            prompt = analyzer._get_analysis_system_prompt("zh", stock_code="600519")
+            prompt = analyzer._get_analysis_system_prompt("zh", stock_code="AAPL")
 
         self.assertIn("### 技能 1: 波段低吸", prompt)
         self.assertNotIn("专注于趋势交易", prompt)
@@ -99,7 +99,7 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
                 default_skill_policy="",
             )
 
-        prompt = analyzer._get_analysis_system_prompt("zh", stock_code="600519")
+        prompt = analyzer._get_analysis_system_prompt("zh", stock_code="AAPL")
 
         self.assertIn("### 技能 1: 缠论", prompt)
         self.assertNotIn("专注于趋势交易", prompt)
@@ -113,7 +113,7 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
                 use_legacy_default_prompt=True,
             )
 
-        prompt = analyzer._get_analysis_system_prompt("zh", stock_code="600519")
+        prompt = analyzer._get_analysis_system_prompt("zh", stock_code="AAPL")
 
         self.assertIn("专注于趋势交易", prompt)
         self.assertIn("多头排列必须条件", prompt)
@@ -128,7 +128,7 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
                     use_legacy_default_prompt=legacy,
                 )
 
-            prompt = analyzer._get_analysis_system_prompt("zh", stock_code="600519")
+            prompt = analyzer._get_analysis_system_prompt("zh", stock_code="AAPL")
 
             self.assertIn('"phase_decision"', prompt)
             self.assertIn('"watch_conditions"', prompt)
@@ -157,7 +157,7 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
                         use_legacy_default_prompt=legacy,
                     )
 
-                prompt = analyzer._get_analysis_system_prompt("zh", stock_code="600519")
+                prompt = analyzer._get_analysis_system_prompt("zh", stock_code="AAPL")
 
                 self.assertIn("### 减仓（20-39分）", prompt)
                 self.assertIn("### 卖出（0-19分）", prompt)
@@ -170,8 +170,8 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             analyzer = GeminiAnalyzer()
 
         context = {
-            "code": "600519",
-            "stock_name": "贵州茅台",
+            "code": "AAPL",
+            "stock_name": "苹果",
             "date": "2026-03-16",
             "today": {},
             "fundamental_context": {
@@ -188,7 +188,7 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             news_strategy_profile="medium",  # 7 days
         )
         with patch("src.analyzer.get_config", return_value=fake_cfg):
-            prompt = analyzer._format_prompt(context, "贵州茅台", news_context="news")
+            prompt = analyzer._format_prompt(context, "苹果", news_context="news")
 
         self.assertIn("近7日的新闻搜索结果", prompt)
         self.assertIn("每一条都必须带具体日期（YYYY-MM-DD）", prompt)
@@ -237,8 +237,8 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             analyzer = GeminiAnalyzer()
 
         context = {
-            "code": "600519",
-            "stock_name": "贵州茅台",
+            "code": "AAPL",
+            "stock_name": "苹果",
             "date": "2026-03-16",
             "today": {},
             "news_window_days": 1,
@@ -248,7 +248,7 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             news_strategy_profile="long",  # 30 days if fallback is used
         )
         with patch("src.analyzer.get_config", return_value=fake_cfg):
-            prompt = analyzer._format_prompt(context, "贵州茅台", news_context="news")
+            prompt = analyzer._format_prompt(context, "苹果", news_context="news")
 
         self.assertIn("近1日的新闻搜索结果", prompt)
         self.assertIn("超出近1日窗口的新闻一律忽略", prompt)
@@ -258,12 +258,12 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             analyzer = GeminiAnalyzer()
 
         context = {
-            "code": "600519",
-            "stock_name": "贵州茅台",
+            "code": "AAPL",
+            "stock_name": "苹果",
             "date": "2026-03-27",
             "today": {},
             "market_phase_context": {
-                "market": "cn",
+                "market": "us",
                 "phase": "premarket",
                 "market_local_time": "2026-03-27T09:00:00+08:00",
                 "effective_daily_bar_date": "2026-03-26",
@@ -275,7 +275,7 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
 
         prompt = analyzer._format_prompt(
             context,
-            "贵州茅台",
+            "苹果",
             news_context=None,
             analysis_context_pack_summary="\n## 分析上下文包摘要\n- 数据块状态：行情 available\n",
         )
@@ -294,13 +294,13 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             analyzer = GeminiAnalyzer()
 
         context = {
-            "code": "600519",
-            "stock_name": "贵州茅台",
+            "code": "AAPL",
+            "stock_name": "苹果",
             "date": "2026-03-27",
             "today": {},
         }
 
-        prompt = analyzer._format_prompt(context, "贵州茅台", news_context=None)
+        prompt = analyzer._format_prompt(context, "苹果", news_context=None)
 
         self.assertNotIn("市场阶段上下文", prompt)
         self.assertNotIn("分析上下文包摘要", prompt)
@@ -310,8 +310,8 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             analyzer = GeminiAnalyzer()
 
         context = {
-            "code": "600519",
-            "stock_name": "贵州茅台",
+            "code": "AAPL",
+            "stock_name": "苹果",
             "date": "2026-03-27",
             "today": {"close": 1880.0},
             "market_phase_context": {
@@ -321,12 +321,12 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             },
         }
 
-        prompt = analyzer._format_prompt(context, "贵州茅台", news_context=None)
+        prompt = analyzer._format_prompt(context, "苹果", news_context=None)
 
         self.assertIn("### 最新行情", prompt)
-        self.assertIn("| 盘中估算价 | 1880.0 元 |", prompt)
+        self.assertIn("| 盘中估算价 | $1880.0 |", prompt)
         self.assertNotIn("### 今日行情", prompt)
-        self.assertNotIn("| 收盘价 | 1880.0 元 |", prompt)
+        self.assertNotIn("| 收盘价 | $1880.0 |", prompt)
 
     def test_format_prompt_uses_complete_daily_labels_for_premarket_and_non_trading(self) -> None:
         with patch.object(GeminiAnalyzer, "_init_litellm", return_value=None):
@@ -334,8 +334,8 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
 
         for phase in ("premarket", "non_trading"):
             context = {
-                "code": "600519",
-                "stock_name": "贵州茅台",
+                "code": "AAPL",
+                "stock_name": "苹果",
                 "date": "2026-03-27",
                 "today": {
                     "close": 1870.0,
@@ -350,15 +350,15 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
                 },
             }
 
-            prompt = analyzer._format_prompt(context, "贵州茅台", news_context=None)
+            prompt = analyzer._format_prompt(context, "苹果", news_context=None)
 
             self.assertIn("### 上一完整交易日行情", prompt)
-            self.assertIn("| 上一完整交易日收盘价 | 1870.0 元 |", prompt)
-            self.assertIn("| 开盘价 | 1860.0 元 |", prompt)
-            self.assertIn("| 最高价 | 1880.0 元 |", prompt)
-            self.assertIn("| 最低价 | 1855.0 元 |", prompt)
+            self.assertIn("| 上一完整交易日收盘价 | $1870.0 |", prompt)
+            self.assertIn("| 开盘价 | $1860.0 |", prompt)
+            self.assertIn("| 最高价 | $1880.0 |", prompt)
+            self.assertIn("| 最低价 | $1855.0 |", prompt)
             self.assertNotIn("### 今日行情", prompt)
-            self.assertNotIn("| 收盘价 | 1870.0 元 |", prompt)
+            self.assertNotIn("| 收盘价 | $1870.0 |", prompt)
 
     def test_format_prompt_does_not_label_realtime_overlay_as_previous_close(self) -> None:
         with patch.object(GeminiAnalyzer, "_init_litellm", return_value=None):
@@ -366,8 +366,8 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
 
         for phase in ("premarket", "non_trading"):
             context = {
-                "code": "600519",
-                "stock_name": "贵州茅台",
+                "code": "AAPL",
+                "stock_name": "苹果",
                 "date": "2026-03-27",
                 "today": {
                     "close": 1882.5,
@@ -388,29 +388,29 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
                 },
             }
 
-            prompt = analyzer._format_prompt(context, "贵州茅台", news_context=None)
+            prompt = analyzer._format_prompt(context, "苹果", news_context=None)
 
             self.assertIn("### 最新行情", prompt)
-            self.assertIn("| 实时估算价 | 1882.5 元 |", prompt)
+            self.assertIn("| 实时估算价 | $1882.5 |", prompt)
             self.assertNotIn("### 上一完整交易日行情", prompt)
-            self.assertNotIn("| 上一完整交易日收盘价 | 1882.5 元 |", prompt)
+            self.assertNotIn("| 上一完整交易日收盘价 | $1882.5 |", prompt)
             self.assertNotIn("| 开盘价 |", prompt)
             self.assertNotIn("| 最高价 |", prompt)
             self.assertNotIn("| 最低价 |", prompt)
             self.assertIn("| 实时涨跌幅 | 0.42% |", prompt)
             self.assertIn("| 实时成交量 | 120.00 万股 |", prompt)
-            self.assertIn("| 实时成交额 | 2.26 亿元 |", prompt)
+            self.assertIn("| 实时成交额 | $226.0M |", prompt)
             self.assertNotIn("| 涨跌幅 | 0.42% |", prompt)
             self.assertNotIn("| 成交量 | 120.00 万股 |", prompt)
-            self.assertNotIn("| 成交额 | 2.26 亿元 |", prompt)
+            self.assertNotIn("| 成交额 | $226.0M |", prompt)
 
     def test_format_prompt_does_not_label_date_mismatch_as_previous_close(self) -> None:
         with patch.object(GeminiAnalyzer, "_init_litellm", return_value=None):
             analyzer = GeminiAnalyzer()
 
         context = {
-            "code": "600519",
-            "stock_name": "贵州茅台",
+            "code": "AAPL",
+            "stock_name": "苹果",
             "date": "2026-03-27",
             "today": {
                 "close": 1882.5,
@@ -427,12 +427,12 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             },
         }
 
-        prompt = analyzer._format_prompt(context, "贵州茅台", news_context=None)
+        prompt = analyzer._format_prompt(context, "苹果", news_context=None)
 
         self.assertIn("### 最新行情", prompt)
-        self.assertIn("| 最新价 | 1882.5 元 |", prompt)
+        self.assertIn("| 最新价 | $1882.5 |", prompt)
         self.assertNotIn("### 上一完整交易日行情", prompt)
-        self.assertNotIn("| 上一完整交易日收盘价 | 1882.5 元 |", prompt)
+        self.assertNotIn("| 上一完整交易日收盘价 | $1882.5 |", prompt)
         self.assertNotIn("| 开盘价 |", prompt)
         self.assertNotIn("| 最高价 |", prompt)
         self.assertNotIn("| 最低价 |", prompt)
@@ -449,18 +449,18 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             None,
         ):
             context = {
-                "code": "600519",
-                "stock_name": "贵州茅台",
+                "code": "AAPL",
+                "stock_name": "苹果",
                 "date": "2026-03-27",
                 "today": {"close": 1880.0},
             }
             if phase_context is not None:
                 context["market_phase_context"] = phase_context
 
-            prompt = analyzer._format_prompt(context, "贵州茅台", news_context=None)
+            prompt = analyzer._format_prompt(context, "苹果", news_context=None)
 
             self.assertIn("### 今日行情", prompt)
-            self.assertIn("| 收盘价 | 1880.0 元 |", prompt)
+            self.assertIn("| 收盘价 | $1880.0 |", prompt)
 
     def test_format_prompt_omits_legacy_trend_checks_for_nondefault_skill_mode(self) -> None:
         with patch.object(GeminiAnalyzer, "_init_litellm", return_value=None):
@@ -471,8 +471,8 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             )
 
         context = {
-            "code": "600519",
-            "stock_name": "贵州茅台",
+            "code": "AAPL",
+            "stock_name": "苹果",
             "date": "2026-03-16",
             "today": {"close": 100, "ma5": 99, "ma10": 98, "ma20": 97},
             "trend_analysis": {
@@ -489,7 +489,7 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
                 "risk_factors": ["无背驰确认"],
             },
         }
-        prompt = analyzer._format_prompt(context, "贵州茅台", news_context=None)
+        prompt = analyzer._format_prompt(context, "苹果", news_context=None)
 
         self.assertIn("当前结构是否满足激活技能的关键触发条件", prompt)
         self.assertNotIn("是否满足 MA5>MA10>MA20 多头排列", prompt)
@@ -548,8 +548,8 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             )
 
         context = {
-            "code": "600519",
-            "stock_name": "贵州茅台",
+            "code": "AAPL",
+            "stock_name": "苹果",
             "date": "2026-04-28",
             "today": {"close": 1688.0, "ma5": 1675.0, "ma10": 1660.0, "ma20": 1640.0},
             "trend_analysis": {
@@ -567,7 +567,7 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             },
         }
 
-        prompt = analyzer._format_prompt(context, "贵州茅台", news_context=None)
+        prompt = analyzer._format_prompt(context, "苹果", news_context=None)
 
         self.assertIn("多头排列 MA5>MA10>MA20", prompt)
         self.assertIn("财报披露前波动可能放大", prompt)
@@ -585,8 +585,8 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
             )
 
         context = {
-            "code": "300750",
-            "stock_name": "宁德时代",
+            "code": "TSLA",
+            "stock_name": "特斯拉",
             "date": "2026-04-28",
             "today": {"close": 178.5, "ma5": 176.0, "ma10": 180.2, "ma20": 179.9},
             "trend_analysis": {
@@ -606,7 +606,7 @@ class AnalyzerNewsPromptTestCase(unittest.TestCase):
 
         prompt = analyzer._format_prompt(
             context,
-            "宁德时代",
+            "特斯拉",
             news_context="2026-04-27 新产品发布，市场情绪回暖。",
         )
 

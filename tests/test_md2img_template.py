@@ -63,7 +63,7 @@ def test_markdown_to_file_renderer_receives_the_same_share_poster(tmp_path, monk
     monkeypatch.setattr("src.md2img.shutil.rmtree", lambda _path: None)
 
     assert _markdown_to_image_m2f(
-        "# 贵州茅台 600519\n\n## 结论\n\n偏多",
+        "# 苹果 AAPL\n\n## 结论\n\n偏多",
         branding=TEST_BRANDING,
     ) == b"png"
     assert captured["command"] == resolved_m2f
@@ -90,7 +90,7 @@ def test_playwright_renderer_receives_the_same_share_poster(tmp_path, monkeypatc
     monkeypatch.setattr("src.md2img.shutil.rmtree", lambda _path: None)
 
     assert _markdown_to_image_playwright(
-        "# 贵州茅台 600519\n\n## 结论\n\n偏多",
+        "# 苹果 AAPL\n\n## 结论\n\n偏多",
         branding=TEST_BRANDING,
     ) == b"png"
     assert captured["args"][0] == resolved_playwright
@@ -177,4 +177,4 @@ def test_markdown_to_file_renderer_returns_none_when_share_poster_build_fails(mo
     monkeypatch.setattr("src.md2img.shutil.which", lambda _name: "m2f")
 
     with patch("src.md2img.build_share_image_html", side_effect=FileNotFoundError("missing qr")):
-        assert _markdown_to_image_m2f("# 贵州茅台 600519") is None
+        assert _markdown_to_image_m2f("# 苹果 AAPL") is None

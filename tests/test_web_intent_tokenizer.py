@@ -11,9 +11,9 @@
   代码辨认 _identify_stock_codes（unknown_code → stock_code 附三元组 /
   wrong_{market}_code / unknown_{market}_code）
 
-AkShare 扩展在管道 Step 1 入口触发（幂等），测试 mock 为最小全量 A 股
-数据（_MOCK_AKSHARE_A_SHARES）保证离线确定性；mock 之外的库外名称仍不可
-解析。
+名称表为生产本地精选库（港股/美股）；需要库外属性（改名旧称、后缀
+碰撞、ST 前缀、拼音碰撞、库外全名）的用例由 _HK_FIXTURE_NAMES 或用例内
+_seed_stock_names 以港股 5 位代码注入，离线确定。
 """
 
 from unittest.mock import patch
@@ -36,7 +36,6 @@ from src.agent.web_intent_tokenizer import (
 from src.services.name_to_code_resolver import (
     Stock,
     is_known_stock_name,
-    resolver_name_to_code_list,
 )
 from src.agent.web_intent_types import (
     Market,
@@ -61,14 +60,6 @@ from src.agent.web_intent_types import (
     wrong_code_tag,
 )
 
-# AkShare 扩展由下游 resolver_name_to_code_list 的 CJK 路径触发（分词层不扩展）。
-# 本测试模块 mock 一份最小全量 A 股数据：确定、离线、不依赖真实网络。
-_MOCK_AKSHARE_A_SHARES = {
-    "酒鬼酒": "000799",
-    "三花智控": "002050",
-    "中大力德": "002896",
-}
-
 
 @pytest.fixture(autouse=True)
 def _restore_resolver_state():
@@ -87,92 +78,26 @@ def _restore_resolver_state():
     resolver_mod._pinyin_cache[:] = [None, None]
 
 
-# 本模块的分词/意图用例沿用 A 股样本名称：生产名称表已移除陆股区块与
-# AkShare 扩充，这里以测试数据注入（与原 AkShare mock 同角色），只服务
-# web_intent 分词层仍保留的 A 股代码形态规则。
-_LEGACY_A_SHARE_FIXTURE_NAMES = {
-    "600519": "贵州茅台",
-    "000001": "平安银行",
-    "300750": "宁德时代",
-    "002594": "比亚迪",
-    "600036": "招商银行",
-    "601318": "中国平安",
-    "000858": "五粮液",
-    "600276": "恒瑞医药",
-    "601012": "隆基绿能",
-    "002475": "立讯精密",
-    "300059": "东方财富",
-    "002415": "海康威视",
-    "600900": "长江电力",
-    "601166": "兴业银行",
-    "600028": "中国石化",
-    "600030": "中信证券",
-    "600031": "三一重工",
-    "600050": "中国联通",
-    "600104": "上汽集团",
-    "600111": "北方稀土",
-    "600150": "中国船舶",
-    "600309": "万华化学",
-    "600406": "国电南瑞",
-    "600690": "海尔智家",
-    "600760": "中航沈飞",
-    "600809": "山西汾酒",
-    "600887": "伊利股份",
-    "600930": "华电新能",
-    "601088": "中国神华",
-    "601127": "赛力斯",
-    "601211": "国泰海通",
-    "601225": "陕西煤业",
-    "601288": "农业银行",
-    "601328": "交通银行",
-    "601398": "工商银行",
-    "601601": "中国太保",
-    "601628": "中国人寿",
-    "601658": "邮储银行",
-    "601668": "中国建筑",
-    "601728": "中国电信",
-    "601816": "京沪高铁",
-    "601857": "中国石油",
-    "601888": "中国中免",
-    "601899": "紫金矿业",
-    "601919": "中远海控",
-    "601985": "中国核电",
-    "601988": "中国银行",
-    "603019": "中科曙光",
-    "603259": "药明康德",
-    "603501": "豪威集团",
-    "603993": "洛阳钼业",
-    "688008": "澜起科技",
-    "688012": "中微公司",
-    "688041": "海光信息",
-    "688111": "金山办公",
-    "688256": "寒武纪",
-    "688981": "中芯国际",
+# 生产本地名称表之外、用例需要的港股名称（港股 5 位代码，市场按代码形态
+# 自然推断为 hk）：改名旧称（中远海控）、行业词碰撞（中国建筑国际/农业银行/
+# 中信证券）、通用后缀碰撞（示例公司）、拼音碰撞（大力德控股 dalide ⊃ alide）、
+# 库外全名（海底捞）。
+_HK_FIXTURE_NAMES = {
+    "01919": "中远海控",
+    "03311": "中国建筑国际",
+    "01288": "农业银行",
+    "06030": "中信证券",
+    "06862": "海底捞",
+    "08001": "示例公司",
+    "08002": "大力德控股",
 }
 
 
-def _legacy_infer_code_market(code: str):
-    """Test scaffolding: the web_intent tokenizer still models Market.A
-    (``_market_of_code`` 6 位→a); production ``_infer_code_market`` no longer
-    returns "a". Keep the two aligned for these fixture names only."""
-    c = code.strip()
-    if c.isdigit() and len(c) == 6:
-        return "a"
-    return _ORIGINAL_INFER_CODE_MARKET(code)
-
-
-from src.services import name_to_code_resolver as _resolver_mod_for_fixture  # noqa: E402
-
-_ORIGINAL_INFER_CODE_MARKET = _resolver_mod_for_fixture._infer_code_market
-
-
 @pytest.fixture(autouse=True)
-def _seed_legacy_a_share_fixture_names(_restore_resolver_state, monkeypatch):
+def _seed_hk_fixture_names(_restore_resolver_state):
     from src.services import name_to_code_resolver as resolver_mod
 
-    monkeypatch.setattr(resolver_mod, "_infer_code_market", _legacy_infer_code_market)
-
-    for code, name in {**_LEGACY_A_SHARE_FIXTURE_NAMES, **{c: n for n, c in _MOCK_AKSHARE_A_SHARES.items()}}.items():
+    for code, name in _HK_FIXTURE_NAMES.items():
         resolver_mod.stockDB[code] = resolver_mod._normalize_stock_name(name)
     resolver_mod._names_cache[:] = [None, None, None]
     resolver_mod._pinyin_cache[:] = [None, None]
@@ -200,22 +125,20 @@ class TestSplitByCodes:
         assert _split_by_codes("00700") == [Token("00700", TAG_UNKNOWN_NUMBER)]
 
     def test_bare_6digit_tag(self):
-        assert _split_by_codes("600519") == [Token("600519", TAG_UNKNOWN_NUMBER)]
+        assert _split_by_codes("123456") == [Token("123456", TAG_UNKNOWN_NUMBER)]
 
     def test_bare_7digit_tag(self):
-        assert _split_by_codes("6005199") == [Token("6005199", TAG_UNKNOWN_NUMBER)]
+        assert _split_by_codes("1234567") == [Token("1234567", TAG_UNKNOWN_NUMBER)]
 
     def test_hk_suffix_still_unknown_code(self):
         assert _split_by_codes("1234.HK") == [Token("1234.HK", TAG_UNKNOWN_CODE)]
-
-    def test_sz_suffix_still_unknown_code(self):
-        assert _split_by_codes("0070.SZ") == [Token("0070.SZ", TAG_UNKNOWN_CODE)]
 
     def test_hk_prefix_still_unknown_code(self):
         assert _split_by_codes("HK12") == [Token("HK12", TAG_UNKNOWN_CODE)]
 
     def test_sh_prefix_form(self):
-        assert _split_by_codes("SH600519") == [Token("SH600519", TAG_UNKNOWN_CODE)]
+        # 陆股交易所前缀已移除：SH 不再与数字连成代码候选，数字段按裸数字处理
+        assert _split_by_codes("SH600519") == [Token("SH"), Token("600519", TAG_UNKNOWN_NUMBER)]
 
     def test_us_ticker_form(self):
         assert _split_by_codes("BABA") == [Token("BABA", TAG_UNKNOWN_CODE)]
@@ -236,10 +159,10 @@ class TestSplitByCodes:
         ]
 
     def test_gap_text_preserved_as_untagged_token(self):
-        tokens = _split_by_codes("分析一下600519.SH")
+        tokens = _split_by_codes("分析一下0700.HK")
         assert tokens == [
             Token("分析一下"),
-            Token("600519.SH", TAG_UNKNOWN_CODE),
+            Token("0700.HK", TAG_UNKNOWN_CODE),
         ]
 
     def test_lowercase_words_not_code_candidates(self):
@@ -302,10 +225,10 @@ class TestDigitKeywordRelease:
         assert ("沪深300", TAG_SUBJECT_INDEX) in pairs
 
     def test_code_after_digit_keyword(self):
-        _, tokens = _preprocess_text("中证1000和600519")
+        _, tokens = _preprocess_text("中证1000和00700")
         pairs = [(t.text, t.tag) for t in tokens]
         assert ("中证1000", TAG_SUBJECT_INDEX) in pairs
-        assert ("600519", TAG_UNKNOWN_NUMBER) in pairs
+        assert ("00700", TAG_UNKNOWN_NUMBER) in pairs
 
     def test_partial_overlap_not_released(self):
         # 数字段仅部分重叠关键词（"沪深3000" ≠ "沪深300"+0）不适用保护：
@@ -325,16 +248,6 @@ class TestIdentifyStockCodes:
     @staticmethod
     def _identify(token_text, tag=TAG_UNKNOWN_CODE):
         return _identify_stock_codes([Token(token_text, tag)])
-
-    def test_ashare_suffix_canonicalized(self):
-        assert self._identify("600519.SH") == [
-            Token("600519", TAG_STOCK_CODE, stocks=(Stock("600519", "贵州茅台", "a"),))
-        ]
-
-    def test_ashare_prefix_canonicalized(self):
-        assert self._identify("SH600519") == [
-            Token("600519", TAG_STOCK_CODE, stocks=(Stock("600519", "贵州茅台", "a"),))
-        ]
 
     def test_hk_suffix_canonicalized(self):
         assert self._identify("00700.HK") == [
@@ -381,11 +294,6 @@ class TestIdentifyStockCodes:
             Token("AAPL", TAG_STOCK_CODE, stocks=(Stock("AAPL", "苹果", "us"),))
         ]
 
-    def test_prefixed_illegal_code_is_wrong_a(self):
-        # 带前缀的非法代码（SH777777）与裸 777777 一样按 A 股形态进 wrong_a_code，
-        # 不得因前缀形态被放行（形态非法由交易所静态规则断定，与库状态无关）
-        assert self._identify("SH777777") == [Token("SH777777", wrong_code_tag("a"))]
-
     def test_hk_bad_digit_count_is_wrong_hk(self):
         # HK + 11 位：位数不符形态非法 → wrong_hk_code
         assert self._identify("HK3294384923") == [
@@ -393,53 +301,16 @@ class TestIdentifyStockCodes:
         ]
 
     def test_hk_prefix_with_ashare_digits_is_wrong_hk(self):
-        # HK 前缀 + 6 位（A 股位数）→ 与标注矛盾判 wrong_hk，
-        # 不得静默解析成 A 股 600519 贵州茅台
-        assert self._identify("HK600519") == [
-            Token("HK600519", wrong_code_tag("hk"))
-        ]
-
-    def test_sh_prefix_with_hk_digits_is_wrong_a(self):
-        # SH 前缀 + 5 位（港股位数）→ wrong_a，不得静默变 HK00700 腾讯
-        assert self._identify("SH00700") == [
-            Token("SH00700", wrong_code_tag("a"))
-        ]
-
-    def test_sz_suffix_with_hk_digits_is_wrong_a(self):
-        assert self._identify("00700.SZ") == [
-            Token("00700.SZ", wrong_code_tag("a"))
+        # HK 前缀 + 6 位 → 与标注矛盾判 wrong_hk，不得截取片段静默解析
+        assert self._identify("HK123456") == [
+            Token("HK123456", wrong_code_tag("hk"))
         ]
 
     def test_hk_suffix_with_ashare_digits_is_wrong_hk(self):
         # .HK 后缀 + 6 位 → wrong_hk：不得从数字中段截取片段与后缀拼接
         # 解析（多候选只取首个的顺序依赖同样不允许）
-        assert self._identify("600519.HK") == [
-            Token("600519.HK", wrong_code_tag("hk"))
-        ]
-
-    def test_sh_marker_with_sz_digits_is_wrong_a(self):
-        # SH 前缀 + 深市代码（000001=平安银行）：交易所标注与数字形态矛盾
-        # → wrong_a，不得静默解析成平安银行（SH000001 本意是上证指数）
-        assert self._identify("SH000001") == [
-            Token("SH000001", wrong_code_tag("a"))
-        ]
-
-    def test_bj_marker_with_sh_digits_is_wrong_a(self):
-        # BJ 前缀 + 沪市代码（600519=贵州茅台）→ wrong_a，不得静默解析成茅台
-        assert self._identify("BJ600519") == [
-            Token("BJ600519", wrong_code_tag("a"))
-        ]
-
-    def test_sz_marker_with_sh_digits_is_wrong_a(self):
-        # SZ 后缀 + 沪市代码 → wrong_a（后缀标注与形态同样受一致性闸门约束）
-        assert self._identify("600519.SZ") == [
-            Token("600519.SZ", wrong_code_tag("a"))
-        ]
-
-    def test_consistent_sz_marker_resolves(self):
-        # 标注一致（SZ+000001 深市代码）照常命中：一致性闸门不误伤正确标注
-        assert self._identify("SZ000001") == [
-            Token("000001", TAG_STOCK_CODE, stocks=(Stock("000001", "平安银行", "a"),))
+        assert self._identify("123456.HK") == [
+            Token("123456.HK", wrong_code_tag("hk"))
         ]
 
     def test_marker_case_insensitive(self):
@@ -447,21 +318,15 @@ class TestIdentifyStockCodes:
             Token("HK00700", TAG_STOCK_CODE,
                   stocks=(Stock("HK00700", "腾讯控股", "hk"),))
         ]
-        assert self._identify("sh600519") == [
-            Token("600519", TAG_STOCK_CODE,
-                  stocks=(Stock("600519", "贵州茅台", "a"),))
-        ]
-
-    def test_contradictory_double_marker_is_wrong(self):
-        # 前后缀标注市场互斥：按后缀市场判 wrong，不取数字段静默解析
-        assert self._identify("HK600519.SH") == [
-            Token("HK600519.SH", wrong_code_tag("a"))
+        assert self._identify("0700.hk") == [
+            Token("HK00700", TAG_STOCK_CODE,
+                  stocks=(Stock("HK00700", "腾讯控股", "hk"),))
         ]
 
     def test_consistent_double_marker_resolves(self):
-        assert self._identify("SH600519.SH") == [
-            Token("600519", TAG_STOCK_CODE,
-                  stocks=(Stock("600519", "贵州茅台", "a"),))
+        assert self._identify("HK00700.HK") == [
+            Token("HK00700", TAG_STOCK_CODE,
+                  stocks=(Stock("HK00700", "腾讯控股", "hk"),))
         ]
 
     def test_out_of_db_ticker_kept_unknown_us(self):
@@ -471,25 +336,12 @@ class TestIdentifyStockCodes:
     def test_plain_english_word_kept_unknown_us(self):
         assert self._identify("OK") == [Token("OK", unknown_code_tag("us"))]
 
-    def test_absent_ashare_code_before_extension_unknown(self, monkeypatch):
-        # 本地名称表非全量：格式合法但库未命中 → 存疑（交下游，入口闸门拒绝陆股）
-        assert self._identify("SH603999") == [Token("SH603999", unknown_code_tag("a"))]
-
-
     def test_hk_absent_code_always_unknown(self):
         # 港股本地库永不视为全量：格式合法但库未命中（HK39999）→ 存疑
         assert self._identify("HK39999") == [Token("HK39999", unknown_code_tag("hk"))]
 
-    def test_mock_akshare_merge_makes_code_matched(self):
-        # mock 的 AkShare 全量并入后：SZ000799（酒鬼酒，深市代码配深市标注）
-        # 辨认命中并附三元组
-        resolver_name_to_code_list("酒鬼酒")  # CJK 触发下游扩展（mock 并入）
-        assert self._identify("SZ000799") == [
-            Token("000799", TAG_STOCK_CODE, stocks=(Stock("000799", "酒鬼酒", "a"),))
-        ]
-
     def test_untagged_tokens_pass_through(self):
-        tokens = [Token("分析", TAG_REQUEST), Token("600519", TAG_UNKNOWN_NUMBER)]
+        tokens = [Token("分析", TAG_REQUEST), Token("00700", TAG_UNKNOWN_NUMBER)]
         assert _identify_stock_codes(tokens) == tokens
 
 
@@ -501,11 +353,11 @@ class TestFullNameScan:
     """窗口必须整体等于库中股票全名（4~3 字）；缩写与非全名留给 Step 6。"""
 
     def test_full_name_inside_sentence(self):
-        tokens = _split_by_stock_entities("分析贵州茅台走势")
-        assert [t.text for t in tokens] == ["分析", "贵州茅台", "走势"]
+        tokens = _split_by_stock_entities("分析腾讯控股走势")
+        assert [t.text for t in tokens] == ["分析", "腾讯控股", "走势"]
         name_token = tokens[1]
         assert name_token.tag == TAG_STOCK_NAME
-        assert [s.code for s in name_token.stocks] == ["600519"]
+        assert [s.code for s in name_token.stocks] == ["HK00700"]
 
     def test_cross_market_same_name_carries_candidates(self):
         # 阿里巴巴 → hk 09988 / us BABA 同名多只，token 携带多候选
@@ -515,8 +367,8 @@ class TestFullNameScan:
         assert {s.code for s in tokens[0].stocks} == {"HK09988", "BABA"}
 
     def test_abbreviation_not_matched_here(self):
-        # 一对一缩写（茅台）非全名，Step 1 不做匹配，交由 Step 6 承接
-        assert _split_by_stock_entities("茅台") == [Token("茅台")]
+        # 一对一缩写（腾讯）非全名，Step 1 不做匹配，交由 Step 6 承接
+        assert _split_by_stock_entities("腾讯") == [Token("腾讯")]
 
     def test_non_name_text_untouched(self):
         assert _split_by_stock_entities("大港股份怎么样") == [Token("大港股份怎么样")]
@@ -524,23 +376,23 @@ class TestFullNameScan:
     def test_intra_name_space_matched_after_compact(self):
         # 契约：窗口匹配前输入端统一删去空格（与库内压平拼写对齐），
         # 带空格指称与常规书写同样整名命中，token 文本为压平拼写
-        tokens = _split_by_stock_entities("贵 州 茅 台怎么样")
+        tokens = _split_by_stock_entities("腾 讯 控 股怎么样")
         assert [(t.text, t.tag) for t in tokens] == [
-            ("贵州茅台", TAG_STOCK_NAME), ("怎么样", "")
+            ("腾讯控股", TAG_STOCK_NAME), ("怎么样", "")
         ]
-        assert [s.code for s in tokens[0].stocks] == ["600519"]
-        assert _split_by_stock_entities("五 粮 液") == [
-            Token("五粮液", TAG_STOCK_NAME, stocks=(Stock("000858", "五粮液", "a"),))
+        assert [s.code for s in tokens[0].stocks] == ["HK00700"]
+        assert _split_by_stock_entities("英 伟 达") == [
+            Token("英伟达", TAG_STOCK_NAME, stocks=(Stock("NVDA", "英伟达", "us"),))
         ]
 
     def test_spaced_name_pipeline_resolves(self):
         # 全管道：带空格指称整名命中，余文关键词照常提取
-        _, tokens = _preprocess_text("五 粮 液怎么样")
+        _, tokens = _preprocess_text("英 伟 达怎么样")
         assert [(t.text, t.tag) for t in tokens] == [
-            ("五粮液", TAG_STOCK_NAME),
+            ("英伟达", TAG_STOCK_NAME),
             ("怎么样", TAG_QUESTION),
         ]
-        assert [s.code for s in tokens[0].stocks] == ["000858"]
+        assert [s.code for s in tokens[0].stocks] == ["NVDA"]
 
     def test_pure_ascii_short_circuit(self):
         # 纯英文段直接原样返回（交 Step 6 拼音/美股代码兜底）
@@ -587,12 +439,12 @@ class TestFullNameScan:
         # 多空格/tab/连续空白分隔的全名同样整名命中：入口把空白收敛为单空格，
         # 统一 Step 1 删 ' ' 与 Step 2 按 \s 切分的两套口径（旧实现 tab 分
         # 隔两头落空）
-        tokens = _split_by_stock_entities("贵  州\t茅   台怎么样")
+        tokens = _split_by_stock_entities("腾  讯\t控   股怎么样")
         assert [(t.text, t.tag) for t in tokens] == [
-            ("贵州茅台", TAG_STOCK_NAME),
+            ("腾讯控股", TAG_STOCK_NAME),
             ("怎么样", ""),
         ]
-        assert [s.code for s in tokens[0].stocks] == ["600519"]
+        assert [s.code for s in tokens[0].stocks] == ["HK00700"]
 
 
 # =========================================================================
@@ -600,7 +452,7 @@ class TestFullNameScan:
 # =========================================================================
 
 class TestHkCodeIdentityInvariant:
-    """token 层代码身份契约：a=6 位裸数字、hk=HK+5 位、us=大写 ticker
+    """token 层代码身份契约：hk=HK+5 位、us=大写 ticker
     （单一定义点 _canonical_stock_code）。名称路径（Step 1 实体/别名扫描、
     Step 6 子串/拼音匹配）与代码路径（_identify_stock_codes）产出必须一致，
     否则同一股票跨轮次出现多重身份（recent_stocks 去重/事件比较失效）。
@@ -653,7 +505,7 @@ class TestHkCodeIdentityInvariant:
     def test_no_bare_hk_code_in_any_token(self):
         # 不变量扫描：任何 token 的 stocks 不得出现 market=="hk" 且纯数字 code
         # （跨市场名"理想汽车"= LI + 02015 同 token 内按市场逐候选归一）
-        for msg in ["腾讯控股和美团对比", "阿里巴巴vs贵州茅台", "港股腾讯控股",
+        for msg in ["腾讯控股和美团对比", "阿里巴巴vs英伟达", "港股腾讯控股",
                     "分析hk00700和腾讯控股", "理想汽车怎么样"]:
             _, tokens = _preprocess_text(msg)
             for t in tokens:
@@ -666,8 +518,8 @@ class TestHkCodeIdentityInvariant:
 # =========================================================================
 
 def _seed_stock_names(mapping):
-    """Insert fixture names into the local name table (replaces the removed
-    AkShare extension mock); restored by ``_restore_resolver_state``."""
+    """Insert fixture names into the local name table; restored by
+    ``_restore_resolver_state``."""
     from src.services import name_to_code_resolver as resolver_mod
 
     for name, code in mapping.items():
@@ -677,13 +529,13 @@ def _seed_stock_names(mapping):
 
 
 class TestAsciiContainedFullName:
-    """P1-1 回归：库内全名含形同美股 ticker 的大写 ASCII 子串（"TCL科技"
+    """P1-1 回归：库内全名含形同美股 ticker 的大写 ASCII 子串（"TCL电子"
     的 "TCL"）时，Step 1 实体扫描（管道首步，入口先扩展）必须整名消费。
     旧序（代码形提取先于实体扫描）会把 "TCL" 撕成 unknown_code、把
-    "科技" 误打成 sector_name——实体丢失且产出错误的行业/市场信号，
+    "电子" 误打成 sector_name——实体丢失且产出错误的行业/市场信号，
     冷热库行为一致地坏。"""
 
-    _TCL_MOCK = {"TCL科技": "000100"}
+    _TCL_MOCK = {"TCL电子": "01070"}
 
     def _run(self, msg):
         """把夹 ASCII 的全名注入本地名称表后跑完整管道。"""
@@ -692,44 +544,44 @@ class TestAsciiContainedFullName:
         return _identify_stock_codes(tokens)
 
     def test_in_sentence_cold_start(self):
-        tokens = self._run("分析TCL科技走势")
+        tokens = self._run("分析TCL电子走势")
         assert [(t.text, t.tag) for t in tokens] == [
             ("分析", TAG_REQUEST),
-            ("TCL科技", TAG_STOCK_NAME),
+            ("TCL电子", TAG_STOCK_NAME),
             ("走势", TAG_SUBJECT_RESEARCH),
         ]
-        assert [s.code for s in tokens[1].stocks] == ["000100"]
+        assert [s.code for s in tokens[1].stocks] == ["HK01070"]
 
     def test_bare_name_message(self):
         # 整条消息即全名（无标点词界）：同样必须整名消费——Step 6 DFS 的
         # 长度循环无法处理 ASCII+CJK 混段（alpha 路径只取纯字母前缀）
-        tokens = self._run("TCL科技")
-        assert [(t.text, t.tag) for t in tokens] == [("TCL科技", TAG_STOCK_NAME)]
+        tokens = self._run("TCL电子")
+        assert [(t.text, t.tag) for t in tokens] == [("TCL电子", TAG_STOCK_NAME)]
         assert [(s.code, s.name, s.market) for s in tokens[0].stocks] == [
-            ("000100", "TCL科技", "a")
+            ("HK01070", "TCL电子", "hk")
         ]
 
     def test_repeated_entity(self):
-        tokens = self._run("TCL科技TCL科技怎么样")
+        tokens = self._run("TCL电子TCL电子怎么样")
         assert [(t.text, t.tag) for t in tokens] == [
-            ("TCL科技", TAG_STOCK_NAME),
-            ("TCL科技", TAG_STOCK_NAME),
+            ("TCL电子", TAG_STOCK_NAME),
+            ("TCL电子", TAG_STOCK_NAME),
             ("怎么样", TAG_QUESTION),
         ]
 
     def test_market_keyword_coexists(self):
-        tokens = self._run("美股TCL科技怎么样")
+        tokens = self._run("美股TCL电子怎么样")
         assert [(t.text, t.tag) for t in tokens] == [
             ("美股", TAG_SUBJECT_MARKET),
-            ("TCL科技", TAG_STOCK_NAME),
+            ("TCL电子", TAG_STOCK_NAME),
             ("怎么样", TAG_QUESTION),
         ]
 
     def test_out_of_db_ascii_name_degrades_gracefully(self):
-        # 已知限制：库外含 ASCII 名（如港股 "TCL电子"）不在库中，Step 1
+        # 已知限制：库外含 ASCII 名（如 "TCL通讯"）不在库中，Step 1
         # 无法整名消费，"TCL" 照旧降级为 unknown_us_code 交下游 LLM 兜底
         # （形态层面本质歧义：大写字母后接 CJK 一律放行会误伤 "TSLA怎么样"）
-        tokens = self._run("TCL电子怎么样")
+        tokens = self._run("TCL通讯怎么样")
         pairs = [(t.text, t.tag) for t in tokens]
         assert ("TCL", unknown_code_tag("us")) in pairs
 
@@ -814,8 +666,8 @@ class TestMarketTokenSplit:
         assert [(t.text, t.tag) for t in tokens] == [("港股", TAG_SUBJECT_MARKET)]
 
     def test_ascii_market_case_insensitive(self):
-        tokens = _split_market_tokens("A股")
-        assert [(t.text, t.tag) for t in tokens] == [("A股", TAG_SUBJECT_MARKET)]
+        tokens = _split_market_tokens("H股")
+        assert [(t.text, t.tag) for t in tokens] == [("H股", TAG_SUBJECT_MARKET)]
 
     def test_market_suffix_company_name_not_split(self):
         # "大港股份"中的"港股"子串后接"份"→ 跳过，整段保留
@@ -873,7 +725,7 @@ class TestSectorWordNotStockMatched:
         ]
 
     def test_industry_prefix_never_stock_matched(self):
-        # "建筑"不得经名称库子串解析成"中国建筑"个股
+        # "建筑"不得经名称库子串解析成"中国建筑国际"个股
         _, tokens = _preprocess_text("看看建筑板块")
         assert all(t.tag != TAG_STOCK_NAME for t in tokens)
 
@@ -908,8 +760,8 @@ class TestSectorWordNotStockMatched:
         assert _multi_match("预制菜板块") == [Token("预制菜板块")]
 
     def test_enumerated_industry_word_sector_first(self):
-        # "建筑"已枚举进 TAG_SECTOR_NAME 池（全量库实证 ⊂ 中国建筑）：裸词
-        # 行业语义优先，打 sector_name，不解析成"中国建筑"个股
+        # "建筑"已枚举进 TAG_SECTOR_NAME 池（⊂ 中国建筑国际）：裸词
+        # 行业语义优先，打 sector_name，不解析成"中国建筑国际"个股
         assert _multi_match("建筑") == [Token("建筑", TAG_SECTOR_NAME)]
 
     def test_enumerated_word_beats_name_library_substring(self):
@@ -919,16 +771,16 @@ class TestSectorWordNotStockMatched:
         assert _multi_match("证券") == [Token("证券", TAG_SECTOR_NAME)]
 
     def test_sector_n_stock_word_ambiguous_tag(self):
-        # 行业名兼股票全名（机器人=300024）：裸用打歧义 tag sector_n_stock，
+        # 行业名兼股票全名（机器人=08024，注入）：裸用打歧义 tag sector_n_stock，
         # 既不打 stock_name 也不武断打 sector_name，交下游 LLM/确认消歧
         assert _multi_match("机器人") == [Token("机器人", TAG_SECTOR_N_STOCK)]
 
     def test_full_name_scan_releases_enumerated_word(self):
-        # "机器人"在生产全量库是 300024 的全名：注入后 Step 1 必须放行，
+        # "机器人"作为库内全名（08024）注入后 Step 1 必须放行，
         # 不得在 Step 6 之前打成 stock_name，交 Step 6 关键词打歧义 tag
         from src.services import name_to_code_resolver as resolver_mod
 
-        resolver_mod.stockDB["300024"] = "机器人"
+        resolver_mod.stockDB["08024"] = "机器人"
         assert _split_by_stock_entities("机器人板块") == [Token("机器人板块")]
         # DFS 回归：4 字窗口"机器人板"会先被 difflib 模糊命中"机器人"
         # （ratio≈0.86），但余文"块"无法全匹配 → 回溯到 3 字关键词路径，
@@ -974,21 +826,21 @@ class TestMultiMatch:
 
     def test_length_cap_leaves_earlier_steps_intact(self):
         # 超限只作用于 Step 6：Steps 2~5 已提取的代码/全名/关键词不受影响
-        _, tokens = _preprocess_text("分析600519.SH，" + "的" * 60)
+        _, tokens = _preprocess_text("分析0700.HK，" + "的" * 60)
         pairs = [(t.text, t.tag) for t in tokens]
         assert ("分析", TAG_REQUEST) in pairs
-        assert ("600519.SH", TAG_UNKNOWN_CODE) in pairs
+        assert ("0700.HK", TAG_UNKNOWN_CODE) in pairs
         assert ("的" * 60, "") in pairs
 
     def test_one_to_one_abbreviation_resolves(self):
-        tokens = _multi_match("茅台")
+        tokens = _multi_match("腾讯")
         assert len(tokens) == 1
         assert tokens[0].tag == TAG_STOCK_NAME
-        assert [s.code for s in tokens[0].stocks] == ["600519"]
+        assert [s.code for s in tokens[0].stocks] == ["HK00700"]
 
     def test_generic_corp_suffix_not_fabricated(self):
         # "苹果公司"不得拆成 苹果+公司 双 stock_name："公司"是零区分度通用
-        # 后缀（extend 词池 corp_suffix），子串命中中微公司是噪声非信号——
+        # 后缀（extend 词池 corp_suffix），子串命中示例公司是噪声非信号——
         # 苹果精确命中、"公司"打 corp_suffix tag 参与 DFS 全覆盖
         tokens = _multi_match("苹果公司")
         assert [(t.text, t.tag) for t in tokens] == [
@@ -1011,7 +863,7 @@ class TestMultiMatch:
         assert _multi_match("集团") == [Token("集团", TAG_CORP_SUFFIX)]
 
     def test_generic_suffix_pipeline_not_injected(self):
-        # 全管道回归：分析 苹果公司 走势 → 只产出苹果(AAPL)，不注入 688012
+        # 全管道回归：分析 苹果公司 走势 → 只产出苹果(AAPL)，不注入 HK08001
         _, tokens = _preprocess_text("分析 苹果公司 走势")
         assert [(t.text, t.tag) for t in tokens] == [
             ("分析", TAG_REQUEST),
@@ -1024,10 +876,10 @@ class TestMultiMatch:
 
     def test_suffix_containing_full_name_still_matched(self):
         # 防过度拦截：含后缀词头但非纯后缀的全名（中芯国际）照常整名命中，
-        # 跨市场同名双候选各按 canonical 拼写（a=688981、hk=HK00981）
+        # 按 canonical 拼写（hk=HK00981）
         tokens = _multi_match("中芯国际")
         assert [(t.text, t.tag) for t in tokens] == [("中芯国际", TAG_STOCK_NAME)]
-        assert {s.code for s in tokens[0].stocks} == {"688981", "HK00981"}
+        assert {s.code for s in tokens[0].stocks} == {"HK00981"}
 
     def test_space_separated_ascii_words_resolved(self):
         # 空白是词界、Step 1 切分——空格分隔的小写多词与逗号分隔同构
@@ -1054,9 +906,9 @@ class TestMultiMatch:
 
     def test_cjk_with_spaces_deterministic(self):
         # CJK 带空格（含全角）：Step 1 词界切分，不再依赖"带空格模糊命中"
-        _, tokens = _preprocess_text("茅台　和　五粮液")
+        _, tokens = _preprocess_text("腾讯　和　英伟达")
         assert [(t.text, t.tag) for t in tokens] == [
-            ("茅台", TAG_STOCK_NAME), ("和", TAG_FILLER), ("五粮液", TAG_STOCK_NAME)
+            ("腾讯", TAG_STOCK_NAME), ("和", TAG_FILLER), ("英伟达", TAG_STOCK_NAME)
         ]
 
     def test_alpha_path_ascii_name_dedup(self):
@@ -1069,10 +921,10 @@ class TestMultiMatch:
         assert [(s.code, s.market) for s in tokens[0].stocks] == [("AMD", "us")]
 
     def test_full_pinyin_resolves(self):
-        tokens = _multi_match("guizhoumaotai")
+        tokens = _multi_match("tengxunkonggu")
         assert len(tokens) == 1
         assert tokens[0].tag == TAG_STOCK_NAME
-        assert [s.code for s in tokens[0].stocks] == ["600519"]
+        assert [s.code for s in tokens[0].stocks] == ["HK00700"]
 
     @pytest.mark.parametrize("message", ["O", "K", "hi", "ai", "ma", "no", "you", "long", "open"])
     def test_common_latin_noise_not_stock(self, message):
@@ -1084,10 +936,10 @@ class TestMultiMatch:
         assert _multi_match("你好股份") == [Token("你好股份")]
 
     def test_cjk_with_particle_not_pinyin_matched(self):
-        # 回归：扩展库并入中大力德（拼音 zhongdalide）后，"阿里的"（拼音
-        # alide ⊂ zhongdalide）不得经拼音子串层误命中；DFS 最长优先的
+        # 回归：名称库含大力德控股（拼音 dalidekonggu）时，"阿里的"（拼音
+        # alide ⊂ dalidekonggu）不得经拼音子串层误命中；DFS 最长优先的
         # 3 字路径落空后必须回退到 2 字"阿里"子串 + "的"filler 的正确组合
-        resolver_name_to_code_list("酒鬼酒")  # CJK 触发 mock AkShare 并入
+        assert is_known_stock_name("大力德控股")  # 碰撞名已在库（_HK_FIXTURE_NAMES）
         tokens = _multi_match("阿里的")
         assert [(t.text, t.tag) for t in tokens] == [
             ("阿里", "stock_name"),
@@ -1135,7 +987,7 @@ class TestDfsBacktrackingColdStart:
             calls["n"] += 1
             return orig(fragment)
 
-        _seed_stock_names({_BACKTRACK_NAME: "601633"})
+        _seed_stock_names({_BACKTRACK_NAME: "02333"})
         with patch(
             "src.agent.web_intent_tokenizer.resolver_name_to_code_list",
             _counting,
@@ -1162,7 +1014,7 @@ class TestDfsBacktrackingColdStart:
         from src.services import name_to_code_resolver as resolver_mod
         import src.agent.web_intent_tokenizer as tokenizer_mod
 
-        resolver_mod.stockAliases.setdefault("601919", set()).add("中国远洋")
+        resolver_mod.stockAliases.setdefault("01919", set()).add("中国远洋")
         resolver_mod._names_cache[:] = [None, None, None]
         try:
             calls = {"n": 0}
@@ -1186,10 +1038,10 @@ class TestDfsBacktrackingColdStart:
             assert pairs[-1] == ("咣", "")
             # 命中展示当前规范名（与 resolver 别名展示约定一致）
             stock_tokens = [t for t in tokens if t.tag == TAG_STOCK_NAME]
-            assert all(s.name == "中远海控" and s.code == "601919"
+            assert all(s.name == "中远海控" and s.code == "HK01919"
                        for t in stock_tokens for s in (t.stocks or ()))
         finally:
-            resolver_mod.stockAliases.pop("601919", None)
+            resolver_mod.stockAliases.pop("01919", None)
             resolver_mod._names_cache[:] = [None, None, None]
 
     def test_cold_start_resolver_call_budget(self):
@@ -1219,10 +1071,10 @@ class TestDfsRescanBudgetSentinel:
 
         db = dict(resolver_mod.stockDB)
         try:
-            # 受控 ~4913 名合成库（≈ AkShare A 股全量规模），字符池与两个
+            # 受控 ~4913 名合成库（港股 5 位代码），字符池与两个
             # 测量文本零交集，保证"零命中"基线干净
             pool = "金木水火土天地人和风云雷电山海川湖林石田"
-            i = 600000
+            i = 10000
             for combo in itertools.product(pool[:17], repeat=3):
                 resolver_mod.stockDB[str(i)] = "".join(combo)
                 i += 1
@@ -1262,72 +1114,72 @@ class TestStPrefixNames:
     def test_step3_releases_st_prefix(self):
         # 三型排布的 "ST" 均不作代码候选，整名保留（库外名交 Step 6 兜底，
         # 库内名已在 Step 1 整名消费）
-        assert _split_by_codes("*ST美丽怎么样") == [Token("*ST美丽怎么样")]
-        assert _split_by_codes("ST德豪怎么样") == [Token("ST德豪怎么样")]
-        assert _split_by_codes("ST*美丽怎么样") == [Token("ST*美丽怎么样")]
+        assert _split_by_codes("*ST样本怎么样") == [Token("*ST样本怎么样")]
+        assert _split_by_codes("ST示范怎么样") == [Token("ST示范怎么样")]
+        assert _split_by_codes("ST*样本怎么样") == [Token("ST*样本怎么样")]
 
     def test_step1_exact_match_with_star(self):
         from src.services import name_to_code_resolver as resolver_mod
 
-        resolver_mod.stockDB["000010"] = "*ST美丽"
+        resolver_mod.stockDB["08010"] = "*ST样本"
         try:
-            tokens = _split_by_stock_entities("*ST美丽怎么样")
+            tokens = _split_by_stock_entities("*ST样本怎么样")
             assert [(t.text, t.tag) for t in tokens] == [
-                ("*ST美丽", TAG_STOCK_NAME), ("怎么样", "")
+                ("*ST样本", TAG_STOCK_NAME), ("怎么样", "")
             ]
-            assert tokens[0].stocks == (Stock("000010", "*ST美丽", "a"),)
+            assert tokens[0].stocks == (Stock("HK08010", "*ST样本", "hk"),)
         finally:
-            del resolver_mod.stockDB["000010"]
+            del resolver_mod.stockDB["08010"]
 
     def test_step1_star_equivalent_omitted_star(self):
-        # 用户省略 *：窗口 "ST美丽" 命中库内 "*ST美丽"，token 保留输入拼写
+        # 用户省略 *：窗口 "ST样本" 命中库内 "*ST样本"，token 保留输入拼写
         from src.services import name_to_code_resolver as resolver_mod
 
-        resolver_mod.stockDB["000010"] = "*ST美丽"
+        resolver_mod.stockDB["08010"] = "*ST样本"
         try:
-            tokens = _split_by_stock_entities("ST美丽怎么样")
+            tokens = _split_by_stock_entities("ST样本怎么样")
             assert [(t.text, t.tag) for t in tokens] == [
-                ("ST美丽", TAG_STOCK_NAME), ("怎么样", "")
+                ("ST样本", TAG_STOCK_NAME), ("怎么样", "")
             ]
-            assert tokens[0].stocks == (Stock("000010", "*ST美丽", "a"),)
+            assert tokens[0].stocks == (Stock("HK08010", "*ST样本", "hk"),)
         finally:
-            del resolver_mod.stockDB["000010"]
+            del resolver_mod.stockDB["08010"]
 
     def test_step1_three_prefix_forms_interchangeable(self):
-        # 三型互认：库内 "*ST美丽"，输入 "ST*美丽" 同样整名命中，
+        # 三型互认：库内 "*ST样本"，输入 "ST*样本" 同样整名命中，
         # token 保留输入拼写、stocks 展示库内规范名
         from src.services import name_to_code_resolver as resolver_mod
 
-        resolver_mod.stockDB["000010"] = "*ST美丽"
+        resolver_mod.stockDB["08010"] = "*ST样本"
         try:
-            tokens = _split_by_stock_entities("ST*美丽怎么样")
+            tokens = _split_by_stock_entities("ST*样本怎么样")
             assert [(t.text, t.tag) for t in tokens] == [
-                ("ST*美丽", TAG_STOCK_NAME), ("怎么样", "")
+                ("ST*样本", TAG_STOCK_NAME), ("怎么样", "")
             ]
-            assert tokens[0].stocks == (Stock("000010", "*ST美丽", "a"),)
+            assert tokens[0].stocks == (Stock("HK08010", "*ST样本", "hk"),)
         finally:
-            del resolver_mod.stockDB["000010"]
+            del resolver_mod.stockDB["08010"]
 
     def test_step1_star_equivalent_reverse(self):
         # 库名无星、用户带星：反向等价
         from src.services import name_to_code_resolver as resolver_mod
 
-        resolver_mod.stockDB["002174"] = "ST德豪"
+        resolver_mod.stockDB["08011"] = "ST示范"
         try:
-            tokens = _split_by_stock_entities("*ST德豪走势")
+            tokens = _split_by_stock_entities("*ST示范走势")
             assert [(t.text, t.tag) for t in tokens] == [
-                ("*ST德豪", TAG_STOCK_NAME), ("走势", "")
+                ("*ST示范", TAG_STOCK_NAME), ("走势", "")
             ]
-            assert tokens[0].stocks == (Stock("002174", "ST德豪", "a"),)
+            assert tokens[0].stocks == (Stock("HK08011", "ST示范", "hk"),)
         finally:
-            del resolver_mod.stockDB["002174"]
+            del resolver_mod.stockDB["08011"]
 
     def test_library_external_st_name_left_for_llm(self):
         # 库外 ST 名：Step 3 三型互认未命中，本环境 Step 6 全策略亦无
         # 命中 → 整段空 tag 交 LLM 兜底（Step 6 无 ST 特殊分支）
-        _, tokens = _preprocess_text("ST德豪怎么样")
+        _, tokens = _preprocess_text("ST示范怎么样")
         assert [(t.text, t.tag) for t in tokens] == [
-            ("ST德豪", ""), ("怎么样", TAG_QUESTION)
+            ("ST示范", ""), ("怎么样", TAG_QUESTION)
         ]
 
     def test_cold_start_st_name_matched(self):
@@ -1335,11 +1187,11 @@ class TestStPrefixNames:
         # （验证扩展点前移覆盖 ST 形态；Step 6 已无扩展/重扫）
         from src.services import name_to_code_resolver as resolver_mod
 
-        assert "*ST美丽" not in set(resolver_mod.stockDB.values())
-        _seed_stock_names({"*ST美丽": "000010"})
-        _, tokens = _preprocess_text("*ST美丽怎么样")
+        assert "*ST样本" not in set(resolver_mod.stockDB.values())
+        _seed_stock_names({"*ST样本": "08010"})
+        _, tokens = _preprocess_text("*ST样本怎么样")
         assert [(t.text, t.tag) for t in tokens] == [
-            ("*ST美丽", TAG_STOCK_NAME), ("怎么样", TAG_QUESTION)
+            ("*ST样本", TAG_STOCK_NAME), ("怎么样", TAG_QUESTION)
         ]
 
 
@@ -1352,42 +1204,42 @@ class TestCrossValidation:
     任一片段无 tag 则整体放弃（宁可不做，不可做错）。"""
 
     def test_full_coverage_mixed_entities(self):
-        # "茅台和白酒板块"：个股缩写+filler+行业名+泛称交叉验证，TAG 全覆盖
-        _, tokens = _preprocess_text("茅台和白酒板块")
+        # "腾讯和白酒板块"：个股缩写+filler+行业名+泛称交叉验证，TAG 全覆盖
+        _, tokens = _preprocess_text("腾讯和白酒板块")
         assert [(t.text, t.tag) for t in tokens] == [
-            ("茅台", TAG_STOCK_NAME),
+            ("腾讯", TAG_STOCK_NAME),
             ("和", TAG_FILLER),
             ("白酒", TAG_SECTOR_NAME),
             ("板块", TAG_SECTOR),
         ]
-        assert [s.code for s in tokens[0].stocks] == ["600519"]
+        assert [s.code for s in tokens[0].stocks] == ["HK00700"]
 
     def test_partial_coverage_abandoned(self):
-        # "茅台你好"："茅台"子串命中属低置信度，余文"你好"无法覆盖 →
+        # "腾讯你好"："腾讯"子串命中属低置信度，余文"你好"无法覆盖 →
         # 整体放弃，不打任何 tag（宁可不做）
-        _, tokens = _preprocess_text("茅台你好")
-        assert [(t.text, t.tag) for t in tokens] == [("茅台你好", "")]
+        _, tokens = _preprocess_text("腾讯你好")
+        assert [(t.text, t.tag) for t in tokens] == [("腾讯你好", "")]
 
     def test_step3_releases_ascii_keywords_case_insensitive(self):
         # 关键词形态的 ASCII 片段不作代码候选（大小写不敏感）——
         # 大写形态被 ticker 正则抠走会让 keyword 语义丢失、误入美股辨认
-        assert _split_by_codes("茅台PK五粮液") == [Token("茅台PK五粮液")]
+        assert _split_by_codes("腾讯PK英伟达") == [Token("腾讯PK英伟达")]
         assert _split_by_codes("BUY") == [Token("BUY")]
         # 非关键词的大写词仍照常作为代码候选（宽口径不变）
         assert _split_by_codes("ROE") == [Token("ROE", TAG_UNKNOWN_CODE)]
 
     def test_uppercase_ascii_keyword_pipeline(self):
         # 全管道：大写关键词与实体共存，语义与实体两全
-        _, tokens = _preprocess_text("茅台PK五粮液")
+        _, tokens = _preprocess_text("腾讯PK英伟达")
         assert [(t.text, t.tag) for t in tokens] == [
-            ("茅台", TAG_STOCK_NAME),
+            ("腾讯", TAG_STOCK_NAME),
             ("PK", TAG_COMPARISON),
-            ("五粮液", TAG_STOCK_NAME),
+            ("英伟达", TAG_STOCK_NAME),
         ]
-        _, tokens = _preprocess_text("比亚迪BUY怎么样")
+        _, tokens = _preprocess_text("拼多多BUY怎么样")
         pairs = [(t.text, t.tag) for t in tokens]
         assert ("BUY", TAG_ACTION_RESEARCH) in pairs
-        assert ("比亚迪", TAG_STOCK_NAME) in pairs
+        assert ("拼多多", TAG_STOCK_NAME) in pairs
 
     def test_step3_releases_sector_pool_ascii_word(self):
         # Step 3 不影响板块实体识别："AI"在板块词池内，不作代码候选拦截，
@@ -1409,8 +1261,8 @@ class TestExtractMarketsFromTokens:
             [Token("港股", TAG_SUBJECT_MARKET)]
         ) == [Market.HK]
         assert _extract_markets_from_tokens(
-            [Token("A股", TAG_SUBJECT_MARKET)]
-        ) == [Market.A]
+            [Token("美股", TAG_SUBJECT_MARKET)]
+        ) == [Market.US]
 
     def test_ascii_market_shorthand(self):
         # "HK" Step 3 会被标成 unknown_code，但文本形态仍是市场提示
@@ -1439,21 +1291,20 @@ class TestIsIdentifiedToken:
         assert _is_identified_token(Token("分析", TAG_REQUEST)) is True
 
     def test_known_full_name_identified(self):
-        assert _is_identified_token(Token("贵州茅台")) is True
+        assert _is_identified_token(Token("腾讯控股")) is True
 
     def test_code_like_text_not_identified_as_name(self):
         # 代码键不算名称命中：裸数字必须继续进入代码提取步骤
-        assert _is_identified_token(Token("600519")) is False
+        assert _is_identified_token(Token("00700")) is False
 
     def test_abbreviation_not_identified_as_name(self):
-        # "茅台"是缩写不是全名：不在名称表，交 Step 6 多策略匹配
-        assert _is_identified_token(Token("茅台")) is False
+        # "腾讯"是缩写不是全名：不在名称表，交 Step 6 多策略匹配
+        assert _is_identified_token(Token("腾讯")) is False
 
 
 class TestMarketOfCode:
     @pytest.mark.parametrize("code,expected", [
-        ("600519", "a"),
-        ("000799", "a"),
+        ("600519", ""),     # 陆股 6 位代码不再推断市场
         ("00700", "hk"),
         ("09988", "hk"),
         ("AAPL", "us"),
@@ -1472,29 +1323,28 @@ class TestMarketOfCode:
 
 class TestPreprocessPipeline:
     def test_explicit_code_with_request(self):
-        _, tokens = _preprocess_text("分析一下600519.SH")
+        _, tokens = _preprocess_text("分析一下0700.HK")
         tokens = _identify_stock_codes(tokens)
         pairs = [(t.text, t.tag) for t in tokens]
         assert ("分析", TAG_REQUEST) in pairs
-        assert ("600519", TAG_STOCK_CODE) in pairs
+        assert ("HK00700", TAG_STOCK_CODE) in pairs
 
     def test_extended_full_name_resolved_by_pipeline(self):
-        # 首次解析中 Step 6 的 CJK 片段解析触发下游扩展（mock 并入 stockDB）：
-        # 库外全名"酒鬼酒"以确定实体标签出现在管道产出里
-        _, tokens = _preprocess_text("对比茅台和酒鬼酒的基本面")
+        # 精选库外注入的全名"海底捞"以确定实体标签出现在管道产出里
+        _, tokens = _preprocess_text("对比腾讯和海底捞的基本面")
         name_tokens = [t for t in tokens if t.tag == TAG_STOCK_NAME]
         codes = {s.code for t in name_tokens for s in (t.stocks or ())}
-        assert {"600519", "000799"} <= codes
+        assert {"HK00700", "HK06862"} <= codes
 
     def test_pipeline_deterministic_after_warmup(self):
         # 预先完成扩展（模拟进程 lifespan warmup）：stockDB 到达扩展终态后
         # 管道跨调用产出确定一致。未预热的首条 CJK 消息由 Step 6 在扩展库上
         # 兜底解析，resolve 级结果一致，但 token 边界可能与后续消息不同
-        _, tokens1 = _preprocess_text("对比茅台和酒鬼酒的基本面")
-        _, tokens2 = _preprocess_text("对比茅台和酒鬼酒的基本面")
+        _, tokens1 = _preprocess_text("对比腾讯和海底捞的基本面")
+        _, tokens2 = _preprocess_text("对比腾讯和海底捞的基本面")
         assert [(t.text, t.tag) for t in tokens1] == [(t.text, t.tag) for t in tokens2]
         pairs = [(t.text, t.tag) for t in tokens1]
-        assert ("酒鬼酒", TAG_STOCK_NAME) in pairs
+        assert ("海底捞", TAG_STOCK_NAME) in pairs
 
     def test_punctuation_tokens_filtered(self):
         # 纯标点/空白 token 在管道末端被过滤
@@ -1504,22 +1354,22 @@ class TestPreprocessPipeline:
 
     def test_nfkc_width_normalization(self):
         # 入口 NFKC 宽度归一（工作副本）：全角数字/字母与半角同形参与全部
-        # 步骤——全角数字曾被末端过滤器静默丢弃、全角 Ａ 错过市场关键词；
+        # 步骤——全角数字曾被末端过滤器静默丢弃、全角 Ｈ 错过市场关键词；
         # 返回的原文本保持用户输入原样
-        _, tokens = _preprocess_text("Ａ股分析６００５１９")
+        _, tokens = _preprocess_text("Ｈ股分析００７００")
         pairs = [(t.text, t.tag) for t in tokens]
-        assert ("A股", TAG_SUBJECT_MARKET) in pairs
+        assert ("H股", TAG_SUBJECT_MARKET) in pairs
         assert ("分析", TAG_REQUEST) in pairs
-        assert ("600519", TAG_UNKNOWN_NUMBER) in pairs
-        text, _ = _preprocess_text("Ａ股分析６００５１９")
-        assert text == "Ａ股分析６００５１９"
+        assert ("00700", TAG_UNKNOWN_NUMBER) in pairs
+        text, _ = _preprocess_text("Ｈ股分析００７００")
+        assert text == "Ｈ股分析００７００"
 
     def test_nfkc_fullwidth_suffixed_code_resolves(self):
         # 全角代码 + 交易所后缀：NFKC 归一后走标注判决，命中库即 stock_code
-        _, tokens = _preprocess_text("６００５１９.SH")
+        _, tokens = _preprocess_text("０７００.HK")
         tokens = _identify_stock_codes(tokens)
-        assert ("600519", TAG_STOCK_CODE) in [(t.text, t.tag) for t in tokens]
+        assert ("HK00700", TAG_STOCK_CODE) in [(t.text, t.tag) for t in tokens]
 
     def test_returns_original_text(self):
-        text, _ = _preprocess_text("分析一下600519.SH")
-        assert text == "分析一下600519.SH"
+        text, _ = _preprocess_text("分析一下0700.HK")
+        assert text == "分析一下0700.HK"

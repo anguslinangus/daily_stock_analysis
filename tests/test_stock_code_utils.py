@@ -134,30 +134,11 @@ class TestBuildDailyCodeCandidates:
 
 class TestIsCodeLike:
     # --- Plain digit codes ---
-    def test_plain_6_digit(self):
-        assert is_code_like("600519") is True
-
     def test_plain_5_digit(self):
         assert is_code_like("00700") is True
 
     def test_4_digit_rejected(self):
         assert is_code_like("6001") is False
-
-    # --- Suffix format ---
-    def test_suffix_sh(self):
-        assert is_code_like("600519.SH") is True
-
-    def test_suffix_sz(self):
-        assert is_code_like("000001.SZ") is True
-
-    def test_suffix_bj(self):
-        assert is_code_like("920493.BJ") is True
-
-    def test_suffix_bj_rejects_non_bse_base(self):
-        assert is_code_like("600519.BJ") is False
-
-    def test_suffix_lowercase(self):
-        assert is_code_like("600519.sh") is True
 
     # --- HK suffix format ---
     def test_suffix_hk(self):
@@ -170,32 +151,9 @@ class TestIsCodeLike:
         assert is_code_like("1810.HK") is True
 
     def test_suffix_hk_rejects_6_digit_base(self):
-        assert is_code_like("600519.HK") is False
+        assert is_code_like("123456.HK") is False
 
-    def test_suffix_sh_rejects_5_digit_base(self):
-        assert is_code_like("00700.SH") is False
-
-    def test_suffix_a_share_rejects_wrong_exchange(self):
-        assert is_code_like("600519.SZ") is False
-        assert is_code_like("000001.SH") is False
-        assert is_code_like("920748.SH") is False
-
-    # --- Exchange prefix format (Issue #6 fix) ---
-    def test_prefix_sh_upper(self):
-        assert is_code_like("SH600519") is True
-
-    def test_prefix_sh_lower(self):
-        assert is_code_like("sh600519") is True
-
-    def test_prefix_sz(self):
-        assert is_code_like("SZ000001") is True
-
-    def test_prefix_bj(self):
-        assert is_code_like("BJ920493") is True
-
-    def test_prefix_bj_rejects_non_bse_base(self):
-        assert is_code_like("BJ600519") is False
-
+    # --- Exchange prefix format ---
     def test_prefix_hk(self):
         assert is_code_like("HK00700") is True
 
@@ -206,21 +164,7 @@ class TestIsCodeLike:
         assert is_code_like("HK700") is True
 
     def test_prefix_hk_rejects_6_digit_base(self):
-        assert is_code_like("HK600519") is False
-
-    def test_dotted_prefix_cn(self):
-        assert is_code_like("SH.600519") is True
-        assert is_code_like("SZ.000001") is True
-        assert is_code_like("BJ.920493") is True
-
-    def test_dotted_prefix_bj_rejects_non_bse_base(self):
-        assert is_code_like("BJ.600519") is False
-
-    def test_prefix_a_share_rejects_wrong_exchange(self):
-        assert is_code_like("SH000001") is False
-        assert is_code_like("SZ600519") is False
-        assert is_code_like("SH920748") is False
-        assert is_code_like("SH.920748") is False
+        assert is_code_like("HK123456") is False
 
     # --- US tickers ---
     def test_us_ticker(self):
@@ -231,7 +175,7 @@ class TestIsCodeLike:
 
     # --- Negative cases ---
     def test_plain_text(self):
-        assert is_code_like("贵州茅台") is False
+        assert is_code_like("苹果") is False
 
     def test_empty(self):
         assert is_code_like("") is False
@@ -242,31 +186,13 @@ class TestIsCodeLike:
 
 class TestNormalizeCode:
     # --- Plain digit codes ---
-    def test_plain_6_digit(self):
-        assert normalize_code("600519") == "600519"
-
     def test_plain_5_digit(self):
         assert normalize_code("00700") == "00700"
 
     def test_whitespace_stripped(self):
-        assert normalize_code("  600519  ") == "600519"
+        assert normalize_code("  AAPL  ") == "AAPL"
 
     # --- Suffix format ---
-    def test_suffix_sh_strips(self):
-        assert normalize_code("600519.SH") == "600519"
-
-    def test_suffix_sz_strips(self):
-        assert normalize_code("000001.SZ") == "000001"
-
-    def test_suffix_bj_strips(self):
-        assert normalize_code("920493.BJ") == "920493"
-
-    def test_suffix_bj_rejects_non_bse_base(self):
-        assert normalize_code("600519.BJ") is None
-
-    def test_suffix_ss_strips(self):
-        assert normalize_code("600000.SS") == "600000"
-
     def test_suffix_hk_strips(self):
         assert normalize_code("00700.HK") == "00700"
 
@@ -277,32 +203,9 @@ class TestNormalizeCode:
         assert normalize_code("1810.HK") == "01810"
 
     def test_suffix_hk_rejects_6_digit_base(self):
-        assert normalize_code("600519.HK") is None
+        assert normalize_code("123456.HK") is None
 
-    def test_suffix_sh_rejects_5_digit_base(self):
-        assert normalize_code("00700.SH") is None
-
-    def test_suffix_a_share_rejects_wrong_exchange(self):
-        assert normalize_code("600519.SZ") is None
-        assert normalize_code("000001.SH") is None
-        assert normalize_code("920748.SH") is None
-
-    # --- Exchange prefix format (Issue #6 fix) ---
-    def test_prefix_sh_upper(self):
-        assert normalize_code("SH600519") == "600519"
-
-    def test_prefix_sh_lower(self):
-        assert normalize_code("sh600519") == "600519"
-
-    def test_prefix_sz(self):
-        assert normalize_code("SZ000001") == "000001"
-
-    def test_prefix_bj(self):
-        assert normalize_code("BJ920493") == "920493"
-
-    def test_prefix_bj_rejects_non_bse_base(self):
-        assert normalize_code("BJ600519") is None
-
+    # --- Exchange prefix format ---
     def test_prefix_hk(self):
         assert normalize_code("HK00700") == "00700"
 
@@ -313,29 +216,7 @@ class TestNormalizeCode:
         assert normalize_code("HK700") == "00700"
 
     def test_prefix_hk_rejects_6_digit_base(self):
-        assert normalize_code("HK600519") is None
-
-    def test_dotted_prefix_cn_strips(self):
-        assert normalize_code("SH.600519") == "600519"
-        assert normalize_code("SZ.000001") == "000001"
-        assert normalize_code("BJ.920493") == "920493"
-
-    def test_dotted_prefix_bj_rejects_non_bse_base(self):
-        assert normalize_code("BJ.600519") is None
-
-    def test_prefix_a_share_rejects_wrong_exchange(self):
-        assert normalize_code("SH000001") is None
-        assert normalize_code("SZ600519") is None
-        assert normalize_code("SH920748") is None
-        assert normalize_code("SH.920748") is None
-
-    def test_bse_exchange_prefix_suffix_regression(self):
-        assert normalize_code("920748.BJ") == "920748"
-        assert normalize_code("BJ920748") == "920748"
-        assert is_code_like("920748.BJ") is True
-        assert is_code_like("BJ920748") is True
-        assert normalize_code("bj920748") == "920748"
-        assert is_code_like("bj.920748") is True
+        assert normalize_code("HK123456") is None
 
     # --- US tickers ---
     def test_us_ticker(self):
@@ -346,7 +227,7 @@ class TestNormalizeCode:
         assert normalize_code("") is None
 
     def test_plain_text_returns_none(self):
-        assert normalize_code("贵州茅台") is None
+        assert normalize_code("苹果") is None
 
     def test_partial_prefix_no_digits_returns_none(self):
         # SH followed by wrong digit count

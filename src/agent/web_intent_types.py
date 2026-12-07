@@ -16,7 +16,7 @@ web_intent 拆分为三模块，本模块是三者共享的"数据字典"：
 
   T1 个性化测试  答案是否依赖"这个用户"的自选/持仓数据？换一个用户来问，
      答案会不同吗？——会 → portfolio_analysis。判据是"答案依赖账户数据"，
-     不是句子里有没有"我"："我的茅台基本面怎么样"对所有用户答案相同，
+     不是句子里有没有"我"："我的苹果基本面怎么样"对所有用户答案相同，
      仍是 stock_analysis。
   T2 深度测试    答案是"一个数据点"还是"一段有观点的论述"？只需报出价格、
      涨跌、成交、估值倍数、涨跌排名 → quote_lookup；需要综合多源信息做
@@ -31,21 +31,21 @@ web_intent 拆分为三模块，本模块是三者共享的"数据字典"：
 - ``stock_analysis`` 股票分析——"给一只股票做体检"
     收：单标的多维诊断（基本面/技术面/估值/资金面）、涨跌归因（"为什么
         跌"）、2-3 只比较（"哪个好"）、舆情资讯（作为子维度）、"能不能
-        买"的合规化回答；裸个股指称的默认归属（"茅台"）。
+        买"的合规化回答；裸个股指称的默认归属（"苹果"）。
     推：对象是用户私有集合 → portfolio_analysis；只要一个数据点 →
         quote_lookup；对象是行业/概念/市场结构 → sector_analysis。
 - ``sector_analysis`` 板块分析——"看森林，不看单棵树"（含市场整体结构）
     收：行业/概念热度、资金流向、成分股分布、轮动位置、驱动逻辑、板块
-        内优劣评价（"白酒板块哪只最有潜力"）、市场风格判断（"A股什么
+        内优劣评价（"白酒板块哪只最有潜力"）、市场风格判断（"美股什么
         风格"——大盘当作"全市场板块"处理，指数/大盘的观点类问题归此）。
     推：板块的当日涨跌数据、领涨领跌排名 → quote_lookup；板块内单只
         股票的深度问题 → stock_analysis（带板块上下文）。
 - ``portfolio_analysis`` 持仓/自选股分析——唯一离不开"我"的意图
     收：组合聚合诊断（整体盈亏/行业集中度/风险暴露）、自选股批量表现、
-        组合语境下的个股评估（"我的茅台还该拿着吗"——需成本/仓位，答案
-        因人而异；与"茅台能买吗"→ stock_analysis 是一对经典对比）、
+        组合语境下的个股评估（"我的苹果还该拿着吗"——需成本/仓位，答案
+        因人而异；与"苹果能买吗"→ stock_analysis 是一对经典对比）、
         持仓操作词（加仓/减仓/拿着）指向的个股评估。
-    推：句中提到个股但答案不依赖账户数据 → stock_analysis（"分析茅台
+    推：句中提到个股但答案不依赖账户数据 → stock_analysis（"分析苹果
         的持仓"= 机构/北向持仓，是研究维度）。
 - ``quote_lookup`` 行情查询——"只报仪表盘读数"（确定性数据）
     收：实时/当日价格、涨跌幅、成交量、换手、市值、市盈率等估值快照、
@@ -56,25 +56,25 @@ web_intent 拆分为三模块，本模块是三者共享的"数据字典"：
         发挥数字。
 - ``general_chat`` 闲聊——兜底但不是垃圾桶
     收：金融知识百科（"什么是市盈率"）、非金融话题、"你能干什么"类系统
-        问答、不依赖行情数据源的静态公司信息（"茅台的老板是谁"）。
+        问答、不依赖行情数据源的静态公司信息（"苹果的老板是谁"）。
     推：凡需要查行情/财务/资金数据接口的，一律不归闲聊；分类器低置信
         ≠ 闲聊——低置信走 low_confidence 澄清确认，两者在日志中必须
         可区分。
 
 == 易混淆对照（回归测试基线，见 test_web_intent_resolver 边界矩阵）==
-    "茅台多少钱"            → quote_lookup      "茅台估值贵不贵"      → stock_analysis
-    "茅台的市盈率是多少"    → quote_lookup      "什么是市盈率"        → general_chat
-    "茅台今天为什么大跌"    → stock_analysis    "茅台今天跌了多少"    → quote_lookup
-    "茅台基本面怎么样"      → stock_analysis    "我的茅台还该拿着吗"  → portfolio_analysis
-    "茅台能买吗"            → stock_analysis    "我的持仓今天怎么样"  → portfolio_analysis
+    "苹果多少钱"            → quote_lookup      "苹果估值贵不贵"      → stock_analysis
+    "苹果的市盈率是多少"    → quote_lookup      "什么是市盈率"        → general_chat
+    "苹果今天为什么大跌"    → stock_analysis    "苹果今天跌了多少"    → quote_lookup
+    "苹果基本面怎么样"      → stock_analysis    "我的苹果还该拿着吗"  → portfolio_analysis
+    "苹果能买吗"            → stock_analysis    "我的持仓今天怎么样"  → portfolio_analysis
     "白酒板块今天涨了多少"  → quote_lookup      "白酒板块怎么看"      → sector_analysis
     "白酒板块领跌的是谁"    → quote_lookup      "白酒板块哪只最有潜力" → sector_analysis
     "今天大盘怎么样"        → quote_lookup      "大盘怎么看"          → sector_analysis
     "两只股票谁涨得多"      → quote_lookup      "两只股票哪个好"      → stock_analysis
-    "分析茅台的股价走势"    → stock_analysis    "查一下茅台的股价"    → quote_lookup
+    "分析苹果的股价走势"    → stock_analysis    "查一下苹果的股价"    → quote_lookup
 
 == 追问不占意图名额（上下文继承机制）==
-"那五粮液呢""再细一点"本身没有独立语义——它追问的是什么任务，取决于
+"那微软呢""再细一点"本身没有独立语义——它追问的是什么任务，取决于
 上文。追问由上下文继承机制处理（查询改写层的轻量实现）：识别为追问
 （TAG_FOLLOWUP + 无新股票指称 + 上轮为执行类意图）时直接继承上轮意图
 （source="context"），意图枚举保持纯语义。LLM 兜底提示词中的 "followup"
@@ -181,16 +181,16 @@ TAG_STOCK_CODE = "stock_code"          # 库命中的股票代码（stocks 附�
 #   wrong_{market}_code   — 确定不存在：形态非法（交易所静态规则）
 #   unknown_{market}_code — 存疑：该市场库非全量（hk/us 本地精选库）未命中，
 #                           交下游 LLM 判断，绝不硬猜
-_CODE_TAG_MARKETS = ("a", "hk", "us")
+_CODE_TAG_MARKETS = ("hk", "us")
 
 
 def wrong_code_tag(market: str) -> str:
-    """确定非法代码的 tag（market ∈ a/hk/us → wrong_a_code / wrong_hk_code / wrong_us_code）。"""
+    """确定非法代码的 tag（market ∈ hk/us → wrong_hk_code / wrong_us_code）。"""
     return f"wrong_{market}_code"
 
 
 def unknown_code_tag(market: str) -> str:
-    """存疑代码的 tag（market ∈ a/hk/us → unknown_a_code / unknown_hk_code / unknown_us_code）。"""
+    """存疑代码的 tag（market ∈ hk/us → unknown_hk_code / unknown_us_code）。"""
     return f"unknown_{market}_code"
 
 
@@ -210,7 +210,7 @@ TAG_CODE_NAME = "code_name"            # 空 tag 经 name_code_list 解析为股
 # --- 意图主题 ---
 TAG_SUBJECT_RESEARCH = "subject_research"       # 研究主题（走势/趋势/技术面/基本面/筹码）
 TAG_SUBJECT_PORTFOLIO = "subject_portfolio"     # 持仓主题（持仓/仓位/自选股/盈亏）
-TAG_SUBJECT_MARKET = "subject_market"           # 市场标识（A股/港股/美股/沪市…）
+TAG_SUBJECT_MARKET = "subject_market"           # 市场标识（港股/美股…）
 TAG_SUBJECT_MARKET_BROAD = "subject_market_broad"  # 泛市场概念（大盘/行情/指数/两市）
 TAG_SUBJECT_INDEX = "subject_index"             # 具体指数（上证/恒生/纳斯达克/沪深300…）
 
@@ -251,7 +251,6 @@ _ALL_TAGS = frozenset({
 class Market(str, Enum):
     """市场标识枚举（str 子类，成员可直接与字符串比较）。"""
 
-    A = "a"    # A 股
     HK = "hk"  # 港股
     US = "us"  # 美股
 
@@ -294,7 +293,6 @@ LAST_RESOLUTIONS_KEY = "last_resolutions"
 # "值得买"冲突，不入池
 
 _MARKET_KEYWORD_MAP: Dict[Market, tuple] = {
-    Market.A: ("a股", "大a", "沪市", "深市", "沪深"),
     Market.HK: ("港股", "h股", "香港"),
     Market.US: ("美股", "美国"),
 }
@@ -319,14 +317,14 @@ _MARKET_KEYWORD_MAP: Dict[Market, tuple] = {
 
 _TAG_KEYWORD_LISTS_CLEAN: Dict[str, List[str]] = {
     TAG_REQUEST: [
-        # 泛分析动作，深度上弱于数据词："看看茅台股价"按 action_quote 归
+        # 泛分析动作，深度上弱于数据词："看看苹果股价"按 action_quote 归
         # 行情查询；取数动作词（查一下/查下）属 TAG_ACTION_QUOTE。
         # analyze/analyse/research 超 4 字符，Step 6 无法承接，只能留 clean
         "分析", "看看", "研究", "诊断", "评估",
         "analyze", "analyse", "research",
     ],
     TAG_SUBJECT_RESEARCH: [
-        # 估值是研究维度（"茅台估值贵不贵"是评价类问题），与基本面/技术面同级
+        # 估值是研究维度（"苹果估值贵不贵"是评价类问题），与基本面/技术面同级
         "走势", "走向", "趋势", "技术面", "基本面", "估值", "筹码",
     ],
     TAG_QUESTION: [
@@ -346,15 +344,15 @@ _TAG_KEYWORD_LISTS_CLEAN: Dict[str, List[str]] = {
     ],
     TAG_ACTION_PORTFOLIO: [
         # 拿着/拿住是口语化持有表述，强组合语境信号（"还该拿着吗"的答案
-        # 依赖成本与仓位）；"持有"不入池——"持有茅台的基金有哪些"是研究
+        # 依赖成本与仓位）；"持有"不入池——"持有苹果的基金有哪些"是研究
         # 语境而非组合语境
         "加仓", "减仓", "调仓", "满仓", "空仓", "拿着", "拿住",
     ],
     TAG_ACTION_QUOTE: [
         # 数据点查询（T2 报数侧）：价格/涨跌幅度/成交/估值快照/事实排名。
         # 与强分析词（subject_research/action_research/opinion/comparison）
-        # 共现时让位——"分析茅台的股价走势"按"走势"归股票分析；与泛动作
-        # 词（request）共现时获胜——"查一下茅台股价"归行情查询
+        # 共现时让位——"分析苹果的股价走势"按"走势"归股票分析；与泛动作
+        # 词（request）共现时获胜——"查一下苹果股价"归行情查询
         "多少钱", "多少点", "什么价", "报价",
         "涨跌幅", "涨了多少", "跌了多少", "涨了", "跌了", "涨得", "跌得",
         "成交量", "成交额", "换手", "市值", "市盈率", "市净率",
@@ -410,19 +408,19 @@ _TAG_KEYWORD_LISTS_EXTEND: Dict[str, List[str]] = {
     ],
     TAG_TIME: [
         # 现在 ⊂ "出现在"：Step 5 盲匹配会从"出现在龙虎榜"中途撕出时间
-        # 词；DFS 全覆盖下"茅台现在"（茅台+现在）正常命中，超串场景整段
+        # 词；DFS 全覆盖下"苹果现在"（苹果+现在）正常命中，超串场景整段
         # 放弃交 LLM
         "现在", "未来",
     ],
     TAG_SUBJECT_RESEARCH: [
         # 后市 ⊂ "午后市场/最后市值"；涨势 ⊂ "上涨势头"；trend ⊂
-        # "trending"。独立 gap（"后市怎么看"）或整段覆盖（"茅台后市"）
+        # "trending"。独立 gap（"后市怎么看"）或整段覆盖（"苹果后市"）
         # 时正常命中
         "后市", "涨势", "trend",
     ],
     TAG_ACTION_RESEARCH: [
-        # 能买 ⊂ "才能买到"；买点/卖点存在"买+量词点"歧义（"买点茅台"
-        # 是"买一点茅台"）；buy/sell ⊂ "buyer/selling"。≤4 字符 ASCII
+        # 能买 ⊂ "才能买到"；买点/卖点存在"买+量词点"歧义（"买点苹果"
+        # 是"买一点苹果"）；buy/sell ⊂ "buyer/selling"。≤4 字符 ASCII
         # 在 extend 可命中（standalone gap）。抄底/逃顶/止盈/止损是交易
         # 决策词（强分析信号）：不入池会让"现在能抄底吗"整段 DFS 放弃，
         # 板块名/时间词一并丢失
@@ -436,8 +434,8 @@ _TAG_KEYWORD_LISTS_EXTEND: Dict[str, List[str]] = {
     ],
     TAG_ACTION_QUOTE_FETCH: [
         # 取数动作词（动词侧）：查一下 ⊂ "查一下午"、查下 ⊂ "查下午盘"、
-        # 看 ⊂ 更长词。真实取数句（"查一下茅台股价"）整段覆盖
-        # （查一下+茅台+的+股价）正常命中
+        # 看 ⊂ 更长词。真实取数句（"查一下苹果股价"）整段覆盖
+        # （查一下+苹果+的+股价）正常命中
         "查", "查下", "看", "看下",
     ],
     TAG_FOLLOWUP: [
@@ -486,7 +484,7 @@ _TAG_KEYWORD_LISTS_EXTEND: Dict[str, List[str]] = {
         # Step 6 DFS 要求片段全匹配才产出：gap 里出现任一词池外口语词，
         # 整段放弃打 tag，同 gap 内的股票实体/关键词一并丢失。以下收录
         # 口语中最高频、且对意图判定零语义的功能词作全覆盖 filler，保住
-        # "茅台现在怎么样""你觉得呢""要不要跟一下"一类句子的实体提取。
+        # "苹果现在怎么样""你觉得呢""要不要跟一下"一类句子的实体提取。
         # 入池约束：零意图语义（有语义的词入对应 tag 词池）；与更长的
         # 关键词共形时长度优先级自动让位（"还能"≠还+能、"为什么"≠什么）。
         "和", "下", "是", "再",
@@ -495,14 +493,14 @@ _TAG_KEYWORD_LISTS_EXTEND: Dict[str, List[str]] = {
         "哦", "嘛", "么", "就", "请", "第", "个",
         # 情况：泛指名词（"XX的情况/什么情况"），零意图语义
         "情况",
-        # 人称/疑问代词（"我的茅台"= 我+的+茅台 三片段全覆盖，实体才能
+        # 人称/疑问代词（"我的苹果"= 我+的+苹果 三片段全覆盖，实体才能
         # 从领属短语中被提取；"帮我""我要"两字词在 clean 池优先整词命中）
         "我", "你", "我们", "什么", "谁",
         # 情态/认知动词（"你觉得""应该会涨"，对意图无增量信号）
         "觉得", "感觉", "能", "会", "可以", "应该", "可能",
         # 否定/程度/关联（"不太妙""又跌了""还是加仓"）
         "不", "没", "有", "很", "挺", "太", "还", "又", "也", "都", "还是", "或者",
-        # 介词/时地（"跟茅台比""加到自选""在底部吗"）
+        # 介词/时地（"跟苹果比""加到自选""在底部吗"）
         "跟", "给", "让", "在",
     ],
     TAG_CORP_SUFFIX: [
@@ -640,7 +638,7 @@ _CLEAN_KEYWORDS_PATTERN = _compile_clean_kw_pattern(*_NON_MARKET_TAGS)
 # 纯标点/空白过滤：至少含一个 CJK/字母/数字
 _HAS_CONTENT_PATTERN = re.compile(r"[\u3400-\u9fffA-Za-z0-9]")
 
-# 特殊标点集合（Step 1 分词边界）。排除 * - .：可能出现在股票名/代码中（ST*、600519.SH）
+# 特殊标点集合（Step 1 分词边界）。排除 * - .：可能出现在股票名/代码中（ST*、0700.HK）
 _SPECIAL_PUNCT_CHARS = (
     "\uff0c\u3002\uff01\uff1f\uff1b\uff1a\u3001\u201c\u201d\u2018\u2019"
     "\uff08\uff09\u3010\u3011\u300a\u300b\u2026\uff5e\u2014\uff0f\uff20"
@@ -658,7 +656,7 @@ _SPECIAL_PUNCT_RE = re.compile("[" + re.escape(_SPECIAL_PUNCT_CHARS) + r"|\s]")
 # 中文关键词/正则/归一映射不散落在流程代码里）
 # =========================================================================
 
-# T1 第一人称领属（个股路径开关）："我的茅台"是组合语境，"帮我看看茅台"
+# T1 第一人称领属（个股路径开关）："我的苹果"是组合语境，"帮我看看苹果"
 # 的"我"是请求客套不算——限定"我"后紧邻领属/交易动词
 POSSESSIVE_RE = re.compile(r"我(?:的|持|买|卖|加|减|要|想|该|算)")
 
@@ -672,14 +670,14 @@ DECLINE_PATTERN = re.compile(
 SUB_MESSAGE_PUNCT_RE = re.compile(r"[，。！？；,!?;]")
 
 # 顺序连接词：之前下刀。并列连接词（和/与/跟/及）不切——并列对象属于
-# 同一个任务（"茅台和五粮液"是一个任务的两个标的）
+# 同一个任务（"苹果和微软"是一个任务的两个标的）
 SEQUENCE_CONNECTIVES = ("然后", "其次", "接着", "顺便")
 SEQUENCE_CONNECTIVE_RE = re.compile(
     "|".join(re.escape(c) for c in SEQUENCE_CONNECTIVES)
 )
 
 # 并列残留防线的连接词：空段以连接词开头且紧邻前 token 是标的类
-# （"茅台|和西藏建工"）→ 剥离连接词后的文本是并列名称候选
+# （"苹果|和西藏建工"）→ 剥离连接词后的文本是并列名称候选
 COORDINATION_PREFIXES = ("还有", "以及", "和", "与", "跟", "及")
 
 # 量词单位后缀：裸数字后紧邻这些字时是数量/价格语义（"我有300750元"），
@@ -688,18 +686,12 @@ NUMERIC_UNIT_SUFFIXES = frozenset({
     "元", "万", "块", "股", "手", "份", "倍", "点", "年", "月", "日", "号", "折",
 })
 
-# A 股裸数字代码的首码白名单（0/3/6/4/8 开头或 92 段北交所）
-A_CODE_FIRST_DIGITS = frozenset("03648")
-
 # 板块泛称后缀（TAG_SECTOR 词池同源，不含指龙头个股的"龙头"）：
 # "AI板块"与"AI"是同一板块的两种表述，LLM 板块名合入时按去后缀键去重
 SECTOR_GENERIC_SUFFIXES = ("板块", "行业", "赛道", "概念", "题材")
 
 # market 字段规范化：LLM 各种变体（大小写/中英文/连字符）→ Market 枚举
 MARKET_NORMALIZE: Dict[str, Optional["Market"]] = {
-    "a": Market.A, "a_share": Market.A, "a股": Market.A,
-    "ashare": Market.A, "a-share": Market.A, "ashares": Market.A,
-    "shanghai": Market.A, "shenzhen": Market.A,
     "hk": Market.HK, "港股": Market.HK,
     "hongkong": Market.HK, "hong_kong": Market.HK,
     "h-share": Market.HK, "hshare": Market.HK,
@@ -709,7 +701,7 @@ MARKET_NORMALIZE: Dict[str, Optional["Market"]] = {
 
 # LLM 意图标签的尾部标点修剪集（"Stock-Analysis。" → "stock_analysis"）
 # 泛市场兜底槽名：市场代码 → 中文槽名；无限定泛市场（"大盘"）
-MARKET_SLOT_NAMES = {"a": "A股", "hk": "港股", "us": "美股"}
+MARKET_SLOT_NAMES = {"hk": "港股", "us": "美股"}
 BROAD_MARKET_SLOT_NAME = "大盘"
 
 INTENT_LABEL_TRIM_CHARS = ".,;:!?。，；：！？"
@@ -738,23 +730,23 @@ def sector_dedup_key(name: str) -> str:
 
 
 LLM_SYSTEM_PROMPT = """你是股票分析助手的意图分类器。把用户当前消息分类为以下意图之一：
-- stock_analysis: 股票分析——指向具体股票的深度分析（"分析茅台""茅台为
-  什么跌""茅台和五粮液哪个好"）
+- stock_analysis: 股票分析——指向具体股票的深度分析（"分析苹果""苹果为
+  什么跌""苹果和微软哪个好"）
 - sector_analysis: 板块分析——行业/概念/板块或市场整体的结构与观点
   （"白酒板块怎么看""现在什么风格"）
 - portfolio_analysis: 持仓/自选数据查询——唯一需要调用用户账户数据的
   个性化任务（取账户标的集合）；对持仓的中性聚合问句（"我的持仓今天
-  怎么样"）与持仓操作决策（"我的茅台还该拿着吗"）以它为终态；
+  怎么样"）与持仓操作决策（"我的苹果还该拿着吗"）以它为终态；
   显式动作词作用于持仓泛指集合时它是管道首段（见约束）
-- quote_lookup: 行情查询——只要数据点不要观点和分析（"茅台多少钱""今天大盘
+- quote_lookup: 行情查询——只要数据点不要观点和分析（"苹果多少钱""今天大盘
   怎么样""白酒板块领跌的是谁"）
 - general_chat: 闲聊、金融知识问答或与股票分析无关的请求（"什么是市盈率"）
-- followup: 对上一轮分析的追问/延续（"继续""再详细说说""那五粮液呢"），
+- followup: 对上一轮分析的追问/延续（"继续""再详细说说""那微软呢"），
   未提及新标的
 
 判定规则（按顺序裁决）：
 - 答案依赖该用户的持仓/自选数据吗？是 → portfolio_analysis。句中有"我"
-  但答案对所有用户相同（"我的茅台基本面怎么样"）→ 不是；
+  但答案对所有用户相同（"我的苹果基本面怎么样"）→ 不是；
 - 只需报出价格/涨跌/成交/估值数字或涨跌排名 → quote_lookup；需要归因、
   评价、比较、预测 → 分析类意图（"为什么"是分析信号）；
 - 主对象是具体股票 → stock_analysis；是板块/行业/市场整体 →
@@ -762,7 +754,7 @@ LLM_SYSTEM_PROMPT = """你是股票分析助手的意图分类器。把用户当
 
 只输出一个 JSON 对象，不要输出其它文字，字段如下：
 {"intents": [
-  {"intent": "上述之一", "confidence": 0到1的小数, "market": "a|hk|us|null",
+  {"intent": "上述之一", "confidence": 0到1的小数, "market": "hk|us|null",
    "stock_code": "主股票代码或null", "stock_codes": ["提及的全部股票代码，可选"],
    "sectors": ["提及的板块/行业名，原文用词，可选"],
    "unresolved_names": ["提及但无法对应任何真实证券的名称，原文用词，可选"]}
@@ -771,11 +763,11 @@ LLM_SYSTEM_PROMPT = """你是股票分析助手的意图分类器。把用户当
 
 其它约束：
 - intents 按用户表达顺序保序，逐元素独立判定；一条消息含多个意图时必须
-  拆成多个元素——并列的不同对象（"看医药板块，分析茅台"）、顺序动作
+  拆成多个元素——并列的不同对象（"看医药板块，分析苹果"）、顺序动作
   （"查完A再分析B"）、同一标的的不同深度（"看股价和基本面"＝报数＋
   分析两个意图）都要拆；单一意图也输出单元素数组；
 - 管道拆分原理（个人持仓/自选集合 × 显式动作/数据/深度词）：主体为
-  显式标的（"持仓的茅台的股价"——执行不需账户数据）＝单一动作意图；
+  显式标的（"持仓的苹果的股价"——执行不需账户数据）＝单一动作意图；
   主体为组合泛指（"我持仓的股票的股价""分析我所有的持仓股票""自选股
   今天涨了多少"）＝拆分为两个意图——持仓分析（取账户标的集合）在前、
   对应动作意图（行情查询/股票分析等普遍化流程，主体＝前一意图的集合，
@@ -796,13 +788,13 @@ LLM_SYSTEM_PROMPT = """你是股票分析助手的意图分类器。把用户当
 - 不要编造代码：没有把握时 stock_code 返回 null 并降低该意图置信度。
 
 示例（输入＝user 消息的 JSON 载荷，输出＝要求的全量 JSON；代码一律规范
-拼写：A股 6 位裸数字、港股 HK+5 位、美股大写 ticker）：
+拼写：港股 HK+5 位、美股大写 ticker）：
 
-输入: {"message": "茅台多少钱", "current_stock": null}
-输出: {"intents": [{"intent": "quote_lookup", "confidence": 0.95, "market": null, "stock_code": "600519", "stock_codes": [], "sectors": [], "unresolved_names": []}], "note": "询价"}
+输入: {"message": "苹果多少钱", "current_stock": null}
+输出: {"intents": [{"intent": "quote_lookup", "confidence": 0.95, "market": null, "stock_code": "AAPL", "stock_codes": [], "sectors": [], "unresolved_names": []}], "note": "询价"}
 
-输入: {"message": "茅台和五粮液哪个好", "current_stock": null}
-输出: {"intents": [{"intent": "stock_analysis", "confidence": 0.9, "market": null, "stock_code": null, "stock_codes": ["600519", "000858"], "sectors": [], "unresolved_names": []}], "note": "比较是一个意图，多标的入stock_codes，不拆分"}
+输入: {"message": "苹果和微软哪个好", "current_stock": null}
+输出: {"intents": [{"intent": "stock_analysis", "confidence": 0.9, "market": null, "stock_code": null, "stock_codes": ["AAPL", "MSFT"], "sectors": [], "unresolved_names": []}], "note": "比较是一个意图，多标的入stock_codes，不拆分"}
 
 输入: {"message": "白酒板块怎么看", "current_stock": null}
 输出: {"intents": [{"intent": "sector_analysis", "confidence": 0.9, "market": null, "stock_code": null, "stock_codes": [], "sectors": ["白酒"], "unresolved_names": []}], "note": "板块观点"}
@@ -819,17 +811,17 @@ LLM_SYSTEM_PROMPT = """你是股票分析助手的意图分类器。把用户当
 输入: {"message": "什么是市盈率", "current_stock": null}
 输出: {"intents": [{"intent": "general_chat", "confidence": 0.9, "market": null, "stock_code": null, "stock_codes": [], "sectors": [], "unresolved_names": []}], "note": "知识问答"}
 
-输入: {"message": "再展开讲讲", "current_stock": {"code": "600519", "name": "贵州茅台", "market": "a"}}
+输入: {"message": "再展开讲讲", "current_stock": {"code": "AAPL", "name": "苹果", "market": "us"}}
 输出: {"intents": [{"intent": "followup", "confidence": 0.9, "market": null, "stock_code": null, "stock_codes": [], "sectors": [], "unresolved_names": []}], "note": "追问延续上轮"}
 
 输入: {"message": "和市盈率", "current_stock": {"code": "HK00700", "name": "腾讯控股", "market": "hk"}}
 输出: {"intents": [{"intent": "quote_lookup", "confidence": 0.85, "market": "hk", "stock_code": "HK00700", "stock_codes": [], "sectors": [], "unresolved_names": []}], "note": "片段无标的，指称current_stock"}
 
-输入: {"message": "看一下茅台股价和基本面", "current_stock": null}
-输出: {"intents": [{"intent": "quote_lookup", "confidence": 0.9, "market": null, "stock_code": "600519", "stock_codes": [], "sectors": [], "unresolved_names": []}, {"intent": "stock_analysis", "confidence": 0.9, "market": null, "stock_code": "600519", "stock_codes": [], "sectors": [], "unresolved_names": []}], "note": "同标的不同深度拆两个意图"}
+输入: {"message": "看一下苹果股价和基本面", "current_stock": null}
+输出: {"intents": [{"intent": "quote_lookup", "confidence": 0.9, "market": null, "stock_code": "AAPL", "stock_codes": [], "sectors": [], "unresolved_names": []}, {"intent": "stock_analysis", "confidence": 0.9, "market": null, "stock_code": "AAPL", "stock_codes": [], "sectors": [], "unresolved_names": []}], "note": "同标的不同深度拆两个意图"}
 
-输入: {"message": "查完五粮液再看下医药板块", "current_stock": null}
-输出: {"intents": [{"intent": "quote_lookup", "confidence": 0.9, "market": null, "stock_code": "000858", "stock_codes": [], "sectors": [], "unresolved_names": []}, {"intent": "quote_lookup", "confidence": 0.9, "market": null, "stock_code": null, "stock_codes": [], "sectors": ["医药"], "unresolved_names": []}], "note": "顺序动作按表达顺序拆分"}"""
+输入: {"message": "查完微软再看下医药板块", "current_stock": null}
+输出: {"intents": [{"intent": "quote_lookup", "confidence": 0.9, "market": null, "stock_code": "MSFT", "stock_codes": [], "sectors": [], "unresolved_names": []}, {"intent": "quote_lookup", "confidence": 0.9, "market": null, "stock_code": null, "stock_codes": [], "sectors": ["医药"], "unresolved_names": []}], "note": "顺序动作按表达顺序拆分"}"""
 
 
 # 意图层文本模式与词表（resolver 消费）的补充正则 ==========================
@@ -924,12 +916,12 @@ class WebIntentResolution:
       的股票列表（已去重），每项为 Stock(code, name, market)
     - ``sectors``: 板块槽位——执行端统一消费的板块/市场对象（去重保序）：
       具名板块用板块名（"分析白酒板块" → ["白酒"]）；泛市场/指数场景
-      用指数名原文（"研究上证指数" → ["上证"]）或市场名（"分析大A行情"
-      → ["A股"]，无限定 → ["大盘"]）；个股路径为空列表
+      用指数名原文（"研究上证指数" → ["上证"]）或市场名（"分析港股行情"
+      → ["港股"]，无限定 → ["大盘"]）；个股路径为空列表
     - ``candidates``: 已解析出的带有歧义的股票实体——能解析名字，但
       股票名称有歧义时的候选列表，每项为 Stock(code, name, market)
-    - ``unresolved_names``: 未知的股票名——确定不存在的指称（A 股全量
-      库未命中的错误代码、并列未知名称）：确认机制仅收录可判定市场的
+    - ``unresolved_names``: 未知的股票名——确定不存在的指称（形态
+      非法的错误代码、并列未知名称）：确认机制仅收录可判定市场的
       确定非法指称，前提是系统有把握判定用户错了
     - ``unverified_codes``: 未知的股票代码——非全量库市场（hk/us 精选
       库）未命中的存疑代码：无法判定合法与否，不做确认，作为未验证
@@ -982,7 +974,7 @@ class WebIntentResolution:
         """注入 stock-scope 的主股票代码。
 
         单代码直接返回；多代码（比较场景）返回空串交执行端处理——绝不
-        返回历史标的，否则"对比000858和300750"会错误锁定上一轮的股票；
+        返回历史标的，否则"对比MSFT和TSLA"会错误锁定上一轮的股票；
         无代码时返回 inherited_stock_code（#1619 锁定股置顶，退
         recent_stocks[0]）保持锁定。
         """

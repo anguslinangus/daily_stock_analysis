@@ -34,48 +34,48 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
         self.assertFalse(is_timeout_partial_notify_enabled())
 
     def test_resolve_expected_stock_codes_prefers_explicit_list(self) -> None:
-        config = SimpleNamespace(stock_list=["000001", "000002"])
+        config = SimpleNamespace(stock_list=["MSFT", "GOOGL"])
         self.assertEqual(
-            resolve_expected_stock_codes(["600519", "600519", ""], config=config),
-            ["600519"],
+            resolve_expected_stock_codes(["AAPL", "AAPL", ""], config=config),
+            ["AAPL"],
         )
         self.assertEqual(
             resolve_expected_stock_codes(None, config=config),
-            ["000001", "000002"],
+            ["MSFT", "GOOGL"],
         )
 
     def test_format_timeout_error_message_includes_counts(self) -> None:
         completed = [
-            CompletedAnalysisSummary(code="600519", name="贵州茅台"),
-            CompletedAnalysisSummary(code="000001", name="平安银行"),
+            CompletedAnalysisSummary(code="AAPL", name="苹果"),
+            CompletedAnalysisSummary(code="MSFT", name="微软"),
         ]
         message = format_timeout_error_message(
             timeout_seconds=90,
             completed=completed,
-            pending_codes=["300750"],
+            pending_codes=["TSLA"],
         )
         self.assertIn("timed out after 90s", message)
         self.assertIn("completed=2", message)
         self.assertIn("pending=1", message)
-        self.assertIn("completed_codes=600519,000001", message)
-        self.assertIn("pending_codes=300750", message)
+        self.assertIn("completed_codes=AAPL,MSFT", message)
+        self.assertIn("pending_codes=TSLA", message)
 
     def test_build_partial_timeout_report_lists_completed_and_pending(self) -> None:
         report = build_partial_timeout_report(
             timeout_seconds=120,
             completed=[
                 CompletedAnalysisSummary(
-                    code="600519",
-                    name="贵州茅台",
+                    code="AAPL",
+                    name="苹果",
                     operation_advice="买入",
                     sentiment_score=80,
                 )
             ],
-            pending_codes=["300750"],
+            pending_codes=["TSLA"],
         )
         self.assertIn("部分完成", report)
-        self.assertIn("600519", report)
-        self.assertIn("300750", report)
+        self.assertIn("AAPL", report)
+        self.assertIn("TSLA", report)
         self.assertIn("120", report)
 
     def test_summaries_from_history_rows_keeps_latest_per_code(self) -> None:
@@ -83,7 +83,7 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
 
         older = SimpleNamespace(
             id=1,
-            code="600519",
+            code="AAPL",
             name="old",
             operation_advice="持有",
             sentiment_score=50,
@@ -91,7 +91,7 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
         )
         newer = SimpleNamespace(
             id=2,
-            code="600519",
+            code="AAPL",
             name="new",
             operation_advice="买入",
             sentiment_score=70,
@@ -99,10 +99,10 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
         )
         rows = _summaries_from_history_rows(
             [newer, older],
-            ["600519", "300750"],
+            ["AAPL", "TSLA"],
         )
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0].code, "600519")
+        self.assertEqual(rows[0].code, "AAPL")
         self.assertEqual(rows[0].name, "new")
         self.assertEqual(rows[0].history_id, 2)
 
@@ -123,7 +123,7 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
         ):
             rows = collect_completed_analyses_since(
                 run_started_at=datetime.now(),
-                expected_codes=["600519"],
+                expected_codes=["AAPL"],
             )
         self.assertEqual(rows, [])
 
@@ -169,7 +169,7 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
         ):
             rows = collect_completed_analyses_since(
                 run_started_at=datetime.now(),
-                expected_codes=["600519"],
+                expected_codes=["AAPL"],
             )
         self.assertEqual(rows, [])
 
@@ -177,7 +177,7 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
         self.assertFalse(
             send_partial_timeout_notification(
                 "hello",
-                completed_codes=["600519"],
+                completed_codes=["AAPL"],
                 no_notify=True,
             )
         )
@@ -185,7 +185,7 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
         self.assertFalse(
             send_partial_timeout_notification(
                 "hello",
-                completed_codes=["600519"],
+                completed_codes=["AAPL"],
                 no_notify=False,
             )
         )
@@ -199,7 +199,7 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
             self.assertFalse(
                 send_partial_timeout_notification(
                     "hello",
-                    completed_codes=["600519"],
+                    completed_codes=["AAPL"],
                     no_notify=False,
                 )
             )
@@ -211,7 +211,7 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
         collect_mock: MagicMock,
     ) -> None:
         collect_mock.return_value = [
-            CompletedAnalysisSummary(code="600519", name="贵州茅台"),
+            CompletedAnalysisSummary(code="AAPL", name="苹果"),
         ]
         notification_mod = MagicMock()
         notification_mod.NotificationService.return_value.send.side_effect = RuntimeError(
@@ -222,7 +222,7 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
             outcome = handle_runtime_analysis_timeout(
                 timeout_seconds=60,
                 run_started_at=datetime(2026, 1, 1, 12, 0, 0),
-                stock_codes=["600519", "300750"],
+                stock_codes=["AAPL", "TSLA"],
                 no_notify=False,
             )
 
@@ -239,21 +239,21 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
         send_mock: MagicMock,
     ) -> None:
         collect_mock.return_value = [
-            CompletedAnalysisSummary(code="600519", name="贵州茅台"),
+            CompletedAnalysisSummary(code="AAPL", name="苹果"),
         ]
         send_mock.return_value = True
 
         outcome = handle_runtime_analysis_timeout(
             timeout_seconds=60,
             run_started_at=datetime(2026, 1, 1, 12, 0, 0),
-            stock_codes=["600519", "300750"],
+            stock_codes=["AAPL", "TSLA"],
             no_notify=False,
             config=SimpleNamespace(stock_list=[]),
             db=MagicMock(),
         )
 
         self.assertTrue(outcome.notified)
-        self.assertEqual(outcome.pending_codes, ["300750"])
+        self.assertEqual(outcome.pending_codes, ["TSLA"])
         self.assertIn("completed=1", outcome.error_message)
         self.assertIn("pending=1", outcome.error_message)
         send_mock.assert_called_once()
@@ -269,7 +269,7 @@ class TimeoutPartialHelpersTests(unittest.TestCase):
         outcome = handle_runtime_analysis_timeout(
             timeout_seconds=60,
             run_started_at=datetime.now(),
-            stock_codes=["600519"],
+            stock_codes=["AAPL"],
             no_notify=False,
         )
         self.assertFalse(outcome.notified)
@@ -281,9 +281,9 @@ class RuntimeSchedulerTimeoutPartialIntegrationTests(unittest.TestCase):
     def test_build_timeout_last_error_uses_partial_helper(self) -> None:
         from src.services.runtime_scheduler import RuntimeSchedulerService
 
-        config = SimpleNamespace(stock_list=["600519", "300750"])
+        config = SimpleNamespace(stock_list=["AAPL", "TSLA"])
         service = RuntimeSchedulerService(config_provider=lambda: config)
-        completed = [CompletedAnalysisSummary(code="600519", name="贵州茅台")]
+        completed = [CompletedAnalysisSummary(code="AAPL", name="苹果")]
 
         with patch(
             "src.services.analysis_timeout_partial.collect_completed_analyses_since",
@@ -295,19 +295,19 @@ class RuntimeSchedulerTimeoutPartialIntegrationTests(unittest.TestCase):
             message = service._build_timeout_last_error(
                 timeout_seconds=90,
                 run_started_at=datetime(2026, 1, 1, 12, 0, 0),
-                stock_codes=["600519", "300750"],
+                stock_codes=["AAPL", "TSLA"],
             )
 
         self.assertIn("timed out after 90s", message)
         self.assertIn("completed=1", message)
         self.assertIn("pending=1", message)
-        self.assertIn("completed_codes=600519", message)
-        self.assertIn("pending_codes=300750", message)
+        self.assertIn("completed_codes=AAPL", message)
+        self.assertIn("pending_codes=TSLA", message)
 
     def test_timeout_branch_sets_structured_last_error(self) -> None:
         from src.services.runtime_scheduler import RuntimeSchedulerService
 
-        config = SimpleNamespace(stock_list=["600519", "300750"])
+        config = SimpleNamespace(stock_list=["AAPL", "TSLA"])
         service = RuntimeSchedulerService(config_provider=lambda: config)
         service._analysis_timeout_seconds = lambda: 1
 
@@ -359,13 +359,13 @@ class RuntimeSchedulerTimeoutPartialIntegrationTests(unittest.TestCase):
             "_build_timeout_last_error",
             return_value=(
                 "runtime scheduled analysis timed out after 1s; "
-                "completed=1; pending=1; completed_codes=600519; pending_codes=300750"
+                "completed=1; pending=1; completed_codes=AAPL; pending_codes=TSLA"
             ),
         ):
             # Watchdog finally always releases the shared lock.
             self.assertTrue(service._run_lock.acquire(blocking=False))
             service._run_analysis_with_watchdog(
-                ["600519", "300750"],
+                ["AAPL", "TSLA"],
                 lock_held=True,
             )
 
@@ -380,7 +380,7 @@ class RuntimeSchedulerTimeoutPartialIntegrationTests(unittest.TestCase):
         self.assertIsNotNone(last_error)
         self.assertIn("timed out after 1s", last_error)
         self.assertIn("completed=1", last_error)
-        self.assertIn("pending_codes=300750", last_error)
+        self.assertIn("pending_codes=TSLA", last_error)
 
 
 if __name__ == "__main__":

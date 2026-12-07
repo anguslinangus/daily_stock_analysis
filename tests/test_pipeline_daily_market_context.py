@@ -312,7 +312,7 @@ def test_pipeline_uses_market_phase_effective_date_for_daily_market_context() ->
 
 def test_pipeline_attaches_low_sensitive_market_context_to_enhanced_context() -> None:
     pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
-    enhanced_context = {"code": "600519"}
+    enhanced_context = {"code": "NVDA"}
 
     pipeline._attach_daily_market_context(
         enhanced_context,
@@ -330,14 +330,14 @@ def test_analyzer_prompt_renders_daily_market_context_before_technical_data() ->
     analyzer = GeminiAnalyzer.__new__(GeminiAnalyzer)
     analyzer._get_skill_prompt_sections = lambda: ("", "", False)
     context = {
-        "code": "600519",
-        "stock_name": "贵州茅台",
+        "code": "NVDA",
+        "stock_name": "英伟达",
         "date": "2026-06-06",
         "today": {"close": 1800, "open": 1790, "high": 1810, "low": 1780},
         "daily_market_context": _market_context().to_safe_dict(),
     }
 
-    prompt = analyzer._format_prompt(context, "贵州茅台", report_language="zh")
+    prompt = analyzer._format_prompt(context, "英伟达", report_language="zh")
 
     assert "大盘环境摘要" in prompt
     assert "大盘退潮" in prompt

@@ -57,7 +57,7 @@ def test_orchestrator_parallel_discovery_wave_merges_in_order() -> None:
         return StageResult(stage_name="intel", status=StageStatus.COMPLETED, opinion=op)
 
     orch._run_stage_agent = fake_run_stage  # type: ignore[method-assign]
-    ctx = AgentContext(query="Analyze 600519", stock_code="600519")
+    ctx = AgentContext(query="Analyze AAPL", stock_code="AAPL")
     events = []
 
     tech_res, intel_res = orch._run_discovery_wave_parallel(
@@ -96,7 +96,7 @@ def test_parallel_discovery_forwards_progress_before_wave_finishes() -> None:
     orch._run_stage_agent = fake_run_stage  # type: ignore[method-assign]
     worker = threading.Thread(
         target=orch._run_discovery_wave_parallel,
-        args=(tech_agent, intel_agent, AgentContext(stock_code="600519")),
+        args=(tech_agent, intel_agent, AgentContext(stock_code="AAPL")),
         kwargs={"progress_callback": events.append},
     )
     worker.start()
@@ -138,7 +138,7 @@ def test_parallel_discovery_propagates_runtime_contexts() -> None:
         # copy_context().run boundary used by Wave 1.
         tech_agent.run = make_fake_agent_run("technical")  # type: ignore[method-assign]
         intel_agent.run = make_fake_agent_run("intel")  # type: ignore[method-assign]
-        orch._run_discovery_wave_parallel(tech_agent, intel_agent, AgentContext(stock_code="600519"))
+        orch._run_discovery_wave_parallel(tech_agent, intel_agent, AgentContext(stock_code="AAPL"))
 
         assert sorted(observed) == [("intel", date(2026, 5, 22)), ("technical", date(2026, 5, 22))]
         assert get_current_news_evidence().total == 10

@@ -20,7 +20,7 @@ from src.services.analysis_context_builder import (
 
 def _pack() -> AnalysisContextPack:
     return AnalysisContextPack(
-        subject=AnalysisSubject(code="600519", stock_name="贵州茅台", market="cn"),
+        subject=AnalysisSubject(code="AAPL", stock_name="苹果", market="us"),
         blocks={
             "quote": AnalysisContextBlock(
                 status=ContextFieldStatus.FALLBACK,
@@ -106,7 +106,7 @@ def _pack_with_phase(phase: str) -> AnalysisContextPack:
 
 def _core_available_pack(*, phase: str) -> AnalysisContextPack:
     return AnalysisContextPack(
-        subject=AnalysisSubject(code="600519", stock_name="贵州茅台", market="cn"),
+        subject=AnalysisSubject(code="AAPL", stock_name="苹果", market="us"),
         phase={"phase": phase, "is_partial_bar": False},
         blocks={
             "quote": AnalysisContextBlock(status=ContextFieldStatus.AVAILABLE),
@@ -134,9 +134,9 @@ def _core_available_pack(*, phase: str) -> AnalysisContextPack:
 
 def _builder_artifacts(*, fundamental_context: dict) -> PipelineAnalysisArtifacts:
     return PipelineAnalysisArtifacts(
-        code="600519",
-        stock_name="贵州茅台",
-        market="cn",
+        code="AAPL",
+        stock_name="苹果",
+        market="us",
         phase=None,
         base_context={
             "today": {"close": 1880.0},
@@ -163,8 +163,8 @@ def test_chinese_summary_renders_low_sensitivity_pack_statuses() -> None:
     section = format_analysis_context_pack_prompt_section(_pack())
 
     assert "分析上下文包摘要" in section
-    assert "600519" in section
-    assert "贵州茅台" in section
+    assert "AAPL" in section
+    assert "苹果" in section
     assert "行情: fallback" in section
     assert "技术: partial" in section
     assert "告警=realtime_provider_fallback" in section
@@ -186,7 +186,7 @@ def test_english_summary_renders_readable_statuses() -> None:
     )
 
     assert "Analysis Context Pack Summary" in section
-    assert "Subject: 600519 (贵州茅台)" in section
+    assert "Subject: AAPL (苹果)" in section
     assert "quote: fallback" in section
     assert "news: missing" in section
     assert "News result count: 3" in section

@@ -180,19 +180,19 @@ def test_read_path_still_returns_rows_by_code_after_canonical_id_migration(_real
         ]
     )
     # Dual-write path populates canonical_id; read path must NOT depend on it.
-    _real_db.save_daily_data(df, code="600519", data_source="test", canonical_id="sh600519")
+    _real_db.save_daily_data(df, code="AAPL", data_source="test", canonical_id="AAPL")
 
     repo = StockRepository(db_manager=_real_db)
-    start_bar = repo.get_daily_on_date(code="600519", target_date=date(2024, 1, 5))
+    start_bar = repo.get_daily_on_date(code="AAPL", target_date=date(2024, 1, 5))
     forward_bars = repo.get_forward_bars(
-        code="600519", analysis_date=date(2024, 1, 5), eval_window_days=1
+        code="AAPL", analysis_date=date(2024, 1, 5), eval_window_days=1
     )
 
     assert start_bar is not None
-    assert start_bar.code == "600519"
+    assert start_bar.code == "AAPL"
     assert start_bar.close == 10.5
     assert len(forward_bars) == 1
-    assert forward_bars[0].code == "600519"
+    assert forward_bars[0].code == "AAPL"
     assert forward_bars[0].date == date(2024, 1, 8)
 
 
@@ -223,17 +223,17 @@ def test_resolve_window_works_against_real_repo_after_canonical_id_column(_real_
             }
         ]
     )
-    _real_db.save_daily_data(df_start, code="600519", data_source="test")
-    _real_db.save_daily_data(df_forward, code="600519", data_source="test")
+    _real_db.save_daily_data(df_start, code="AAPL", data_source="test")
+    _real_db.save_daily_data(df_forward, code="AAPL", data_source="test")
 
     repo = StockRepository(db_manager=_real_db)
     window = resolve_stock_daily_window(
         stock_repo=repo,
-        code_candidates=("600519",),
+        code_candidates=("AAPL",),
         expected_start_date=date(2024, 1, 5),
         eval_window_days=1,
     )
 
     assert window is not None
-    assert window.code == "600519"
+    assert window.code == "AAPL"
     assert len(window.forward_bars) == 1

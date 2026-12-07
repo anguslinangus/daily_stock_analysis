@@ -46,20 +46,10 @@ def clean_db(request):
 # ---------------------------------------------------------------------------
 
 class TestIsCodeLike:
-    def test_a_share_5_digits(self):
-        assert _is_code_like("60051") is True
-        assert _is_code_like("600519") is True
-
-    def test_a_share_6_digits(self):
-        assert _is_code_like("300750") is True
 
     def test_bse_with_exchange_hint(self):
         assert _is_code_like("920493.BJ") is True
         assert _is_code_like("BJ920493") is True
-
-    def test_bj_exchange_hint_rejects_non_bse_code(self):
-        assert _is_code_like("600519.BJ") is False
-        assert _is_code_like("BJ600519") is False
 
     def test_hk_5_digits(self):
         assert _is_code_like("00700") is True
@@ -70,7 +60,7 @@ class TestIsCodeLike:
         assert _is_code_like("BRK.B") is True
 
     def test_rejects_non_code(self):
-        assert _is_code_like("贵州茅台") is False
+        assert _is_code_like("苹果") is False
         assert _is_code_like("1234") is False  # too short
         assert _is_code_like("1234567") is False  # too long
         assert _is_code_like("") is False
@@ -82,21 +72,9 @@ class TestIsCodeLike:
 # ---------------------------------------------------------------------------
 
 class TestNormalizeCode:
-    def test_preserves_valid_a_share(self):
-        assert _normalize_code("600519") == "600519"
-        assert _normalize_code("  600519  ") == "600519"
-
-    def test_strips_suffix(self):
-        assert _normalize_code("600519.SH") == "600519"
-        assert _normalize_code("000001.SZ") == "000001"
-        assert _normalize_code("920493.BJ") == "920493"
 
     def test_strips_bse_prefix(self):
         assert _normalize_code("BJ920493") == "920493"
-
-    def test_bj_exchange_hint_rejects_non_bse_code(self):
-        assert _normalize_code("600519.BJ") is None
-        assert _normalize_code("BJ600519") is None
 
     def test_preserves_us_stock(self):
         assert _normalize_code("AAPL") == "AAPL"
@@ -105,7 +83,7 @@ class TestNormalizeCode:
     def test_returns_none_for_invalid(self):
         assert _normalize_code("") is None
         assert _normalize_code("1234") is None
-        assert _normalize_code("贵州茅台") is None
+        assert _normalize_code("苹果") is None
 
 
 # ---------------------------------------------------------------------------
@@ -115,15 +93,15 @@ class TestNormalizeCode:
 class TestBuildReverseMapNoDuplicates:
     def test_excludes_ambiguous_names(self):
         # "阿里巴巴" maps to both BABA and 09988
-        code_to_name = {"BABA": "阿里巴巴", "09988": "阿里巴巴", "600519": "贵州茅台"}
+        code_to_name = {"BABA": "阿里巴巴", "09988": "阿里巴巴", "AAPL": "苹果"}
         result = _build_reverse_map_no_duplicates(code_to_name)
         assert "阿里巴巴" not in result
-        assert result.get("贵州茅台") == "600519"
+        assert result.get("苹果") == "AAPL"
 
     def test_includes_unique_names(self):
-        code_to_name = {"600519": "贵州茅台", "00700": "腾讯控股"}
+        code_to_name = {"AAPL": "苹果", "00700": "腾讯控股"}
         result = _build_reverse_map_no_duplicates(code_to_name)
-        assert result["贵州茅台"] == "600519"
+        assert result["苹果"] == "AAPL"
         assert result["腾讯控股"] == "00700"
 
 
@@ -133,8 +111,8 @@ class TestBuildReverseMapNoDuplicates:
 
 class TestResolveNameToCode:
     def test_code_like_input_returned_normalized(self):
-        assert resolve_name_to_code("600519") == "600519"
-        assert resolve_name_to_code("600519.SH") == "600519"
+        assert resolve_name_to_code("HK00700") == "00700"
+        assert resolve_name_to_code("00700.HK") == "00700"
         assert resolve_name_to_code("920493.BJ") == "920493"
         assert resolve_name_to_code("  AAPL  ") == "AAPL"
 
@@ -258,7 +236,7 @@ class TestUSStockCodeMatch:
     def test_unknown_word_returns_empty(self):
         assert US_stock_code_match("HELLO") == []  # ordinary English word
         assert US_stock_code_match("TOOLONGTICKER") == []
-        assert US_stock_code_match("贵州茅台") == []
+        assert US_stock_code_match("苹果") == []
 
 
 # ---------------------------------------------------------------------------

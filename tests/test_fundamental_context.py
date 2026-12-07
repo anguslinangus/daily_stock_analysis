@@ -353,9 +353,9 @@ class TestFundamentalContext(unittest.TestCase):
 
     def test_fundamental_cache_key_isolated_by_budget_bucket(self) -> None:
         manager = DataFetcherManager(fetchers=[])
-        key_default = manager._get_fundamental_cache_key("600519")
-        key_low = manager._get_fundamental_cache_key("600519", 0.4)
-        key_high = manager._get_fundamental_cache_key("600519", 1.5)
+        key_default = manager._get_fundamental_cache_key("NVDA")
+        key_low = manager._get_fundamental_cache_key("NVDA", 0.4)
+        key_high = manager._get_fundamental_cache_key("NVDA", 1.5)
 
         self.assertNotEqual(key_default, key_low)
         self.assertNotEqual(key_low, key_high)

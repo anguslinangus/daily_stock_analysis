@@ -61,9 +61,9 @@ def isolated_db(tmp_path):
 
 def _payload(**overrides):
     payload = {
-        "stock_code": "SH600519",
-        "stock_name": "贵州茅台",
-        "market": "cn",
+        "stock_code": "NVDA",
+        "stock_name": "英伟达",
+        "market": "us",
         "source_type": "analysis",
         "source_report_id": 101,
         "trace_id": "trace-101",
@@ -119,8 +119,8 @@ def test_service_normalizes_fields_and_partial_plan_quality(isolated_db) -> None
 
     item = result["item"]
     assert result["created"] is True
-    assert item["stock_code"] == "600519"
-    assert item["market"] == "cn"
+    assert item["stock_code"] == "NVDA"
+    assert item["market"] == "us"
     assert item["action"] == "buy"
     assert item["action_label"] == "买入"
     assert item["confidence"] == 0.72
@@ -247,8 +247,8 @@ def test_service_defaults_lifecycle_and_preserves_explicit_values(isolated_db) -
     opening = service.create_signal(opening_payload)["item"]
     opening_expiry = datetime.fromisoformat(opening["expires_at"])
     assert opening["horizon"] == "intraday"
-    assert before_opening + timedelta(hours=4, minutes=9) <= opening_expiry
-    assert opening_expiry <= utc_naive_now() + timedelta(hours=4, minutes=11)
+    assert before_opening + timedelta(hours=6, minutes=39) <= opening_expiry
+    assert opening_expiry <= utc_naive_now() + timedelta(hours=6, minutes=41)
 
     hk_alert_payload = _payload(
         source_report_id=152,
@@ -680,35 +680,35 @@ def test_list_signals_explicit_stock_identities_override_holding_only_and_inters
     service.create_signal(
         _payload(
             source_report_id=171501,
-            trace_id="trace-explicit-identity-000001",
-            stock_code="000001",
-            stock_name="平安银行",
+            trace_id="trace-explicit-identity-MSFT",
+            stock_code="MSFT",
+            stock_name="微软",
             action="sell",
         )
     )
     service.create_signal(
         _payload(
             source_report_id=171502,
-            trace_id="trace-explicit-identity-600519",
-            stock_code="600519",
+            trace_id="trace-explicit-identity-NVDA",
+            stock_code="NVDA",
             action="reduce",
         )
     )
 
     listed = service.list_signals(
-        stock_identities=[("cn", "000001")],
+        stock_identities=[("us", "MSFT")],
         holding_only=True,
         status="active",
     )
 
     assert listed["total"] == 1
-    assert listed["items"][0]["stock_code"] == "000001"
+    assert listed["items"][0]["stock_code"] == "MSFT"
     assert listed["items"][0]["action"] == "sell"
 
     mismatched_stock_filter = service.list_signals(
-        stock_code="600519",
-        market="cn",
-        stock_identities=[("cn", "000001")],
+        stock_code="NVDA",
+        market="us",
+        stock_identities=[("us", "MSFT")],
         status="active",
     )
 
@@ -720,8 +720,8 @@ def test_list_signals_explicit_empty_stock_identities_returns_empty_without_wide
     service.create_signal(
         _payload(
             source_report_id=171503,
-            trace_id="trace-empty-identity-600519",
-            stock_code="600519",
+            trace_id="trace-empty-identity-NVDA",
+            stock_code="NVDA",
             action="sell",
         )
     )
@@ -745,7 +745,7 @@ def test_list_signals_explicit_stock_identities_do_not_trigger_history_backfill(
     listed = service.list_signals(
         source_type="analysis",
         source_report_id=record_id,
-        stock_identities=[("cn", "600519")],
+        stock_identities=[("us", "NVDA")],
     )
 
     assert listed == {"items": [], "total": 0, "page": 1, "page_size": 20}
@@ -1240,7 +1240,7 @@ def test_service_invalidates_opposing_active_signals(isolated_db) -> None:
     assert old_after["metadata"]["invalidated_reason"] == "opposite_active_signal:buy->sell"
     assert old_after["metadata"]["previous_status"] == "active"
 
-    latest = service.get_latest_active(stock_code="600519", limit=5)
+    latest = service.get_latest_active(stock_code="NVDA", limit=5)
     assert [item["id"] for item in latest["items"]] == [new_sell["id"]]
 
 
@@ -1356,7 +1356,7 @@ def test_service_expired_refresh_invalidates_later_opposing_active_signal(isolat
     sell_after = service.get_signal(active_sell["id"])
     assert sell_after["status"] == "invalidated"
     assert sell_after["metadata"]["invalidated_by_signal_id"] == old_buy["id"]
-    latest = service.get_latest_active(stock_code="600519", limit=5)
+    latest = service.get_latest_active(stock_code="NVDA", limit=5)
     assert [item["id"] for item in latest["items"]] == [old_buy["id"]]
 
 

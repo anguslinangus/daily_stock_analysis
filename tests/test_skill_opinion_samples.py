@@ -49,7 +49,7 @@ def isolated_db(tmp_path):
             os.environ["DATABASE_PATH"] = old_database_path
 
 
-def _add_history(db: DatabaseManager, code: str = "600519") -> int:
+def _add_history(db: DatabaseManager, code: str = "AAPL") -> int:
     with db.session_scope() as session:
         row = AnalysisHistory(query_id="sample-query", code=code, report_type="simple")
         session.add(row)
@@ -58,7 +58,7 @@ def _add_history(db: DatabaseManager, code: str = "600519") -> int:
 
 
 def _skill_agent_facts(confidence) -> tuple[object, AgentRuntimeFacts]:
-    ctx = AgentContext(stock_code="600519", stock_name="Test Stock")
+    ctx = AgentContext(stock_code="AAPL", stock_name="Test Stock")
     with patch.object(SkillAgent, "_load_skill", return_value=None):
         agent = SkillAgent(
             skill_id="alpha",
@@ -99,13 +99,13 @@ def test_service_persists_low_sensitivity_samples_idempotently(isolated_db) -> N
 
     assert service.persist(
         analysis_history_id=history_id,
-        stock_code="600519",
+        stock_code="AAPL",
         opinions=opinions,
         data_quality_level="usable",
     ) == 2
     assert service.persist(
         analysis_history_id=history_id,
-        stock_code="600519",
+        stock_code="AAPL",
         opinions=opinions,
         data_quality_level="good",
     ) == 0
@@ -128,7 +128,7 @@ def test_service_ignores_duplicate_key_without_rolling_back_other_samples(isolat
 
     assert service.persist(
         analysis_history_id=history_id,
-        stock_code="600519",
+        stock_code="AAPL",
         opinions=(
             SkillOpinionFact(skill_id="alpha", signal="buy", confidence=0.8),
             SkillOpinionFact(skill_id="alpha", signal="sell", confidence=0.2),
@@ -163,7 +163,7 @@ def test_service_retries_sqlite_locked_write_without_losing_samples(isolated_db)
             with patch("src.storage.time.sleep") as sleep:
                 created = service.persist(
                     analysis_history_id=history_id,
-                    stock_code="600519",
+                    stock_code="AAPL",
                     opinions=(
                         SkillOpinionFact(
                             skill_id="alpha",
@@ -228,7 +228,7 @@ def test_service_rejects_invalid_identity_without_creating_samples(isolated_db) 
     with pytest.raises(ValueError, match="valid skill_id and signal"):
         service.persist(
             analysis_history_id=history_id,
-            stock_code="600519",
+            stock_code="AAPL",
             opinions=(SkillOpinionFact(skill_id="alpha", signal="moon", confidence=0.7),),
         )
 
@@ -249,7 +249,7 @@ def test_service_rejects_invalid_confidence_as_final_guard(
     with pytest.raises(ValueError, match="skill opinion confidence"):
         service.persist(
             analysis_history_id=history_id,
-            stock_code="600519",
+            stock_code="AAPL",
             opinions=(
                 SkillOpinionFact(
                     skill_id="alpha",
@@ -271,7 +271,7 @@ def test_service_accepts_numeric_boundary_confidence_as_final_guard(
 
     assert SkillOpinionSampleService(db_manager=isolated_db).persist(
         analysis_history_id=history_id,
-        stock_code="600519",
+        stock_code="AAPL",
         opinions=(
             SkillOpinionFact(
                 skill_id="alpha",
@@ -291,7 +291,7 @@ def test_history_deletion_removes_dependent_skill_samples(isolated_db) -> None:
     history_id = _add_history(isolated_db)
     SkillOpinionSampleService(db_manager=isolated_db).persist(
         analysis_history_id=history_id,
-        stock_code="600519",
+        stock_code="AAPL",
         opinions=(SkillOpinionFact(skill_id="alpha", signal="buy", confidence=0.7),),
     )
 
@@ -308,7 +308,7 @@ def test_delayed_sample_write_after_history_deletion_creates_no_orphan(isolated_
     assert isolated_db.delete_analysis_history_records([history_id]) == 1
     assert SkillOpinionSampleService(db_manager=isolated_db).persist(
         analysis_history_id=history_id,
-        stock_code="600519",
+        stock_code="AAPL",
         opinions=facts.skill_opinions,
     ) == 0
 
@@ -346,7 +346,7 @@ def test_interleaved_sample_insert_and_history_delete_leave_no_orphan(isolated_d
             insert_future = executor.submit(
                 service.persist,
                 analysis_history_id=history_id,
-                stock_code="600519",
+                stock_code="AAPL",
                 opinions=facts.skill_opinions,
             )
             assert insert_has_write_lock.wait(timeout=5)
@@ -375,7 +375,7 @@ def test_non_finite_skill_agent_confidence_creates_no_sample(
     assert facts.skill_opinions == ()
     assert SkillOpinionSampleService(db_manager=isolated_db).persist(
         analysis_history_id=history_id,
-        stock_code="600519",
+        stock_code="AAPL",
         opinions=facts.skill_opinions,
     ) == 0
     assert SkillOpinionSampleRepository(isolated_db).list_for_history(history_id) == []
@@ -438,7 +438,7 @@ def test_valid_skill_agent_confidence_persists_through_real_chain(isolated_db) -
     )
     assert SkillOpinionSampleService(db_manager=isolated_db).persist(
         analysis_history_id=history_id,
-        stock_code="600519",
+        stock_code="AAPL",
         opinions=facts.skill_opinions,
     ) == 1
     rows = SkillOpinionSampleRepository(isolated_db).list_for_history(history_id)
@@ -452,7 +452,7 @@ def test_pipeline_helper_is_noop_without_skill_opinions() -> None:
         pipeline._persist_skill_opinion_samples_after_history_save(
             runtime_facts=AgentRuntimeFacts(),
             analysis_history_id=1,
-            stock_code="600519",
+            stock_code="AAPL",
             analysis_context_pack_overview=None,
         )
     service.assert_not_called()
@@ -473,14 +473,14 @@ def test_pipeline_helper_persists_quality_and_fails_open() -> None:
         pipeline._persist_skill_opinion_samples_after_history_save(
             runtime_facts=facts,
             analysis_history_id=42,
-            stock_code="600519",
+            stock_code="AAPL",
             analysis_context_pack_overview={"data_quality": {"level": "limited"}},
         )
 
     service_class.assert_called_once_with(db_manager=pipeline.db)
     service.persist.assert_called_once_with(
         analysis_history_id=42,
-        stock_code="600519",
+        stock_code="AAPL",
         opinions=facts.skill_opinions,
         data_quality_level="limited",
     )
@@ -499,7 +499,7 @@ def test_pipeline_helper_persists_sample_in_pipeline_database(isolated_db) -> No
     pipeline._persist_skill_opinion_samples_after_history_save(
         runtime_facts=facts,
         analysis_history_id=history_id,
-        stock_code="600519",
+        stock_code="AAPL",
         analysis_context_pack_overview={"data_quality": {"level": "good"}},
     )
 

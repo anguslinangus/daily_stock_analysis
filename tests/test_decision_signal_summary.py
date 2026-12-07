@@ -12,9 +12,9 @@ from src.services.decision_signal_summary import (
 def test_summarize_decision_signal_keeps_only_low_sensitive_fields() -> None:
     summary = summarize_decision_signal({
         "id": 42,
-        "stock_code": "600519",
-        "stock_name": "贵州茅台",
-        "market": "cn",
+        "stock_code": "AAPL",
+        "stock_name": "苹果",
+        "market": "us",
         "action": "sell",
         "action_label": "卖出",
         "horizon": "3d",

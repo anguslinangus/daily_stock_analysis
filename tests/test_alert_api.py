@@ -56,10 +56,10 @@ class AlertApiTestCase(unittest.TestCase):
         self.env_path.write_text(
             "\n".join(
                 [
-                    "STOCK_LIST=600519",
+                    "STOCK_LIST=AMZN",
                     "GEMINI_API_KEY=test",
                     "ADMIN_AUTH_ENABLED=false",
-                    'AGENT_EVENT_ALERT_RULES_JSON=[{"stock_code":"000001","alert_type":"price_cross","direction":"above","price":10}]',
+                    'AGENT_EVENT_ALERT_RULES_JSON=[{"stock_code":"GOOGL","alert_type":"price_cross","direction":"above","price":10}]',
                     f"DATABASE_PATH={self.db_path}",
                 ]
             )
@@ -123,7 +123,7 @@ class AlertApiTestCase(unittest.TestCase):
             self.assertEqual(final["rule_sources"], initial["rule_sources"])
 
     def test_legacy_source_counts_validate_and_deduplicate_config_entries(self) -> None:
-        legacy = {"stock_code": "000001", "alert_type": "price_cross", "direction": "above", "price": 10}
+        legacy = {"stock_code": "GOOGL", "alert_type": "price_cross", "direction": "above", "price": 10}
         for raw, configured, effective in (
             ("", 0, 0),
             ("not-json", 0, 0),
@@ -609,7 +609,7 @@ class AlertApiTestCase(unittest.TestCase):
         invalid_cases = [
             {
                 "target_scope": "watchlist",
-                "target": "600519",
+                "target": "AMZN",
                 "alert_type": "price_cross",
                 "parameters": {"direction": "above", "price": 10},
             },
@@ -647,7 +647,7 @@ class AlertApiTestCase(unittest.TestCase):
         })
 
         async def _quote(_monitor, stock_code):
-            return SimpleNamespace(price=11.0 if stock_code == "600519" else 9.0)
+            return SimpleNamespace(price=11.0 if stock_code == "AMZN" else 9.0)
 
         with patch("src.agent.events.EventMonitor._get_realtime_quote", new=_quote):
             resp = self.client.post(f"/api/v1/alerts/rules/{rule['id']}/test")
@@ -658,7 +658,7 @@ class AlertApiTestCase(unittest.TestCase):
         self.assertTrue(payload["triggered"])
         self.assertGreaterEqual(payload["evaluated_count"], 1)
         self.assertEqual(payload["triggered_count"], 1)
-        self.assertEqual(payload["target_results"][0]["target"], "600519")
+        self.assertEqual(payload["target_results"][0]["target"], "AMZN")
 
     def test_p6_watchlist_dry_run_timeout_counts_target_as_skipped(self) -> None:
         rule = self._create_rule({
@@ -1178,8 +1178,8 @@ class AlertApiTestCase(unittest.TestCase):
             session.add(
                 AlertCooldownRecord(
                     rule_id=1,
-                    rule_key="single_symbol:600519:price_cross:{}",
-                    target="600519",
+                    rule_key="single_symbol:AMZN:price_cross:{}",
+                    target="AMZN",
                     severity="warning",
                     state="active",
                 )
@@ -1193,8 +1193,8 @@ class AlertApiTestCase(unittest.TestCase):
         repo = AlertRepository(self.db)
         first = repo.upsert_cooldown(
             rule_id=1,
-            rule_key="single_symbol:600519:price_cross:{}",
-            target="600519",
+            rule_key="single_symbol:AMZN:price_cross:{}",
+            target="AMZN",
             severity="warning",
             last_triggered_at=datetime(2026, 5, 18, 10, 0, 0),
             cooldown_until=datetime(2026, 5, 18, 11, 0, 0),
@@ -1202,8 +1202,8 @@ class AlertApiTestCase(unittest.TestCase):
         )
         second = repo.upsert_cooldown(
             rule_id=1,
-            rule_key="single_symbol:600519:price_cross:{}",
-            target="600519",
+            rule_key="single_symbol:AMZN:price_cross:{}",
+            target="AMZN",
             severity="warning",
             last_triggered_at=datetime(2026, 5, 18, 10, 30, 0),
             cooldown_until=datetime(2026, 5, 18, 11, 30, 0),

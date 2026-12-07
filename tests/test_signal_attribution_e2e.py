@@ -42,7 +42,7 @@ class TestSignalAttributionE2E:
     def _make_result(self, dashboard):
         """创建 AnalysisResult"""
         return AnalysisResult(
-            code="600519",
+            code="AAPL",
             name="测试股票",
             sentiment_score=50,
             trend_prediction="震荡",
@@ -90,7 +90,7 @@ class TestSignalAttributionE2E:
         })
 
         # 调用 _parse_response()
-        result = analyzer._parse_response(response_text, "600519", "测试")
+        result = analyzer._parse_response(response_text, "AAPL", "测试")
 
         # 验证归一化已执行
         dash = result.dashboard
@@ -288,7 +288,7 @@ class TestSignalAttributionE2E:
         })
 
         analyzer = GeminiAnalyzer.__new__(GeminiAnalyzer)
-        result = analyzer._parse_response(response_text, "600519", "测试")
+        result = analyzer._parse_response(response_text, "AAPL", "测试")
         dashboard = result.dashboard
         signal_attr = dashboard["signal_attribution"]
 

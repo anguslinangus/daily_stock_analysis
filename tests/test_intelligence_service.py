@@ -516,14 +516,14 @@ class IntelligenceServiceTestCase(unittest.TestCase):
             "name": "market-feed",
             "url": "https://feeds.example.com/shared.xml",
             "scope_type": "market",
-            "market": "cn",
+            "market": "us",
         })
         symbol = self.service.create_source({
             "name": "symbol-feed",
             "url": "https://feeds.example.com/shared.xml",
             "scope_type": "symbol",
-            "scope_value": "600519",
-            "market": "cn",
+            "scope_value": "NVDA",
+            "market": "us",
         })
         response = self._mock_response(source_url="https://feeds.example.com/shared.xml")
         with patch("src.services.intelligence_service.requests.get", return_value=response):
@@ -536,7 +536,7 @@ class IntelligenceServiceTestCase(unittest.TestCase):
         self.assertEqual(total, 4)
         scope_pairs = {(row.scope_type, row.scope_value) for row in rows}
         self.assertIn(("market", INTELLIGENCE_ITEM_NULL_SCOPE_VALUE), scope_pairs)
-        self.assertIn(("symbol", "600519"), scope_pairs)
+        self.assertIn(("symbol", "NVDA"), scope_pairs)
 
     def test_redirect_to_private_network_is_blocked(self) -> None:
         source = self.service.create_source({

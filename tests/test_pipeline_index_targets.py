@@ -190,10 +190,10 @@ class PipelineMarketDatePropagationTestCase(unittest.TestCase):
             "src.core.pipeline.get_effective_trading_date",
             return_value=date(2026, 8, 26),
         ), patch(
-            "src.core.pipeline.get_market_for_stock", return_value="cn"
+            "src.core.pipeline.get_market_for_stock", return_value="us"
         ) as mock_market:
-            StockAnalysisPipeline._resolve_resume_target_date("600519")
-        mock_market.assert_called_once_with("600519")
+            StockAnalysisPipeline._resolve_resume_target_date("NVDA")
+        mock_market.assert_called_once_with("NVDA")
 
 
 class PipelineCapabilityMatrixTestCase(unittest.TestCase):
@@ -255,19 +255,19 @@ class PipelineDailySourceAttributionTestCase(unittest.TestCase):
 
 
     def test_v11_stock_result_does_not_gain_index_daily_attribution(self) -> None:
-        pipeline = _analysis_pipeline("600519", "贵州茅台")
+        pipeline = _analysis_pipeline("NVDA", "英伟达")
         pipeline._get_analysis_context_with_market_fallback.return_value = {
             "today": {"data_source": "AkshareFetcher"}
         }
         pipeline.analyzer.analyze.return_value = _analysis_result(
-            "600519", "贵州茅台", "analysis:litellm"
+            "NVDA", "英伟达", "analysis:litellm"
         )
 
         result = pipeline.analyze_stock(
-            "600519",
+            "NVDA",
             ReportType.SIMPLE,
             "q-stock-daily-source",
-            analysis_target=_stock_target("600519"),
+            analysis_target=_stock_target("NVDA"),
         )
 
         self.assertIsNotNone(result)
@@ -278,7 +278,7 @@ class PipelineFundamentalQuoteReuseTestCase(unittest.TestCase):
     def test_pipeline_passes_quote_or_attempted_none_to_fundamentals(self) -> None:
         for outcome in ("success", "missing", "error", "disabled"):
             with self.subTest(outcome=outcome):
-                pipeline = _analysis_pipeline("600519", "贵州茅台", realtime_name="贵州茅台")
+                pipeline = _analysis_pipeline("NVDA", "英伟达", realtime_name="英伟达")
                 quote = pipeline.fetcher_manager.get_realtime_quote.return_value
                 expected = quote if outcome == "success" else None
                 if outcome == "missing":
@@ -287,10 +287,10 @@ class PipelineFundamentalQuoteReuseTestCase(unittest.TestCase):
                     pipeline.fetcher_manager.get_realtime_quote.side_effect = RuntimeError("quote unavailable")
                 elif outcome == "disabled":
                     pipeline.config.enable_realtime_quote = False
-                result = pipeline.analyze_stock("600519", ReportType.SIMPLE, "quote-reuse")
+                result = pipeline.analyze_stock("NVDA", ReportType.SIMPLE, "quote-reuse")
                 self.assertIsNotNone(result)
                 pipeline.fetcher_manager.get_fundamental_context.assert_called_once_with(
-                    "600519", realtime_quote=expected, budget_seconds=5.0,
+                    "NVDA", realtime_quote=expected, budget_seconds=5.0,
                 )
                 self.assertEqual(
                     pipeline.fetcher_manager.get_realtime_quote.call_count,
@@ -303,12 +303,12 @@ class PipelineSearchSemanticsTestCase(unittest.TestCase):
 
 
     def test_v7_stock_search_keeps_code(self) -> None:
-        pipeline = _analysis_pipeline("600519", "贵州茅台", enable_search=True)
+        pipeline = _analysis_pipeline("NVDA", "英伟达", enable_search=True)
 
-        pipeline.analyze_stock("600519", MagicMock(), "q1")
+        pipeline.analyze_stock("NVDA", MagicMock(), "q1")
 
         call_kwargs = pipeline.search_service.search_comprehensive_intel.call_args.kwargs
-        self.assertEqual(call_kwargs["stock_code"], "600519")
+        self.assertEqual(call_kwargs["stock_code"], "NVDA")
 
     def test_v7_provider_queries_contain_only_chinese_index_name(self) -> None:
         service = SearchService(
@@ -369,8 +369,8 @@ class PipelineBatchFailureIsolationTestCase(unittest.TestCase):
 
         unsupported = parse_analysis_target("930956.CSI")
         supported = [
-            _stock_target("600519"),
-            _stock_target("000016"),
+            _stock_target("NVDA"),
+            _stock_target("MSFT"),
             _stock_target("AAPL"),
             _stock_target("TSLA"),
             _stock_target("hk00700"),

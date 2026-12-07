@@ -189,7 +189,7 @@ class ZhTwCanonicalParsingTestCase(unittest.TestCase):
 
 
 _FAKE_LLM_RESPONSE = {
-    "stock_name": "贵州茅台",
+    "stock_name": "苹果",
     "sentiment_score": 55,
     "trend_prediction": "震荡",
     "operation_advice": "观望",
@@ -212,7 +212,7 @@ def _fake_result(locale: str) -> AnalysisResult:
     with patch.object(GeminiAnalyzer, "_init_litellm", return_value=None):
         analyzer = GeminiAnalyzer()
     result = analyzer._parse_response(
-        json.dumps(_FAKE_LLM_RESPONSE, ensure_ascii=False), "600519", "贵州茅台"
+        json.dumps(_FAKE_LLM_RESPONSE, ensure_ascii=False), "AAPL", "苹果"
     )
     result.report_language = normalize_report_language(locale)
     result.report_locale = normalize_report_locale(locale)
@@ -266,7 +266,7 @@ class ZhTwOutputBoundaryTestCase(unittest.TestCase):
         self.assertEqual(raw["report_language"], "zh")
         self.assertEqual(raw["report_locale"], "zh-TW")
         self.assertEqual(raw["decision_type"], "hold")
-        self.assertEqual(raw["code"], "600519")
+        self.assertEqual(raw["code"], "AAPL")
         # The in-memory result handed to later pipeline steps is not mutated.
         self.assertIn("资金流数据不可用", result.analysis_summary)
 

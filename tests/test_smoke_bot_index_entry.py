@@ -58,7 +58,7 @@ class TestExpectedOutcomes(unittest.TestCase):
         with self.assertRaises(ValueError):
             smoke._resolve_expected("AAPL")
         with self.assertRaises(ValueError):
-            smoke._resolve_expected("600519")
+            smoke._resolve_expected("TSLA")
 
 
 class TestSpawnKwargs(unittest.TestCase):
@@ -255,7 +255,7 @@ class TestParentSpawn(unittest.TestCase):
 
         with patch("bot.dispatcher.CommandDispatcher", side_effect=_fail_dispatcher) as mock_disp:
             with self.assertRaises(ValueError):
-                smoke._run_worker("600519")
+                smoke._run_worker("TSLA")
         mock_disp.assert_not_called()
 
     def test_main_unsupported_target_returns_error_without_running_branches(self):

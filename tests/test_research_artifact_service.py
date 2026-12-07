@@ -17,8 +17,8 @@ def test_build_research_artifact_from_report_with_evidence_and_invalidation() ->
         "meta": {
             "id": 12,
             "query_id": "q-12",
-            "stock_code": "600519",
-            "stock_name": "贵州茅台",
+            "stock_code": "NVDA",
+            "stock_name": "英伟达",
             "created_at": "2026-03-19T08:00:00",
         },
         "summary": {
@@ -35,7 +35,7 @@ def test_build_research_artifact_from_report_with_evidence_and_invalidation() ->
         },
         "details": {
             "analysis_context_pack_overview": {
-                "subject": {"market": "cn"},
+                "subject": {"market": "us"},
                 "blocks": [
                     {
                         "key": "daily_price",
@@ -68,8 +68,8 @@ def test_build_research_artifact_from_report_with_evidence_and_invalidation() ->
 
     assert artifact.schema_version == "research-artifact-v1"
     assert artifact.artifact_id == "report:12"
-    assert artifact.subject.stock_code == "600519"
-    assert artifact.subject.market == "cn"
+    assert artifact.subject.stock_code == "NVDA"
+    assert artifact.subject.market == "us"
     assert artifact.thesis.direction == "neutral"
     assert artifact.thesis.action == "hold"
     assert artifact.data_quality.level == "good"
@@ -110,16 +110,16 @@ def test_research_artifact_requires_invalidation_conditions() -> None:
 
 def test_fallback_artifact_id_is_unique_for_stocks_in_the_same_batch() -> None:
     first = build_research_artifact({
-        "meta": {"query_id": "batch-1", "stock_code": "600519"},
+        "meta": {"query_id": "batch-1", "stock_code": "NVDA"},
         "summary": {"analysis_summary": "first"},
     })
     second = build_research_artifact({
-        "meta": {"query_id": "batch-1", "stock_code": "000001"},
+        "meta": {"query_id": "batch-1", "stock_code": "MSFT"},
         "summary": {"analysis_summary": "second"},
     })
 
-    assert first["artifact_id"] == "report:600519:batch-1"
-    assert second["artifact_id"] == "report:000001:batch-1"
+    assert first["artifact_id"] == "report:NVDA:batch-1"
+    assert second["artifact_id"] == "report:MSFT:batch-1"
     assert first["artifact_id"] != second["artifact_id"]
 
 
@@ -169,7 +169,7 @@ def test_unavailable_context_blocks_do_not_inflate_source_count() -> None:
 
 def test_market_structure_ok_is_healthy_evidence() -> None:
     artifact = ResearchArtifact.model_validate(build_research_artifact({
-        "meta": {"query_id": "market-ok", "stock_code": "600519"},
+        "meta": {"query_id": "market-ok", "stock_code": "NVDA"},
         "summary": {"analysis_summary": "market structure available"},
         "details": {"market_structure": {"status": "ok"}},
     }))

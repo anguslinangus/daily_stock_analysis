@@ -173,7 +173,7 @@ class SearchServiceConcurrencyTestCase(unittest.TestCase):
         def worker():
             try:
                 barrier.wait(timeout=1)
-                responses.append(service.search_stock_news("600519", "贵州茅台", max_results=3))
+                responses.append(service.search_stock_news("AAPL", "苹果", max_results=3))
             except Exception as exc:  # pragma: no cover - thread collection
                 errors.append(exc)
 
@@ -198,12 +198,12 @@ class SearchServiceConcurrencyTestCase(unittest.TestCase):
         )
         search_days = service._effective_news_window_days()
         cache_key = service._cache_key(
-            "贵州茅台 600519 股票 最新消息|target=600519:贵州茅台|news_pref=zh",
+            "Apple Inc. Apple AAPL stock latest news|target=AAPL:苹果|news_pref=default",
             3,
             search_days,
         )
         cached_response = SearchResponse(
-            query="贵州茅台 600519 股票 最新消息",
+            query="Apple Inc. Apple AAPL stock latest news",
             results=[
                 SearchResult(
                     title="cached-after-wait",
@@ -230,7 +230,7 @@ class SearchServiceConcurrencyTestCase(unittest.TestCase):
             return None
 
         with patch.object(service, "_wait_for_cached", side_effect=wait_for_cached):
-            response = service.search_stock_news("600519", "贵州茅台", max_results=3)
+            response = service.search_stock_news("AAPL", "苹果", max_results=3)
 
         self.assertIs(response, cached_response)
         provider.search.assert_not_called()

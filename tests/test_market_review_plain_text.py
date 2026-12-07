@@ -19,14 +19,14 @@ def test_index_change_cell_is_signed_percentage_for_any_color_scheme():
     overview = MarketOverview(
         date="2026-01-02",
         indices=[
-            MarketIndex(code="000001", name="上证指数", current=3300.0, change_pct=1.23),
-            MarketIndex(code="399001", name="深证成指", current=10500.0, change_pct=-0.45),
+            MarketIndex(code="SPX", name="标普500", current=3300.0, change_pct=1.23),
+            MarketIndex(code="IXIC", name="纳斯达克综合指数", current=10500.0, change_pct=-0.45),
         ],
     )
     for scheme in ("red_up", "green_up"):
         table = _analyzer(scheme)._build_indices_block(overview)
-        assert "| 上证指数 | 3300.00 | +1.23% |" in table
-        assert "| 深证成指 | 10500.00 | -0.45% |" in table
+        assert "| 标普500 | 3300.00 | +1.23% |" in table
+        assert "| 纳斯达克综合指数 | 10500.00 | -0.45% |" in table
         assert EMOJI_RE.findall(table) == []
 
 

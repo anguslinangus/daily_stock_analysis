@@ -8,7 +8,7 @@
   - 意图边界矩阵：三判别测试（个性化/深度/对象）的易混淆对照用例
     （每对 query 只差一两个字、意图完全不同），与 web_intent_types
     模块 docstring 的对照表互为基线；
-  - 裸数字代码提升（6 位 + 首码白名单 + 非量词后缀 + 查库四重闸门）；
+  - 裸数字不提升为代码（陆股 6 位代码规则已移除）；
   - 歧义确认与市场消歧（ambiguous_stock_name / pending_action 形状）；
   - wrong code（stock_unresolved）与低置信（low_confidence）确认短路；
   - LLM 兜底（stub adapter）：置信度上限、幻觉代码拒收、候选消歧、
@@ -17,8 +17,9 @@
   - 会话簿记：recent_stocks 头插去重截断、pending_actions 替换式收敛、
     last_intent、ConversationSession 形态（.context dict）兼容；
 
-AkShare 扩展 mock 为最小全量 A 股数据（与 test_web_intent_tokenizer 同
-约定），保证离线确定性；LLM 由 _StubLLMAdapter 可编程返回，不触网络。
+名称表为生产本地精选库（港股/美股），用例所需的库外名称由
+_HK_FIXTURE_NAMES 以港股 5 位代码注入，保证离线确定性；LLM 由
+_StubLLMAdapter 可编程返回，不触网络。
 """
 
 import json
@@ -58,13 +59,6 @@ from src.agent.web_intent_resolver import (
 )
 from src.agent.web_intent_types import Market
 
-# 与 test_web_intent_tokenizer 相同的最小全量 A 股 mock：确定、离线
-_MOCK_AKSHARE_A_SHARES = {
-    "酒鬼酒": "000799",
-    "三花智控": "002050",
-}
-
-
 @pytest.fixture(autouse=True)
 def _restore_resolver_state():
     """快照/还原 name_to_code_resolver 模块级可变状态，用例间互不泄漏。"""
@@ -82,92 +76,24 @@ def _restore_resolver_state():
     resolver_mod._pinyin_cache[:] = [None, None]
 
 
-# 本模块的分词/意图用例沿用 A 股样本名称：生产名称表已移除陆股区块与
-# AkShare 扩充，这里以测试数据注入（与原 AkShare mock 同角色），只服务
-# web_intent 分词层仍保留的 A 股代码形态规则。
-_LEGACY_A_SHARE_FIXTURE_NAMES = {
-    "600519": "贵州茅台",
-    "000001": "平安银行",
-    "300750": "宁德时代",
-    "002594": "比亚迪",
-    "600036": "招商银行",
-    "601318": "中国平安",
-    "000858": "五粮液",
-    "600276": "恒瑞医药",
-    "601012": "隆基绿能",
-    "002475": "立讯精密",
-    "300059": "东方财富",
-    "002415": "海康威视",
-    "600900": "长江电力",
-    "601166": "兴业银行",
-    "600028": "中国石化",
-    "600030": "中信证券",
-    "600031": "三一重工",
-    "600050": "中国联通",
-    "600104": "上汽集团",
-    "600111": "北方稀土",
-    "600150": "中国船舶",
-    "600309": "万华化学",
-    "600406": "国电南瑞",
-    "600690": "海尔智家",
-    "600760": "中航沈飞",
-    "600809": "山西汾酒",
-    "600887": "伊利股份",
-    "600930": "华电新能",
-    "601088": "中国神华",
-    "601127": "赛力斯",
-    "601211": "国泰海通",
-    "601225": "陕西煤业",
-    "601288": "农业银行",
-    "601328": "交通银行",
-    "601398": "工商银行",
-    "601601": "中国太保",
-    "601628": "中国人寿",
-    "601658": "邮储银行",
-    "601668": "中国建筑",
-    "601728": "中国电信",
-    "601816": "京沪高铁",
-    "601857": "中国石油",
-    "601888": "中国中免",
-    "601899": "紫金矿业",
-    "601919": "中远海控",
-    "601985": "中国核电",
-    "601988": "中国银行",
-    "603019": "中科曙光",
-    "603259": "药明康德",
-    "603501": "豪威集团",
-    "603993": "洛阳钼业",
-    "688008": "澜起科技",
-    "688012": "中微公司",
-    "688041": "海光信息",
-    "688111": "金山办公",
-    "688256": "寒武纪",
-    "688981": "中芯国际",
+# 生产本地名称表之外、用例需要的港股名称（港股 5 位代码，市场按代码形态
+# 自然推断为 hk）：同市场歧义（"平安" → 平安好医生/中国平安）、泛词前缀
+# 族（"中国" 5 候选）、库外全名（海底捞/泡泡玛特，"泡泡"为一对一简称）。
+_HK_FIXTURE_NAMES = {
+    "01833": "平安好医生",
+    "02318": "中国平安",
+    "02628": "中国人寿",
+    "03988": "中国银行",
+    "06862": "海底捞",
+    "09992": "泡泡玛特",
 }
 
 
-def _legacy_infer_code_market(code: str):
-    """Test scaffolding: the web_intent tokenizer still models Market.A
-    (``_market_of_code`` 6 位→a); production ``_infer_code_market`` no longer
-    returns "a". Keep the two aligned for these fixture names only."""
-    c = code.strip()
-    if c.isdigit() and len(c) == 6:
-        return "a"
-    return _ORIGINAL_INFER_CODE_MARKET(code)
-
-
-from src.services import name_to_code_resolver as _resolver_mod_for_fixture  # noqa: E402
-
-_ORIGINAL_INFER_CODE_MARKET = _resolver_mod_for_fixture._infer_code_market
-
-
 @pytest.fixture(autouse=True)
-def _seed_legacy_a_share_fixture_names(_restore_resolver_state, monkeypatch):
+def _seed_hk_fixture_names(_restore_resolver_state):
     from src.services import name_to_code_resolver as resolver_mod
 
-    monkeypatch.setattr(resolver_mod, "_infer_code_market", _legacy_infer_code_market)
-
-    for code, name in {**_LEGACY_A_SHARE_FIXTURE_NAMES, **{c: n for n, c in _MOCK_AKSHARE_A_SHARES.items()}}.items():
+    for code, name in _HK_FIXTURE_NAMES.items():
         resolver_mod.stockDB[code] = resolver_mod._normalize_stock_name(name)
     resolver_mod._names_cache[:] = [None, None, None]
     resolver_mod._pinyin_cache[:] = [None, None]
@@ -276,22 +202,17 @@ class TestEmptyInput:
 
 
 class TestRuleStockAnalysis:
-    def test_explicit_a_code(self):
-        r = _resolver().resolve_first("分析600519")
-        assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert r.source == "rule"
-        assert r.confidence == 0.9
-        assert _codes(r) == ["600519"]
 
-    def test_bare_a_code(self):
+    def test_bare_a_code_not_resolved(self):
+        # 陆股 6 位裸代码不再提升为股票实体（入口闸门负责拒绝）
         r = _resolver().resolve_first("600519")
-        assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["600519"]
+        assert r.stocks == []
+        assert r.candidates == []
 
     def test_exchange_suffixed_code(self):
-        r = _resolver().resolve_first("600519.SH 怎么样")
+        r = _resolver().resolve_first("0700.HK 怎么样")
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["HK00700"]
 
     def test_hk_prefixed_code(self):
         r = _resolver().resolve_first("HK00700怎么样")
@@ -303,43 +224,40 @@ class TestRuleStockAnalysis:
         assert _codes(r) == ["AAPL"]
 
     def test_full_name_with_request(self):
-        r = _resolver().resolve_first("分析贵州茅台")
+        r = _resolver().resolve_first("分析苹果")
         assert r.intent == WebIntent.STOCK_ANALYSIS
         assert r.confidence == 0.85
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
     def test_bare_abbreviation_name(self):
         # 裸个股指称的默认归属是股票分析（T2/T3：无数据词即观点类任务）
-        r = _resolver().resolve_first("茅台")
+        r = _resolver().resolve_first("苹果")
         assert r.intent == WebIntent.STOCK_ANALYSIS
         assert r.confidence == 0.8
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
     def test_comparison_two_codes(self):
-        r = _resolver().resolve_first("对比000858和300750")
+        r = _resolver().resolve_first("对比MSFT和TSLA")
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["000858", "300750"]
+        assert _codes(r) == ["MSFT", "TSLA"]
         assert r.primary_stock_code == ""  # 多股比较不锁定单一 scope
 
     def test_institutional_holdings_is_research(self):
         # 无第一人称领属的"持仓"是研究维度（机构/北向持仓），不是组合语境
-        r = _resolver().resolve_first("分析茅台的持仓")
+        r = _resolver().resolve_first("分析苹果的持仓")
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
-    def test_mock_akshare_name_resolvable(self):
-        r = _resolver().resolve_first("分析酒鬼酒")
-        assert _codes(r) == ["000799"]
 
     def test_function_words_do_not_block_entity(self):
         # 高频功能词（你/觉得，filler extend 池）作 DFS 全覆盖片段：
         # 实体前的口语前缀不阻断实体提取
-        r = _resolver().resolve_first("你觉得茅台怎么样")
+        r = _resolver().resolve_first("你觉得苹果怎么样")
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
     def test_no_confirmation_at_high_confidence(self):
-        r = _resolver().resolve_first("分析600519")
+        r = _resolver().resolve_first("分析AAPL")
         assert not r.needs_confirmation
         assert r.pending_action is None
 
@@ -365,22 +283,22 @@ class TestRulePortfolioAnalysis:
 
     def test_portfolio_action_with_entity(self):
         # 3a：持仓操作词 + 个股 = 组合语境下的个股评估（依赖成本/仓位）
-        r = _resolver().resolve_first("我的茅台还该拿着吗")
+        r = _resolver().resolve_first("我的苹果还该拿着吗")
         assert r.intent == WebIntent.PORTFOLIO_ANALYSIS
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
         assert not r.needs_confirmation
 
     def test_portfolio_subject_with_possessive(self):
         # 3b：持仓主题 + 第一人称领属 + 无强分析词 → 组合语境
-        r = _resolver().resolve_first("我的茅台仓位重不重")
+        r = _resolver().resolve_first("我的苹果仓位重不重")
         assert r.intent == WebIntent.PORTFOLIO_ANALYSIS
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
     def test_possessive_with_research_subject_is_stock(self):
         # 3b 反例：句中有"我"但答案对所有用户相同 → 股票分析
-        r = _resolver().resolve_first("我的茅台基本面怎么样")
+        r = _resolver().resolve_first("我的苹果基本面怎么样")
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
 
 class TestRuleQuoteLookup:
@@ -408,22 +326,22 @@ class TestRuleQuoteLookup:
 
     def test_entity_with_quote_word(self):
         # 个股路径 T2：数据词（多少钱）+ 无强分析词 → 行情查询
-        r = _resolver().resolve_first("茅台多少钱")
+        r = _resolver().resolve_first("苹果多少钱")
         assert r.intent == WebIntent.QUOTE_LOOKUP
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
         assert r.confidence == 0.85
 
     def test_now_adverb_between_entity_and_quote(self):
-        # "现在"（extend，⊂"出现在"）经 DFS 全覆盖（茅台+现在）完成实体
+        # "现在"（extend，⊂"出现在"）经 DFS 全覆盖（苹果+现在）完成实体
         # 提取：实体与数据词之间的口语词不阻断识别，超串场景不被盲撕
-        r = _resolver().resolve_first("茅台现在多少钱")
+        r = _resolver().resolve_first("苹果现在多少钱")
         assert r.intent == WebIntent.QUOTE_LOOKUP
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
     def test_market_word_with_entity_is_research(self):
-        r = _resolver().resolve_first("A股600519怎么样")
+        r = _resolver().resolve_first("美股AAPL怎么样")
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
 
 class TestRuleSectorAnalysis:
@@ -464,23 +382,16 @@ class TestRuleGeneralChat:
 
 
 # =========================================================================
-# 裸数字代码提升 — 四重闸门
+# 裸数字不提升为代码（陆股 6 位代码规则已移除）
 # =========================================================================
 
 
 class TestNumericCodePromotion:
-    def test_promotion_with_request(self):
-        r = _resolver().resolve_first("分析300750")
-        assert _codes(r) == ["300750"]
-        assert r.confidence == 0.9
 
-    def test_promotion_bare(self):
-        r = _resolver().resolve_first("300750怎么样")
-        assert _codes(r) == ["300750"]
 
     def test_amount_not_promoted(self):
         # 量词后缀：金额语义，绝不当代码
-        r = _resolver().resolve_first("我有300750元")
+        r = _resolver().resolve_first("我有200000元")
         assert r.intent == WebIntent.GENERAL_CHAT
         assert r.stocks == []
 
@@ -494,13 +405,13 @@ class TestNumericCodePromotion:
         assert r.stocks == []
 
     def test_non_whitelisted_first_digit_not_promoted(self):
-        # 首码白名单（0/3/6/4/8/92）：999999 形态非法不提升
+        # 6 位裸数字一律不提升（陆股首码白名单已移除）
         r = _resolver().resolve_first("分析999999")
         assert r.stocks == []
         assert r.intent == WebIntent.GENERAL_CHAT
 
     def test_not_in_db_not_promoted(self):
-        # 白名单通过但查库未命中（本地库无此 A 股）：不虚构实体
+        # 6 位裸数字不查库、不虚构实体
         r = _resolver().resolve_first("分析360001")
         assert r.stocks == []
 
@@ -551,14 +462,14 @@ class TestAmbiguityConfirmation:
         assert _codes(r) == ["BABA"]
 
     def test_dual_listing_a_hk(self):
-        r = _resolver().resolve_first("分析中芯国际")
+        r = _resolver().resolve_first("分析小鹏汽车")
         assert r.needs_confirmation
-        assert set(_candidate_codes(r)) == {"688981", "HK00981"}
+        assert set(_candidate_codes(r)) == {"XPEV", "HK09868"}
 
     def test_confirmed_plus_ambiguous_mix(self):
         # 确定实体与歧义并存：stocks 带确定项，歧义仍触发确认
-        r = _resolver().resolve_first("分析600519和阿里巴巴")
-        assert _codes(r) == ["600519"]
+        r = _resolver().resolve_first("分析AAPL和阿里巴巴")
+        assert _codes(r) == ["AAPL"]
         assert r.needs_confirmation
         assert set(_candidate_codes(r)) == {"HK09988", "BABA"}
 
@@ -570,22 +481,22 @@ class TestAmbiguityConfirmation:
 
 class TestWrongCodeConfirmation:
     def test_invalid_suffixed_code(self):
-        # 6 位 A 股形态挂 .HK 后缀：标注市场与形态矛盾 → wrong_hk_code
-        r = _resolver().resolve_first("分析600519.HK")
+        # 6 位数字挂 .HK 后缀：标注市场与形态矛盾 → wrong_hk_code
+        r = _resolver().resolve_first("分析123456.HK")
         assert r.intent == WebIntent.STOCK_ANALYSIS
         assert r.needs_confirmation
         assert r.reason == "stock_unresolved"
-        assert r.unresolved_names == ["600519.HK"]
+        assert r.unresolved_names == ["123456.HK"]
         assert r.confidence == 0.9
 
     def test_invalid_exchange_prefix(self):
-        # SH + 999999：首码白名单不过 → wrong_a_code
-        r = _resolver().resolve_first("分析SH999999")
+        # HK + 6 位：位数不符 → wrong_hk_code
+        r = _resolver().resolve_first("分析HK999999")
         assert r.needs_confirmation
         assert r.reason == "stock_unresolved"
 
     def test_wrong_code_pending_action_has_no_candidates(self):
-        r = _resolver().resolve_first("分析SH999999")
+        r = _resolver().resolve_first("分析HK999999")
         pa = r.pending_action
         assert pa["action"] == "confirm_stock"
         assert pa["groups"] == []
@@ -632,10 +543,10 @@ class TestLLMFallback:
         assert r.confidence == LLM_CONFIDENCE_CAP
 
     def test_valid_stock_code_injected(self):
-        stub = _StubLLMAdapter(content=_llm_json("stock_analysis", 0.8, stock_code="600519"))
+        stub = _StubLLMAdapter(content=_llm_json("stock_analysis", 0.8, stock_code="AAPL"))
         r = _resolver(stub).resolve_first("帮我看看那只白酒股")
         assert r.source == "llm"
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
     def test_hallucinated_code_rejected(self):
         # LLM 给出库外代码：拒收注入、转 stock_unresolved 确认
@@ -661,15 +572,15 @@ class TestLLMFallback:
     def test_rule_entities_preserved(self):
         # 规则已解析的硬实体不因 LLM 未提及而丢失
         stub = _StubLLMAdapter(content=_llm_json("general_chat", 0.9))
-        r = _resolver(stub).resolve_first("600519")
-        assert _codes(r) == ["600519"]
+        r = _resolver(stub).resolve_first("AAPL")
+        assert _codes(r) == ["AAPL"]
 
     def test_high_confidence_exempt_from_side_triggers(self):
         # 主体已高置信时附带存疑不触发 LLM 复核："顺便"切分后主任务
         # （报价）规则直达且置信度不被压低；附带是独立的第二任务，
         # 其存疑透传由该任务自身承接
         stub = _StubLLMAdapter(content='{"intent": "quote_lookup", "confidence": 0.9}')
-        rs = WebIntentResolver(llm_adapter=stub).resolve("茅台多少钱顺便看下SOFI")
+        rs = WebIntentResolver(llm_adapter=stub).resolve("苹果多少钱顺便看下SOFI")
         # 主任务高置信直达（stub 仅被附带子消息调用一次）；附带被 LLM
         # 改判 quote 独立成任务（不折叠，LLM cap 0.75）
         assert len(stub.calls) == 1
@@ -677,7 +588,7 @@ class TestLLMFallback:
         assert len(tasks) == 2
         assert tasks[0].source == "rule" and tasks[0].confidence == 0.85
         assert tasks[0].intent == WebIntent.QUOTE_LOOKUP
-        assert _codes(tasks[0]) == ["600519"]
+        assert _codes(tasks[0]) == ["AAPL"]
         assert tasks[1].source == "llm" and tasks[1].confidence == 0.75
         assert tasks[1].unverified_codes == ["SOFI"]
 
@@ -764,14 +675,14 @@ class TestLLMFallback:
     def test_prompt_carries_context(self):
         stub = _StubLLMAdapter(content=_llm_json("general_chat", 0.9))
         session = {
-            RECENT_STOCKS_KEY: ["600519"],
+            RECENT_STOCKS_KEY: ["AAPL"],
             LAST_INTENT_KEY: "stock_analysis",
         }
         _resolver(stub).resolve_first("聊聊", session_context=session)
         assert len(stub.calls) == 1
         user_body = stub.calls[0]["messages"][1]["content"]
         assert "聊聊" in user_body
-        assert "600519" in user_body
+        assert "AAPL" in user_body
         assert "stock_analysis" in user_body
         # 低温度确定性输出 + 有界超时
         assert stub.calls[0]["kwargs"]["temperature"] == 0.0
@@ -802,7 +713,7 @@ class TestLLMFallback:
 
     def test_high_confidence_rule_skips_llm(self):
         stub = _StubLLMAdapter(content=_llm_json("general_chat", 0.9))
-        _resolver(stub).resolve_first("分析600519")
+        _resolver(stub).resolve_first("分析AAPL")
         assert stub.calls == []
 
     def test_low_confidence_rule_invokes_llm(self):
@@ -849,14 +760,14 @@ def _ali_session() -> Dict[str, Any]:
 class TestConfirmationConsumption:
     @staticmethod
     def _pending_pingan() -> Dict[str, Any]:
-        # "平安"歧义：平安银行 / 中国平安 双候选（同市场，全名可区分）
+        # "平安"歧义：平安好医生 / 中国平安 双候选（同市场，全名可区分）
         return {
             "action": "confirm_stock",
             "intent": "stock_analysis",
             "name": "平安",
             "candidates": [
-                {"code": "000001", "name": "平安银行", "market": "a"},
-                {"code": "601318", "name": "中国平安", "market": "a"},
+                {"code": "HK01833", "name": "平安好医生", "market": "hk"},
+                {"code": "HK02318", "name": "中国平安", "market": "hk"},
             ],
             "original_request": "分析平安",
         }
@@ -899,9 +810,9 @@ class TestConfirmationConsumption:
 
     def test_full_name_exact_choice(self):
         # 同市场多候选无市场聚合项：候选全名全等命中
-        r = _resolver().resolve_first("平安银行", self._pending_pingan_session())
+        r = _resolver().resolve_first("平安好医生", self._pending_pingan_session())
         assert r.source == "confirmation"
-        assert _codes(r) == ["000001"]
+        assert _codes(r) == ["HK01833"]
 
     def test_ambiguous_name_substring_not_consumed(self):
         # 歧义名本身（"平安"）命中全部候选 = 不消解：绝不取第一个，
@@ -939,9 +850,9 @@ class TestConfirmationConsumption:
 
     def test_new_topic_drops_pending(self):
         # 确定实体不在候选中 → 新话题：正常解析（pending 由 apply 收敛）
-        r = _resolver().resolve_first("分析600519", _ali_session())
+        r = _resolver().resolve_first("分析AAPL", _ali_session())
         assert r.source == "rule"
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
     @pytest.mark.parametrize("text", ["1", "2", "5", "第一个", "二"])
     def test_numeric_reply_not_consumed(self, text):
@@ -963,8 +874,8 @@ class TestConfirmationConsumption:
 
     def test_pending_non_list_shape_ignored(self):
         session = {PENDING_ACTIONS_KEY: "not-a-list"}
-        r = _resolver().resolve_first("分析600519", session_context=session)
-        assert _codes(r) == ["600519"]
+        r = _resolver().resolve_first("分析AAPL", session_context=session)
+        assert _codes(r) == ["AAPL"]
 
     def test_market_word_hk_choice(self):
         r = _resolver().resolve_first("港股", _ali_session())
@@ -992,7 +903,7 @@ class TestSessionBookkeeping:
 
         session = _Session()
         apply_resolution_to_session(session, WebIntentResolution(
-            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("600519", "贵州茅台", "a")]))
+            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("AAPL", "苹果", "us")]))
         written_keys = [k for k, _v in session.writes]
         # 组合入口 = apply_pending（消费即结算）→ apply_outcome（recent/last/投影）
         assert written_keys == [PENDING_ACTIONS_KEY, RECENT_STOCKS_KEY, LAST_INTENT_KEY,
@@ -1002,23 +913,23 @@ class TestSessionBookkeeping:
     def test_recent_stocks_head_insert(self):
         session: Dict[str, Any] = {}
         apply_resolution_to_session(session, WebIntentResolution(
-            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("600519", "贵州茅台", "a")]))
+            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("AAPL", "苹果", "us")]))
         apply_resolution_to_session(session, WebIntentResolution(
-            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("000858", "五粮液", "a")]))
-        assert session[RECENT_STOCKS_KEY] == ["000858", "600519"]
+            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("MSFT", "微软", "us")]))
+        assert session[RECENT_STOCKS_KEY] == ["MSFT", "AAPL"]
 
     def test_recent_stocks_dedup_moves_to_head(self):
-        session = {RECENT_STOCKS_KEY: ["600519", "000858"]}
+        session = {RECENT_STOCKS_KEY: ["AAPL", "MSFT"]}
         apply_resolution_to_session(session, WebIntentResolution(
-            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("600519", "贵州茅台", "a")]))
-        assert session[RECENT_STOCKS_KEY] == ["600519", "000858"]
+            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("AAPL", "苹果", "us")]))
+        assert session[RECENT_STOCKS_KEY] == ["AAPL", "MSFT"]
 
     def test_recent_stocks_truncated(self):
         session = {RECENT_STOCKS_KEY: [f"60000{i}" for i in range(MAX_RECENT_STOCKS)]}
         apply_resolution_to_session(session, WebIntentResolution(
-            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("300750", "宁德时代", "a")]))
+            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("TSLA", "特斯拉", "us")]))
         recent = session[RECENT_STOCKS_KEY]
-        assert recent[0] == "300750"
+        assert recent[0] == "TSLA"
         assert len(recent) == MAX_RECENT_STOCKS
 
     def test_candidates_not_written_to_recent(self):
@@ -1039,7 +950,7 @@ class TestSessionBookkeeping:
     def test_stale_pending_cleared_by_apply(self):
         # 生命周期收敛：旧 pending 存在，本轮无确认产出 → apply 后清空
         session = _ali_session()
-        r = _resolver().resolve_first("分析600519", session_context=session)
+        r = _resolver().resolve_first("分析AAPL", session_context=session)
         apply_resolution_to_session(session, r)
         assert session[PENDING_ACTIONS_KEY] == []
 
@@ -1052,24 +963,24 @@ class TestSessionBookkeeping:
         assert session[LAST_INTENT_KEY] == "stock_analysis"
 
     def test_apply_writes_pending_from_non_first_task(self):
-        # 多意图消息的歧义短路组结构全程保留：兄弟任务（茅台 quote）随
+        # 多意图消息的歧义短路组结构全程保留：兄弟任务（苹果 quote）随
         # 确认任务一起返回并写入 last_resolutions（即跨轮暂存器）；apply
         # 写入确认任务的 pending，消费结算后兄弟任务经 ③ 拼接恢复——
         # 确认循环不断裂、请求不丢
-        tasks = _resolver().resolve("查一下茅台股价，然后分析阿里巴巴")
+        tasks = _resolver().resolve("查一下苹果股价，然后分析阿里巴巴")
         flat = _flat(tasks)
         confirming = next(t for t in flat if t.needs_confirmation)
         sibling = next(t for t in flat if not t.needs_confirmation)
         assert sibling.intent == WebIntent.QUOTE_LOOKUP
-        assert _codes(sibling) == ["600519"]
+        assert _codes(sibling) == ["AAPL"]
         session: Dict[str, Any] = {}
         apply_resolution_to_session(session, tasks)
         assert session[PENDING_ACTIONS_KEY] == [confirming.pending_action]
         # 用户下一轮聚合项回复被正确消费，兄弟任务随 ③ 拼接恢复
         after = _resolver().resolve("港股", session)
-        # ③ 拼接保 last_resolution 子消息序：兄弟（quote 茅台）在前
+        # ③ 拼接保 last_resolution 子消息序：兄弟（quote 苹果）在前
         assert [(t.intent, _codes(t)) for t in _flat(after)] == [
-            (WebIntent.QUOTE_LOOKUP, ["600519"]),
+            (WebIntent.QUOTE_LOOKUP, ["AAPL"]),
             (WebIntent.STOCK_ANALYSIS, ["HK09988"]),
         ]
 
@@ -1077,7 +988,7 @@ class TestSessionBookkeeping:
         # apply_pending 扫描全部任务，不假设 _flat(tasks)[0]——防御
         # resolve 之外的列表构造方（SSE 集成层）
         plain = WebIntentResolution(WebIntent.QUOTE_LOOKUP, 0.9,
-                                    stocks=[Stock("600519", "贵州茅台", "a")])
+                                    stocks=[Stock("AAPL", "苹果", "us")])
         confirming = WebIntentResolution(
             WebIntent.STOCK_ANALYSIS, 0.85, needs_confirmation=True,
             pending_action={"action": "confirm_stock", "groups": []},
@@ -1088,12 +999,12 @@ class TestSessionBookkeeping:
 
     def test_short_circuit_round_skips_outcome(self):
         # 时机拆分：短路轮整链未执行——recent_stocks / last_intent 不得
-        # 记录未执行的任务（茅台 quote 未跑、意图未跑）
-        session = {RECENT_STOCKS_KEY: ["000858"], LAST_INTENT_KEY: "quote_lookup"}
-        tasks = _resolver().resolve("查一下茅台股价，然后分析阿里巴巴")
+        # 记录未执行的任务（苹果 quote 未跑、意图未跑）
+        session = {RECENT_STOCKS_KEY: ["MSFT"], LAST_INTENT_KEY: "quote_lookup"}
+        tasks = _resolver().resolve("查一下苹果股价，然后分析阿里巴巴")
         apply_resolution_to_session(session, tasks)
         assert session[PENDING_ACTIONS_KEY]  # pending 正常写入
-        assert session[RECENT_STOCKS_KEY] == ["000858"]  # 未执行的茅台不入列
+        assert session[RECENT_STOCKS_KEY] == ["MSFT"]  # 未执行的苹果不入列
         assert session[LAST_INTENT_KEY] == "quote_lookup"  # 保持上一执行轮
 
     def test_apply_pending_and_outcome_split_entries(self):
@@ -1105,8 +1016,8 @@ class TestSessionBookkeeping:
         assert RECENT_STOCKS_KEY not in session
         assert LAST_INTENT_KEY not in session
         apply_outcome(session, WebIntentResolution(
-            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("600519", "贵州茅台", "a")]))
-        assert session[RECENT_STOCKS_KEY] == ["600519"]
+            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("AAPL", "苹果", "us")]))
+        assert session[RECENT_STOCKS_KEY] == ["AAPL"]
         assert session[LAST_INTENT_KEY] == "stock_analysis"
 
     def test_last_intent_recorded(self):
@@ -1122,22 +1033,22 @@ class TestSessionBookkeeping:
         apply_resolution_to_session(session, [
             WebIntentResolution(
                 WebIntent.STOCK_ANALYSIS, 0.85,
-                stocks=[Stock("600519", "贵州茅台", "a")],
-                source_request="分析贵州茅台"),
+                stocks=[Stock("AAPL", "苹果", "us")],
+                source_request="分析苹果"),
             WebIntentResolution(
                 WebIntent.SECTOR_ANALYSIS, 0.85, sectors=["白酒"]),
         ])
         recorded = [t for g in session[LAST_RESOLUTIONS_KEY] for t in g]
         assert [t["intent"] for t in recorded] == ["stock_analysis", "sector_analysis"]
-        assert recorded[0]["stocks"] == [{"code": "600519", "name": "贵州茅台", "market": "a"}]
-        assert recorded[0]["source_request"] == "分析贵州茅台"
+        assert recorded[0]["stocks"] == [{"code": "AAPL", "name": "苹果", "market": "us"}]
+        assert recorded[0]["source_request"] == "分析苹果"
         assert recorded[1]["sectors"] == ["白酒"]
 
     def test_short_circuit_round_writes_last_resolutions(self):
         # 短路轮也写 last_resolutions（第五步确认消费的数据源：上轮歧义
         # 任务的 pending_action 必须跨轮可见）；last_intent 仍只记执行轮
         session: Dict[str, Any] = {}
-        tasks = _resolver().resolve("查一下茅台股价，然后分析阿里巴巴")
+        tasks = _resolver().resolve("查一下苹果股价，然后分析阿里巴巴")
         apply_resolution_to_session(session, tasks)
         recorded = [t for g in session[LAST_RESOLUTIONS_KEY] for t in g]
         # 组结构保留：兄弟任务与确认任务都在（last_resolution 即暂存器）
@@ -1151,8 +1062,8 @@ class TestSessionBookkeeping:
         # ConversationSession 形态（.context dict）同样可写
         session = _FakeSession()
         apply_resolution_to_session(session, WebIntentResolution(
-            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("600519", "贵州茅台", "a")]))
-        assert session.context[RECENT_STOCKS_KEY] == ["600519"]
+            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[Stock("AAPL", "苹果", "us")]))
+        assert session.context[RECENT_STOCKS_KEY] == ["AAPL"]
 
     def test_none_session_noop(self):
         apply_resolution_to_session(None, WebIntentResolution(WebIntent.GENERAL_CHAT, 0.5))
@@ -1175,29 +1086,29 @@ class TestSessionBookkeeping:
 
 class TestContextInheritance:
     def test_recent_stock_inherited(self):
-        session = {RECENT_STOCKS_KEY: ["600519"]}
+        session = {RECENT_STOCKS_KEY: ["AAPL"]}
         r = _resolver().resolve_first("你好", session_context=session)
-        assert r.inherited_stock_code == "600519"
-        assert r.primary_stock_code == "600519"
+        assert r.inherited_stock_code == "AAPL"
+        assert r.primary_stock_code == "AAPL"
 
     def test_current_stock_code_wins(self):
         # 锁定股置顶：inherited_stock_code 即继承主码
-        session = {RECENT_STOCKS_KEY: ["600519"]}
-        r = _resolver().resolve_first("你好", session_context=session, request_context={"current_stock_code": "300750"})
-        assert r.inherited_stock_code == "300750"
-        assert r.primary_stock_code == "300750"
+        session = {RECENT_STOCKS_KEY: ["AAPL"]}
+        r = _resolver().resolve_first("你好", session_context=session, request_context={"current_stock_code": "TSLA"})
+        assert r.inherited_stock_code == "TSLA"
+        assert r.primary_stock_code == "TSLA"
 
     def test_followup_inherits_executing_last_intent(self):
         # 追问不占意图名额：继承上轮执行类意图（source="context"）
         session = {
             LAST_INTENT_KEY: "stock_analysis",
-            RECENT_STOCKS_KEY: ["600519"],
+            RECENT_STOCKS_KEY: ["AAPL"],
         }
         r = _resolver().resolve_first("继续", session_context=session)
         assert r.intent == WebIntent.STOCK_ANALYSIS
         assert r.source == "context"
         assert r.confidence == 0.75
-        assert r.inherited_stock_code == "600519"
+        assert r.inherited_stock_code == "AAPL"
         assert not r.needs_confirmation
 
     def test_followup_after_portfolio(self):
@@ -1218,9 +1129,9 @@ class TestContextInheritance:
     def test_followup_with_new_entity_is_research(self):
         # followup 词 + 新股票指称 → 新的个股分析，不是追问
         session = {LAST_INTENT_KEY: "stock_analysis"}
-        r = _resolver().resolve_first("继续分析600519", session_context=session)
+        r = _resolver().resolve_first("继续分析AAPL", session_context=session)
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
 
 # =========================================================================
@@ -1234,17 +1145,17 @@ class TestIntentBoundaryMatrix:
 
     @pytest.mark.parametrize("text,expected", [
         # T2 深度：报数据 vs 给观点（同一实体）
-        ("茅台多少钱", WebIntent.QUOTE_LOOKUP),
-        ("茅台估值贵不贵", WebIntent.STOCK_ANALYSIS),
-        ("茅台的市盈率是多少", WebIntent.QUOTE_LOOKUP),
-        ("茅台今天为什么大跌", WebIntent.STOCK_ANALYSIS),
-        ("茅台今天跌了多少", WebIntent.QUOTE_LOOKUP),
-        ("茅台能买吗", WebIntent.STOCK_ANALYSIS),
+        ("苹果多少钱", WebIntent.QUOTE_LOOKUP),
+        ("苹果估值贵不贵", WebIntent.STOCK_ANALYSIS),
+        ("苹果的市盈率是多少", WebIntent.QUOTE_LOOKUP),
+        ("苹果今天为什么大跌", WebIntent.STOCK_ANALYSIS),
+        ("苹果今天跌了多少", WebIntent.QUOTE_LOOKUP),
+        ("苹果能买吗", WebIntent.STOCK_ANALYSIS),
         # T2 数据词 vs 知识（查数据源 vs 纯 LLM 知识）
         ("什么是市盈率", WebIntent.GENERAL_CHAT),
         # T1 个性化：答案是否依赖用户账户数据
-        ("茅台基本面怎么样", WebIntent.STOCK_ANALYSIS),
-        ("我的茅台还该拿着吗", WebIntent.PORTFOLIO_ANALYSIS),
+        ("苹果基本面怎么样", WebIntent.STOCK_ANALYSIS),
+        ("我的苹果还该拿着吗", WebIntent.PORTFOLIO_ANALYSIS),
         ("我的持仓今天怎么样", WebIntent.PORTFOLIO_ANALYSIS),
         # T2+T3：集合对象的报数 vs 结构判断
         ("白酒板块今天涨了多少", WebIntent.QUOTE_LOOKUP),
@@ -1254,11 +1165,11 @@ class TestIntentBoundaryMatrix:
         ("今天大盘怎么样", WebIntent.QUOTE_LOOKUP),
         ("大盘怎么看", WebIntent.SECTOR_ANALYSIS),
         # T2 深度内战：比较数字 vs 比较观点
-        ("分析000858和300750谁涨得多", WebIntent.QUOTE_LOOKUP),
-        ("分析000858和300750哪个好", WebIntent.STOCK_ANALYSIS),
+        ("分析MSFT和TSLA谁涨得多", WebIntent.QUOTE_LOOKUP),
+        ("分析MSFT和TSLA哪个好", WebIntent.STOCK_ANALYSIS),
         # T2 词序优先级：强分析词 > 数据词 > 泛动作词
-        ("分析茅台的股价走势", WebIntent.STOCK_ANALYSIS),
-        ("帮我查一下茅台的股价", WebIntent.QUOTE_LOOKUP),
+        ("分析苹果的股价走势", WebIntent.STOCK_ANALYSIS),
+        ("帮我查一下苹果的股价", WebIntent.QUOTE_LOOKUP),
     ])
     def test_boundary_pair(self, text, expected):
         r = _resolver().resolve_first(text)
@@ -1335,8 +1246,8 @@ class TestAsciiWholeWordMatching:
 
 class TestResolutionDataclass:
     def test_stock_string_normalized(self):
-        r = WebIntentResolution(WebIntent.STOCK_ANALYSIS, 0.9, stocks=["600519"])
-        assert r.stocks == [Stock(code="600519")]
+        r = WebIntentResolution(WebIntent.STOCK_ANALYSIS, 0.9, stocks=["AAPL"])
+        assert r.stocks == [Stock(code="AAPL")]
 
     def test_stock_dict_normalized(self):
         # stocks 的 dict 载荷与 candidates 同口径归一为 Stock：两列表
@@ -1344,15 +1255,15 @@ class TestResolutionDataclass:
         # None 条目剔除——不存在"stocks 字典原样透传"路径（评审探针钉子）
         r = WebIntentResolution(
             WebIntent.STOCK_ANALYSIS, 0.9,
-            stocks=[{"code": "600519", "name": "贵州茅台", "market": "a"},
-                    {"name": "缺code"}, {"code": ""}, None, "000858"],
+            stocks=[{"code": "AAPL", "name": "苹果", "market": "us"},
+                    {"name": "缺code"}, {"code": ""}, None, "MSFT"],
         )
         assert r.stocks == [
-            Stock("600519", "贵州茅台", "a"), Stock(code="000858")]
+            Stock("AAPL", "苹果", "us"), Stock(code="MSFT")]
         assert r.primary_stock_code == ""  # 双标的（比较场景）按契约返回空串
         single = WebIntentResolution(
-            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[{"code": "600519"}])
-        assert single.primary_stock_code == "600519"
+            WebIntent.STOCK_ANALYSIS, 0.9, stocks=[{"code": "AAPL"}])
+        assert single.primary_stock_code == "AAPL"
 
     def test_candidate_dict_normalized(self):
         r = WebIntentResolution(
@@ -1362,17 +1273,17 @@ class TestResolutionDataclass:
         assert r.candidates == [Stock("BABA", "阿里巴巴", "us")]
 
     def test_primary_stock_code_single(self):
-        r = _resolver().resolve_first("分析600519")
-        assert r.primary_stock_code == "600519"
+        r = _resolver().resolve_first("分析AAPL")
+        assert r.primary_stock_code == "AAPL"
 
     def test_primary_stock_code_multi_empty(self):
-        r = _resolver().resolve_first("对比000858和300750")
+        r = _resolver().resolve_first("对比MSFT和TSLA")
         assert r.primary_stock_code == ""
 
     def test_primary_stock_code_inherited(self):
-        session = {RECENT_STOCKS_KEY: ["600519"]}
+        session = {RECENT_STOCKS_KEY: ["AAPL"]}
         r = _resolver().resolve_first("你好", session_context=session)
-        assert r.primary_stock_code == "600519"
+        assert r.primary_stock_code == "AAPL"
 
 
 # =========================================================================
@@ -1413,16 +1324,16 @@ class TestInternalHelpers:
         assert display == cands  # 展示仍带全量候选
 
     def test_disambiguate_contradictory_market_keeps_all(self):
-        cands = [Stock("HK09988", "阿里巴巴", "hk"), Stock("BABA", "阿里巴巴", "us")]
-        picked, display = _disambiguate_by_market(cands, [Market.A])
+        cands = [Stock("HK01833", "平安好医生", "hk"), Stock("HK02318", "中国平安", "hk")]
+        picked, display = _disambiguate_by_market(cands, [Market.US])
         assert picked is None
         assert display == cands  # 市场词与候选矛盾：保守保留全部
 
     # ---- _dedup_stocks ----
 
     def test_dedup_stocks(self):
-        stocks = [Stock("600519", "贵州茅台", "a"), Stock("600519", "茅台", "a")]
-        assert _dedup_stocks(stocks) == [Stock("600519", "贵州茅台", "a")]
+        stocks = [Stock("AAPL", "苹果", "us"), Stock("AAPL", "Apple", "us")]
+        assert _dedup_stocks(stocks) == [Stock("AAPL", "苹果", "us")]
 
     # ---- _session_context ----
 
@@ -1436,9 +1347,9 @@ class TestInternalHelpers:
 
     def test_token_facts_unique_name_promoted(self):
         from src.agent.web_intent_resolver import _token_facts
-        _, tokens = _preprocess_text("分析贵州茅台")
+        _, tokens = _preprocess_text("分析苹果")
         f = _token_facts(_identify_stock_codes(tokens))
-        assert [s.code for s in f["stocks"]] == ["600519"]
+        assert [s.code for s in f["stocks"]] == ["AAPL"]
         assert f["ambiguous"] == []
         assert f["code_entity"] is False  # 名称路径不算显式代码
 
@@ -1472,9 +1383,9 @@ class TestInternalHelpers:
 
     def test_token_facts_wrong_and_unknown_codes(self):
         from src.agent.web_intent_resolver import _token_facts
-        _, tokens = _preprocess_text("分析SH999999")
+        _, tokens = _preprocess_text("分析HK999999")
         f = _token_facts(_identify_stock_codes(tokens))
-        assert f["wrong_codes"] == ["SH999999"]
+        assert f["wrong_codes"] == ["HK999999"]
 
         _, tokens = _preprocess_text("分析ZZZZ")
         f = _token_facts(_identify_stock_codes(tokens))
@@ -1482,11 +1393,6 @@ class TestInternalHelpers:
         assert f["unverified_codes"] == ["ZZZZ"]
         assert f["unknown_codes"] == []
 
-    def test_token_facts_numeric_promotion(self):
-        from src.agent.web_intent_resolver import _token_facts
-        _, tokens = _preprocess_text("300750怎么样")
-        f = _token_facts(_identify_stock_codes(tokens))
-        assert [s.code for s in f["stocks"]] == ["300750"]
 
 
 # =========================================================================
@@ -1497,14 +1403,14 @@ class TestInternalHelpers:
 class TestConfirmationHardening:
     @staticmethod
     def _pending_pingan() -> Dict[str, Any]:
-        # "平安"歧义：平安银行 / 中国平安 双候选（同市场，名称可区分）
+        # "平安"歧义：平安好医生 / 中国平安 双候选（同市场，名称可区分）
         return {
             "action": "confirm_stock",
             "intent": "stock_analysis",
             "name": "平安",
             "candidates": [
-                {"code": "000001", "name": "平安银行", "market": "a"},
-                {"code": "601318", "name": "中国平安", "market": "a"},
+                {"code": "HK01833", "name": "平安好医生", "market": "hk"},
+                {"code": "HK02318", "name": "中国平安", "market": "hk"},
             ],
             "original_request": "分析平安",
         }
@@ -1513,29 +1419,29 @@ class TestConfirmationHardening:
         # 确认窗口中点名两候选 + 比较词 = 新的多股比较请求：竞争锚点
         # 拦截后按完整语义重新分类，不静默确认第一只、不丢比较语义
         session = {PENDING_ACTIONS_KEY: [self._pending_pingan()]}
-        r = _resolver().resolve_first("平安银行和中国平安哪个好", session)
+        r = _resolver().resolve_first("平安好医生和中国平安哪个好", session)
         assert r.source == "rule"
         assert not r.needs_confirmation
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["000001", "601318"]
+        assert _codes(r) == ["HK01833", "HK02318"]
 
     def test_comparison_with_third_stock_not_rebuilt(self):
         # 混入候选外第三标的（SOFI）的比较请求：不重建、不静默确认第一
         # 只，交正常流程重新分类（存疑代码转 LLM 兜底）
         session = {PENDING_ACTIONS_KEY: [self._pending_pingan()]}
-        r = _resolver().resolve_first("平安银行和中国平安和SOFI哪个好", session)
+        r = _resolver().resolve_first("平安好医生和中国平安和SOFI哪个好", session)
         assert r.source == "rule"
         assert r.reason != "candidate_comparison"
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["000001", "601318"]
+        assert _codes(r) == ["HK01833", "HK02318"]
 
     def test_research_anchor_reply_not_consumed(self):
         # 带研究词的回复是新请求（竞争意图锚点）：即便点名候选也不作
         # 确认消费，交正常流程按完整语义分类
         session = {PENDING_ACTIONS_KEY: [self._pending_pingan()]}
-        tasks = _flat(_resolver().resolve("再分析下平安银行最近走势", session))
+        tasks = _flat(_resolver().resolve("再分析下平安好医生最近走势", session))
         assert [(t.source, _codes(t)) for t in tasks] == [
-            ("confirmation", ["000001"]), ("rule", ["000001"])]
+            ("confirmation", ["HK01833"]), ("rule", ["HK01833"])]
         assert all(t.intent == WebIntent.STOCK_ANALYSIS for t in tasks)
         assert not any(t.needs_confirmation for t in tasks)
 
@@ -1551,18 +1457,18 @@ class TestConfirmationHardening:
 
     def test_ambiguous_pending_carries_resolved_stocks(self):
         # 规则歧义确认的 pending_action 携带已解析实体
-        r = _resolver().resolve_first("对比茅台和阿里巴巴")
+        r = _resolver().resolve_first("对比苹果和阿里巴巴")
         assert r.needs_confirmation
         pa = r.pending_action
-        assert pa["resolved_stocks"][0]["code"] == "600519"
+        assert pa["resolved_stocks"][0]["code"] == "AAPL"
         assert {c["code"] for c in pa["groups"][0]["candidates"]} == {"HK09988", "BABA"}
 
     def test_entity_with_wrong_code_keeps_both(self):
         # 合法实体 + 非法代码并存：实体保留，非法代码进 unresolved 确认
-        r = _resolver().resolve_first("分析600519和SH999999")
+        r = _resolver().resolve_first("分析AAPL和HK999999")
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["600519"]
-        assert r.unresolved_names == ["SH999999"]
+        assert _codes(r) == ["AAPL"]
+        assert r.unresolved_names == ["HK999999"]
         assert r.needs_confirmation
         assert r.reason == "stock_unresolved"
 
@@ -1654,11 +1560,11 @@ class TestLlmPayloadHardening:
 
     def test_llm_market_pick_then_extra_code_rejected(self):
         # 市场推断消解唯一歧义组清空 candidates 后，组外库内代码
-        # （600519，原文未提及）仍须拒收——闸门判据是输入属性快照，
+        # （AAPL，原文未提及）仍须拒收——闸门判据是输入属性快照，
         # 不随市场消解收缩
         stub = _StubLLMAdapter(content=(
             '{"intent": "stock_analysis", "confidence": 0.9, '
-            '"market": "us", "stock_codes": ["600519"]}'))
+            '"market": "us", "stock_codes": ["AAPL"]}'))
         r = _resolver(stub).resolve_first("阿里巴巴哈哈哈")
         assert r.source == "llm"
         assert _codes(r) == ["BABA"]
@@ -1667,10 +1573,10 @@ class TestLlmPayloadHardening:
     def test_multi_mentions_via_stock_codes(self):
         # 多标的提及（多股比较）：stock_codes 列表逐个过三道闸门
         stub = _StubLLMAdapter(content=_llm_json(
-            "stock_analysis", 0.9, stock_codes=["AAPL", "600519"]))
+            "stock_analysis", 0.9, stock_codes=["AAPL", "TSLA"]))
         r = _resolver(stub).resolve_first("对比下这两只")
         assert r.source == "llm"
-        assert _codes(r) == ["AAPL", "600519"]
+        assert _codes(r) == ["AAPL", "TSLA"]
         assert not r.needs_confirmation
 
     def test_adapter_unavailable_skips_llm(self):
@@ -1772,9 +1678,9 @@ class TestReExports:
             lookup_stock_by_code,
             resolver_name_to_code_list,
         )
-        assert lookup_stock_by_code("600519") is not None
-        assert is_known_stock_name("贵州茅台")
-        assert [s.code for s in resolver_name_to_code_list("酒鬼酒")] == ["000799"]
+        assert lookup_stock_by_code("AAPL") is not None
+        assert is_known_stock_name("苹果")
+        assert [s.code for s in resolver_name_to_code_list("海底捞")] == ["06862"]
 
 
 # =========================================================================
@@ -1828,10 +1734,10 @@ class TestSectorSlotFilling:
         assert r.sectors == ["大盘"]
 
     def test_stock_intent_has_empty_sector_slot(self):
-        r = _resolver().resolve_first("分析茅台")
+        r = _resolver().resolve_first("分析苹果")
         assert r.intent == WebIntent.STOCK_ANALYSIS
         assert r.sectors == []
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
     def test_out_of_pool_sector_before_generic_suffix(self):
         # 词池外行业名 + 泛称后缀（"CPO板块"）：回溯提取为板块名，代码
@@ -1860,12 +1766,12 @@ class TestSectorSlotFilling:
         assert r.sectors == ["人工智能", "AI"]
 
     def test_stock_code_before_suffix_not_backtracked(self):
-        # 显式股票代码 + 泛称（"600519板块成分"）保持股票语义：代码即
+        # 显式股票代码 + 泛称（"AAPL板块成分"）保持股票语义：代码即
         # 标的，不回溯提取为板块名
-        r = _resolver().resolve_first("分析600519板块成分")
+        r = _resolver().resolve_first("分析AAPL板块成分")
         assert r.intent == WebIntent.STOCK_ANALYSIS
         assert r.sectors == []
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
     def test_numeric_and_short_prefix_not_backtracked(self):
         # 纯数字（"3板块"）与单字段（"看板块"）不提取为板块名
@@ -1878,24 +1784,24 @@ class TestSectorSlotFilling:
     def test_hk_unverified_code_passed_through(self):
         # hk 非全量库存疑（未命中 ≠ 非法）：确认机制不适用——系统对
         # 无把握判定的指称不做确认，未验证代码透传执行端实查
-        r = _resolver().resolve_first("hk66373和酒鬼酒对比分析")
+        r = _resolver().resolve_first("hk66373和海底捞对比分析")
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["000799"]
+        assert _codes(r) == ["HK06862"]
         assert r.unverified_codes == ["hk66373"]
         assert not r.needs_confirmation
 
     def test_hk_unverified_before_entity_variant(self):
-        r = _resolver().resolve_first("酒鬼酒和hk66373对比")
+        r = _resolver().resolve_first("海底捞和hk66373对比")
         assert r.unverified_codes == ["hk66373"]
         assert not r.needs_confirmation
 
     def test_aside_unknown_code_passthrough(self):
         # "顺便"切分出附带任务：规则判 stock（与主任务 quote 意图不同，
         # 不折叠）→ 两任务各自透传；附带 unverified 不影响主任务直达
-        rs = _resolver().resolve("茅台多少钱顺便看下SOFI")
+        rs = _resolver().resolve("苹果多少钱顺便看下SOFI")
         assert len(_flat(rs)) == 2
         assert _flat(rs)[0].intent == WebIntent.QUOTE_LOOKUP
-        assert _codes(_flat(rs)[0]) == ["600519"]
+        assert _codes(_flat(rs)[0]) == ["AAPL"]
         assert not any(t.needs_confirmation for t in _flat(rs))
         assert _flat(rs)[1].unverified_codes == ["SOFI"]
 
@@ -1977,9 +1883,9 @@ class TestSectorSlotFilling:
     def test_broad_market_sectors_unified_slot(self):
         # 泛市场/指数的 sectors 统一槽位：指数用原文、纯泛市场用市场名
         # （无限定"大盘"）——执行端与具名板块同构，只消费 sectors
-        r = _resolver().resolve_first("分析昨天大A的整体行情")
+        r = _resolver().resolve_first("分析昨天港股的整体行情")
         assert r.intent == WebIntent.SECTOR_ANALYSIS
-        assert r.sectors == ["A股"]
+        assert r.sectors == ["港股"]
         assert _resolver().resolve_first("今天大盘怎么样").sectors == ["大盘"]
         assert _resolver().resolve_first("港股行情怎么样").sectors == ["港股"]
         assert _resolver().resolve_first("研究下上证指数").sectors == ["上证"]
@@ -1987,9 +1893,9 @@ class TestSectorSlotFilling:
 
     def test_action_intent_upgrades_broad_market_to_sector(self):
         # 泛市场语境的明确动作意图（分析/看看等 request）升级板块分析
-        # ——"分析昨天大A的整体行情"要结构论述而非一个点位；纯疑问
+        # ——"分析昨天港股的整体行情"要结构论述而非一个点位；纯疑问
         # （无动作词）"今天大盘怎么样"仍默认报数
-        r = _resolver().resolve_first("分析昨天大A的整体行情")
+        r = _resolver().resolve_first("分析昨天港股的整体行情")
         assert r.intent == WebIntent.SECTOR_ANALYSIS
         assert r.confidence == 0.85
         assert _resolver().resolve_first("看看大盘行情").intent == WebIntent.SECTOR_ANALYSIS
@@ -1998,26 +1904,26 @@ class TestSectorSlotFilling:
 
     def test_deep_verb_keeps_stock_default(self):
         # 个股语境动作词：裸个股默认分析不变
-        r = _resolver().resolve_first("分析茅台")
+        r = _resolver().resolve_first("分析苹果")
         assert r.intent == WebIntent.STOCK_ANALYSIS
         assert r.confidence == 0.85
 
     def test_coordination_unknown_name_routed_to_llm(self):
         # 并列未知名称（库中不存在）：整段 DFS 失败 → LLM 兜底裁定，
-        # 茅台查库采信、西藏建工无库可验由 LLM 语境判断
+        # 苹果查库采信、西藏建工无库可验由 LLM 语境判断
         stub = _StubLLMAdapter(content=json.dumps({
             "intent": "stock_analysis", "confidence": 0.9,
-            "stock_code": "600519",
+            "stock_code": "AAPL",
         }, ensure_ascii=False))
-        r = WebIntentResolver(llm_adapter=stub).resolve_first("分析茅台和西藏建工")
+        r = WebIntentResolver(llm_adapter=stub).resolve_first("分析苹果和西藏建工")
         assert r.source == "llm"
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
     def test_probe_extracts_multiple_entities_per_segment(self):
         # 段内多股并列的两个实体都提取
-        r = _resolver().resolve_first("分析茅台和五粮液")
-        assert _codes(r) == ["600519", "000858"]
+        r = _resolver().resolve_first("分析苹果和微软")
+        assert _codes(r) == ["AAPL", "MSFT"]
         assert not r.needs_confirmation
 
     def test_out_of_pool_word_routed_to_llm(self):
@@ -2025,26 +1931,26 @@ class TestSectorSlotFilling:
         # 时 DFS 全覆盖成功，取数词与实体共现高置信直达
         stub = _StubLLMAdapter(content=json.dumps({
             "intent": "quote_lookup", "confidence": 0.9,
-            "stock_code": "600519",
+            "stock_code": "AAPL",
         }, ensure_ascii=False))
-        r = WebIntentResolver(llm_adapter=stub).resolve_first("查一下现在茅台的近况")
+        r = WebIntentResolver(llm_adapter=stub).resolve_first("查一下现在苹果的近况")
         assert r.source == "llm"
         assert r.intent == WebIntent.QUOTE_LOOKUP
-        assert _codes(r) == ["600519"]
-        r2 = _resolver().resolve_first("查一下现在茅台的情况")
+        assert _codes(r) == ["AAPL"]
+        r2 = _resolver().resolve_first("查一下现在苹果的情况")
         assert r2.source == "rule"
         assert r2.intent == WebIntent.QUOTE_LOOKUP
         assert r2.confidence == 0.85
 
     def test_entity_probe_full_name_in_mixed_segment(self):
-        r = _resolver().resolve_first("聊聊三花智控呗")
+        r = _resolver().resolve_first("聊聊泡泡玛特呗")
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["002050"]
+        assert _codes(r) == ["HK09992"]
 
     def test_entity_probe_ambiguous_two_candidates(self):
-        # 双候选（平安银行/中国平安）保留歧义确认语义，不静默选一
+        # 双候选（平安好医生/中国平安）保留歧义确认语义，不静默选一
         r = _resolver().resolve_first("平安的情况")
-        assert _candidate_codes(r) == ["000001", "601318"]
+        assert _candidate_codes(r) == ["HK01833", "HK02318"]
         assert r.needs_confirmation is True
         assert r.reason == "ambiguous_stock_name"
 
@@ -2164,15 +2070,15 @@ class TestTaskSplitting:
     def test_heterogeneous_subjects_split_to_tasks(self):
         # 同句并存（无标点）：个股主体 + 板块对象分解为任务序列；
         # 顶层字段即首任务形态（板块对象归位到板块任务自身）
-        rs = _resolver().resolve("分析茅台和白酒板块")
+        rs = _resolver().resolve("分析苹果和白酒板块")
         assert [t.intent for t in _flat(rs)] == [
             WebIntent.STOCK_ANALYSIS, WebIntent.SECTOR_ANALYSIS,
         ]
-        assert _codes(_flat(rs)[0]) == ["600519"]
+        assert _codes(_flat(rs)[0]) == ["AAPL"]
         assert _flat(rs)[1].sectors == ["白酒"]
 
     def test_etf_subject_split_to_tasks(self):
-        rs = _resolver().resolve("茅台和银行ETF对比")
+        rs = _resolver().resolve("苹果和银行ETF对比")
         assert [t.intent for t in _flat(rs)] == [
             WebIntent.STOCK_ANALYSIS, WebIntent.SECTOR_ANALYSIS,
         ]
@@ -2180,7 +2086,7 @@ class TestTaskSplitting:
 
     def test_pure_subject_single_task(self):
         # 无并存不分解：单任务消息（resolve 返回单元素列表）
-        rs = _resolver().resolve("分析茅台")
+        rs = _resolver().resolve("分析苹果")
         assert len(_flat(rs)) == 1
         assert _flat(rs)[0].sectors == []
         assert len(_resolver().resolve("白酒板块怎么样")) == 1
@@ -2188,7 +2094,7 @@ class TestTaskSplitting:
     def test_three_intents_with_sequence(self):
         # 子消息序列 + 消息内并存叠加：按用户表达顺序保序，顶层投影
         # 为首个任务（sector＝用户说的第一件事）
-        rs = _resolver().resolve("分析下CPO和AI板块，然后再分析茅台走势和我的持仓")
+        rs = _resolver().resolve("分析下CPO和AI板块，然后再分析苹果走势和我的持仓")
         assert _flat(rs)[0].intent == WebIntent.SECTOR_ANALYSIS
         assert [t.intent for t in _flat(rs)] == [
             WebIntent.SECTOR_ANALYSIS,
@@ -2196,10 +2102,10 @@ class TestTaskSplitting:
             WebIntent.PORTFOLIO_ANALYSIS,
         ]
         assert _flat(rs)[0].sectors == ["CPO", "AI"]
-        assert _codes(_flat(rs)[1]) == ["600519"]
+        assert _codes(_flat(rs)[1]) == ["AAPL"]
 
     def test_pure_stock_portfolio_task(self):
-        rs = _resolver().resolve("茅台走势和我的持仓")
+        rs = _resolver().resolve("苹果走势和我的持仓")
         assert [t.intent for t in _flat(rs)] == [
             WebIntent.STOCK_ANALYSIS, WebIntent.PORTFOLIO_ANALYSIS,
         ]
@@ -2213,8 +2119,8 @@ class TestTaskSplitting:
         assert _flat(rs)[1].sectors == ["白酒"]
 
     def test_institutional_holdings_single_task(self):
-        # 领属限定："分析茅台的持仓"是机构持仓研究维度，不分解组合任务
-        assert len(_resolver().resolve("分析茅台的持仓")) == 1
+        # 领属限定："分析苹果的持仓"是机构持仓研究维度，不分解组合任务
+        assert len(_resolver().resolve("分析苹果的持仓")) == 1
 
     def test_group_level_source_request(self):
         # 两级上下文：任务级 original_request=该子消息文本，组级
@@ -2235,7 +2141,7 @@ class TestTaskSplitting:
         # 存活权威，单键手写会话不构成合法消费源）
         session: Dict[str, Any] = {}
         apply_resolution_to_session(session, rs)
-        rs2 = _resolver().resolve("美股 平安银行", session)
+        rs2 = _resolver().resolve("美股 平安好医生", session)
         assert not any(t.needs_confirmation for t in _flat(rs2))
 
     def test_aggregated_confirmation_full_cycle(self):
@@ -2262,7 +2168,7 @@ class TestTaskSplitting:
         assert not any(t.needs_confirmation for t in _flat(rs3))
         assert [(t.intent, _codes(t)) for t in _flat(rs3)] == [
             (WebIntent.QUOTE_LOOKUP, ["BABA"]),
-            (WebIntent.STOCK_ANALYSIS, ["601318"]),
+            (WebIntent.STOCK_ANALYSIS, ["HK02318"]),
         ]
 
     def test_chained_confirmation_decline_cancels_all(self):
@@ -2308,12 +2214,12 @@ class TestTaskSplitting:
     def test_wrong_code_confirmation_keeps_sector_sibling(self):
         # 单子消息内 wrong-code 确认与板块对象并存：医药板块作为兄弟
         # 任务随确认短路暂存，不被早返回分支吞掉
-        rs = _resolver().resolve("分析医药板块和SH6005190")
+        rs = _resolver().resolve("分析医药板块和HK1234567")
         flat = _flat(rs)
         confirming = next(t for t in flat if t.needs_confirmation)
         assert confirming.intent == WebIntent.STOCK_ANALYSIS
         assert confirming.reason == "stock_unresolved"
-        assert confirming.unresolved_names == ["SH6005190"]
+        assert confirming.unresolved_names == ["HK1234567"]
         sector = next(t for t in flat if t.intent == WebIntent.SECTOR_ANALYSIS)
         assert sector.sectors == ["医药"]
         assert sector.stocks == []
@@ -2321,65 +2227,65 @@ class TestTaskSplitting:
 
     def test_sequential_tasks_ordered(self):
         # 顺序形态：子消息按用户表达顺序，链式保序
-        rs = _resolver().resolve("先看看白酒板块，然后分析贵州茅台")
+        rs = _resolver().resolve("先看看白酒板块，然后分析苹果")
         assert _flat(rs)[0].intent == WebIntent.SECTOR_ANALYSIS
         assert [t.intent for t in _flat(rs)] == [
             WebIntent.SECTOR_ANALYSIS, WebIntent.STOCK_ANALYSIS,
         ]
-        assert _codes(_flat(rs)[1]) == ["600519"]
+        assert _codes(_flat(rs)[1]) == ["AAPL"]
 
     def test_parallel_objects_not_split(self):
         # 并列对象（和/与）不切分：属于同一任务的两个标的
-        rs = _resolver().resolve("茅台和五粮液对比")
+        rs = _resolver().resolve("苹果和微软对比")
         assert len(_flat(rs)) == 1
         assert len(_flat(rs)[0].stocks) == 2
 
     def test_quoted_code_not_split(self):
-        # 英文句点是代码组成（600519.HK）不是任务边界
-        sub = _split_sub_messages("分析600519.HK")
+        # 英文句点是代码组成（123456.HK）不是任务边界
+        sub = _split_sub_messages("分析123456.HK")
         assert len(sub) == 1
 
     def test_word_internal_connective_not_split(self):
         # X然复合词 + 后/悔 拼出"然后"子串：连接词切口要求"然后"是
         # token 文本起点，词内"然后"（"居|然后市"＝居然+后市）无从
-        # 触发，词界不撕裂——词界完整性是"居然智家"简称提取与"后市"
+        # 触发，词界不撕裂——词界完整性是"居然控股"简称提取与"后市"
         # 关键词的共同前提
         assert _sub_texts("居然后市趋势如何") == ["居然后市趋势如何"]
-        assert _sub_texts("仍然后悔没买茅台") == ["仍然后悔没买茅台"]
+        assert _sub_texts("仍然后悔没买苹果") == ["仍然后悔没买苹果"]
 
     def test_conflicting_cut_vetoed_without_sitting_good_boundaries(self):
         # 切口独立判定：词内"然后"不构成切口，同句的逗号边界照常下刀
-        assert _sub_texts("居然后市如何，分析茅台") == [
+        assert _sub_texts("居然后市如何，分析苹果") == [
             "居然后市如何",
-            "分析茅台",
+            "分析苹果",
         ]
 
     def test_connective_token_starts_new_sub_message(self):
         # 连接词切分的下刀条件是"然后"为 token 文本起点："一下"在 clean
-        # 词池参与分词，"分析茅台然后看一下常山的价格"的"然后"被撕出为
+        # 词池参与分词，"分析苹果然后看一下摩根的价格"的"然后"被撕出为
         # 独立 token → 两个任务各归各组；切分只分组不改写元素（子消息
         # token 按序拼接 == 原文）。连接词真正埋在无标签 unknown_token
         # 内部无从下刀的契约由 test_probe_two_connective_cuts_in_one_
         # unknown_token 覆盖。
-        subs = _split_sub_messages("分析茅台然后看一下常山的价格")
+        subs = _split_sub_messages("分析苹果然后看一下摩根的价格")
         assert ["".join(t.text for t in sub) for sub in subs] == [
-            "分析茅台", "然后看一下常山的价格",
+            "分析苹果", "然后看一下摩根的价格",
         ]
-        assert [t.text for t in subs[0]] == ["分析", "茅台"]
-        assert "".join(t.text for t in subs[1]) == "然后看一下常山的价格"
+        assert [t.text for t in subs[0]] == ["分析", "苹果"]
+        assert "".join(t.text for t in subs[1]) == "然后看一下摩根的价格"
 
     def test_juran_abbreviation_resolved_end_to_end(self):
-        # 端到端：词界保住后"居然"经子串匹配解析为"居然智家"（生产
-        # 全量库的一对一简称），强研究信号（后市/趋势/如何）+ 实体 →
-        # stock_analysis@0.85。mock 库不含该股，按 tokenizer 测试惯例
+        # 端到端：词界保住后"居然"经子串匹配解析为"居然控股"（注入
+        # 名称的一对一简称），强研究信号（后市/趋势/如何）+ 实体 →
+        # stock_analysis@0.85。精选库不含该股，按 tokenizer 测试惯例
         # 原地注册并失效名称缓存（autouse fixture 负责还原）
         from src.services import name_to_code_resolver as resolver_mod
 
-        resolver_mod.stockDB["000785"] = "居然智家"
+        resolver_mod.stockDB["08785"] = "居然控股"
         resolver_mod._names_cache[:] = [None, None, None]
         rs = _resolver().resolve("居然后市趋势如何")
         assert _flat(rs)[0].intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(_flat(rs)[0]) == ["000785"]
+        assert _codes(_flat(rs)[0]) == ["HK08785"]
         assert not _flat(rs)[0].needs_confirmation
 
 
@@ -2420,21 +2326,21 @@ class TestAggregationFixRegressions:
 
     def test_unresolved_confirmation_kept(self):
         # stock_unresolved 确认与 unresolved_names 按任务独立保留——
-        # 非法指称（SH999999）不静默消失
-        rs = _resolver().resolve("先看看五粮液，然后分析600519和SH999999")
+        # 非法指称（HK999999）不静默消失
+        rs = _resolver().resolve("先看看微软，然后分析AAPL和HK999999")
         tasks = _flat(rs)
         assert len(tasks) == 2
-        assert _codes(tasks[0]) == ["000858"] and not tasks[0].needs_confirmation
+        assert _codes(tasks[0]) == ["MSFT"] and not tasks[0].needs_confirmation
         assert tasks[1].intent == WebIntent.STOCK_ANALYSIS
         assert tasks[1].needs_confirmation
         assert tasks[1].reason == "stock_unresolved"
-        assert tasks[1].unresolved_names == ["SH999999"]
-        assert _codes(tasks[1]) == ["600519"]
+        assert tasks[1].unresolved_names == ["HK999999"]
+        assert _codes(tasks[1]) == ["AAPL"]
 
     def test_split_sibling_keeps_inherited_code(self):
         # 同句分解的兄弟任务透传继承代码（历史标的
         # 的持久化通道是会话键 recent_stocks，任务仅携带标量视图）
-        session = {RECENT_STOCKS_KEY: ["300750"]}
+        session = {RECENT_STOCKS_KEY: ["TSLA"]}
         rs = _resolver().resolve(
             "港股阿里巴巴和白酒板块分析", session_context=session)
         assert [t.intent for t in _flat(rs)] == [
@@ -2442,7 +2348,7 @@ class TestAggregationFixRegressions:
         ]
         assert _codes(_flat(rs)[0]) == ["HK09988"]
         for t in _flat(rs):
-            assert t.inherited_stock_code == "300750"
+            assert t.inherited_stock_code == "TSLA"
         assert _flat(rs)[0].primary_stock_code == "HK09988"
 
     def test_requeue_whitelist_no_duplicate_confirmed(self):
@@ -2453,8 +2359,8 @@ class TestAggregationFixRegressions:
             {"name": "阿里巴巴", "candidates": pending["candidates"],
              "source_request": "分析阿里巴巴"},
             {"name": "平安", "candidates": [
-                {"code": "000001", "name": "平安银行", "market": "a"},
-                {"code": "601318", "name": "中国平安", "market": "a"},
+                {"code": "HK01833", "name": "平安好医生", "market": "hk"},
+                {"code": "HK02318", "name": "中国平安", "market": "hk"},
             ], "source_request": "分析平安"},
         ]
         pending["resolved_stocks"] = [
@@ -2471,7 +2377,7 @@ class TestAggregationFixRegressions:
         rs2 = r.resolve("中国平安", {PENDING_ACTIONS_KEY: [requeue]})
         assert not any(t.needs_confirmation for t in _flat(rs2))
         settled = [s.code for t in _flat(rs2) for s in t.stocks]
-        assert sorted(settled) == ["00700", "601318", "HK09988"]
+        assert sorted(settled) == ["00700", "HK02318", "HK09988"]
 
     def test_multi_group_single_reply_resolves_all(self):
         # 一条回复携带多组聚合项：各组独立判定，一次全解；两组 intent
@@ -2481,14 +2387,14 @@ class TestAggregationFixRegressions:
             {"name": "阿里巴巴", "candidates": pending["candidates"],
              "source_request": "分析阿里巴巴"},
             {"name": "平安", "candidates": [
-                {"code": "000001", "name": "平安银行", "market": "a"},
-                {"code": "601318", "name": "中国平安", "market": "a"},
+                {"code": "HK01833", "name": "平安好医生", "market": "hk"},
+                {"code": "HK02318", "name": "中国平安", "market": "hk"},
             ], "source_request": "分析平安"},
         ]
-        rs = _resolver().resolve("美股 平安银行", {PENDING_ACTIONS_KEY: [pending]})
+        rs = _resolver().resolve("美股 平安好医生", {PENDING_ACTIONS_KEY: [pending]})
         assert not any(t.needs_confirmation for t in _flat(rs))
         assert [(t.intent, _codes(t)) for t in _flat(rs)] == [
-            (WebIntent.STOCK_ANALYSIS, ["BABA", "000001"]),
+            (WebIntent.STOCK_ANALYSIS, ["BABA", "HK01833"]),
         ]
 
 
@@ -2506,12 +2412,12 @@ class TestLastResolutionConsumption:
 
     @staticmethod
     def _register_changshan() -> None:
-        # 常山双候选（常山北明/常山药业）——mock 库外的真实歧义形态，
+        # 摩根双候选（摩根大通/摩根士丹利）——精选库外的真实歧义形态，
         # autouse fixture 负责还原
         from src.services import name_to_code_resolver as resolver_mod
 
-        resolver_mod.stockDB["000158"] = "常山北明"
-        resolver_mod.stockDB["300255"] = "常山药业"
+        resolver_mod.stockDB["JPM"] = "摩根大通"
+        resolver_mod.stockDB["MS"] = "摩根士丹利"
         resolver_mod._names_cache[:] = [None, None, None]
 
     def test_user_example_full_chain(self):
@@ -2521,9 +2427,9 @@ class TestLastResolutionConsumption:
         session: Dict[str, Any] = {}
 
         # 轮 1：三条子消息 → 短路，last_resolution 写入三组（阿里确认 /
-        # 常山确认 / 医药CPO直达），tokens 与意图原样保留
+        # 摩根确认 / 医药CPO直达），tokens 与意图原样保留
         rs1 = r.resolve(
-            "分析一下茅台和阿里然后看一下常山的价格，"
+            "分析一下苹果和阿里然后看一下摩根的价格，"
             "最后分析下医药和CPO板块的走势",
             session,
         )
@@ -2533,27 +2439,27 @@ class TestLastResolutionConsumption:
         assert [t["needs_confirmation"] for g in lr for t in g] == [True, True, False]
         assert [g_["name"] for g in lr for t in g
                 for g_ in (t.get("pending_action") or {}).get("groups", [])] \
-            == ["阿里", "常山"]
-        assert lr[1][0]["intent"] == WebIntent.QUOTE_LOOKUP  # 常山组属行情子消息
+            == ["阿里", "摩根"]
+        assert lr[1][0]["intent"] == WebIntent.QUOTE_LOOKUP  # 摩根组属行情子消息
         assert lr[0][0]["tokens"][:2] == ["分析", "一下"]     # tokens 不缺失
 
-        # 轮 2："港股"收窄阿里组、"常山药业"全等收窄常山组（同一条子
-        # 消息的两个聚合项）、"再分析下三花"是新任务（kept）
-        rs2 = r.resolve("港股和常山药业，再分析下三花", session)
+        # 轮 2："港股"收窄阿里组、"摩根士丹利"全等收窄摩根组（同一条子
+        # 消息的两个聚合项）、"再分析下泡泡"是新任务（kept）
+        rs2 = r.resolve("港股和摩根士丹利，再分析下泡泡", session)
         flat = _flat(rs2)
         assert not any(t.needs_confirmation for t in flat)
         # ③ 列表合并保序：上轮三组（就地消解后就位）在前、本轮 kept 在后
         assert [(t.intent, _codes(t), t.sectors) for t in flat] == [
-            (WebIntent.STOCK_ANALYSIS, ["600519", "HK09988"], []),
-            (WebIntent.QUOTE_LOOKUP, ["300255"], []),
+            (WebIntent.STOCK_ANALYSIS, ["AAPL", "HK09988"], []),
+            (WebIntent.QUOTE_LOOKUP, ["MS"], []),
             (WebIntent.SECTOR_ANALYSIS, [], ["医药", "CPO"]),
-            (WebIntent.STOCK_ANALYSIS, ["002050"], []),
+            (WebIntent.STOCK_ANALYSIS, ["HK09992"], []),
         ]
         # ① 就地消歧：任务原样保留——tokens / source_request 不缺失
         assert flat[0].tokens[:2] == ["分析", "一下"]
-        assert flat[0].source_request == "分析一下茅台和阿里"
-        assert flat[1].source_request == "然后看一下常山的价格"
-        assert flat[3].source_request == "再分析下三花"
+        assert flat[0].source_request == "分析一下苹果和阿里"
+        assert flat[1].source_request == "然后看一下摩根的价格"
+        assert flat[3].source_request == "再分析下泡泡"
 
     def test_zero_interaction_returns_new_round(self):
         # 零交互（模糊回应"嗯嗯"）：本轮任务原样返回（新话题），上轮
@@ -2561,7 +2467,7 @@ class TestLastResolutionConsumption:
         self._register_changshan()
         r = _resolver()
         session: Dict[str, Any] = {}
-        rs1 = r.resolve("分析一下茅台和阿里", session)
+        rs1 = r.resolve("分析一下苹果和阿里", session)
         apply_resolution_to_session(session, rs1)
         rs2 = r.resolve("嗯嗯", session)
         assert len(_flat(rs2)) == 1
@@ -2572,7 +2478,7 @@ class TestLastResolutionConsumption:
         # 拒绝词：上轮整链作废，返回闲聊单任务
         r = _resolver()
         session: Dict[str, Any] = {}
-        rs1 = r.resolve("分析一下茅台和阿里", session)
+        rs1 = r.resolve("分析一下苹果和阿里", session)
         apply_resolution_to_session(session, rs1)
         rs2 = r.resolve("算了", session)
         flat = _flat(rs2)
@@ -2597,14 +2503,14 @@ class TestPRReviewProbes:
         # request_context 只贡献 current_stock_code，不覆盖会话上下文
         # ——LLM 兜底 prompt 的 recent_stocks / last_intent 保持会话侧取值
         stub = _StubLLMAdapter(content=_llm_json("general_chat", 0.9))
-        session = {RECENT_STOCKS_KEY: ["600519"], LAST_INTENT_KEY: "stock_analysis"}
+        session = {RECENT_STOCKS_KEY: ["AAPL"], LAST_INTENT_KEY: "stock_analysis"}
         _resolver(stub).resolve_first(
             "聊聊", session_context=session,
-            request_context={"current_stock_code": "600519"},
+            request_context={"current_stock_code": "AAPL"},
         )
         assert len(stub.calls) == 1
         user_body = stub.calls[0]["messages"][1]["content"]
-        assert "600519" in user_body, "recent_stocks 应进入 LLM prompt"
+        assert "AAPL" in user_body, "recent_stocks 应进入 LLM prompt"
         assert "stock_analysis" in user_body, "last_intent 应进入 LLM prompt"
 
     def test_probe_request_context_breaks_followup_inheritance(self):
@@ -2614,7 +2520,7 @@ class TestPRReviewProbes:
         session = {LAST_INTENT_KEY: "stock_analysis"}
         r = _resolver(stub).resolve_first(
             "再展开讲讲", session_context=session,
-            request_context={"current_stock_code": "600519"},
+            request_context={"current_stock_code": "AAPL"},
         )
         assert r.intent == WebIntent.STOCK_ANALYSIS, "followup 应继承上轮执行类意图"
 
@@ -2624,7 +2530,7 @@ class TestPRReviewProbes:
         stub = _StubLLMAdapter(content=_llm_json("general_chat", 0.9))
         resolver = _resolver(stub)
         resolver.resolve_first("聊聊", session_context={
-            RECENT_STOCKS_KEY: ["600519"], LAST_INTENT_KEY: "stock_analysis"})
+            RECENT_STOCKS_KEY: ["AAPL"], LAST_INTENT_KEY: "stock_analysis"})
         resolver.resolve_first("聊聊")  # 无会话轮：prompt 不得残留上一轮
         body = json.loads(stub.calls[1]["messages"][1]["content"])
         assert body["recent_stocks"] == []
@@ -2655,11 +2561,11 @@ class TestPRReviewProbes:
                 if (recent := json.loads(c["messages"][1]["content"])["recent_stocks"])
             ]
 
-        ta = threading.Thread(target=_run, args=("A", "600519"))
-        tb = threading.Thread(target=_run, args=("B", "000858"))
+        ta = threading.Thread(target=_run, args=("A", "AAPL"))
+        tb = threading.Thread(target=_run, args=("B", "MSFT"))
         ta.start(); tb.start(); ta.join(); tb.join()
-        assert set(results["A"]) == {"600519"}, "A 会话 prompt 不得混入他盘"
-        assert set(results["B"]) == {"000858"}, "B 会话 prompt 不得混入他盘"
+        assert set(results["A"]) == {"AAPL"}, "A 会话 prompt 不得混入他盘"
+        assert set(results["B"]) == {"MSFT"}, "B 会话 prompt 不得混入他盘"
 
     def test_probe_llm_merge_drops_prehung_multi_groups(self):
         # _merge_llm_result 以 dataclasses.replace 携带规则结果基底：预挂
@@ -2693,7 +2599,7 @@ class TestPRReviewProbes:
         # 板块兄弟任务不携带个股实体：stocks 按调用点显式声明，
         # primary_stock_code 不被锁定到个股（#1619 股票范围不注入
         # 错误标的）
-        rs = _resolver().resolve("分析茅台和白酒板块")
+        rs = _resolver().resolve("分析苹果和白酒板块")
         sector_task = _flat(rs)[1]
         assert sector_task.intent == WebIntent.SECTOR_ANALYSIS
         assert sector_task.sectors == ["白酒"]
@@ -2748,12 +2654,12 @@ class TestPRReviewProbes:
         # 视图 inherited_stock_code；需要三元组时按 code 查库派生
         # （持久化三元组会随库更新陈旧）
         session: Dict[str, Any] = {}
-        rs = _resolver().resolve("茅台多少钱", session_context=session)
+        rs = _resolver().resolve("苹果多少钱", session_context=session)
         r = _flat(rs)[0]
         assert not hasattr(r, "history_stocks"), "死字段应已删除"
         assert r.inherited_stock_code == ""  # 空会话：无继承
         apply_resolution_to_session(session, rs)
-        assert session[RECENT_STOCKS_KEY] == ["600519"]  # 会话级记录即全部历史
+        assert session[RECENT_STOCKS_KEY] == ["AAPL"]  # 会话级记录即全部历史
 
 
 # =========================================================================
@@ -2768,19 +2674,19 @@ class TestStep5NarrowingEvidenceChannels:
 
     @staticmethod
     def _pending_pingan_session() -> Dict[str, Any]:
-        # "平安"歧义：平安银行 / 中国平安（同市场双候选，全名可区分）
+        # "平安"歧义：平安好医生 / 中国平安（同市场双候选，全名可区分）
         return {PENDING_ACTIONS_KEY: [{
             "action": "confirm_stock", "intent": "stock_analysis", "name": "平安",
             "candidates": [
-                {"code": "000001", "name": "平安银行", "market": "a"},
-                {"code": "601318", "name": "中国平安", "market": "a"},
+                {"code": "HK01833", "name": "平安好医生", "market": "hk"},
+                {"code": "HK02318", "name": "中国平安", "market": "hk"},
             ],
             "original_request": "分析平安",
         }]}
 
     @staticmethod
     def _pending_dual_cross_market() -> Dict[str, Any]:
-        # 双跨市场歧义组：阿里巴巴（hk/us）+ 中芯国际（a/hk）
+        # 双跨市场歧义组：阿里巴巴（hk/us）+ 小鹏汽车（a/hk）
         return {
             "action": "confirm_stock", "intent": "stock_analysis",
             "groups": [
@@ -2790,23 +2696,23 @@ class TestStep5NarrowingEvidenceChannels:
                      {"code": "BABA", "name": "阿里巴巴", "market": "us"},
                  ],
                  "source_request": "分析阿里巴巴"},
-                {"name": "中芯国际",
+                {"name": "小鹏汽车",
                  "candidates": [
-                     {"code": "688981", "name": "中芯国际", "market": "a"},
-                     {"code": "HK00981", "name": "中芯国际", "market": "hk"},
+                     {"code": "XPEV", "name": "小鹏汽车", "market": "us"},
+                     {"code": "HK09868", "name": "小鹏汽车", "market": "hk"},
                  ],
-                 "source_request": "分析中芯国际"},
+                 "source_request": "分析小鹏汽车"},
             ],
-            "original_request": "分析阿里巴巴和中芯国际",
+            "original_request": "分析阿里巴巴和小鹏汽车",
         }
 
     def test_unique_substring_channel(self):
-        # 候选名唯一子串："看下平安银行吧"（"看下"在 extend 池，无 clean
+        # 候选名唯一子串："看下平安好医生吧"（"看下"在 extend 池，无 clean
         # 意图词 → 纯消歧）。全等通道不成立（子消息非候选全名），子串
-        # 通道唯一命中平安银行（中国平安不在文中）
-        r = _resolver().resolve_first("看下平安银行吧", self._pending_pingan_session())
+        # 通道唯一命中平安好医生（中国平安不在文中）
+        r = _resolver().resolve_first("看下平安好医生吧", self._pending_pingan_session())
         assert r.source == "confirmation"
-        assert _codes(r) == ["000001"]
+        assert _codes(r) == ["HK01833"]
         assert not r.needs_confirmation
 
     def test_market_word_zero_hit_is_not_evidence(self):
@@ -2827,12 +2733,12 @@ class TestStep5NarrowingEvidenceChannels:
         # 弃置剔除，贡献子消息保留为双标的比较任务（不空壳放行、不回
         # 退会话陈旧标的），pending 由 apply 清空
         session = self._pending_pingan_session()
-        rs = _resolver().resolve("平安银行 中国平安", session)
+        rs = _resolver().resolve("平安好医生 中国平安", session)
         assert len(_flat(rs)) == 1
         r = _flat(rs)[0]
         assert r.source == "rule"
         assert r.intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(r) == ["000001", "601318"]
+        assert _codes(r) == ["HK01833", "HK02318"]
         assert not r.needs_confirmation
         assert r.pending_action is None
         apply_resolution_to_session(session, rs)
@@ -2844,24 +2750,24 @@ class TestStep5NarrowingEvidenceChannels:
         rs = _resolver().resolve(
             "港股", {PENDING_ACTIONS_KEY: [self._pending_dual_cross_market()]})
         assert len(_flat(rs)) == 1
-        assert _codes(_flat(rs)[0]) == ["HK09988", "HK00981"]
+        assert _codes(_flat(rs)[0]) == ["HK09988", "HK09868"]
         assert not _flat(rs)[0].needs_confirmation
 
     def test_entity_resolves_one_group_and_requeues_other(self):
-        # 6 位裸码提升为确定实体命中组内候选：中芯组消解、阿里组未解
+        # 美股 ticker 为确定实体命中组内候选：小鹏组消解、阿里组未解
         # → 重建 pending 继续等待（confirmed 记累积、resolved_stocks 随
         # 行实体），整链短路早退——第六步不跑，LLM 兜底零调用
         stub = _StubLLMAdapter(content=_llm_json("general_chat", 0.9))
         rs = _resolver(stub).resolve(
-            "688981", {PENDING_ACTIONS_KEY: [self._pending_dual_cross_market()]})
+            "XPEV", {PENDING_ACTIONS_KEY: [self._pending_dual_cross_market()]})
         assert stub.calls == []
         r = _flat(rs)[0]
         assert r.needs_confirmation
-        assert _codes(r) == ["688981"]
+        assert _codes(r) == ["XPEV"]
         assert [g["name"] for g in r.pending_action["groups"]] == ["阿里巴巴"]
         assert [s["code"] for c in r.pending_action["confirmed"]
-                for s in c["stocks"]] == ["688981"]
-        assert [s["code"] for s in r.pending_action["resolved_stocks"]] == ["688981"]
+                for s in c["stocks"]] == ["XPEV"]
+        assert [s["code"] for s in r.pending_action["resolved_stocks"]] == ["XPEV"]
 
 
 class TestStep5ReplyKinds:
@@ -2870,24 +2776,24 @@ class TestStep5ReplyKinds:
     narrow 参与收窄后被 ② 丢弃（不是任务）。"""
 
     def test_fresh_reply_reopens_topic(self):
-        # fresh：子消息混入候选外新实体（600519）→ 整条子消息不参与收
+        # fresh：子消息混入候选外新实体（AAPL）→ 整条子消息不参与收
         # 窄，零交互按新话题重析——重析自身又产生新的歧义确认
-        r = _resolver().resolve_first("分析600519和阿里巴巴", _ali_session())
+        r = _resolver().resolve_first("分析AAPL和阿里巴巴", _ali_session())
         assert r.source == "rule"
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
         assert r.needs_confirmation
         assert r.reason == "ambiguous_stock_name"
         assert set(_candidate_codes(r)) == {"HK09988", "BABA"}
 
     def test_fresh_and_narrow_sub_messages_combined(self):
-        # fresh + narrow 并存："分析600519，港股"——确认任务由"港股"消
-        # 解，新任务（600519）保留；不折叠，两标的各自独立执行
+        # fresh + narrow 并存："分析AAPL，港股"——确认任务由"港股"消
+        # 解，新任务（AAPL）保留；不折叠，两标的各自独立执行
         # （确认消解项在前、新任务在后）
-        rs = _resolver().resolve("分析600519，港股", _ali_session())
+        rs = _resolver().resolve("分析AAPL，港股", _ali_session())
         tasks = _flat(rs)
         assert len(tasks) == 2
         assert tasks[0].source == "confirmation" and _codes(tasks[0]) == ["HK09988"]
-        assert tasks[1].source == "rule" and _codes(tasks[1]) == ["600519"]
+        assert tasks[1].source == "rule" and _codes(tasks[1]) == ["AAPL"]
         assert not any(t.needs_confirmation for t in tasks)
 
     def test_keep_sub_message_survives_as_task(self):
@@ -2918,23 +2824,23 @@ class TestStep5ReplyKinds:
         # 拒绝词判定是整条消息拼接的全文匹配（^...$）："算了，再看看茅
         # 台"不是拒绝——按新话题解析为 [闲聊, 个股分析]，无 confirmation
         # 产物混入
-        rs = _resolver().resolve("算了，再看看茅台", _ali_session())
+        rs = _resolver().resolve("算了，再看看苹果", _ali_session())
         assert [t.intent for t in _flat(rs)] == [
             WebIntent.GENERAL_CHAT, WebIntent.STOCK_ANALYSIS]
         assert all(t.source == "rule" for t in _flat(rs))
-        assert _codes(_flat(rs)[1]) == ["600519"]
+        assert _codes(_flat(rs)[1]) == ["AAPL"]
         assert not any(t.needs_confirmation for t in _flat(rs))
 
     def test_stale_pending_ignored_when_last_resolutions_present(self):
         # 数据源优先级：last_resolutions 在场（且无确认任务）时不读
         # pending_actions——两键失配（外部写脏）不误触发确认消费
         plain = WebIntentResolution(WebIntent.STOCK_ANALYSIS, 0.9,
-                                    stocks=[Stock("600519", "贵州茅台", "a")])
+                                    stocks=[Stock("AAPL", "苹果", "us")])
         session = {LAST_RESOLUTIONS_KEY: [[asdict(plain)]],
                    PENDING_ACTIONS_KEY: [_pending_ali()]}
-        r = _resolver().resolve_first("分析600519", session)
+        r = _resolver().resolve_first("分析AAPL", session)
         assert r.source == "rule"
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
         assert not r.needs_confirmation
 
 
@@ -2980,7 +2886,7 @@ class TestStep5Units:
         # last_resolution 无确认任务：① 不消费，原样返回恢复后的二维结
         # 构（任务对象身份不变）
         plain = WebIntentResolution(WebIntent.STOCK_ANALYSIS, 0.9,
-                                    stocks=[Stock("600519", "贵州茅台", "a")])
+                                    stocks=[Stock("AAPL", "苹果", "us")])
         new = WebIntentResolution(WebIntent.QUOTE_LOOKUP, 0.85)
         out = _consume_confirmations([[plain]], [new])
         assert out == [[plain]]
@@ -2998,9 +2904,9 @@ class TestResolveOutputContract:
         assert rs[0][0].source == "rule"
 
     def test_single_intent_message_two_dim_shape(self):
-        rs = _resolver().resolve("分析600519")
+        rs = _resolver().resolve("分析AAPL")
         assert len(rs) == 1 and len(rs[0]) == 1
-        assert _codes(rs[0][0]) == ["600519"]
+        assert _codes(rs[0][0]) == ["AAPL"]
 
 
 # =========================================================================
@@ -3095,13 +3001,13 @@ class TestStep6Finalization:
         # LLM 兜底改写意图（裸板块"半导体怎么样"被改判 quote）后不做
         # 同意图合并——改写产物独立成任务；主任务高置信豁免不进 LLM
         stub = _StubLLMAdapter(content=_llm_json("quote_lookup", 0.9))
-        rs = _resolver(stub).resolve("查一下茅台股价，然后机器人怎么样")
+        rs = _resolver(stub).resolve("查一下苹果股价，然后机器人怎么样")
         assert len(stub.calls) == 1  # 主任务高置信豁免，仅双解板块任务进 LLM
         tasks = _flat(rs)
         assert len(tasks) == 2
         assert tasks[0].source == "rule" and tasks[0].confidence == 0.85
         assert tasks[0].intent == WebIntent.QUOTE_LOOKUP
-        assert _codes(tasks[0]) == ["600519"]
+        assert _codes(tasks[0]) == ["AAPL"]
         assert tasks[1].source == "llm" and tasks[1].confidence == 0.75
         assert tasks[1].sectors == ["机器人"]
         assert not any(t.needs_confirmation for t in tasks)
@@ -3110,7 +3016,7 @@ class TestStep6Finalization:
         # 任务不折叠、各自独立：首尾同为 stock_analysis 但中间隔着
         # quote 任务——保序返回不打乱用户的表达顺序；首任务的歧义
         # 确认使整链短路，兄弟任务随组结构返回
-        rs = _resolver().resolve("分析阿里巴巴，查一下茅台股价，再看看五粮液")
+        rs = _resolver().resolve("分析阿里巴巴，查一下苹果股价，再看看微软")
         assert [t.intent for t in _flat(rs)] == [
             WebIntent.STOCK_ANALYSIS,
             WebIntent.QUOTE_LOOKUP,
@@ -3118,8 +3024,8 @@ class TestStep6Finalization:
         ]
         assert _flat(rs)[0].needs_confirmation
         assert _flat(rs)[0].reason == "ambiguous_stock_name"
-        assert _codes(_flat(rs)[1]) == ["600519"]
-        assert _codes(_flat(rs)[2]) == ["000858"]
+        assert _codes(_flat(rs)[1]) == ["AAPL"]
+        assert _codes(_flat(rs)[2]) == ["MSFT"]
 
     def test_finalize_confirmation_builds_fallback_group(self):
         # 无预挂组时的兜底建组：候选全量进单组、组名取首候选名/代码、
@@ -3143,7 +3049,7 @@ class TestStep6Finalization:
         # 置信度出界钳制到 [0,1]：1.5 → 1.0（高于阈值不确认）
         res = WebIntentResolution(
             WebIntent.STOCK_ANALYSIS, 1.5,
-            stocks=[Stock("600519", "贵州茅台", "a")])
+            stocks=[Stock("AAPL", "苹果", "us")])
         out = _finalize_confirmation(res)
         assert out.confidence == 1.0
         assert not out.needs_confirmation
@@ -3159,16 +3065,16 @@ class TestDeepScanProbes:
 
     @staticmethod
     def _register_zhongxin_dual() -> None:
-        # 中芯国际 a/hk 双上市（与 pending 组候选一致）
+        # 小鹏汽车 us/hk 双上市（与 pending 组候选一致）
         from src.services import name_to_code_resolver as resolver_mod
 
-        resolver_mod.stockDB["688981"] = "中芯国际"
-        resolver_mod.stockDB["HK00981"] = "中芯国际"
+        resolver_mod.stockDB["XPEV"] = "小鹏汽车"
+        resolver_mod.stockDB["09868"] = "小鹏汽车"
         resolver_mod._names_cache[:] = [None, None, None]
 
     @staticmethod
     def _dual_group_pending() -> Dict[str, Any]:
-        # 双歧义组 pending：阿里巴巴（hk/us）+ 中芯国际（a/hk）
+        # 双歧义组 pending：阿里巴巴（hk/us）+ 小鹏汽车（a/hk）
         return {
             "action": "confirm_stock", "intent": "stock_analysis",
             "groups": [
@@ -3177,13 +3083,13 @@ class TestDeepScanProbes:
                      {"code": "HK09988", "name": "阿里巴巴", "market": "hk"},
                      {"code": "BABA", "name": "阿里巴巴", "market": "us"}],
                  "source_request": "分析阿里巴巴"},
-                {"name": "中芯国际",
+                {"name": "小鹏汽车",
                  "candidates": [
-                     {"code": "688981", "name": "中芯国际", "market": "a"},
-                     {"code": "HK00981", "name": "中芯国际", "market": "hk"}],
-                 "source_request": "分析中芯国际"},
+                     {"code": "XPEV", "name": "小鹏汽车", "market": "us"},
+                     {"code": "HK09868", "name": "小鹏汽车", "market": "hk"}],
+                 "source_request": "分析小鹏汽车"},
             ],
-            "original_request": "分析阿里巴巴和中芯国际",
+            "original_request": "分析阿里巴巴和小鹏汽车",
         }
 
     def test_probe_low_confidence_withdraws_prehung_groups(self):
@@ -3202,48 +3108,48 @@ class TestDeepScanProbes:
             "low_confidence 不应携带 confirm_stock 载体（歧义已消解）"
 
     def test_probe_llm_single_code_keeps_sibling_group(self):
-        # 单子消息双歧义（阿里巴巴+中芯国际）时 LLM 只回
-        # stock_code=HK09988：只消解阿里组，中芯组的候选与预挂组保留
+        # 单子消息双歧义（阿里巴巴+小鹏汽车）时 LLM 只回
+        # stock_code=HK09988：只消解阿里组，小鹏组的候选与预挂组保留
         # 转确认（candidates 整清会让兄弟组静默丢失）。
         # 触发路径：词池外语气词留下空 tag 残段 → 非全识别豁免 → 兜底
         # （两名均全名，Step 1 先行消费，不被 unknown_token 陪葬）
         self._register_zhongxin_dual()
         stub = _StubLLMAdapter(content=_llm_json(
             "quote_lookup", 0.9, stock_code="HK09988"))
-        rs = _resolver(stub).resolve("阿里巴巴和中芯国际哈哈哈", {})
+        rs = _resolver(stub).resolve("阿里巴巴和小鹏汽车哈哈哈", {})
         t = _flat(rs)[0]
         assert _codes(t) == ["HK09988"], "阿里组由 LLM 代码消解"
-        assert t.needs_confirmation, "中芯组未解，任务应转确认"
+        assert t.needs_confirmation, "小鹏组未解，任务应转确认"
         assert [g["name"] for g in (t.pending_action or {}).get("groups", [])] \
-            == ["中芯国际"], "兄弟组不得静默丢失"
+            == ["小鹏汽车"], "兄弟组不得静默丢失"
 
     def test_probe_per_group_market_reply_scoped(self):
-        # 两组各点名市场（阿里→港股、中芯→A股）。
+        # 两组各点名市场（阿里→港股、小鹏→美股）。
         # 按名指向的市场词只作用于被点名组：不串扰他组（错误消解或矛盾
-        # 弃置）；点名组不覆盖的市场词保留全局（"港股和常山药业"行为
+        # 弃置）；点名组不覆盖的市场词保留全局（"港股和摩根士丹利"行为
         # 见 test_user_example_full_chain）
         self._register_zhongxin_dual()
         rs = _resolver().resolve(
-            "阿里巴巴要港股的，中芯国际要A股的",
+            "阿里巴巴要港股的，小鹏汽车要美股的",
             {PENDING_ACTIONS_KEY: [self._dual_group_pending()]})
         t = _flat(rs)[0]
         assert not t.needs_confirmation
-        assert _codes(t) == ["HK09988", "688981"], \
+        assert _codes(t) == ["HK09988", "XPEV"], \
             "两组应各按用户所指市场消解"
 
     def test_probe_named_market_word_does_not_leak_to_other_group(self):
         # 回复只点名一组（"阿里巴巴要港股"）时，市场词不得把他组顶到
-        # 错误市场——中芯组应保持未解重建 pending 继续等待，而非带着
-        # 用户未选择的 HK00981 提前放行
+        # 错误市场——小鹏组应保持未解重建 pending 继续等待，而非带着
+        # 用户未选择的 HK09868 提前放行
         self._register_zhongxin_dual()
         session: Dict[str, Any] = {}
         r = WebIntentResolver()
-        rs1 = r.resolve("分析阿里巴巴和中芯国际", session)
+        rs1 = r.resolve("分析阿里巴巴和小鹏汽车", session)
         apply_resolution_to_session(session, rs1)
         rs2 = r.resolve("阿里巴巴要港股", session)
         t = _flat(rs2)[0]
-        assert t.needs_confirmation, "中芯组未解，确认应继续等待"
-        assert [g["name"] for g in t.pending_action["groups"]] == ["中芯国际"]
+        assert t.needs_confirmation, "小鹏组未解，确认应继续等待"
+        assert [g["name"] for g in t.pending_action["groups"]] == ["小鹏汽车"]
         assert [s["code"] for c in t.pending_action.get("confirmed", [])
                 for s in c["stocks"]] == ["HK09988"], \
             "阿里组的消解结果记入 confirmed 累积"
@@ -3266,7 +3172,7 @@ class TestDeepScanProbes:
         # 是越权换标的，必须拒收——否则 fabricated 标的随 resolved_
         # stocks 骑行进任务，消歧确认后与用户所选并列执行
         stub = _StubLLMAdapter(content=_llm_json(
-            "quote_lookup", 0.9, stock_code="600519"))
+            "quote_lookup", 0.9, stock_code="AAPL"))
         rs = _resolver(stub).resolve("阿里巴巴多少钱", {})
         t = _flat(rs)[0]
         assert _codes(t) == [], "候选组外的库内代码不得注入 stocks"
@@ -3290,21 +3196,21 @@ class TestLlmMultiIntent:
         # 规则自知单任务表达不完：数据对象级 quote 词与强分析词同场
         # （"股价+基本面"深度被裁决序吸收）→ hint 置位；纯取数动词
         # （看下…走势）与单意图消息不置位
-        r = _resolver().resolve_first("看一下茅台股价和基本面再分析比亚迪")
+        r = _resolver().resolve_first("看一下苹果股价和基本面再分析英伟达")
         assert r.multi_intent_hint
         assert r.confidence == 0.85 and r.source == "rule", "无 LLM 时规则直达"
         assert not _resolver().resolve_first(
             "看下现在人工智能赛道和AI板块的走势").multi_intent_hint
-        assert not _resolver().resolve_first("分析五粮液").multi_intent_hint
+        assert not _resolver().resolve_first("分析微软").multi_intent_hint
 
     def test_intents_array_parsed_and_invalid_items_dropped(self):
         payload = _parse_llm_payload(json.dumps({
             "intents": [
-                {"intent": "quote_lookup", "confidence": 0.9, "stock_code": "600519"},
+                {"intent": "quote_lookup", "confidence": 0.9, "stock_code": "AAPL"},
                 {"intent": "bogus_intent", "confidence": 0.9},
                 "not-a-dict",
                 {"intent": "STOCK-Analysis。", "confidence": 0.85,
-                 "stock_code": "002594"},
+                 "stock_code": "NVDA"},
             ],
         }, ensure_ascii=False))
         assert [i["intent"] for i in payload["intents"]] == [
@@ -3322,36 +3228,36 @@ class TestLlmMultiIntent:
     def test_multi_intent_end_to_end_ordered_task_list(self):
         # 端到端：hint 取消高置信豁免（0.85 全识别仍触发兜底），intents
         # 数组逐项过闸（实体重置基底，规则压缩的双标的不污染每张任务单），
-        # 保序产出三张任务：报价茅台 / 分析茅台 / 分析比亚迪——同标的双
+        # 保序产出三张任务：报价苹果 / 分析苹果 / 分析英伟达——同标的双
         # 深度与顺序动作均独立成单
         stub = _StubLLMAdapter(content=json.dumps({"intents": [
-            {"intent": "quote_lookup", "confidence": 0.9, "stock_code": "600519"},
+            {"intent": "quote_lookup", "confidence": 0.9, "stock_code": "AAPL"},
             {"intent": "stock_analysis", "confidence": 0.9,
-             "stock_codes": ["600519"]},
-            {"intent": "stock_analysis", "confidence": 0.9, "stock_code": "002594"},
+             "stock_codes": ["AAPL"]},
+            {"intent": "stock_analysis", "confidence": 0.9, "stock_code": "NVDA"},
         ]}, ensure_ascii=False))
-        rs = _resolver(stub).resolve("看一下茅台股价和基本面再分析比亚迪")
+        rs = _resolver(stub).resolve("看一下苹果股价和基本面再分析英伟达")
         flat_ = _flat(rs)
         assert len(stub.calls) == 1, "hint 破除高置信豁免，兜底被触发"
         assert [(t.intent, _codes(t)) for t in flat_] == [
-            (WebIntent.QUOTE_LOOKUP, ["600519"]),
-            (WebIntent.STOCK_ANALYSIS, ["600519"]),
-            (WebIntent.STOCK_ANALYSIS, ["002594"]),
+            (WebIntent.QUOTE_LOOKUP, ["AAPL"]),
+            (WebIntent.STOCK_ANALYSIS, ["AAPL"]),
+            (WebIntent.STOCK_ANALYSIS, ["NVDA"]),
         ]
         assert all(t.source == "llm" for t in flat_)
-        assert all(t.source_request == "看一下茅台股价和基本面再分析比亚迪"
+        assert all(t.source_request == "看一下苹果股价和基本面再分析英伟达"
                    for t in flat_), "兄弟任务继承来源子消息"
 
     def test_multi_intent_hallucinated_item_code_gated(self):
         # 逐项闸门：某项返回库内命中但消息未提及的代码（幻觉）→ 拒收，
         # 该项以空标的低置信转确认（宁缺毋滥按项生效）
         stub = _StubLLMAdapter(content=json.dumps({"intents": [
-            {"intent": "quote_lookup", "confidence": 0.9, "stock_code": "600519"},
+            {"intent": "quote_lookup", "confidence": 0.9, "stock_code": "AAPL"},
             {"intent": "stock_analysis", "confidence": 0.9, "stock_code": "888888"},
         ]}, ensure_ascii=False))
-        rs = _resolver(stub).resolve("看一下茅台股价和基本面")
+        rs = _resolver(stub).resolve("看一下苹果股价和基本面")
         flat_ = _flat(rs)
-        assert _codes(flat_[0]) == ["600519"]
+        assert _codes(flat_[0]) == ["AAPL"]
         assert _codes(flat_[1]) == [] or flat_[1].needs_confirmation
 
     def test_multi_intent_followup_item_chains_previous(self):
@@ -3360,11 +3266,11 @@ class TestLlmMultiIntent:
         # 项仍应继承数组首项的 quote_lookup；单元素数组的会话级继承由
         # 既有 test_followup_with_context_inherits_intent 覆盖
         stub = _StubLLMAdapter(content=json.dumps({"intents": [
-            {"intent": "quote_lookup", "confidence": 0.9, "stock_code": "600519"},
+            {"intent": "quote_lookup", "confidence": 0.9, "stock_code": "AAPL"},
             {"intent": "followup", "confidence": 0.9},
         ]}, ensure_ascii=False))
         rs = _resolver(stub).resolve(
-            "看一下茅台股价和基本面",
+            "看一下苹果股价和基本面",
             {LAST_INTENT_KEY: "sector_analysis"})
         flat_ = _flat(rs)
         assert flat_[0].intent == WebIntent.QUOTE_LOOKUP
@@ -3376,7 +3282,7 @@ class TestLlmMultiIntent:
         # 高置信裁决只对已读部分可靠，未读内容不得静默丢弃（"查下我持
         # 仓的股票股价"：unknown_token"的股票股价"埋着数据对象词，stocks/sectors
         # 全空无交叉验证）。conf 保持路径语义不回写，触发器消费视野轴。
-        # 有主体的附带 unknown_token 维持既有豁免（"茅台多少钱顺便看下SOFI"由
+        # 有主体的附带 unknown_token 维持既有豁免（"苹果多少钱顺便看下SOFI"由
         # test_high_confidence_exempt_from_side_triggers 钉住）
         stub = _StubLLMAdapter(content=_llm_json("portfolio_analysis", 0.9))
         r = _resolver(stub).resolve_first("查下我持仓的股票股价")
@@ -3401,7 +3307,7 @@ class TestLlmMultiIntent:
         # 管道拆分原理（一般化契约）：显式动作词作用于账户泛指集合
         # （无显式主体）→ 交大模型拆〔持仓分析（取集合）＋作用于集合的
         # 普遍化任务〕——全识别高置信 0.85 也破除豁免（否则完全分词的
-        # 管道形态会规则直达丢拆分）；主体显式（持仓的茅台股价）与
+        # 管道形态会规则直达丢拆分）；主体显式（持仓的苹果股价）与
         # 中性问句（我的持仓怎么样）不触发
         stub = _StubLLMAdapter(content=json.dumps({"intents": [
             {"intent": "portfolio_analysis", "confidence": 0.9},
@@ -3414,7 +3320,7 @@ class TestLlmMultiIntent:
             WebIntent.PORTFOLIO_ANALYSIS, WebIntent.STOCK_ANALYSIS]
         assert all(t.source == "llm" for t in flat_)
         stub2 = _StubLLMAdapter(content=_llm_json("portfolio_analysis", 0.9))
-        _resolver(stub2).resolve_first("我的茅台还该拿着吗")
+        _resolver(stub2).resolve_first("我的苹果还该拿着吗")
         assert stub2.calls == [], "主体显式不触发（不需账户数据的单任务形态）"
         _resolver(stub2).resolve_first("我的持仓今天怎么样")
         assert stub2.calls == [], "中性问句不触发（终态单一持仓分析）"
@@ -3424,10 +3330,10 @@ class TestLlmMultiIntent:
         # ——上轮执行类 + 会话主体在场 → 免复核直达执行；
         # 纯疑问碎片（question 单独在场）不继承
         session = {LAST_INTENT_KEY: "quote_lookup",
-                   RECENT_STOCKS_KEY: ["600519"]}
+                   RECENT_STOCKS_KEY: ["AAPL"]}
         r = _resolver().resolve_first("现在能买吗", session)
         assert r.source == "context"
-        assert r.primary_stock_code == "600519"
+        assert r.primary_stock_code == "AAPL"
         assert not r.needs_confirmation
 
     def test_sector_tag_with_code_entity_conflicts_to_llm(self):
@@ -3468,10 +3374,10 @@ class TestLlmMultiIntent:
         # 陪葬——附带内容同样是未读内容；②上下文继承产物 0.75——LLM
         # 说 followup 则经会话 last_intent 链式转继承，结果同构
         stub = _StubLLMAdapter(content=_llm_json("quote_lookup", 0.9))
-        rs = _resolver(stub).resolve("茅台多少钱哈哈哈")
+        rs = _resolver(stub).resolve("苹果多少钱哈哈哈")
         assert len(stub.calls) == 1, "主体在场但视野残缺，必须复核"
         t = _flat(rs)[0]
-        assert t.source == "llm" and _codes(t) == ["600519"],             "复核不丢规则主体（硬信号在基底随行）"
+        assert t.source == "llm" and _codes(t) == ["AAPL"],             "复核不丢规则主体（硬信号在基底随行）"
 
         stub2 = _StubLLMAdapter(content=_llm_json("followup", 0.9))
         r2 = _resolver(stub2).resolve_first(
@@ -3487,16 +3393,16 @@ class TestLlmMultiIntent:
         # 搭配（分析＋走势）、同类共现（多少钱＋市盈率，同为报数）、中
         # 性疑问（怎么样）都不触发，规则直达零调用
         stub = _StubLLMAdapter(content=_llm_json(
-            "quote_lookup", 0.9, stock_code="600519"))
-        rs = _resolver(stub).resolve("茅台多少钱和基本面")
+            "quote_lookup", 0.9, stock_code="AAPL"))
+        rs = _resolver(stub).resolve("苹果多少钱和基本面")
         assert len(stub.calls) == 1, "裁决类竞争破除高置信豁免"
         assert _flat(rs)[0].source == "llm"
         stub2 = _StubLLMAdapter(content=_llm_json("general_chat", 0.9))
-        _resolver(stub2).resolve_first("分析五粮液的走势")
+        _resolver(stub2).resolve_first("分析微软的走势")
         assert stub2.calls == [], "动宾搭配（分析＋走势）不冲突，不触发"
-        _resolver(stub2).resolve_first("茅台多少钱和市盈率")
+        _resolver(stub2).resolve_first("苹果多少钱和市盈率")
         assert stub2.calls == [], "同类共现（报数×报数）不冲突，不触发"
-        _resolver(stub2).resolve_first("分析下五粮液怎么样")
+        _resolver(stub2).resolve_first("分析下微软怎么样")
         assert stub2.calls == [], "中性疑问不参与竞争，不触发"
 
 
@@ -3510,26 +3416,26 @@ class TestDeepScanBlockingDefects:
         # token 文本大小写折叠 + canonical 改写代码的数字核回退，
         # 边界两侧各归各组——代码 token 不跨标点边界错归前一子消息、
         # 两个独立查询不并成一条双标的任务
-        rs = _resolver().resolve("查下五粮液，hk00700也看下", {})
+        rs = _resolver().resolve("查下微软，hk00700也看下", {})
         flat_ = _flat(rs)
         assert len(flat_) == 2
-        assert [_codes(t) for t in flat_] == [["000858"], ["HK00700"]], \
+        assert [_codes(t) for t in flat_] == [["MSFT"], ["HK00700"]], \
             "小写 hk 前缀代码不得跨边界并入前一任务"
-        rs_suffix = _resolver().resolve("查下五粮液，00700.hk也看下", {})
-        assert [_codes(t) for t in _flat(rs_suffix)] == [["000858"], ["HK00700"]], \
+        rs_suffix = _resolver().resolve("查下微软，00700.hk也看下", {})
+        assert [_codes(t) for t in _flat(rs_suffix)] == [["MSFT"], ["HK00700"]], \
             "后缀重排形态（00700.HK→HK00700）经数字核回退同样不并组"
 
     def test_probe_trailing_followup_fragment_carries_chain_subject(self):
         # 链式主体线程：切分在"然后"token 前下刀，尾随追问片段走分支6
         # 继承前序子消息意图——前序子消息恰收敛一只标的时，追问片段经
         # inherited_stock_code 继承该标的（不折叠架构下片段仍独立成条）
-        session: Dict[str, Any] = {RECENT_STOCKS_KEY: ["600519"]}
-        rs = _resolver().resolve("分析五粮液，然后呢", session)
+        session: Dict[str, Any] = {RECENT_STOCKS_KEY: ["AAPL"]}
+        rs = _resolver().resolve("分析微软，然后呢", session)
         followup = _flat(rs)[-1]
         assert followup.source == "context"
-        assert followup.inherited_stock_code == "000858"
-        assert followup.primary_stock_code == "000858", \
-            "追问片段继承前序子消息标的，不得回退会话陈旧标的（600519）"
+        assert followup.inherited_stock_code == "MSFT"
+        assert followup.primary_stock_code == "MSFT", \
+            "追问片段继承前序子消息标的，不得回退会话陈旧标的（AAPL）"
 
     def test_probe_subjectless_followup_fragment_not_executing(self):
         # 无可继承主体的追问片段：链式主体线程以 prev_subject 单一
@@ -3543,12 +3449,12 @@ class TestDeepScanBlockingDefects:
                     and t.intent != WebIntent.GENERAL_CHAT
                     and not (t.primary_stock_code or t.stocks or t.sectors))
 
-        rs = _resolver().resolve("对比茅台和五粮液，然后呢", {})
+        rs = _resolver().resolve("对比苹果和微软，然后呢", {})
         assert not any(_anchorless(t) for t in _flat(rs)), \
             "比较前序的追问片段须继承标的集合，不得空主体执行"
         followup = _flat(rs)[-1]
         assert followup.source == "context"
-        assert _codes(followup) == ["600519", "000858"], \
+        assert _codes(followup) == ["AAPL", "MSFT"], \
             "追问片段整体继承比较集合"
 
         rs2 = _resolver().resolve("看看白酒板块，然后呢", {})
@@ -3561,9 +3467,9 @@ class TestDeepScanBlockingDefects:
     def test_probe_contradiction_reply_reopened_as_new_topic(self):
         # 矛盾弃置不产空壳：点名双候选的回复按比较语义整轮判新话题
         # （docstring 契约），确认壳确定性剔除——primary_stock_code 不
-        # 回退会话陈旧标的（600519 贵州茅台）
+        # 回退会话陈旧标的（AAPL 苹果）
         r = _resolver()
-        session: Dict[str, Any] = {"recent_stocks": ["600519"],
+        session: Dict[str, Any] = {"recent_stocks": ["AAPL"],
                                    "last_intent": "stock_analysis"}
         rs1 = r.resolve("分析阿里巴巴", session)
         apply_resolution_to_session(session, rs1)
@@ -3578,7 +3484,7 @@ class TestDeepScanBlockingDefects:
         # 的 candidates 变化——组内选中清空列表后，组外库内代码同样
         # 拒收（市场消解同样收缩列表，快照取在市场块之前）
         stub = _StubLLMAdapter(content=_llm_json(
-            "quote_lookup", 0.9, stock_codes=["HK09988", "600519"]))
+            "quote_lookup", 0.9, stock_codes=["HK09988", "AAPL"]))
         rs = _resolver(stub).resolve("阿里巴巴哈哈哈", {})
         assert _codes(_flat(rs)[0]) == ["HK09988"], \
             "组内消解后，组外库内代码仍须拒收（闸门判据不得随循环收缩）"
@@ -3662,18 +3568,18 @@ class TestDeepScanRound3Defects:
 
     def test_probe_intents_array_null_code_drops_resolved_stock(self):
         # 单元素 intents 数组未回填代码时，规则侧已解析的确定实体
-        # （茅台→600519）随行保留——空标的执行任务不放行
+        # （苹果→AAPL）随行保留——空标的执行任务不放行
         stub = _StubLLMAdapter(content=json.dumps({"intents": [{
             "intent": "stock_analysis", "confidence": 0.9, "market": None,
             "stock_code": None, "stock_codes": [], "sectors": [],
             "unresolved_names": [],
         }], "note": "x"}))
-        t = _flat(_resolver(stub).resolve("分析茅台 叭叭叭", {}))[0]
-        assert _codes(t) == ["600519"], "规则已解析实体不因 LLM 漏填代码丢失"
+        t = _flat(_resolver(stub).resolve("分析苹果 叭叭叭", {}))[0]
+        assert _codes(t) == ["AAPL"], "规则已解析实体不因 LLM 漏填代码丢失"
 
     def test_llm_multi_item_orphan_stock_reclaimed(self):
         # 多元素孤儿核算：LLM 拆分后逐项漏填代码（仅板块项带 sectors），
-        # 规则侧已解析实体（600519）挂载到首个无实体执行任务——实体
+        # 规则侧已解析实体（AAPL）挂载到首个无实体执行任务——实体
         # 不因协议拆分静默蒸发
         stub = _StubLLMAdapter(content=json.dumps({"intents": [
             {"intent": "quote_lookup", "confidence": 0.9, "market": None,
@@ -3684,8 +3590,8 @@ class TestDeepScanRound3Defects:
              "unresolved_names": []},
         ]}, ensure_ascii=False))
         # 未登录词以空格分隔（紧贴会令 DFS 整段放弃，规则实体陪葬）
-        flat_ = _flat(_resolver(stub).resolve("看下茅台股价和医药板块 叭"))
-        assert _codes(flat_[0]) == ["600519"], "孤儿实体挂载到首个空执行任务"
+        flat_ = _flat(_resolver(stub).resolve("看下苹果股价和医药板块 叭"))
+        assert _codes(flat_[0]) == ["AAPL"], "孤儿实体挂载到首个空执行任务"
         assert flat_[1].sectors == ["医药"]
 
     def test_llm_multi_item_group_resolution_not_orphaned(self):
@@ -3707,43 +3613,43 @@ class TestDeepScanRound3Defects:
         assert not any(t.needs_confirmation for t in flat_)
 
     def test_probe_confirm_reply_sibling_ambiguous_mention_dropped(self):
-        # '平安银行，阿里巴巴呢'——前段正常消歧，后段新歧义提及
+        # '平安好医生，阿里巴巴呢'——前段正常消歧，后段新歧义提及
         # （无 stocks、'呢'非意图词）经 candidates 出圈画像（fresh）
         # 保留为自己的任务并转确认，不被判纯消歧片段丢弃
         session: Dict[str, Any] = {}
         rs = _resolver().resolve("分析平安", session)
         apply_resolution_to_session(session, rs)
-        flat_ = _flat(_resolver().resolve("平安银行，阿里巴巴呢", session))
+        flat_ = _flat(_resolver().resolve("平安好医生，阿里巴巴呢", session))
         assert len(flat_) == 2, "消歧落位任务 + 新歧义提及任务都应保留"
         assert any(t.needs_confirmation and t.candidates for t in flat_), \
             "新提及的阿里巴巴歧义须走自己的确认"
 
     def test_probe_confirm_reply_fetch_verb_intent_overridden(self):
-        # '查一下平安银行'作为消歧回复时，'查'（extend 词池
+        # '查一下平安好医生'作为消歧回复时，'查'（extend 词池
         # action_quote_fetch）经 token 级 tag 查表构成 has_content 信号
         # → 保留为任务——原任务消解落位（stock_analysis）＋ 新任务
         # （quote_lookup）并存，取数语义不被上轮意图静默覆盖
         session: Dict[str, Any] = {}
         rs = _resolver().resolve("分析平安", session)
         apply_resolution_to_session(session, rs)
-        flat_ = _flat(_resolver().resolve("查一下平安银行", session))
+        flat_ = _flat(_resolver().resolve("查一下平安好医生", session))
         assert len(flat_) == 2
         assert flat_[0].intent == WebIntent.STOCK_ANALYSIS, "原任务消解落位"
-        assert _codes(flat_[0]) == ["000001"]
+        assert _codes(flat_[0]) == ["HK01833"]
         assert not flat_[0].needs_confirmation
         assert flat_[1].intent == WebIntent.QUOTE_LOOKUP, "取数动词按新任务保留"
-        assert _codes(flat_[1]) == ["000001"]
+        assert _codes(flat_[1]) == ["HK01833"]
 
     def test_probe_resolved_task_reblocked_by_unsatisfiable_confirmation(self):
-        # '分析平安和SH600999'首轮歧义确认；'平安银行'消解落定后残留
+        # '分析平安和HK600999'首轮歧义确认；'平安好医生'消解落定后残留
         # unresolved_names 随全组落定一并清空——不被结构上不可满足的
-        # 坏代码澄清（空 groups pending）再次短路，消解成果 000001
+        # 坏代码澄清（空 groups pending）再次短路，消解成果 HK01833
         # 正常执行
         session: Dict[str, Any] = {}
-        rs = _resolver().resolve("分析平安和SH600999", session)
+        rs = _resolver().resolve("分析平安和HK600999", session)
         apply_resolution_to_session(session, rs)
-        flat_ = _flat(_resolver().resolve("平安银行", session))
-        assert len(flat_) == 1 and _codes(flat_[0]) == ["000001"]
+        flat_ = _flat(_resolver().resolve("平安好医生", session))
+        assert len(flat_) == 1 and _codes(flat_[0]) == ["HK01833"]
         assert not flat_[0].needs_confirmation, \
             "歧义已消解、标的已落位，不得被无法满足的坏代码澄清再次阻断"
 
@@ -3757,9 +3663,9 @@ class TestDeepScanRound3Defects:
         assert r.candidates == [], "缺 code 的 dict 候选应宽容跳过，不得击穿构造"
         r2 = WebIntentResolution(
             intent=WebIntent.STOCK_ANALYSIS, confidence=0.9,
-            candidates=[{"code": "600519", "name": "贵州茅台", "market": "a"},
+            candidates=[{"code": "AAPL", "name": "苹果", "market": "us"},
                         {"name": "无名"}])
-        assert r2.candidates == [Stock("600519", "贵州茅台", "a")]
+        assert r2.candidates == [Stock("AAPL", "苹果", "us")]
 
 
 class TestReviewRound4BlockingDefects:
@@ -3818,19 +3724,19 @@ class TestReviewRound4BlockingDefects:
     def test_probe_llm_sparse_multi_intent_fill_not_stale_anchored(self):
         # 多元素拆分的基底重置一并清 inherited_stock_code——LLM 稀疏
         # 填充（第二元素 stock_code=null）时该元素不得静默回退会话陈旧
-        # 标的（000858 五粮液）作 primary（单任务解读产物不随多元素
+        # 标的（MSFT 微软）作 primary（单任务解读产物不随多元素
         # 拆分残留）；未填实体的执行类元素由无锚点守卫转确认
         stub = _StubLLMAdapter(content=json.dumps({"intents": [
             {"intent": "quote_lookup", "confidence": 0.9,
-             "stock_code": "600519"},
+             "stock_code": "AAPL"},
             {"intent": "stock_analysis", "confidence": 0.9,
              "stock_code": None},
         ]}, ensure_ascii=False))
-        session: Dict[str, Any] = {RECENT_STOCKS_KEY: ["000858"]}
-        flat_ = _flat(_resolver(stub).resolve("看一下茅台股价和基本面", session))
+        session: Dict[str, Any] = {RECENT_STOCKS_KEY: ["MSFT"]}
+        flat_ = _flat(_resolver(stub).resolve("看一下苹果股价和基本面", session))
         assert len(flat_) == 2
         second = flat_[1]
-        assert second.primary_stock_code != "000858", \
+        assert second.primary_stock_code != "MSFT", \
             "拆分元素不得静默回退会话陈旧标的充当主体"
         assert (second.stocks or second.needs_confirmation), \
             "未填实体的执行类元素必须携带自身标的或转确认，不得无锚点放行"
@@ -3841,13 +3747,13 @@ class TestReviewRound4BlockingDefects:
         # 链式继承同构），不落成无锚点执行任务
         stub = _StubLLMAdapter(content=json.dumps({"intents": [
             {"intent": "quote_lookup", "confidence": 0.9,
-             "stock_code": "600519"},
+             "stock_code": "AAPL"},
             {"intent": "followup", "confidence": 0.9},
         ]}, ensure_ascii=False))
-        flat_ = _flat(_resolver(stub).resolve("看一下茅台股价和基本面", {}))
+        flat_ = _flat(_resolver(stub).resolve("看一下苹果股价和基本面", {}))
         assert [t.intent for t in flat_] == [
             WebIntent.QUOTE_LOOKUP, WebIntent.QUOTE_LOOKUP]
-        assert _codes(flat_[1]) == ["600519"], \
+        assert _codes(flat_[1]) == ["AAPL"], \
             "followup 元素继承前一项主体标的"
 
     def test_probe_requeue_round_finalizes_kept_tasks(self):
@@ -3933,7 +3839,7 @@ class TestReviewRound5BlockingDefects:
         stub1 = _StubLLMAdapter(content=_llm_json("stock_analysis", 0.9))
         resolver = WebIntentResolver(llm_adapter=stub1)
         session: Dict[str, Any] = {}
-        rs1 = resolver.resolve("分析阿里，再看看茅台+哈哈哈", session)
+        rs1 = resolver.resolve("分析阿里，再看看苹果+哈哈哈", session)
         assert rs1[0][0].needs_confirmation  # 阿里歧义 → 整链短路
         assert rs1[1][0].source == "llm" and not rs1[1][0].needs_confirmation
         apply_resolution_to_session(session, rs1)
@@ -3944,18 +3850,18 @@ class TestReviewRound5BlockingDefects:
         flat_ = _flat(rs2)
         assert [(t.intent, _codes(t)) for t in flat_] == [
             (WebIntent.STOCK_ANALYSIS, ["HK09988"]),
-            (WebIntent.STOCK_ANALYSIS, ["600519"]),
+            (WebIntent.STOCK_ANALYSIS, ["AAPL"]),
         ]
 
     # ---- 继承守卫：未消化信号面前宁可不做不可做错 ----
 
     def test_probe_action_word_with_bare_digit_not_inherited(self):
         # "现在能买09932吗"：动作词（能买）＋未消化裸数字（09932 是
-        # HK 短码形态）——不得继承，09932 不被静默丢弃、不对 600519
+        # HK 短码形态）——不得继承，09932 不被静默丢弃、不对 AAPL
         # 而非用户指称的 09932 作答。与 test_bare_number_subject_
         # not_inherited（带 request 词）同语义：宁可低置信也不做错
         session = {LAST_INTENT_KEY: "stock_analysis",
-                   RECENT_STOCKS_KEY: ["600519"]}
+                   RECENT_STOCKS_KEY: ["AAPL"]}
         r = _resolver().resolve_first("现在能买09932吗", session)
         assert r.source == "rule", "未消化数字不得被继承吸收"
         assert r.intent == WebIntent.GENERAL_CHAT
@@ -3965,7 +3871,7 @@ class TestReviewRound5BlockingDefects:
         # 继承——应走存疑代码透传分支（与 test_unknown_code_subject_
         # not_inherited 同语义）
         session = {LAST_INTENT_KEY: "stock_analysis",
-                   RECENT_STOCKS_KEY: ["600519"]}
+                   RECENT_STOCKS_KEY: ["AAPL"]}
         r = _resolver().resolve_first("SOFI能买吗", session)
         assert r.source == "rule"
         assert r.intent == WebIntent.STOCK_ANALYSIS
@@ -3978,7 +3884,7 @@ class TestReviewRound5BlockingDefects:
     def _multi_intent_payload() -> str:
         return json.dumps({"intents": [
             {"intent": "stock_analysis", "confidence": 0.9,
-             "stock_code": "600519"},
+             "stock_code": "AAPL"},
             {"intent": "sector_analysis", "confidence": 0.9,
              "sectors": ["医药"]},
         ]}, ensure_ascii=False)
@@ -3993,12 +3899,12 @@ class TestReviewRound5BlockingDefects:
         rs1 = resolver.resolve("分析阿里", session)
         apply_resolution_to_session(session, rs1)
 
-        rs2 = resolver.resolve("港股，分析茅台和医药板块+哈哈哈", session)
+        rs2 = resolver.resolve("港股，分析苹果和医药板块+哈哈哈", session)
         assert len(stub.calls) == 1, "同一子消息至多一次多意图枚举"
         flat_ = _flat(rs2)
         assert [(t.intent, _codes(t), t.sectors) for t in flat_] == [
             (WebIntent.STOCK_ANALYSIS, ["HK09988"], []),
-            (WebIntent.STOCK_ANALYSIS, ["600519"], []),
+            (WebIntent.STOCK_ANALYSIS, ["AAPL"], []),
             (WebIntent.SECTOR_ANALYSIS, [], ["医药"]),
         ], "兄弟任务不得因组结构破坏而重复产出"
 
@@ -4011,11 +3917,11 @@ class TestReviewRound5BlockingDefects:
         rs1 = resolver.resolve("分析阿里", session)
         apply_resolution_to_session(session, rs1)
 
-        rs2 = resolver.resolve("分析茅台和医药板块+哈哈哈", session)
+        rs2 = resolver.resolve("分析苹果和医药板块+哈哈哈", session)
         assert len(stub.calls) == 1, "零交互轮同样一条子消息至多一次枚举"
         flat_ = _flat(rs2)
         assert [(t.intent, _codes(t), t.sectors) for t in flat_] == [
-            (WebIntent.STOCK_ANALYSIS, ["600519"], []),
+            (WebIntent.STOCK_ANALYSIS, ["AAPL"], []),
             (WebIntent.SECTOR_ANALYSIS, [], ["医药"]),
         ], "零交互返回不得拆散兄弟任务导致重复产出"
 
@@ -4028,11 +3934,10 @@ class TestReviewRound5BlockingDefects:
 class TestReviewRound6BlockingDefects:
     """量词闸门与组内集合提供者豁免：
 
-    - 量词闸门只拦无语义标签的量词 token：``_token_facts`` 裸数字
-      四重闸门的排除条件按"下一 token 无 tag 且首字符 ∈ 量词集"判定
-      ——已打标关键词（"股价"＝TAG_ACTION_QUOTE）不被首字符"股"
-      误伤，"600519股价"类取数句直达行情查询（无 LLM 部署形态下
-      无纠错机会，不得静默误路由闲聊）；
+    - 代码紧邻已打标关键词（"股价"＝TAG_ACTION_QUOTE）不被首字符"股"
+      误伤，"AAPL股价"类取数句直达行情查询（无 LLM 部署形态下
+      无纠错机会，不得静默误路由闲聊）；裸数字后接量词（"万元"）
+      仍是金额语义，不产生股票实体；
     - 管道拆分产物 × 组内集合提供者：``LLM_SYSTEM_PROMPT`` 的管道
       拆分原理要求"泛指持仓×动作词"拆出无需填代码的动作元素——收尾
       以组为单位识别集合提供者（组内存在 portfolio_analysis），空
@@ -4044,28 +3949,27 @@ class TestReviewRound6BlockingDefects:
     # ---- 量词闸门不误伤已打标数据词 ----
 
     def test_probe_code_directly_before_quote_keyword_promotes(self):
-        # "600519股价"：股价是 TAG_ACTION_QUOTE 已打标关键词（非量词），
-        # 四重闸门应放行提升——代码+数据词的取数句直达行情查询，
+        # "AAPL股价"：股价是 TAG_ACTION_QUOTE 已打标关键词（非量词），
+        # 代码应被识别——代码+数据词的取数句直达行情查询，
         # 不得静默误路由闲聊（无 LLM 形态下无纠错机会）
-        r = _resolver().resolve_first("600519股价")
+        r = _resolver().resolve_first("AAPL股价")
         assert r.intent == WebIntent.QUOTE_LOOKUP
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
     def test_probe_fetch_verb_code_quote_promotes(self):
-        # "查600519股价"：取数动词 + 代码 + 数据词的最短取数句，
+        # "查AAPL股价"：取数动词 + 代码 + 数据词的最短取数句，
         # 同样直达行情查询
-        r = _resolver().resolve_first("查600519股价")
+        r = _resolver().resolve_first("查AAPL股价")
         assert r.intent == WebIntent.QUOTE_LOOKUP
-        assert _codes(r) == ["600519"]
+        assert _codes(r) == ["AAPL"]
 
     def test_probe_amount_and_tagged_keyword_gate_regression(self):
-        # 量词闸门边界钉子：未打标的量词 token（"元"/"万元"）继续阻止
-        # 提升——金额/数量语义不因闸门收紧而放行；对照"的"间隔形态
-        # 不受量词闸门影响
-        r = _resolver().resolve_first("我有300750万元")
+        # 金额边界钉子：裸数字 + 未打标的量词 token（"元"/"万元"）是
+        # 金额/数量语义，不产生股票实体；对照"的"间隔形态照常取数
+        r = _resolver().resolve_first("我有200000万元")
         assert r.stocks == [] and r.intent == WebIntent.GENERAL_CHAT
-        r2 = _resolver().resolve_first("600519的股价")
-        assert r2.intent == WebIntent.QUOTE_LOOKUP and _codes(r2) == ["600519"]
+        r2 = _resolver().resolve_first("AAPL的股价")
+        assert r2.intent == WebIntent.QUOTE_LOOKUP and _codes(r2) == ["AAPL"]
 
     # ---- 组内集合提供者豁免空实体动作元素 ----
 
@@ -4186,15 +4090,15 @@ class TestReviewRound7BlockingDefects:
         assert not t.needs_confirmation
 
     def test_probe_cross_round_comparison_followup_inherits_stock_set(self):
-        # "对比茅台和五粮液" → "继续呢"：整体继承两只标的的比较语义，
+        # "对比苹果和微软" → "继续呢"：整体继承两只标的的比较语义，
         # 不退化为 recent_stocks[0] 单股
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("对比茅台和五粮液", session)
+        rs1 = _resolver().resolve("对比苹果和微软", session)
         apply_resolution_to_session(session, rs1)
         rs2 = _resolver().resolve("继续呢", session)
         t = _flat(rs2)[0]
         assert t.source == "context"
-        assert set(_codes(t)) == {"600519", "000858"}, \
+        assert set(_codes(t)) == {"AAPL", "MSFT"}, \
             "跨轮追问须继承比较集合，不得静默丢失一只"
 
     def test_probe_no_projection_session_followup_still_guarded(self):
@@ -4212,42 +4116,42 @@ class TestReviewRound7BlockingDefects:
         # 前置寒暄碎片不得把执行意图挤出 last_intent——last_intent 记
         # 对话落点（最后一个主体任务为执行类的组）
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("你好，分析茅台", session)
+        rs1 = _resolver().resolve("你好，分析苹果", session)
         apply_resolution_to_session(session, rs1)
         assert session[LAST_INTENT_KEY] == "stock_analysis", \
             "前置寒暄碎片不得把执行意图挤出 last_intent"
         rs2 = _resolver().resolve("继续", session)
         t = _flat(rs2)[0]
         assert t.intent == WebIntent.STOCK_ANALYSIS and t.source == "context"
-        assert t.inherited_stock_code == "600519"
+        assert t.inherited_stock_code == "AAPL"
 
     def test_probe_landing_intent_from_last_executing_group(self):
         # 顺序叙事两任务（报价→分析）后，last_intent＝对话落点（最后的
         # 分析任务）——"继续"延续分析，且意图与标的锚点出自同一任务，
         # 不产生"任务1意图×任务2标的"的错配
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("查一下茅台股价，然后分析五粮液", session)
+        rs1 = _resolver().resolve("查一下苹果股价，然后分析微软", session)
         apply_resolution_to_session(session, rs1)
         assert session[LAST_INTENT_KEY] == "stock_analysis"
         rs2 = _resolver().resolve("继续", session)
         t = _flat(rs2)[0]
         assert t.intent == WebIntent.STOCK_ANALYSIS
-        assert t.inherited_stock_code == "000858"
+        assert t.inherited_stock_code == "MSFT"
 
     def test_probe_trailing_light_task_pairs_intent_with_subject(self):
         # 落点规则的对偶钉子：尾随轻任务（顺带查价）成为落点时，意图与
         # 标的配套（都是旁支任务的对象），而非"主诉求意图×旁支标的"的
         # 交叉错配。注意连接词用"然后"而非"顺便"："顺便"不在任何词池，
-        # 其开头的片段 DFS 全覆盖失败整段陪葬（茅台/股价均不提取），
+        # 其开头的片段 DFS 全覆盖失败整段陪葬（苹果/股价均不提取），
         # 是分词层"宁可不做"的既定保守行为
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("分析五粮液的基本面，然后查下茅台股价", session)
+        rs1 = _resolver().resolve("分析微软的基本面，然后查下苹果股价", session)
         apply_resolution_to_session(session, rs1)
         assert session[LAST_INTENT_KEY] == "quote_lookup"
         rs2 = _resolver().resolve("继续", session)
         t = _flat(rs2)[0]
         assert t.intent == WebIntent.QUOTE_LOOKUP
-        assert t.inherited_stock_code == "600519"
+        assert t.inherited_stock_code == "AAPL"
 
     def test_probe_pure_chat_round_keeps_chat_last_intent(self):
         # 边界钉子：纯闲聊轮（无任何执行类任务）last_intent 照记
@@ -4264,7 +4168,7 @@ class TestReviewRound7BlockingDefects:
         # LLM 兜底不抛 AttributeError——非字符串元素按缺失处理（归一
         # 为空继承码），与写侧过滤口径对齐
         stub = _StubLLMAdapter(content=_llm_json("general_chat", 0.9))
-        session = {RECENT_STOCKS_KEY: [600519]}
+        session = {RECENT_STOCKS_KEY: [700]}
         rs = _resolver(stub).resolve("它怎么样呢", session)
         t = _flat(rs)[0]
         assert isinstance(t.inherited_stock_code, str)
@@ -4273,7 +4177,7 @@ class TestReviewRound7BlockingDefects:
         # 对偶入口：request_context 的 current_stock_code 为非字符串
         # 真值（裸数字）时同形归一为空继承码，不带病透传
         stub = _StubLLMAdapter(content=_llm_json("general_chat", 0.9))
-        rs = _resolver(stub).resolve("它怎么样呢", {}, {"current_stock_code": 600519})
+        rs = _resolver(stub).resolve("它怎么样呢", {}, {"current_stock_code": 700})
         t = _flat(rs)[0]
         assert isinstance(t.inherited_stock_code, str)
 
@@ -4301,7 +4205,7 @@ class TestReviewRound8BlockingDefects:
       板块分析，对照钉子见 TestSectorSlotFilling）——板块族 tag
       （板块/行业/赛道/概念…）与指数词同层级，都在自带语义集合
       ``_COMPETING_TAGS`` 中；
-    - 未识别内容计入自带语义：用户答"港股，茅台和医药板块咋样呢"，
+    - 未识别内容计入自带语义：用户答"港股，苹果和医药板块咋样呢"，
       第二段因词池外的字（咋）整段无法全覆盖分词（分词层"宁可
       不做"的既定保守行为，实体与意图词全部埋进 unknown token）——
       正常轮次这类消息交大模型复核，确认消费轮同样保留（视野轴
@@ -4331,12 +4235,12 @@ class TestReviewRound8BlockingDefects:
 
     def test_probe_unread_submessage_survives_confirm_reply(self):
         # "咋"在词池外：第二子消息整段 DFS 放弃成单个 unknown token，
-        # 实体（茅台）与意图词全部埋在里面——正常轮次交 LLM 复核的输入
+        # 实体（苹果）与意图词全部埋在里面——正常轮次交 LLM 复核的输入
         session: Dict[str, Any] = {}
         rs1 = _resolver().resolve("分析阿里巴巴", session)
         apply_resolution_to_session(session, rs1)
-        rs2 = _resolver().resolve("港股，茅台和医药板块咋样呢", session)
-        survivors = [t for t in _flat(rs2) if "茅台" in t.source_request]
+        rs2 = _resolver().resolve("港股，苹果和医药板块咋样呢", session)
+        survivors = [t for t in _flat(rs2) if "苹果" in t.source_request]
         assert survivors, "整段未识别的回复子消息必须保留为任务（交 LLM 复核），不得丢弃"
 
     # ---- 规则钉子（判定规则的正反两面对偶） ----
@@ -4398,7 +4302,7 @@ class TestReviewRound8BlockingDefects:
 
 
 class TestMarketWordAsSectorSubject:
-    """纯市场限定词（港股/美股/a股）是句子的唯一对象解释时，与大盘/
+    """纯市场限定词（港股/美股）是句子的唯一对象解释时，与大盘/
     指数同口径进入分支4 兜底对象：默认报数、观点/动作词升级板块分析，
     槽位填市场名（MARKET_SLOT_NAMES）。两个例外钉死：
 
@@ -4493,89 +4397,89 @@ class TestConfirmationChainRegressions:
         # （source=confirmation），不从裸消息重新分类；"查一下"是取数
         # 动作，原意图为 quote_lookup（_depth_branch 同口径裁决）
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("查一下SH999999", session)
+        rs1 = _resolver().resolve("查一下HK999999", session)
         apply_resolution_to_session(session, rs1)
-        rs2 = _resolver().resolve("600519", session)
+        rs2 = _resolver().resolve("AAPL", session)
         flat_ = _flat(rs2)
         assert len(flat_) == 1
         assert flat_[0].source == "confirmation"
         assert flat_[0].intent == WebIntent.QUOTE_LOOKUP
-        assert _codes(flat_[0]) == ["600519"]
+        assert _codes(flat_[0]) == ["AAPL"]
         assert not flat_[0].needs_confirmation
         apply_resolution_to_session(session, rs2)
         assert session[PENDING_ACTIONS_KEY] == []
 
     def test_unresolved_correction_preserves_intent_and_entities(self):
-        # 原意图（quote_lookup）与随行实体（600519）双保留：纠错回复
-        # 000858 后按原意图两只一起落位执行
+        # 原意图（quote_lookup）与随行实体（AAPL）双保留：纠错回复
+        # MSFT 后按原意图两只一起落位执行
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("查一下600519和SH999999的股价", session)
+        rs1 = _resolver().resolve("查一下AAPL和HK999999的股价", session)
         assert _flat(rs1)[0].reason == "stock_unresolved"
         apply_resolution_to_session(session, rs1)
-        rs2 = _resolver().resolve("000858", session)
+        rs2 = _resolver().resolve("MSFT", session)
         flat_ = _flat(rs2)
         assert len(flat_) == 1
         t = flat_[0]
         assert (t.source, t.intent) == ("confirmation", WebIntent.QUOTE_LOOKUP)
-        assert _codes(t) == ["600519", "000858"]
+        assert _codes(t) == ["AAPL", "MSFT"]
         assert not t.needs_confirmation
 
     def test_unresolved_correction_bare_name_still_pure(self):
         # 裸名称纠错与裸代码同过闸：全名解析出 stocks 即纯形答案
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("查一下SH999999", session)
+        rs1 = _resolver().resolve("查一下HK999999", session)
         apply_resolution_to_session(session, rs1)
-        rs2 = _resolver().resolve("茅台", session)
+        rs2 = _resolver().resolve("苹果", session)
         flat_ = _flat(rs2)
         assert len(flat_) == 1
         assert flat_[0].source == "confirmation"
-        assert _codes(flat_[0]) == ["600519"]
+        assert _codes(flat_[0]) == ["AAPL"]
         assert not flat_[0].needs_confirmation
 
     def test_unresolved_correction_expressive_reply_stays_new_topic(self):
         # 带自身语义的回复不构成纠错答案：意图词在场 → 按新话题解析
         # （source=rule），纠错消费只认纯形实体回复
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("查一下SH999999", session)
+        rs1 = _resolver().resolve("查一下HK999999", session)
         apply_resolution_to_session(session, rs1)
-        rs2 = _resolver().resolve("分析600519", session)
+        rs2 = _resolver().resolve("分析AAPL", session)
         flat_ = _flat(rs2)
         assert len(flat_) == 1
         assert flat_[0].source == "rule"
         assert flat_[0].intent == WebIntent.STOCK_ANALYSIS
-        assert _codes(flat_[0]) == ["600519"]
+        assert _codes(flat_[0]) == ["AAPL"]
         assert not any(t.needs_confirmation for t in flat_)
 
     def test_unresolved_mixed_chain_bare_reply_keeps_resolved_sibling(self):
-        # 混链全链路：阿里歧义先落位（港股），纠错回复再结算 SH999999
+        # 混链全链路：阿里歧义先落位（港股），纠错回复再结算 HK999999
         # 任务 → 已消解兄弟与纠错任务一起存活执行（未消费的确认链
         # 不连带销毁已消解任务）
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("分析阿里巴巴，查一下SH999999", session)
+        rs1 = _resolver().resolve("分析阿里巴巴，查一下HK999999", session)
         apply_resolution_to_session(session, rs1)
         rs2 = _resolver().resolve("港股", session)
         apply_resolution_to_session(session, rs2)
-        rs3 = _resolver().resolve("600519", session)
+        rs3 = _resolver().resolve("AAPL", session)
         flat_ = _flat(rs3)
         assert not any(t.needs_confirmation for t in flat_)
         assert [(t.source, _codes(t)) for t in flat_] == [
             ("confirmation", ["HK09988"]),
-            ("confirmation", ["600519"]),
+            ("confirmation", ["AAPL"]),
         ]
 
     def test_zero_interaction_expressive_reply_keeps_resolved_sibling(self):
         # 零交互出口：混链等待期收到带意图词回复（不构成任何确认
         # 的答案）→ 仍在等待的确认任务作废，已消解待执行的兄弟保留
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("分析阿里巴巴，查一下SH999999", session)
+        rs1 = _resolver().resolve("分析阿里巴巴，查一下HK999999", session)
         apply_resolution_to_session(session, rs1)
         rs2 = _resolver().resolve("港股", session)
         apply_resolution_to_session(session, rs2)
-        rs3 = _resolver().resolve("分析600519", session)
+        rs3 = _resolver().resolve("分析AAPL", session)
         flat_ = _flat(rs3)
         assert [(t.source, _codes(t)) for t in flat_] == [
             ("confirmation", ["HK09988"]),
-            ("rule", ["600519"]),
+            ("rule", ["AAPL"]),
         ]
         assert not any(t.needs_confirmation for t in flat_)
 
@@ -4584,41 +4488,41 @@ class TestConfirmationChainRegressions:
         # 匹配按"每个任务 × 每个实体"独立进行，单实体命中多任务是
         # 多组同答的"各自落位"，不是匹配失败
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("查一下SH999999，再查SH999998", session)
+        rs1 = _resolver().resolve("查一下HK999999，再查HK999998", session)
         assert len(_flat(rs1)) == 2
         apply_resolution_to_session(session, rs1)
-        rs2 = _resolver().resolve("600519", session)
+        rs2 = _resolver().resolve("AAPL", session)
         flat_ = _flat(rs2)
         assert len(flat_) == 2
         assert all(t.source == "confirmation" for t in flat_)
-        assert all(_codes(t) == ["600519"] for t in flat_)
+        assert all(_codes(t) == ["AAPL"] for t in flat_)
 
     def test_unresolved_multi_entity_reply_is_match_failure(self):
-        # 恰一只闸门：多段纯实体回复（600519，000858）对单确认任务是
+        # 恰一只闸门：多段纯实体回复（AAPL，MSFT）对单确认任务是
         # 匹配失败——比较/新请求语义，不消费，回复按新话题解析、原链
         # 按零交互出口作废（不得静默扩张原任务的标的数量）
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("分析SH999999", session)
+        rs1 = _resolver().resolve("分析HK999999", session)
         apply_resolution_to_session(session, rs1)
-        rs2 = _resolver().resolve("600519，000858", session)
+        rs2 = _resolver().resolve("AAPL，MSFT", session)
         flat_ = _flat(rs2)
         assert all(t.source == "rule" for t in flat_)
-        assert [_codes(t) for t in flat_] == [["600519"], ["000858"]]
+        assert [_codes(t) for t in flat_] == [["AAPL"], ["MSFT"]]
         assert not any(t.needs_confirmation for t in flat_)
         apply_resolution_to_session(session, rs2)
         assert session[PENDING_ACTIONS_KEY] == []
 
     def test_unresolved_multi_stock_fragment_is_match_failure(self):
-        # 单片段并列多股（"000858和300750"，无消息级切口）同样按匹配
+        # 单片段并列多股（"MSFT和TSLA"，无消息级切口）同样按匹配
         # 失败处理：并列多标的是新请求不是纠错答案
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("查一下600519和SH999999的股价", session)
+        rs1 = _resolver().resolve("查一下AAPL和HK999999的股价", session)
         apply_resolution_to_session(session, rs1)
-        rs2 = _resolver().resolve("000858和300750", session)
+        rs2 = _resolver().resolve("MSFT和TSLA", session)
         flat_ = _flat(rs2)
         assert len(flat_) == 1
         assert flat_[0].source == "rule"
-        assert _codes(flat_[0]) == ["000858", "300750"]
+        assert _codes(flat_[0]) == ["MSFT", "TSLA"]
         assert not flat_[0].needs_confirmation
 
     # ---- pending_actions 存活闸门 ----
@@ -4647,22 +4551,22 @@ class TestConfirmationChainRegressions:
         # 簿记按 .code 契约正常工作
         res = WebIntentResolution(
             WebIntent.QUOTE_LOOKUP, 0.9,
-            stocks=[{"code": "600519", "name": "贵州茅台", "market": "a"}])
+            stocks=[{"code": "AAPL", "name": "苹果", "market": "us"}])
         assert all(isinstance(s, Stock) for s in res.stocks)
-        assert res.primary_stock_code == "600519"
+        assert res.primary_stock_code == "AAPL"
         session: Dict[str, Any] = {}
         apply_resolution_to_session(session, res)
-        assert session[RECENT_STOCKS_KEY] == ["600519"]
+        assert session[RECENT_STOCKS_KEY] == ["AAPL"]
 
     def test_stocks_mixed_payload_and_malformed_entries(self):
         # str 代码 / dict / 混排归一；空串与缺 code 的 dict 剔除
         # （与 candidates 同口径）
         res = WebIntentResolution(
             WebIntent.STOCK_ANALYSIS, 0.9,
-            stocks=["600519", {"code": "000858"}, "", {"name": "无code"}],
+            stocks=["AAPL", {"code": "MSFT"}, "", {"name": "无code"}],
             candidates=["BABA"])
         assert [(s.code, s.name, s.market) for s in res.stocks] == [
-            ("600519", "", ""), ("000858", "", "")]
+            ("AAPL", "", ""), ("MSFT", "", "")]
         assert isinstance(res.candidates[0], Stock)
         assert res.candidates[0].code == "BABA"
 
@@ -4677,15 +4581,15 @@ class TestSubjectDepthBranchRegressions:
         # 同句换合法代码分别是 quote_lookup / portfolio_analysis——
         # 坏码（确认短路）与存疑码（透传实查）不得丢失这些深度信号
         r = _resolver()
-        t = r.resolve_first("查一下SH999999的股价")
+        t = r.resolve_first("查一下HK999999的股价")
         assert (t.intent, t.reason) == (
             WebIntent.QUOTE_LOOKUP, "stock_unresolved")
-        assert t.unresolved_names == ["SH999999"]
+        assert t.unresolved_names == ["HK999999"]
         t = r.resolve_first("看下HK12345股价")
         assert t.intent == WebIntent.QUOTE_LOOKUP
         assert any("12345" in c for c in t.unverified_codes)
         assert not t.needs_confirmation
-        t = r.resolve_first("我的SH999999还该拿着吗")
+        t = r.resolve_first("我的HK999999还该拿着吗")
         assert (t.intent, t.reason) == (
             WebIntent.PORTFOLIO_ANALYSIS, "stock_unresolved")
 
@@ -4693,12 +4597,12 @@ class TestSubjectDepthBranchRegressions:
         # 纠错链沿原始深度意图执行：报数请求纠错后仍是报数，不落成
         # 默认个股分析
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("查一下SH999999的股价", session)
+        rs1 = _resolver().resolve("查一下HK999999的股价", session)
         apply_resolution_to_session(session, rs1)
-        rs2 = _resolver().resolve("600519", session)
+        rs2 = _resolver().resolve("AAPL", session)
         t = _flat(rs2)[0]
         assert (t.source, t.intent) == ("confirmation", WebIntent.QUOTE_LOOKUP)
-        assert _codes(t) == ["600519"]
+        assert _codes(t) == ["AAPL"]
         assert not t.needs_confirmation
 
 
@@ -4719,16 +4623,16 @@ class TestMultiIntentSplitRegressions:
 
     def test_multi_intent_out_of_group_code_rejected(self):
         # 规则侧阿里巴巴双候选（歧义待确认），LLM 多意图数组首元素返回
-        # 库内命中但不在候选组的 600519：越权换标的代码拒收，歧义候
+        # 库内命中但不在候选组的 AAPL：越权换标的代码拒收，歧义候
         # 选以确认形态保留（与单元素协议同口径）
         stub = _StubLLMAdapter(content=json.dumps({"intents": [
             {"intent": "stock_analysis", "confidence": 0.9,
-             "stock_code": "600519"},
+             "stock_code": "AAPL"},
             {"intent": "quote_lookup", "confidence": 0.9},
         ]}, ensure_ascii=False))
         flat_ = _flat(_resolver(stub).resolve("阿里巴巴多少钱和走势", {}))
         assert len(stub.calls) == 1, "quote×research 共现触发多意图复核"
-        leaking = [t for t in flat_ if "600519" in _codes(t)]
+        leaking = [t for t in flat_ if "AAPL" in _codes(t)]
         assert not leaking or all(
             t.needs_confirmation for t in leaking
         ), "候选组外的库内代码（幻觉标的）不得无确认执行"
@@ -4738,17 +4642,17 @@ class TestMultiIntentSplitRegressions:
         ), "规则侧歧义候选须以确认形态保留（孤儿核算回收）"
 
     def test_multi_intent_split_keeps_wrong_code_confirmation(self):
-        # 规则侧识别 SH123456 为确定非法代码（stock_unresolved 待澄
+        # 规则侧识别 HK123456 为确定非法代码（stock_unresolved 待澄
         # 清），LLM 多元素拆分后即使无人回填 unresolved_names，坏码澄
         # 清也经逐元素 seed 保留，短路等待用户重给
         stub = _StubLLMAdapter(content=json.dumps({"intents": [
             {"intent": "quote_lookup", "confidence": 0.9,
-             "stock_code": "000799"},
+             "stock_code": "HK06862"},
             {"intent": "stock_analysis", "confidence": 0.9},
         ]}, ensure_ascii=False))
-        flat_ = _flat(_resolver(stub).resolve("看看SH123456和酒鬼酒哈", {}))
+        flat_ = _flat(_resolver(stub).resolve("看看HK123456和海底捞哈", {}))
         assert any(
-            t.unresolved_names == ["SH123456"] and t.needs_confirmation
+            t.unresolved_names == ["HK123456"] and t.needs_confirmation
             for t in flat_
         ), "多元素拆分不得丢弃规则侧坏码澄清（stock_unresolved 短路）"
 
@@ -4759,35 +4663,35 @@ class TestMultiIntentSplitRegressions:
         stub = _StubLLMAdapter(content=json.dumps({"intents": [
             {"intent": "stock_analysis", "confidence": 0.9},
             {"intent": "stock_analysis", "confidence": 0.9,
-             "stock_code": "000799"},
+             "stock_code": "HK06862"},
         ]}, ensure_ascii=False))
-        flat_ = _flat(_resolver(stub).resolve("分析SOFI呗和酒鬼酒", {}))
+        flat_ = _flat(_resolver(stub).resolve("分析SOFI呗和海底捞", {}))
         assert any(
             "SOFI" in c for t in flat_ for c in t.unverified_codes
         ), "多元素拆分不得静默丢弃规则侧存疑代码"
 
     def test_stock_with_named_index_spawns_index_task(self):
         # 具名指数与个股共对象时经板块槽位平权分解为独立任务——与
-        # "医药板块和酒鬼酒哪个好"的板块分解同构；全 token 识别 +
+        # "医药板块和海底捞哪个好"的板块分解同构；全 token 识别 +
         # 0.85 高置信规则直达，零 LLM 调用（指数槽位与具名板块同证据
         # 权重，sibling 深度裁决同享 exact 判据，不落低置信确认）
         stub = _StubLLMAdapter(content="{}")
-        flat_ = _flat(_resolver(stub).resolve("茅台和上证指数哪个好", {}))
+        flat_ = _flat(_resolver(stub).resolve("苹果和上证指数哪个好", {}))
         assert len(stub.calls) == 0, "高置信规则直达，不触发 LLM 复核"
         assert [(t.intent, _codes(t), t.sectors) for t in flat_] == [
-            (WebIntent.STOCK_ANALYSIS, ["600519"], []),
+            (WebIntent.STOCK_ANALYSIS, ["AAPL"], []),
             (WebIntent.SECTOR_ANALYSIS, [], ["上证"]),
         ], "指数对象不得被个股主体静默丢弃"
         assert all(t.confidence == 0.85 and not t.needs_confirmation
                    for t in flat_)
 
     def test_named_index_qualifier_spawns_context_task(self):
-        # 限定词形态（与"医药板块的酒鬼酒"同口径）：指数作个股定语时
+        # 限定词形态（与"医药板块的海底捞"同口径）：指数作个股定语时
         # 同样生成指数上下文任务——板块/指数共有的平权分解，宁多一个
         # 上下文任务不静默丢对象
-        flat_ = _flat(_resolver().resolve("创业板的酒鬼酒怎么样"))
+        flat_ = _flat(_resolver().resolve("创业板的海底捞怎么样"))
         assert [(t.intent, _codes(t), t.sectors) for t in flat_] == [
-            (WebIntent.STOCK_ANALYSIS, ["000799"], []),
+            (WebIntent.STOCK_ANALYSIS, ["HK06862"], []),
             (WebIntent.SECTOR_ANALYSIS, [], ["创业板"]),
         ]
 
@@ -4841,6 +4745,6 @@ class TestMultiIntentSplitRegressions:
         stub = _StubLLMAdapter(content=json.dumps({
             "intent": "stock_analysis", "confidence": 0.9,
             "stock_code": None}, ensure_ascii=False))
-        t = _flat(_resolver(stub).resolve("看看SH123456和酒鬼酒哈", {}))[0]
-        assert t.unresolved_names == ["SH123456"], \
+        t = _flat(_resolver(stub).resolve("看看HK123456和海底捞哈", {}))[0]
+        assert t.unresolved_names == ["HK123456"], \
             "规则侧坏码名单不因 LLM 未回填而丢失（stock_unresolved 短路保留）"

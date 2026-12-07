@@ -93,10 +93,10 @@ class MainPortfolioTest(unittest.TestCase):
             main._run_analysis_with_runtime_scheduler_lock(
                 config,
                 args,
-                ["600519"],
+                ["NVDA"],
             )
 
-        runner.assert_called_once_with(config, args, ["600519"])
+        runner.assert_called_once_with(config, args, ["NVDA"])
 
     def test_run_full_analysis_propagates_futu_portfolio_load_failure(self):
         config = SimpleNamespace()
@@ -147,7 +147,7 @@ class MainPortfolioTest(unittest.TestCase):
             single_stock_notify=False,
             merge_email_notification=False,
             market_review_enabled=False,
-            market_review_region="cn",
+            market_review_region="us",
             daily_market_context_enabled=False,
             analysis_delay=0,
             backtest_enabled=False,
@@ -158,7 +158,7 @@ class MainPortfolioTest(unittest.TestCase):
         with patch.object(main, "_refresh_stock_index_cache_for_analysis"), patch.object(
             main,
             "_compute_trading_day_filter",
-            return_value=(["600519"], "cn", False),
+            return_value=(["NVDA"], "us", False),
         ), patch(
             "src.core.pipeline.StockAnalysisPipeline",
             return_value=pipeline,
@@ -171,7 +171,7 @@ class MainPortfolioTest(unittest.TestCase):
             "_run_auto_backtest",
         ) as run_auto_backtest:
             feishu_manager.return_value.is_configured.return_value = False
-            result = main.run_full_analysis(config, args, ["600519"])
+            result = main.run_full_analysis(config, args, ["NVDA"])
 
         self.assertFalse(result)
         self.assertEqual(main._LAST_ANALYSIS_FAILURE_REASON, "no_report")
@@ -236,7 +236,7 @@ class MainPortfolioTest(unittest.TestCase):
             single_stock_notify=False,
             merge_email_notification=False,
             market_review_enabled=False,
-            market_review_region="cn",
+            market_review_region="us",
             daily_market_context_enabled=False,
             analysis_delay=0,
             backtest_enabled=False,
@@ -244,10 +244,10 @@ class MainPortfolioTest(unittest.TestCase):
         pipeline = MagicMock()
         pipeline.run.return_value = [
             SimpleNamespace(
-                code="600519",
+                code="NVDA",
                 success=True,
                 sentiment_score=90,
-                name="贵州茅台",
+                name="英伟达",
                 operation_advice="持有",
                 trend_prediction="震荡上行",
                 get_signal_badge=MagicMock(return_value="【买入】"),
@@ -259,7 +259,7 @@ class MainPortfolioTest(unittest.TestCase):
         with patch.object(main, "_refresh_stock_index_cache_for_analysis"), patch.object(
             main,
             "_compute_trading_day_filter",
-            return_value=(["600519"], "cn", False),
+            return_value=(["NVDA"], "us", False),
         ), patch(
             "src.core.pipeline.StockAnalysisPipeline",
             return_value=pipeline,
@@ -272,7 +272,7 @@ class MainPortfolioTest(unittest.TestCase):
             "_run_auto_backtest",
         ) as run_auto_backtest:
             feishu_manager.return_value.is_configured.return_value = False
-            result = main.run_full_analysis(config, args, ["600519"])
+            result = main.run_full_analysis(config, args, ["NVDA"])
 
         self.assertFalse(result)
         self.assertEqual(main._LAST_ANALYSIS_FAILURE_REASON, "report_save_failed")
@@ -295,17 +295,17 @@ class MainPortfolioTest(unittest.TestCase):
             single_stock_notify=False,
             merge_email_notification=False,
             market_review_enabled=False,
-            market_review_region="cn",
+            market_review_region="us",
             daily_market_context_enabled=False,
             analysis_delay=0,
             backtest_enabled=False,
             report_type="simple",
         )
         result_item = SimpleNamespace(
-            code="600519",
+            code="NVDA",
             success=True,
             sentiment_score=90,
-            name="贵州茅台",
+            name="英伟达",
             operation_advice="持有",
             trend_prediction="震荡上行",
             get_signal_badge=MagicMock(return_value="【买入】"),
@@ -321,7 +321,7 @@ class MainPortfolioTest(unittest.TestCase):
         with patch.object(main, "_refresh_stock_index_cache_for_analysis"), patch.object(
             main,
             "_compute_trading_day_filter",
-            return_value=(["600519"], "cn", False),
+            return_value=(["NVDA"], "us", False),
         ), patch(
             "src.core.pipeline.StockAnalysisPipeline",
             return_value=pipeline,
@@ -337,7 +337,7 @@ class MainPortfolioTest(unittest.TestCase):
             feishu_instance.is_configured.return_value = True
             feishu_instance.create_daily_doc.return_value = "https://feishu.example/doc"
 
-            result = main.run_full_analysis(config, args, ["600519"])
+            result = main.run_full_analysis(config, args, ["NVDA"])
 
         self.assertFalse(result)
         self.assertEqual(main._LAST_ANALYSIS_FAILURE_REASON, "report_save_failed")
@@ -367,7 +367,7 @@ class MainPortfolioTest(unittest.TestCase):
             single_stock_notify=False,
             merge_email_notification=True,
             market_review_enabled=True,
-            market_review_region="cn",
+            market_review_region="us",
             daily_market_context_enabled=False,
             analysis_delay=0,
             backtest_enabled=False,
@@ -376,10 +376,10 @@ class MainPortfolioTest(unittest.TestCase):
         pipeline = MagicMock()
         pipeline.run.return_value = [
             SimpleNamespace(
-                code="600519",
+                code="NVDA",
                 success=True,
                 sentiment_score=90,
-                name="贵州茅台",
+                name="英伟达",
                 operation_advice="持有",
                 trend_prediction="震荡上行",
                 get_signal_badge=MagicMock(return_value="【买入】"),
@@ -396,7 +396,7 @@ class MainPortfolioTest(unittest.TestCase):
         with patch.object(main, "_refresh_stock_index_cache_for_analysis"), patch.object(
             main,
             "_compute_trading_day_filter",
-            return_value=(["600519"], "cn", False),
+            return_value=(["NVDA"], "us", False),
         ), patch(
             "src.core.pipeline.StockAnalysisPipeline",
             return_value=pipeline,
@@ -413,7 +413,7 @@ class MainPortfolioTest(unittest.TestCase):
             "_run_auto_backtest",
         ) as run_auto_backtest:
             feishu_manager.return_value.is_configured.return_value = False
-            result = main.run_full_analysis(config, args, ["600519"])
+            result = main.run_full_analysis(config, args, ["NVDA"])
 
         self.assertFalse(result)
         self.assertEqual(main._LAST_ANALYSIS_FAILURE_REASON, "report_save_failed")
@@ -491,7 +491,7 @@ class MainPortfolioTest(unittest.TestCase):
             single_stock_notify=False,
             merge_email_notification=False,
             market_review_enabled=False,
-            market_review_region="cn",
+            market_review_region="us",
             daily_market_context_enabled=False,
             analysis_delay=0,
             backtest_enabled=False,
@@ -520,10 +520,10 @@ class MainPortfolioTest(unittest.TestCase):
             feishu_manager.return_value.is_configured.return_value = False
             cli_target = MagicMock()
             first_result = main.run_full_analysis(
-                config, args, ["600519"], analysis_targets=[cli_target]
+                config, args, ["NVDA"], analysis_targets=[cli_target]
             )
             second_result = main.run_full_analysis(
-                config, args, ["600519"], analysis_targets=[cli_target]
+                config, args, ["NVDA"], analysis_targets=[cli_target]
             )
 
         self.assertTrue(first_result)
@@ -586,7 +586,7 @@ class MainPortfolioTest(unittest.TestCase):
             "__import__",
             side_effect=reject_pipeline_import,
         ), self.assertLogs(main.logger, level="INFO") as captured:
-            result = main.run_full_analysis(config, args, ["600519"])
+            result = main.run_full_analysis(config, args, ["NVDA"])
 
         self.assertTrue(result)
         config.refresh_stock_list.assert_not_called()
@@ -618,7 +618,7 @@ class MainPortfolioTest(unittest.TestCase):
             "src.brokers.futu.portfolio.load_futu_stock_codes",
             return_value=[],
         ), self.assertLogs(main.logger, level="INFO") as captured:
-            result = main.run_full_analysis(config, args, ["600519"])
+            result = main.run_full_analysis(config, args, ["NVDA"])
 
         self.assertTrue(result)
         config.refresh_stock_list.assert_not_called()

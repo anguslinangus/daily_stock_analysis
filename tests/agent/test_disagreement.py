@@ -10,7 +10,7 @@ from src.agent.protocols import AgentContext, AgentOpinion, StageResult, StageSt
 
 
 def test_consensus_bullish_summary_is_low_sensitivity():
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(
         AgentOpinion(
             agent_name="technical",
@@ -46,7 +46,7 @@ def test_empty_opinions_are_conservative():
 
 
 def test_mixed_directional_signals():
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.72))
     ctx.add_opinion(AgentOpinion(agent_name="intel", signal="sell", confidence=0.68))
     ctx.add_opinion(AgentOpinion(agent_name="risk", signal="hold", confidence=0.66))
@@ -60,7 +60,7 @@ def test_mixed_directional_signals():
 
 
 def test_risk_agent_buy_signal_is_neutral_risk_clear_not_bullish():
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.72))
     ctx.add_opinion(
         AgentOpinion(
@@ -82,7 +82,7 @@ def test_risk_agent_buy_signal_is_neutral_risk_clear_not_bullish():
 
 
 def test_high_severity_risk_flag_takes_override_priority():
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.86))
     ctx.add_risk_flag(category="regulatory", description="material investigation", severity="high")
 
@@ -96,7 +96,7 @@ def test_high_severity_risk_flag_takes_override_priority():
 
 
 def test_risk_level_high_is_evidence_not_override_by_itself():
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.86))
     ctx.add_opinion(
         AgentOpinion(
@@ -117,7 +117,7 @@ def test_risk_level_high_is_evidence_not_override_by_itself():
 
 
 def test_disabled_risk_override_keeps_evidence_but_omits_override_hint():
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.86))
     ctx.add_opinion(
         AgentOpinion(
@@ -139,7 +139,7 @@ def test_disabled_risk_override_keeps_evidence_but_omits_override_hint():
 
 
 def test_degraded_stage_summary_is_low_sensitivity():
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="hold", confidence=0.64))
     ctx.meta["degraded_stages"] = [
         {
@@ -164,7 +164,7 @@ def test_degraded_stage_summary_is_low_sensitivity():
 
 
 def test_degraded_reader_uses_only_failed_meta_records_and_dedupes():
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.set_data("degraded_stages", [
         {"stage_name": "risk", "status": "failed", "non_critical": True}
     ])
@@ -189,7 +189,7 @@ def test_degraded_reader_uses_only_failed_meta_records_and_dedupes():
 
 
 def test_directional_opinion_with_intel_failure_is_partial_not_bullish_consensus():
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.74))
     ctx.meta["degraded_stages"] = [
         {"stage_name": "intel", "status": "failed", "non_critical": True}
@@ -204,7 +204,7 @@ def test_directional_opinion_with_intel_failure_is_partial_not_bullish_consensus
 
 
 def test_directional_opinion_with_risk_failure_is_partial_not_bullish_consensus():
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.74))
     ctx.add_opinion(AgentOpinion(agent_name="intel", signal="hold", confidence=0.52))
     ctx.meta["degraded_stages"] = [
@@ -219,7 +219,7 @@ def test_directional_opinion_with_risk_failure_is_partial_not_bullish_consensus(
 
 
 def test_directional_opinion_with_specialist_failure_is_partial_and_non_critical():
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="sell", confidence=0.74))
     ctx.add_opinion(AgentOpinion(agent_name="intel", signal="hold", confidence=0.52))
     ctx.meta["degraded_stages"] = [
@@ -244,7 +244,7 @@ def test_decision_agent_prompt_includes_disagreement_summary_when_present(monkey
     _mock_optional_litellm(monkeypatch)
     from src.agent.agents.decision_agent import DecisionAgent
 
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.72))
     ctx.add_opinion(AgentOpinion(agent_name="intel", signal="sell", confidence=0.68))
     summary = build_agent_disagreement_summary(ctx)
@@ -261,7 +261,7 @@ def test_decision_agent_build_messages_injects_disagreement_summary_once(monkeyp
     _mock_optional_litellm(monkeypatch)
     from src.agent.agents.decision_agent import DecisionAgent
 
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.72))
     ctx.add_opinion(AgentOpinion(agent_name="intel", signal="sell", confidence=0.68))
     ctx.set_data("realtime_quote", {"price": 123.45})
@@ -280,7 +280,7 @@ def test_decision_agent_prompt_omits_summary_when_context_lacks_it(monkeypatch):
     _mock_optional_litellm(monkeypatch)
     from src.agent.agents.decision_agent import DecisionAgent
 
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.8))
 
     message = DecisionAgent(tool_registry=MagicMock(), llm_adapter=MagicMock()).build_user_message(ctx)
@@ -293,7 +293,7 @@ def test_orchestrator_prepare_decision_context_sets_summary_without_running_agen
     _mock_optional_litellm(monkeypatch)
     from src.agent.orchestrator import AgentOrchestrator
 
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.72))
     ctx.add_opinion(AgentOpinion(agent_name="intel", signal="sell", confidence=0.68))
     orchestrator = AgentOrchestrator(
@@ -314,7 +314,7 @@ def test_orchestrator_prepare_decision_context_respects_risk_override_config(mon
     _mock_optional_litellm(monkeypatch)
     from src.agent.orchestrator import AgentOrchestrator
 
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.72))
     ctx.add_opinion(
         AgentOpinion(
@@ -355,7 +355,7 @@ def test_orchestrator_prepare_decision_context_propagates_summary_errors(monkeyp
     )
 
     try:
-        orchestrator._prepare_decision_context(AgentContext(query="test", stock_code="600519"))
+        orchestrator._prepare_decision_context(AgentContext(query="test", stock_code="AAPL"))
     except RuntimeError as exc:
         assert str(exc) == "summary bug"
     else:
@@ -366,7 +366,7 @@ def test_orchestrator_records_specialist_failure_using_single_criticality_source
     _mock_optional_litellm(monkeypatch)
     from src.agent.orchestrator import AgentOrchestrator
 
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     result = StageResult(stage_name="chan_theory", status=StageStatus.FAILED, error="raw error")
     orchestrator = AgentOrchestrator(
         tool_registry=MagicMock(),

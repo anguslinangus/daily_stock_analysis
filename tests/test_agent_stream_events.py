@@ -147,7 +147,7 @@ def test_orchestrator_real_agent_path_does_not_emit_nested_agent_loop_stage() ->
         mode="quick",
         config=SimpleNamespace(agent_orchestrator_timeout_s=0),
     )
-    ctx = AgentContext(query="Analyze 600519", stock_code="600519")
+    ctx = AgentContext(query="Analyze AAPL", stock_code="AAPL")
     agents = [
         _StreamTestAgent("technical", registry, adapter),
         _StreamTestAgent("decision", registry, adapter),
@@ -187,7 +187,7 @@ def test_orchestrator_emits_stage_start_and_done_events() -> None:
         mode="quick",
         config=SimpleNamespace(agent_orchestrator_timeout_s=0),
     )
-    ctx = AgentContext(query="Analyze 600519", stock_code="600519")
+    ctx = AgentContext(query="Analyze AAPL", stock_code="AAPL")
     agents = [
         SimpleNamespace(agent_name="technical"),
         SimpleNamespace(agent_name="decision"),
@@ -250,7 +250,7 @@ def test_orchestrator_emits_stage_done_before_timeout_after_stage() -> None:
         mode="quick",
         config=SimpleNamespace(agent_orchestrator_timeout_s=1),
     )
-    ctx = AgentContext(query="Analyze 600519", stock_code="600519")
+    ctx = AgentContext(query="Analyze AAPL", stock_code="AAPL")
     agents = [SimpleNamespace(agent_name="technical")]
     events = []
 
@@ -308,7 +308,7 @@ def test_orchestrator_emits_budget_skipped_before_unstarted_stage() -> None:
         mode="quick",
         config=SimpleNamespace(agent_orchestrator_timeout_s=20),
     )
-    ctx = AgentContext(query="Analyze 600519", stock_code="600519")
+    ctx = AgentContext(query="Analyze AAPL", stock_code="AAPL")
     ctx.meta["response_mode"] = "chat"
     agents = [
         SimpleNamespace(agent_name="technical"),

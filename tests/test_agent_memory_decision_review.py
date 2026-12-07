@@ -42,13 +42,13 @@ def isolated_db(tmp_path):
             os.environ["DATABASE_PATH"] = old_database_path
 
 
-def _seed_hit_outcomes(db: DatabaseManager, *, count: int, code: str = "600519") -> None:
+def _seed_hit_outcomes(db: DatabaseManager, *, count: int, code: str = "AAPL") -> None:
     with db.session_scope() as session:
         for index in range(count):
             signal = DecisionSignalRecord(
                 stock_code=code,
                 stock_name="Review fixture",
-                market="cn",
+                market="us",
                 source_type="analysis",
                 source_report_id=30_000 + index,
                 trace_id=f"agent-review-{code}-{index}",
@@ -81,7 +81,7 @@ def _seed_hit_outcomes(db: DatabaseManager, *, count: int, code: str = "600519")
                 min_low=94.0,
                 stock_return_pct=2.0,
                 action="buy",
-                market="cn",
+                market="us",
                 market_phase="postmarket",
                 source_type="analysis",
                 source_agent="fixture",
@@ -109,17 +109,17 @@ def _make_agent(memory: AgentMemory) -> _DummyAgent:
 
 def test_get_decision_signal_review_disabled_returns_none() -> None:
     memory = AgentMemory(enabled=False)
-    assert memory.get_decision_signal_review("600519") is None
+    assert memory.get_decision_signal_review("AAPL") is None
 
 
 def test_get_decision_signal_review_maps_service_payload(isolated_db) -> None:
     _seed_hit_outcomes(isolated_db, count=12)
     memory = AgentMemory(enabled=True)
 
-    review = memory.get_decision_signal_review("600519")
+    review = memory.get_decision_signal_review("AAPL")
 
     assert review is not None
-    assert review.stock_code == "600519"
+    assert review.stock_code == "AAPL"
     assert review.sample_size == 12
     assert review.completed == 12
     assert review.hit_rate_pct == 100.0
@@ -139,14 +139,14 @@ def test_get_decision_signal_review_missing_code_and_failure_degrade(isolated_db
     original = service_module.DecisionSignalOutcomeService.get_stock_review
     service_module.DecisionSignalOutcomeService.get_stock_review = _boom
     try:
-        assert memory.get_decision_signal_review("600519") is None
+        assert memory.get_decision_signal_review("AAPL") is None
     finally:
         service_module.DecisionSignalOutcomeService.get_stock_review = original
 
 
 def test_review_prompt_line_hides_hit_rate_when_observe() -> None:
     observe = DecisionSignalReview(
-        stock_code="600519", sample_size=3, completed=3, hit_rate_pct=100.0,
+        stock_code="AAPL", sample_size=3, completed=3, hit_rate_pct=100.0,
         confidence_adjustment="observe", notes="insufficient sample",
     )
     line = observe.to_prompt_line()
@@ -155,7 +155,7 @@ def test_review_prompt_line_hides_hit_rate_when_observe() -> None:
     assert "insufficient sample" in line
 
     upgrade = DecisionSignalReview(
-        stock_code="600519", sample_size=12, completed=12, hit_rate_pct=66.67,
+        stock_code="AAPL", sample_size=12, completed=12, hit_rate_pct=66.67,
         avg_return_pct=0.67, common_miss_reasons=["stale_news"],
         confidence_adjustment="upgrade",
     )
@@ -167,12 +167,12 @@ def test_review_prompt_line_hides_hit_rate_when_observe() -> None:
 def test_build_memory_context_review_only_without_history() -> None:
     agent = _make_agent(AgentMemory(enabled=True))
     review = DecisionSignalReview(
-        stock_code="600519", sample_size=12, completed=12,
+        stock_code="AAPL", sample_size=12, completed=12,
         hit_rate_pct=66.67, confidence_adjustment="upgrade",
     )
     agent.memory.get_stock_history = lambda code, limit=3: []
     agent.memory.get_decision_signal_review = lambda code: review
-    ctx = AgentContext(query="q", stock_code="600519")
+    ctx = AgentContext(query="q", stock_code="AAPL")
 
     context = agent._build_memory_context(ctx)
 
@@ -185,7 +185,7 @@ def test_build_memory_context_review_only_without_history() -> None:
 def test_build_memory_context_history_section_byte_compatible() -> None:
     entries = [
         AnalysisMemoryEntry(
-            stock_code="600519", date="2024-01-02", signal="buy",
+            stock_code="AAPL", date="2024-01-02", signal="buy",
             sentiment_score=60, price_at_analysis=100.0,
         )
     ]
@@ -198,12 +198,12 @@ def test_build_memory_context_history_section_byte_compatible() -> None:
     agent = _make_agent(AgentMemory(enabled=True))
     agent.memory.get_stock_history = lambda code, limit=3: entries
     agent.memory.get_decision_signal_review = lambda code: None
-    ctx = AgentContext(query="q", stock_code="600519")
+    ctx = AgentContext(query="q", stock_code="AAPL")
 
     assert agent._build_memory_context(ctx) == expected_legacy
 
     review = DecisionSignalReview(
-        stock_code="600519", sample_size=12, completed=12,
+        stock_code="AAPL", sample_size=12, completed=12,
         hit_rate_pct=100.0, confidence_adjustment="upgrade",
     )
     agent.memory.get_decision_signal_review = lambda code: review
@@ -214,7 +214,7 @@ def test_build_memory_context_history_section_byte_compatible() -> None:
 
 def test_build_memory_context_disabled_memory_returns_empty(isolated_db) -> None:
     agent = _make_agent(AgentMemory(enabled=False))
-    ctx = AgentContext(query="q", stock_code="600519")
+    ctx = AgentContext(query="q", stock_code="AAPL")
     assert agent._build_memory_context(ctx) == ""
 
 
@@ -226,9 +226,9 @@ def _seed_missed_signal_with_feedback(
 ) -> None:
     with db.session_scope() as session:
         signal = DecisionSignalRecord(
-            stock_code="600519",
+            stock_code="AAPL",
             stock_name="Review fixture",
-            market="cn",
+            market="us",
             source_type="analysis",
             source_report_id=40_000 + index,
             trace_id=f"agent-review-miss-{index}",
@@ -261,7 +261,7 @@ def _seed_missed_signal_with_feedback(
             min_low=94.0,
             stock_return_pct=-2.0,
             action="buy",
-            market="cn",
+            market="us",
             market_phase="postmarket",
             source_type="analysis",
             source_agent="fixture",
@@ -285,7 +285,7 @@ def test_build_memory_context_never_carries_free_text_reason_code(isolated_db) -
     )
     agent = _make_agent(AgentMemory(enabled=True))
     agent.memory.get_stock_history = lambda code, limit=3: []
-    ctx = AgentContext(query="q", stock_code="600519")
+    ctx = AgentContext(query="q", stock_code="AAPL")
 
     context = agent._build_memory_context(ctx)
 

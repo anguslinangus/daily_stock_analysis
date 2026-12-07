@@ -28,7 +28,7 @@ from src.schemas.analysis_context_pack import (
 
 def _pack() -> AnalysisContextPack:
     return AnalysisContextPack(
-        subject=AnalysisSubject(code="600519", stock_name="贵州茅台", market="cn"),
+        subject=AnalysisSubject(code="AAPL", stock_name="苹果", market="us"),
         created_at=datetime(2026, 4, 10, 8, 30, tzinfo=timezone.utc),
         blocks={
             "news": AnalysisContextBlock(
@@ -246,7 +246,7 @@ def test_extract_and_sanitize_handle_json_snapshot_strings() -> None:
     snapshot = json.dumps(
         {
             "enhanced_context": {
-                "code": "600519",
+                "code": "AAPL",
                 "daily_market_context_summary": "仅供Prompt，历史复盘摘要",
                 "portfolio_context": {
                     "quantity": 100,
@@ -257,7 +257,7 @@ def test_extract_and_sanitize_handle_json_snapshot_strings() -> None:
             "portfolio_context": {"total_cost": 180000},
             "daily_market_context_summary": "根快照大盘摘要（应清理）",
             "analysis_context_pack_overview": overview,
-            "market_phase_summary": {"phase": "intraday", "market": "cn"},
+            "market_phase_summary": {"phase": "intraday", "market": "us"},
         },
         ensure_ascii=False,
     )
@@ -266,10 +266,10 @@ def test_extract_and_sanitize_handle_json_snapshot_strings() -> None:
     sanitized = sanitize_context_snapshot_for_api(snapshot)
 
     assert extracted is not None
-    assert extracted["subject"]["code"] == "600519"
+    assert extracted["subject"]["code"] == "AAPL"
     assert sanitized == {
         "enhanced_context": {
-            "code": "600519",
+            "code": "AAPL",
             "daily_market_context": {"summary": "大盘偏弱，谨慎"},
         }
     }
@@ -281,9 +281,9 @@ def test_extract_reprojects_persisted_overview_to_public_schema() -> None:
             "pack_version": "1.0",
             "created_at": "2026-04-10T08:30:00+00:00",
             "subject": {
-                "code": "600519",
-                "stock_name": "贵州茅台",
-                "market": "cn",
+                "code": "AAPL",
+                "stock_name": "苹果",
+                "market": "us",
                 "api_key": "secret-key",
             },
             "blocks": [
@@ -390,7 +390,7 @@ def test_extract_accepts_legacy_overview_without_data_quality() -> None:
         {
             "analysis_context_pack_overview": {
                 "pack_version": "1.0",
-                "subject": {"code": "600519"},
+                "subject": {"code": "AAPL"},
                 "blocks": [
                     {
                         "key": "quote",
@@ -415,7 +415,7 @@ def test_extract_returns_none_for_malformed_persisted_overview() -> None:
     assert extract_analysis_context_pack_overview(
         {
             "analysis_context_pack_overview": {
-                "subject": {"code": "600519"},
+                "subject": {"code": "AAPL"},
                 "blocks": [{"key": "quote", "label": "行情", "status": "bad_status"}],
             }
         }
@@ -423,7 +423,7 @@ def test_extract_returns_none_for_malformed_persisted_overview() -> None:
     assert extract_analysis_context_pack_overview(
         {
             "analysis_context_pack_overview": {
-                "subject": {"code": "600519"},
+                "subject": {"code": "AAPL"},
                 "blocks": "not-a-list",
             }
         }

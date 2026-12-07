@@ -13,7 +13,7 @@ def _picks() -> list[Pick]:
     return [
         Pick(
             rank=index,
-            code=f"00000{index}",
+            code=f"TST{index}",
             name=f"Stock {index}",
             screen_score=score,
             final_score=score,
@@ -31,7 +31,7 @@ def test_selection_variant_without_seed_preserves_top_n() -> None:
         period="2026-08-01",
     )
 
-    assert [pick.code for pick in result.picks] == ["000001", "000002", "000003"]
+    assert [pick.code for pick in result.picks] == ["TST1", "TST2", "TST3"]
     assert result.applied is False
 
 
@@ -93,8 +93,8 @@ def test_selection_variant_produces_multiple_bounded_client_variants() -> None:
 
     assert len(variants) >= 2
     assert all(len(codes) == 3 for codes in variants)
-    assert all(set(codes) <= {"000001", "000002", "000003", "000004", "000005"} for codes in variants)
-    assert any("000003" not in codes for codes in variants)
+    assert all(set(codes) <= {"TST1", "TST2", "TST3", "TST4", "TST5"} for codes in variants)
+    assert any("TST3" not in codes for codes in variants)
 
 
 def test_selection_variant_keeps_leading_picks_when_top_scores_are_close() -> None:
@@ -113,7 +113,7 @@ def test_selection_variant_keeps_leading_picks_when_top_scores_are_close() -> No
         for index in range(30)
     ]
 
-    assert all([pick.code for pick in result.picks][:2] == ["000001", "000002"] for result in variants)
+    assert all([pick.code for pick in result.picks][:2] == ["TST1", "TST2"] for result in variants)
     assert len({tuple(pick.code for pick in result.picks) for result in variants}) >= 2
     assert all(
         all(pick.final_score >= 82.8 for pick in result.picks)
@@ -130,7 +130,7 @@ def test_selection_variant_zero_rotation_ratio_disables_rotation() -> None:
         rotation_ratio=0.0,
     )
 
-    assert [pick.code for pick in result.picks] == ["000001", "000002", "000003"]
+    assert [pick.code for pick in result.picks] == ["TST1", "TST2", "TST3"]
     assert result.applied is False
 
 
@@ -176,7 +176,7 @@ def test_selection_variant_protects_materially_superior_candidates() -> None:
         for index in range(20)
     ]
 
-    assert all([pick.code for pick in result.picks][:2] == ["000001", "000002"] for result in variants)
+    assert all([pick.code for pick in result.picks][:2] == ["TST1", "TST2"] for result in variants)
 
 
 def test_selection_variant_keeps_scores_and_risk_metadata_unchanged() -> None:
@@ -248,4 +248,4 @@ def test_selection_variant_excludes_unanalyzed_from_rotation() -> None:
 
     # Since only first three completed the analyzer, rotation must not promote
     # unanalyzed candidates into the Top-3 — result should remain the original Top-3
-    assert [pick.code for pick in result.picks] == ["000001", "000002", "000003"]
+    assert [pick.code for pick in result.picks] == ["TST1", "TST2", "TST3"]

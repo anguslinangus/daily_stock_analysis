@@ -59,15 +59,15 @@ class TestPipelineEmailGroupImageRouting(unittest.TestCase):
         pipeline.notifier = _FakeNotifier()
         pipeline.config = SimpleNamespace(
             stock_email_groups=[
-                (["000001"], ["group@example.com"]),
+                (["MSFT"], ["group@example.com"]),
             ]
         )
         return pipeline
 
     def _make_results(self):
         return [
-            SimpleNamespace(code="000001"),
-            SimpleNamespace(code="600519"),
+            SimpleNamespace(code="MSFT"),
+            SimpleNamespace(code="AAPL"),
         ]
 
     @patch("src.md2img.markdown_to_image", return_value=b"png-bytes")
@@ -100,9 +100,9 @@ class TestPipelineEmailGroupImageRouting(unittest.TestCase):
     def test_send_notifications_email_text_fallback_strips_hidden_market_metadata(self, _mock_md2img):
         pipeline = self._build_pipeline()
         pipeline.notifier.generate_dashboard_report = MagicMock(
-            return_value="[dsa-market-region]: # (cn)\n\n# 🎯 Market Review\n\nBody"
+            return_value="[dsa-market-region]: # (us)\n\n# 🎯 Market Review\n\nBody"
         )
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         pipeline._send_notifications(results, ReportType.SIMPLE)
 
@@ -139,11 +139,11 @@ class TestPipelineEmailGroupImageRouting(unittest.TestCase):
         calls = pipeline.db.update_analysis_history_diagnostics.call_args_list
         self.assertEqual(len(calls), 2)
         self.assertEqual(calls[0].kwargs["query_id"], "query-group")
-        self.assertEqual(calls[0].kwargs["code"], "000001")
+        self.assertEqual(calls[0].kwargs["code"], "MSFT")
         self.assertEqual(calls[0].kwargs["notification_runs"][0]["status"], "failed")
         self.assertEqual(calls[0].kwargs["notification_runs"][0]["channel"], "email:group@example.com")
         self.assertEqual(calls[1].kwargs["query_id"], "query-default")
-        self.assertEqual(calls[1].kwargs["code"], "600519")
+        self.assertEqual(calls[1].kwargs["code"], "AAPL")
         self.assertEqual(calls[1].kwargs["notification_runs"][0]["status"], "success")
         self.assertEqual(calls[1].kwargs["notification_runs"][0]["channel"], "email:default")
 
@@ -178,7 +178,7 @@ class TestPipelineWechatOnlyImageRouting(unittest.TestCase):
         pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
         pipeline.notifier = _FakeWechatNotifier()
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         with patch("src.md2img.markdown_to_image", return_value=b"wechat-image") as mock_md2img:
             pipeline._send_notifications(results, ReportType.SIMPLE)
@@ -193,7 +193,7 @@ class TestPipelineWechatOnlyImageRouting(unittest.TestCase):
         pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
         pipeline.notifier = _FakeWechatNotifier()
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         with patch("src.md2img.markdown_to_image", return_value=None), patch(
             "src.core.pipeline.get_config", return_value=SimpleNamespace(md2img_engine="wkhtmltoimage")
@@ -259,7 +259,7 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
         pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
         pipeline.notifier = _FakeRoutedNotifier([NotificationChannel.TELEGRAM])
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         pipeline._send_notifications(results, ReportType.SIMPLE)
 
@@ -273,13 +273,13 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
                 NotificationChannel.GOTIFY,
             ],
         )
-        pipeline.notifier.send_to_telegram.assert_called_once_with("report:000001")
+        pipeline.notifier.send_to_telegram.assert_called_once_with("report:MSFT")
         pipeline.notifier.send_to_wechat.assert_not_called()
         pipeline.notifier.send_to_email.assert_not_called()
         pipeline.notifier.evaluate_noise_control.assert_called_once()
         noise_kwargs = pipeline.notifier.evaluate_noise_control.call_args.kwargs
-        self.assertEqual(noise_kwargs["dedup_key"], "report:aggregate:simple:000001")
-        self.assertEqual(noise_kwargs["cooldown_key"], "report:aggregate:simple:000001")
+        self.assertEqual(noise_kwargs["dedup_key"], "report:aggregate:simple:MSFT")
+        self.assertEqual(noise_kwargs["cooldown_key"], "report:aggregate:simple:MSFT")
         pipeline.notifier.record_noise_control.assert_called_once()
 
     def test_markdown_to_image_uses_route_filtered_channels(self):
@@ -289,13 +289,13 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
             image_channels={"telegram"},
         )
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         with patch("src.md2img.markdown_to_image", return_value=b"png") as mock_md2img:
             pipeline._send_notifications(results, ReportType.SIMPLE)
 
         mock_md2img.assert_not_called()
-        pipeline.notifier.send_to_email.assert_called_once_with("report:000001")
+        pipeline.notifier.send_to_email.assert_called_once_with("report:MSFT")
         pipeline.notifier.send_to_telegram.assert_not_called()
 
     def test_telegram_image_route_converts_full_report(self):
@@ -305,13 +305,13 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
             image_channels={"telegram"},
         )
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         with patch("src.md2img.markdown_to_image", return_value=b"png") as mock_md2img:
             pipeline._send_notifications(results, ReportType.SIMPLE)
 
         mock_md2img.assert_called_once_with(
-            "report:000001", max_chars=pipeline.notifier._markdown_to_image_max_chars
+            "report:MSFT", max_chars=pipeline.notifier._markdown_to_image_max_chars
         )
         pipeline.notifier._send_telegram_photo.assert_called_once_with(b"png")
         pipeline.notifier.send_to_telegram.assert_not_called()
@@ -323,13 +323,13 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
             image_channels={"ntfy"},
         )
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         with patch("src.md2img.markdown_to_image", return_value=b"png") as mock_md2img:
             pipeline._send_notifications(results, ReportType.SIMPLE)
 
         mock_md2img.assert_not_called()
-        pipeline.notifier.send_to_ntfy.assert_called_once_with("report:000001")
+        pipeline.notifier.send_to_ntfy.assert_called_once_with("report:MSFT")
         pipeline.notifier._send_email_with_inline_image.assert_not_called()
         pipeline.notifier._send_telegram_photo.assert_not_called()
 
@@ -340,13 +340,13 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
             image_channels={"gotify"},
         )
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         with patch("src.md2img.markdown_to_image", return_value=b"png") as mock_md2img:
             pipeline._send_notifications(results, ReportType.SIMPLE)
 
         mock_md2img.assert_not_called()
-        pipeline.notifier.send_to_gotify.assert_called_once_with("report:000001")
+        pipeline.notifier.send_to_gotify.assert_called_once_with("report:MSFT")
         pipeline.notifier._send_email_with_inline_image.assert_not_called()
         pipeline.notifier._send_telegram_photo.assert_not_called()
 
@@ -358,7 +358,7 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
             noise_should_send=False,
         )
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         with patch("src.md2img.markdown_to_image", return_value=b"png") as mock_md2img:
             pipeline._send_notifications(results, ReportType.SIMPLE)
@@ -372,7 +372,7 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
         pipeline.notifier = _FakeRoutedNotifier([NotificationChannel.TELEGRAM])
         pipeline.notifier.send_to_telegram.side_effect = RuntimeError("send failed")
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         pipeline._send_notifications(results, ReportType.SIMPLE)
 
@@ -385,12 +385,12 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
         pipeline.notifier.send_to_telegram.side_effect = RuntimeError("telegram failed")
         pipeline.notifier.send_to_email.return_value = True
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         pipeline._send_notifications(results, ReportType.SIMPLE)
 
-        pipeline.notifier.send_to_telegram.assert_called_once_with("report:000001")
-        pipeline.notifier.send_to_email.assert_called_once_with("report:000001")
+        pipeline.notifier.send_to_telegram.assert_called_once_with("report:MSFT")
+        pipeline.notifier.send_to_email.assert_called_once_with("report:MSFT")
         pipeline.notifier.record_noise_control.assert_called_once()
         pipeline.notifier.release_noise_control.assert_not_called()
 
@@ -400,12 +400,12 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
         pipeline.notifier.send_to_telegram.side_effect = RuntimeError("telegram failed")
         pipeline.notifier.send_to_email.return_value = False
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         pipeline._send_notifications(results, ReportType.SIMPLE)
 
-        pipeline.notifier.send_to_telegram.assert_called_once_with("report:000001")
-        pipeline.notifier.send_to_email.assert_called_once_with("report:000001")
+        pipeline.notifier.send_to_telegram.assert_called_once_with("report:MSFT")
+        pipeline.notifier.send_to_email.assert_called_once_with("report:MSFT")
         pipeline.notifier.record_noise_control.assert_not_called()
         pipeline.notifier.release_noise_control.assert_called_once()
 
@@ -413,7 +413,7 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
         token = activate_run_diagnostic_context(
             trace_id="trace-context",
             query_id="query-context",
-            stock_code="000001",
+            stock_code="MSFT",
             trigger_source="bot",
         )
         try:
@@ -424,7 +424,7 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
             pipeline.config = SimpleNamespace(stock_email_groups=[])
             pipeline.save_context_snapshot = True
             pipeline.db = MagicMock()
-            results = [SimpleNamespace(code="000001", query_id="query-context")]
+            results = [SimpleNamespace(code="MSFT", query_id="query-context")]
 
             with patch("src.core.pipeline.logger.info") as mock_info:
                 pipeline._send_notifications(results, ReportType.SIMPLE)
@@ -451,7 +451,7 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
         pipeline.notifier.send_to_context.return_value = True
         pipeline.notifier.should_broadcast_static_channels = MagicMock(return_value=False)
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         pipeline._send_notifications(results, ReportType.SIMPLE)
 
@@ -471,7 +471,7 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
             pipeline.notifier.send_to_telegram.side_effect = False
             pipeline.notifier.send_to_wechat.return_value = True
             pipeline.config = SimpleNamespace(stock_email_groups=[])
-            results = [SimpleNamespace(code="000001")]
+            results = [SimpleNamespace(code="MSFT")]
 
             pipeline._send_notifications(results, ReportType.SIMPLE)
 
@@ -491,12 +491,12 @@ class TestPipelineReportRouteFiltering(unittest.TestCase):
         pipeline.config = SimpleNamespace(stock_email_groups=[])
         pipeline.notifier.send_to_wechat.return_value = True
         pipeline.notifier.send_to_telegram.return_value = False
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         token = activate_run_diagnostic_context(
             trace_id="trace-notify",
             query_id="query-notify",
-            stock_code="000001",
+            stock_code="MSFT",
             trigger_source="api",
         )
         try:
@@ -550,7 +550,7 @@ class TestPipelineFeishuFileRouting(unittest.TestCase):
         pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
         pipeline.notifier = _FakeFeishuFileNotifier()
         pipeline.config = SimpleNamespace(stock_email_groups=[])
-        results = [SimpleNamespace(code="000001")]
+        results = [SimpleNamespace(code="MSFT")]
 
         pipeline._send_notifications(results, ReportType.SIMPLE)
 

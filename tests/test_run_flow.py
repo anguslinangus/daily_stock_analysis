@@ -51,9 +51,9 @@ def _overview(*, blocks: list[dict]) -> dict:
         "pack_version": "1.0",
         "created_at": "2026-06-08T10:00:05",
         "subject": {
-            "code": "600519",
-            "stock_name": "贵州茅台",
-            "market": "cn",
+            "code": "AAPL",
+            "stock_name": "苹果",
+            "market": "us",
         },
         "blocks": blocks,
         "counts": counts,
@@ -131,7 +131,7 @@ def _diagnostics(*, with_fallback: bool = False, unsafe: bool = False) -> dict:
         "trace_id": "trace-flow",
         "task_id": "task-flow",
         "query_id": "query-flow",
-        "stock_code": "600519",
+        "stock_code": "AAPL",
         "trigger_source": "api",
         "provider_runs": provider_runs,
         "llm_runs": [
@@ -172,8 +172,8 @@ def _history_record(
     *,
     context_snapshot: dict | None,
     raw_result: dict | None = None,
-    code: str = "600519",
-    name: str = "贵州茅台",
+    code: str = "AAPL",
+    name: str = "苹果",
     report_type: str = "detailed",
 ) -> SimpleNamespace:
     return SimpleNamespace(
@@ -236,8 +236,8 @@ class RunFlowTestCase(unittest.TestCase):
         task = TaskInfo(
             task_id="task-active",
             trace_id="trace-active",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="AAPL",
+            stock_name="苹果",
             status=TaskStatus.PENDING,
             message="任务已加入队列",
             created_at=datetime(2026, 6, 8, 10, 0, 0),
@@ -257,8 +257,8 @@ class RunFlowTestCase(unittest.TestCase):
         task = TaskInfo(
             task_id="task-active",
             trace_id="trace-active",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="AAPL",
+            stock_name="苹果",
             status=TaskStatus.PROCESSING,
             message="正在分析中",
             created_at=datetime(2026, 6, 8, 10, 0, 0),
@@ -298,8 +298,8 @@ class RunFlowTestCase(unittest.TestCase):
         task = TaskInfo(
             task_id="task-active-providers",
             trace_id="trace-active-providers",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="AAPL",
+            stock_name="苹果",
             status=TaskStatus.PROCESSING,
             created_at=datetime(2026, 6, 8, 10, 0, 0),
             flow_events=[
@@ -358,7 +358,7 @@ class RunFlowTestCase(unittest.TestCase):
             trace_id="trace-provider-contract",
             task_id="task-provider-contract",
             query_id="query-provider-contract",
-            stock_code="600519",
+            stock_code="AAPL",
             trigger_source="api",
             event_sink=flow_events.append,
         )
@@ -396,8 +396,8 @@ class RunFlowTestCase(unittest.TestCase):
             TaskInfo(
                 task_id="task-provider-contract",
                 trace_id="trace-provider-contract",
-                stock_code="600519",
-                stock_name="贵州茅台",
+                stock_code="AAPL",
+                stock_name="苹果",
                 status=TaskStatus.PROCESSING,
                 created_at=datetime(2026, 6, 8, 10, 0, 0),
                 flow_events=flow_events,
@@ -436,7 +436,7 @@ class RunFlowTestCase(unittest.TestCase):
             trace_id="trace-started",
             task_id="task-started",
             query_id="query-started",
-            stock_code="600519",
+            stock_code="AAPL",
             trigger_source="api",
             event_sink=flow_events.append,
         )
@@ -471,8 +471,8 @@ class RunFlowTestCase(unittest.TestCase):
             TaskInfo(
                 task_id="task-started",
                 trace_id="trace-started",
-                stock_code="600519",
-                stock_name="贵州茅台",
+                stock_code="AAPL",
+                stock_name="苹果",
                 status=TaskStatus.PROCESSING,
                 created_at=datetime(2026, 6, 8, 10, 0, 0),
                 flow_events=flow_events,
@@ -508,7 +508,7 @@ class RunFlowTestCase(unittest.TestCase):
             trace_id="trace-chip-started",
             task_id="task-chip-started",
             query_id="query-chip-started",
-            stock_code="600519",
+            stock_code="AAPL",
             trigger_source="api",
             event_sink=flow_events.append,
         )
@@ -533,8 +533,8 @@ class RunFlowTestCase(unittest.TestCase):
             TaskInfo(
                 task_id="task-chip-started",
                 trace_id="trace-chip-started",
-                stock_code="600519",
-                stock_name="贵州茅台",
+                stock_code="AAPL",
+                stock_name="苹果",
                 status=TaskStatus.PROCESSING,
                 created_at=datetime(2026, 6, 8, 10, 0, 0),
                 flow_events=flow_events,
@@ -555,7 +555,7 @@ class RunFlowTestCase(unittest.TestCase):
             trace_id="trace-llm-alias",
             task_id="task-llm-alias",
             query_id="query-llm-alias",
-            stock_code="600519",
+            stock_code="AAPL",
             trigger_source="api",
             event_sink=flow_events.append,
         )
@@ -577,8 +577,8 @@ class RunFlowTestCase(unittest.TestCase):
             TaskInfo(
                 task_id="task-llm-alias",
                 trace_id="trace-llm-alias",
-                stock_code="600519",
-                stock_name="贵州茅台",
+                stock_code="AAPL",
+                stock_name="苹果",
                 status=TaskStatus.PROCESSING,
                 created_at=datetime(2026, 6, 8, 10, 0, 0),
                 flow_events=flow_events,
@@ -598,7 +598,7 @@ class RunFlowTestCase(unittest.TestCase):
             trace_id="trace-completed-live",
             task_id="task-completed-live",
             query_id="query-completed-live",
-            stock_code="600519",
+            stock_code="AAPL",
             trigger_source="api",
             event_sink=flow_events.append,
         )
@@ -622,8 +622,8 @@ class RunFlowTestCase(unittest.TestCase):
             TaskInfo(
                 task_id="task-completed-live",
                 trace_id="trace-completed-live",
-                stock_code="600519",
-                stock_name="贵州茅台",
+                stock_code="AAPL",
+                stock_name="苹果",
                 status=TaskStatus.COMPLETED,
                 created_at=datetime(2026, 6, 8, 10, 0, 0),
                 completed_at=datetime(2026, 6, 8, 10, 2, 0),
@@ -642,7 +642,7 @@ class RunFlowTestCase(unittest.TestCase):
         queue._max_flow_events_per_task = 2
         task = TaskInfo(
             task_id="task-flow",
-            stock_code="600519",
+            stock_code="AAPL",
             status=TaskStatus.PROCESSING,
         )
         queue._tasks[task.task_id] = task
@@ -738,7 +738,7 @@ class RunFlowTestCase(unittest.TestCase):
                 "trace_id": "trace-tickflow",
                 "task_id": "task-tickflow",
                 "query_id": "query-tickflow",
-                "stock_code": "600519",
+                "stock_code": "AAPL",
                 "trigger_source": "api",
                 "provider_runs": [
                     {
@@ -838,7 +838,7 @@ class RunFlowTestCase(unittest.TestCase):
                 "trace_id": "trace-news",
                 "task_id": "task-news",
                 "query_id": "query-news",
-                "stock_code": "600519",
+                "stock_code": "AAPL",
                 "trigger_source": "api",
                 "provider_runs": [
                     {
@@ -1222,8 +1222,8 @@ class RunFlowTestCase(unittest.TestCase):
         task = TaskInfo(
             task_id="query-flow",
             trace_id="trace-flow",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="AAPL",
+            stock_name="苹果",
             status=TaskStatus.COMPLETED,
             report_type="detailed",
         )
@@ -1238,7 +1238,7 @@ class RunFlowTestCase(unittest.TestCase):
         self.assertEqual(snapshot.task_id, "query-flow")
         load_history.assert_called_once_with(
             "query-flow",
-            code="600519",
+            code="AAPL",
             report_type="full",
             fail_open=True,
         )

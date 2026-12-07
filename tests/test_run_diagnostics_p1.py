@@ -69,7 +69,7 @@ class _SuccessfulDailyFetcher(BaseFetcher):
 
 
 class _Quote:
-    name = "贵州茅台"
+    name = "苹果"
     price = 100
     change_pct = 1.2
     volume_ratio = 1.1
@@ -125,7 +125,7 @@ class RunDiagnosticsP1TestCase(unittest.TestCase):
         AnalysisTaskQueue._instance = self._original_queue
 
     def test_task_info_exposes_trace_id_for_sse_and_status_payloads(self) -> None:
-        task = TaskInfo(task_id="task-1", stock_code="600519")
+        task = TaskInfo(task_id="task-1", stock_code="AAPL")
 
         self.assertEqual(task.to_dict()["trace_id"], "task-1")
         self.assertEqual(task.copy().trace_id, "task-1")
@@ -197,7 +197,7 @@ class RunDiagnosticsP1TestCase(unittest.TestCase):
             trace_id="trace-flow",
             task_id="task-flow",
             query_id="task-flow",
-            stock_code="600519",
+            stock_code="AAPL",
             event_sink=events.append,
         )
         try:
@@ -238,7 +238,7 @@ class RunDiagnosticsP1TestCase(unittest.TestCase):
             trace_id="trace-provider-attempts",
             task_id="task-provider-attempts",
             query_id="query-provider-attempts",
-            stock_code="600519",
+            stock_code="AAPL",
             event_sink=events.append,
         )
         try:

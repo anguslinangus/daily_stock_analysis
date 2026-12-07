@@ -83,7 +83,7 @@ def test_analysis_prompts_no_longer_request_chip_structure() -> None:
 
 def test_stored_chip_structure_parses_against_report_schema() -> None:
     stored = {
-        "stock_name": "贵州茅台",
+        "stock_name": "英伟达",
         "sentiment_score": 72,
         "trend_prediction": "看多",
         "operation_advice": "持有",

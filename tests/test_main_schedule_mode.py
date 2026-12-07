@@ -69,7 +69,7 @@ class MainScheduleModeTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
         self.env_path = Path(self.temp_dir.name) / ".env"
-        self.env_path.write_text("STOCK_LIST=600519\n", encoding="utf-8")
+        self.env_path.write_text("STOCK_LIST=NVDA\n", encoding="utf-8")
         self.original_cwd = os.getcwd()
         os.chdir(self.temp_dir.name)
         self.env_patch = patch.dict(os.environ, {"ENV_FILE": str(self.env_path)}, clear=False)
@@ -392,7 +392,7 @@ class MainScheduleModeTestCase(unittest.TestCase):
         self.assertTrue(_CompatServer.instance.started)
 
     def test_schedule_mode_ignores_cli_stock_snapshot(self) -> None:
-        args = self._make_args(schedule=True, stocks="600519,000001")
+        args = self._make_args(schedule=True, stocks="NVDA,MSFT")
         config = self._make_config(schedule_enabled=False)
         scheduled_call = {}
 
@@ -555,7 +555,7 @@ class MainScheduleModeTestCase(unittest.TestCase):
         `--schedule` 热刷新语义保持不变）。"""
         args = self._make_args()
         config = self._make_config(run_immediately=True)
-        config.stock_list = ["600519"]
+        config.stock_list = ["NVDA"]
 
         with patch.dict(os.environ, {"GITHUB_ACTIONS": ""}), \
              patch("main.parse_arguments", return_value=args), \
@@ -999,7 +999,7 @@ class MainScheduleModeTestCase(unittest.TestCase):
         args = self._make_args(schedule=True)
         config = self._make_config(
             database_path=str(Path(self.temp_dir.name) / "analysis.db"),
-            stock_list=["600519"],
+            stock_list=["NVDA"],
         )
         with patch("main.parse_arguments", return_value=args), \
              patch("main.get_config", return_value=config), \
@@ -1017,7 +1017,7 @@ class MainScheduleModeTestCase(unittest.TestCase):
             self.assertIsNone(service.status()["last_success_at"])
             run_full.assert_called_once()
             self.assertFalse(run_full.call_args.kwargs["refresh_watchlist"])
-            self.assertEqual(run_full.call_args.args[0].stock_list, ["600519"])
+            self.assertEqual(run_full.call_args.args[0].stock_list, ["NVDA"])
             self.assertEqual(run_full.call_args.args[1]._scheduled_for, due)
 
     def test_schedule_mode_raises_task_failure_when_analysis_returns_false(self) -> None:
@@ -2543,13 +2543,13 @@ class MainScheduleModeTestCase(unittest.TestCase):
         pipeline.run.return_value = []
 
         with patch.object(main, "_refresh_stock_index_cache_for_analysis"), \
-             patch.object(main, "_compute_trading_day_filter", return_value=(["600519"], "cn", False)), \
+             patch.object(main, "_compute_trading_day_filter", return_value=(["NVDA"], "us", False)), \
              patch("main._resolve_daily_market_context_target_date", return_value=target_date), \
              patch("src.core.pipeline.StockAnalysisPipeline", return_value=pipeline), \
              patch("main._prime_daily_market_context", return_value=("", "")), \
              patch("main._run_market_review_with_shared_lock", return_value="market report") as run_with_lock, \
              patch("src.core.market_review.run_market_review") as run_market_review:
-            main.run_full_analysis(config, args, ["600519"])
+            main.run_full_analysis(config, args, ["NVDA"])
 
         pipeline.run.assert_called_once()
         run_with_lock.assert_called_once()

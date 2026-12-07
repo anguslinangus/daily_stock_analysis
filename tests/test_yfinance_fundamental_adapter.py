@@ -55,7 +55,6 @@ class TestYfinanceSymbolConversion(unittest.TestCase):
 
     def test_already_suffixed(self) -> None:
         self.assertEqual(_convert_to_yf_symbol("0700.HK"), "0700.HK")
-        self.assertEqual(_convert_to_yf_symbol("600519.SS"), "600519.SS")
 
     def test_empty(self) -> None:
         self.assertEqual(_convert_to_yf_symbol(""), "")

@@ -121,8 +121,8 @@ class TestHistoryServiceDisplay:
         from src.services.history_service import HistoryService
 
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="AAPL",
+            name="苹果",
             sentiment_score=50,
             trend_prediction="震荡",
             operation_advice="持有",
@@ -151,8 +151,8 @@ class TestHistoryServiceDisplay:
         from src.services.history_service import HistoryService
 
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="AAPL",
+            name="苹果",
             sentiment_score=50,
             trend_prediction="震荡",
             operation_advice="持有",

@@ -78,9 +78,9 @@ def test_context_same_currency_is_identity():
 
 
 def test_context_fresh_rate_from_cache():
-    service = FxService(repo=_Repo({("CNY", "USD"): _Row(0.1384, AS_OF)}), fetcher=_no_fetch)
-    ctx = build_currency_context("CNY", as_of=AS_OF, base_currency="USD", fx_service=service)
-    assert ctx["rate"] == pytest.approx(0.1384)
+    service = FxService(repo=_Repo({("HKD", "USD"): _Row(0.1282, AS_OF)}), fetcher=_no_fetch)
+    ctx = build_currency_context("HKD", as_of=AS_OF, base_currency="USD", fx_service=service)
+    assert ctx["rate"] == pytest.approx(0.1282)
     assert ctx["fx_status"] == "fresh"
     assert ctx["rate_date"] == "2026-11-19"
 
@@ -99,11 +99,11 @@ def test_context_missing_rate():
 @pytest.mark.parametrize(
     "code,raw,status,rate,expected",
     [
-        ("600519", "18.50元（在MA5附近）", "fresh", 0.1384, "18.50元（在MA5附近）（≈ $2.56）"),
-        ("600519", "18.50元", "stale", 0.1384, "18.50元（≈ $2.56，汇率过期）"),
+        ("hk00700", "HK$320.40（在MA5附近）", "fresh", 0.1282, "HK$320.40（在MA5附近）（≈ $41.08）"),
+        ("hk00700", "HK$320.40", "stale", 0.1282, "HK$320.40（≈ $41.08，汇率过期）"),
         ("hk00700", "HK$320.40", "missing", None, "HK$320.40（无汇率）"),
         ("AAPL", "$185.20", "fresh", 1.0, "$185.20"),
-        ("600519", "N/A", "fresh", 0.1384, "N/A"),
+        ("hk00700", "N/A", "fresh", 0.1282, "N/A"),
     ],
 )
 def test_sniper_rendering_table(code, raw, status, rate, expected):
@@ -117,30 +117,30 @@ def test_sniper_rendering_table(code, raw, status, rate, expected):
 
 
 def test_english_forms():
-    fake = _FakeFx("stale", 0.1384)
+    fake = _FakeFx("stale", 0.1282)
     out = annotate_sniper_value(
-        "18.50", stock_code="600519", report_language="en", as_of=AS_OF, base_currency="USD", fx_service=fake
+        "320.40", stock_code="hk00700", report_language="en", as_of=AS_OF, base_currency="USD", fx_service=fake
     )
-    assert out == "18.50 (≈ $2.56, stale FX)"
+    assert out == "320.40 (≈ $41.08, stale FX)"
 
 
 def test_online_fetch_only_for_today():
-    fake = _FakeFx("fresh", 0.1384)
-    annotate_sniper_value("18.50元", stock_code="600519", as_of=AS_OF, base_currency="USD", fx_service=fake)
-    annotate_sniper_value("18.50元", stock_code="600519", as_of=date.today(), base_currency="USD", fx_service=fake)
+    fake = _FakeFx("fresh", 0.1282)
+    annotate_sniper_value("HK$320.40", stock_code="hk00700", as_of=AS_OF, base_currency="USD", fx_service=fake)
+    annotate_sniper_value("HK$320.40", stock_code="hk00700", as_of=date.today(), base_currency="USD", fx_service=fake)
     assert [call[3] for call in fake.calls] == [AS_OF == date.today(), True]
 
 
-def test_default_cny_base_leaves_a_share_unchanged():
+def test_default_usd_base_leaves_us_report_unchanged():
     fake = _FakeFx("fresh", 1.0)
-    out = annotate_sniper_value("18.50元（在MA5附近）", stock_code="600519", base_currency="CNY", fx_service=fake)
-    assert out == "18.50元（在MA5附近）"
+    out = annotate_sniper_value("$185.20（在MA5附近）", stock_code="AAPL", base_currency="USD", fx_service=fake)
+    assert out == "$185.20（在MA5附近）"
     assert fake.calls == []
 
 
 def test_invalid_base_currency_is_noop():
-    out = annotate_sniper_value("18.50元", stock_code="600519", base_currency=mock.MagicMock())
-    assert out == "18.50元"
+    out = annotate_sniper_value("HK$320.40", stock_code="hk00700", base_currency=mock.MagicMock())
+    assert out == "HK$320.40"
 
 
 def test_fx_error_degrades_to_missing():
@@ -148,8 +148,8 @@ def test_fx_error_degrades_to_missing():
         def get_quote(self, *args, **kwargs):
             raise RuntimeError("db down")
 
-    out = annotate_sniper_value("18.50元", stock_code="600519", as_of=AS_OF, base_currency="USD", fx_service=_Boom())
-    assert out == "18.50元（无汇率）"
+    out = annotate_sniper_value("HK$320.40", stock_code="hk00700", as_of=AS_OF, base_currency="USD", fx_service=_Boom())
+    assert out == "HK$320.40（无汇率）"
 
 
 # ---------------------------------------------------------------- history full-report markdown
@@ -157,36 +157,36 @@ def test_fx_error_degrades_to_missing():
 
 def test_history_markdown_appends_usd_equivalent():
     result = AnalysisResult(
-        code="600519",
-        name="贵州茅台",
+        code="hk00700",
+        name="腾讯控股",
         sentiment_score=60,
         trend_prediction="震荡",
         operation_advice="持有",
-        dashboard={"battle_plan": {"sniper_points": {"ideal_buy": "理想买入点：18.50元（在MA5附近）", "stop_loss": "N/A"}}},
+        dashboard={"battle_plan": {"sniper_points": {"ideal_buy": "理想买入点：HK$320.40（在MA5附近）", "stop_loss": "N/A"}}},
     )
     record = SimpleNamespace(created_at=None)
     usd_config = SimpleNamespace(base_currency="USD")
     with mock.patch("src.services.history_service.get_config", return_value=usd_config), mock.patch.object(
-        report_currency, "FxService", lambda *a, **k: _FakeFx("fresh", 0.1384)
+        report_currency, "FxService", lambda *a, **k: _FakeFx("fresh", 0.1282)
     ):
         markdown = HistoryService.__new__(HistoryService)._generate_single_stock_markdown(result, record)
-    assert "18.50元（在MA5附近）（≈ $2.56）" in markdown
+    assert "HK$320.40（在MA5附近）（≈ $41.08）" in markdown
 
 
 def test_history_markdown_default_base_unchanged():
     result = AnalysisResult(
-        code="600519",
-        name="贵州茅台",
+        code="AAPL",
+        name="Apple",
         sentiment_score=60,
         trend_prediction="震荡",
         operation_advice="持有",
-        dashboard={"battle_plan": {"sniper_points": {"ideal_buy": "理想买入点：18.50元（在MA5附近）"}}},
+        dashboard={"battle_plan": {"sniper_points": {"ideal_buy": "理想买入点：$185.20（在MA5附近）"}}},
     )
     with mock.patch(
-        "src.services.history_service.get_config", return_value=SimpleNamespace(base_currency="CNY")
+        "src.services.history_service.get_config", return_value=SimpleNamespace(base_currency="USD")
     ), mock.patch.object(report_currency, "FxService", side_effect=AssertionError("no FX")):
         markdown = HistoryService.__new__(HistoryService)._generate_single_stock_markdown(
             result, SimpleNamespace(created_at=None)
         )
-    assert "| 理想买入点：18.50元（在MA5附近） |" in markdown
+    assert "| 理想买入点：$185.20（在MA5附近） |" in markdown
     assert "≈" not in markdown

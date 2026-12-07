@@ -218,7 +218,7 @@ def test_legacy_executor_content_canonicalizes_escaped_reserved_field():
 
 def test_orchestrator_returns_internal_facts_without_public_dashboard_fields():
     orchestrator = _orchestrator()
-    ctx = AgentContext(query="test", stock_code="600519", stock_name="Test Stock")
+    ctx = AgentContext(query="test", stock_code="AAPL", stock_name="Test Stock")
     stages = [
         _Stage("technical", "buy"),
         _Stage("intel", status=StageStatus.FAILED, failure_reason=StageFailureReason.TIMEOUT),
@@ -329,7 +329,7 @@ def test_orchestrator_returns_internal_facts_without_public_dashboard_fields():
 
 def test_unknown_custom_failure_reason_falls_back_without_breaking_pipeline():
     orchestrator = _orchestrator()
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     stages = [
         _Stage("technical", "buy"),
         _Stage("intel", status=StageStatus.FAILED, failure_reason="provider_timeout"),
@@ -352,7 +352,7 @@ def test_unknown_custom_failure_reason_falls_back_without_breaking_pipeline():
 
 def test_critical_stage_failure_is_not_reported_as_degraded_event():
     orchestrator = _orchestrator()
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     stages = [
         _Stage(
             "technical",
@@ -375,7 +375,7 @@ def test_public_orchestrator_result_carries_internal_facts_only():
     stages = [_Stage("technical", "buy"), _Stage("decision", "buy")]
 
     with patch.object(orchestrator, "_build_agent_chain", return_value=stages):
-        result = orchestrator.run("analyze", {"stock_code": "600519"})
+        result = orchestrator.run("analyze", {"stock_code": "AAPL"})
 
     assert result.runtime_facts is not None
     assert [fact.agent for fact in result.runtime_facts.base_agent_opinions] == ["technical"]
@@ -392,7 +392,7 @@ def test_pipeline_budget_guard_records_skipped_real_stage():
             agent_risk_override=True,
         ),
     )
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     stages = [_Stage("technical", "buy"), _Stage("decision", "buy")]
 
     with patch.object(orchestrator, "_build_agent_chain", return_value=stages):
@@ -424,7 +424,7 @@ def test_pipeline_timeout_before_stage_records_that_unstarted_stage():
             agent_risk_override=True,
         ),
     )
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     stages = [_Stage("technical", "buy"), _Stage("intel", "hold")]
 
     with patch.object(orchestrator, "_build_agent_chain", return_value=stages):
@@ -458,7 +458,7 @@ def test_pipeline_timeout_after_completed_stage_does_not_degrade_that_stage():
             agent_risk_override=True,
         ),
     )
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     stages = [_Stage("technical", "buy"), _Stage("intel", "hold")]
 
     with patch.object(orchestrator, "_build_agent_chain", return_value=stages):
@@ -498,7 +498,7 @@ def test_pipeline_timeout_after_failed_stage_keeps_previous_completed_attributio
             agent_risk_override=True,
         ),
     )
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     stages = [
         _Stage("technical", "buy"),
         _Stage(
@@ -541,7 +541,7 @@ def test_pipeline_timeout_after_failed_stage_keeps_previous_completed_attributio
 
 def test_orchestrator_cleans_forged_fields_from_direct_dashboard_input():
     orchestrator = _orchestrator()
-    ctx = AgentContext(query="test", stock_code="600519")
+    ctx = AgentContext(query="test", stock_code="AAPL")
     ctx.add_opinion(AgentOpinion(agent_name="technical", signal="buy", confidence=0.8))
     ctx.add_opinion(AgentOpinion(agent_name="decision", signal="buy", confidence=0.8))
     payload = _dashboard("buy")

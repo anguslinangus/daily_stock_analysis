@@ -29,7 +29,7 @@ class TestAnalysisReportSchema(unittest.TestCase):
     def test_valid_dashboard_parses(self) -> None:
         """Valid LLM-like JSON parses successfully."""
         data = {
-            "stock_name": "贵州茅台",
+            "stock_name": "英伟达",
             "sentiment_score": 75,
             "trend_prediction": "看多",
             "operation_advice": "持有",
@@ -43,7 +43,7 @@ class TestAnalysisReportSchema(unittest.TestCase):
             "analysis_summary": "基本面稳健",
         }
         schema = AnalysisReportSchema.model_validate(data)
-        self.assertEqual(schema.stock_name, "贵州茅台")
+        self.assertEqual(schema.stock_name, "英伟达")
         self.assertEqual(schema.sentiment_score, 75)
         self.assertIsNotNone(schema.dashboard)
 
@@ -62,14 +62,14 @@ class TestAnalysisReportSchema(unittest.TestCase):
     def test_schema_accepts_phase_decision_and_defaults_lists(self) -> None:
         """Dashboard accepts the optional phase_decision contract."""
         data = {
-            "stock_name": "贵州茅台",
+            "stock_name": "英伟达",
             "sentiment_score": 70,
             "trend_prediction": "震荡",
             "operation_advice": "持有",
             "dashboard": {
                 "core_conclusion": {"one_sentence": "等待确认"},
                 "phase_decision": {
-                    "phase_context": {"phase": "intraday", "market": "cn"},
+                    "phase_context": {"phase": "intraday", "market": "us"},
                     "action_window": "盘中跟踪",
                     "immediate_action": "等待确认",
                     "next_check_time": "14:30",
@@ -131,15 +131,15 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
         """When schema validation fails, analyzer continues with raw dict."""
         analyzer = GeminiAnalyzer()
         response = json.dumps({
-            "stock_name": "贵州茅台",
+            "stock_name": "英伟达",
             "sentiment_score": 150,  # invalid for schema
             "trend_prediction": "看多",
             "operation_advice": "持有",
             "analysis_summary": "测试摘要",
         })
-        result = analyzer._parse_response(response, "600519", "贵州茅台")
+        result = analyzer._parse_response(response, "NVDA", "英伟达")
         self.assertIsInstance(result, AnalysisResult)
-        self.assertEqual(result.code, "600519")
+        self.assertEqual(result.code, "NVDA")
         self.assertEqual(result.sentiment_score, 150)  # from raw dict
         self.assertTrue(result.success)
 
@@ -147,7 +147,7 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
         """Valid JSON produces correct AnalysisResult."""
         analyzer = GeminiAnalyzer()
         response = json.dumps({
-            "stock_name": "贵州茅台",
+            "stock_name": "英伟达",
             "sentiment_score": 72,
             "trend_prediction": "看多",
             "operation_advice": "持有",
@@ -155,9 +155,9 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
             "confidence_level": "高",
             "analysis_summary": "技术面向好",
         })
-        result = analyzer._parse_response(response, "600519", "股票600519")
+        result = analyzer._parse_response(response, "NVDA", "股票NVDA")
         self.assertIsInstance(result, AnalysisResult)
-        self.assertEqual(result.name, "贵州茅台")
+        self.assertEqual(result.name, "英伟达")
         self.assertEqual(result.sentiment_score, 72)
         self.assertEqual(result.analysis_summary, "技术面向好")
         self.assertEqual(result.action, "hold")
@@ -166,7 +166,7 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
     def test_parse_response_preserves_explicit_action_in_raw_result(self) -> None:
         analyzer = GeminiAnalyzer()
         response = json.dumps({
-            "stock_name": "贵州茅台",
+            "stock_name": "英伟达",
             "sentiment_score": 58,
             "trend_prediction": "震荡",
             "operation_advice": "持有观察",
@@ -175,7 +175,7 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
             "analysis_summary": "等待确认",
         })
 
-        result = analyzer._parse_response(response, "600519", "股票600519")
+        result = analyzer._parse_response(response, "NVDA", "股票NVDA")
         raw_result = result.to_dict()
 
         self.assertEqual(result.action, "watch")
@@ -187,7 +187,7 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
     def test_parse_response_keeps_unknown_dashboard_fields(self) -> None:
         analyzer = GeminiAnalyzer()
         response = json.dumps({
-            "stock_name": "贵州茅台",
+            "stock_name": "英伟达",
             "sentiment_score": 72,
             "trend_prediction": "看多",
             "operation_advice": "持有",
@@ -204,7 +204,7 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
                 },
             },
         })
-        result = analyzer._parse_response(response, "600519", "股票600519")
+        result = analyzer._parse_response(response, "NVDA", "股票NVDA")
         self.assertEqual(result.dashboard["decision_stability"]["applied"], True)
         self.assertEqual(result.dashboard["decision_stability"]["reason"], "回测验证")
 
@@ -212,24 +212,24 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
         analyzer = GeminiAnalyzer()
         response = """```json
 {
-  "stock_name": "贵州茅台",
+  "stock_name": "英伟达",
   "sentiment_score": 68,
   "trend_prediction": "看多",
   "operation_advice": "持有",
 }
 ```"""
 
-        result = analyzer._parse_response(response, "600519", "股票600519")
+        result = analyzer._parse_response(response, "NVDA", "股票NVDA")
 
         self.assertTrue(result.success)
-        self.assertEqual(result.name, "贵州茅台")
+        self.assertEqual(result.name, "英伟达")
         self.assertEqual(result.sentiment_score, 68)
 
     def test_parse_response_accepts_single_generic_json_fence(self) -> None:
         analyzer = GeminiAnalyzer()
         response = """```
 {
-  "stock_name": "贵州茅台",
+  "stock_name": "英伟达",
   "sentiment_score": 67,
   "trend_prediction": "看多",
   "operation_advice": "持有",
@@ -237,17 +237,17 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
 }
 ```"""
 
-        result = analyzer._parse_response(response, "600519", "股票600519")
+        result = analyzer._parse_response(response, "NVDA", "股票NVDA")
 
         self.assertTrue(result.success)
-        self.assertEqual(result.name, "贵州茅台")
+        self.assertEqual(result.name, "英伟达")
         self.assertEqual(result.sentiment_score, 67)
 
     def test_parse_response_repairs_nested_single_json_candidate(self) -> None:
         analyzer = GeminiAnalyzer()
         response = """```json
 {
-  "stock_name": "贵州茅台",
+  "stock_name": "英伟达",
   "sentiment_score": 69,
   "trend_prediction": "看多",
   "operation_advice": "持有",
@@ -255,7 +255,7 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
 }
 ```"""
 
-        result = analyzer._parse_response(response, "600519", "股票600519")
+        result = analyzer._parse_response(response, "NVDA", "股票NVDA")
 
         self.assertTrue(result.success)
         self.assertEqual(result.sentiment_score, 69)
@@ -267,7 +267,7 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
 
         analyzer._validate_json_response("""```
 {
-  "stock_name": "贵州茅台",
+  "stock_name": "英伟达",
   "sentiment_score": 66,
   "trend_prediction": "看多",
   "operation_advice": "持有",
@@ -281,7 +281,7 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
 
         analyzer._validate_json_response("""```json
 {
-  "stock_name": "贵州茅台",
+  "stock_name": "英伟达",
   "sentiment_score": 65,
   "trend_prediction": "看多",
   "operation_advice": "持有",
@@ -340,7 +340,7 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
         analyzer._config_override = SimpleNamespace(generation_backend="litellm")
 
         with self.assertRaises(Exception) as context:
-            analyzer._validate_json_response('{"stock_name": "贵州茅台"}')
+            analyzer._validate_json_response('{"stock_name": "英伟达"}')
 
         self.assertEqual(getattr(context.exception, "details", {}).get("reason"), "minimal_contract_failed")
 
@@ -350,7 +350,7 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
 
         with self.assertRaises(Exception) as context:
             analyzer._validate_json_response(json.dumps({
-                "stock_name": "贵州茅台",
+                "stock_name": "英伟达",
                 "sentiment_score": "not-a-number",
                 "trend_prediction": "看多",
                 "operation_advice": "持有",
@@ -362,14 +362,14 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
     def test_parse_response_falls_back_when_parser_contract_fails(self) -> None:
         analyzer = GeminiAnalyzer()
         response = json.dumps({
-            "stock_name": "贵州茅台",
+            "stock_name": "英伟达",
             "sentiment_score": "not-a-number",
             "trend_prediction": "看多",
             "operation_advice": "持有",
             "analysis_summary": "测试摘要",
         })
 
-        result = analyzer._parse_response(response, "600519", "股票600519")
+        result = analyzer._parse_response(response, "NVDA", "股票NVDA")
 
         self.assertFalse(result.success)
         self.assertEqual(result.sentiment_score, 50)

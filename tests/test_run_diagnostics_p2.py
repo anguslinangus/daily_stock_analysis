@@ -24,7 +24,7 @@ def _diagnostic_snapshot() -> dict:
         "trace_id": "trace-p2",
         "task_id": "task-p2",
         "query_id": "query-p2",
-        "stock_code": "600519",
+        "stock_code": "AAPL",
         "trigger_source": "api",
         "provider_runs": [
             {
@@ -84,8 +84,8 @@ def _history_record(*, context_snapshot: dict | None) -> SimpleNamespace:
     return SimpleNamespace(
         id=1,
         query_id="query-p2",
-        code="600519",
-        name="贵州茅台",
+        code="AAPL",
+        name="苹果",
         report_type="detailed",
         created_at=datetime(2026, 5, 24, 12, 0, 0),
         raw_result=json.dumps(
@@ -131,9 +131,9 @@ def _analysis_context_overview(*, blocks: list[dict]) -> dict:
     return {
         "pack_version": "1.0",
         "subject": {
-            "code": "600519",
-            "stock_name": "贵州茅台",
-            "market": "cn",
+            "code": "AAPL",
+            "stock_name": "苹果",
+            "market": "us",
         },
         "blocks": blocks,
         "counts": counts,
@@ -224,7 +224,7 @@ class RunDiagnosticsP2TestCase(unittest.TestCase):
         summary = build_run_diagnostic_summary(
             context_snapshot={
                 "diagnostics": diagnostics,
-                "news_content": "【贵州茅台 情报搜索结果】\n  未找到相关信息",
+                "news_content": "【苹果 情报搜索结果】\n  未找到相关信息",
                 "news_result_count": 0,
             },
             raw_result={
@@ -487,7 +487,7 @@ class RunDiagnosticsP2TestCase(unittest.TestCase):
             raw_result={"success": True, "model_used": "deepseek-chat"},
             report_saved=True,
             query_id="legacy-query",
-            stock_code="600519",
+            stock_code="AAPL",
         )
 
         self.assertEqual(summary["status"], "unknown")

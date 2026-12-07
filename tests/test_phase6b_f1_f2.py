@@ -28,19 +28,19 @@ def record(name, data):
 
 @pytest.mark.parametrize("arch", ["single", "multi"])
 @pytest.mark.parametrize("case,message,decision,allowed,analysis", [
-    ("conditional", "如果600519下跌，就改看300750", "clarify", {"600519"}, False),
-    ("negative-comparison", "不要研究600519和300750的区别，继续分析600519", "maintain", {"600519"}, True),
-    ("switch", "从600519改看300750", "confirm", {"300750"}, True),
-    ("compare", "比较600519和300750", "compare", {"600519", "300750"}, True),
-    ("followup", "看看近期走势", "maintain", {"600519"}, True),
-    ("independent-switch", "如果600519下跌，就改看300750；现在改看000001", "confirm", {"000001"}, True),
-    ("denied-choice", "不要研究600519和300750哪个更适合，继续分析600519", "maintain", {"600519"}, True),
+    ("conditional", "如果AAPL下跌，就改看TSLA", "clarify", {"AAPL"}, False),
+    ("negative-comparison", "不要研究AAPL和TSLA的区别，继续分析AAPL", "maintain", {"AAPL"}, True),
+    ("switch", "从AAPL改看TSLA", "confirm", {"TSLA"}, True),
+    ("compare", "比较AAPL和TSLA", "compare", {"AAPL", "TSLA"}, True),
+    ("followup", "看看近期走势", "maintain", {"AAPL"}, True),
+    ("independent-switch", "如果AAPL下跌，就改看TSLA；现在改看MSFT", "confirm", {"MSFT"}, True),
+    ("denied-choice", "不要研究AAPL和TSLA哪个更适合，继续分析AAPL", "maintain", {"AAPL"}, True),
 ])
 def test_f1_real_stream_decision_acceptance_and_execution(action_chat_api, db, arch, case, message, decision, allowed, analysis):
     client, requests, calls, config = action_chat_api
     config.agent_arch = arch
     sid = f"f1-{arch}-{case}"
-    assert client.post("/api/v1/agent/chat", json={"session_id": sid, "message": "分析600519", "skills": []}).status_code == 200
+    assert client.post("/api/v1/agent/chat", json={"session_id": sid, "message": "分析AAPL", "skills": []}).status_code == 200
     before = db.read_chat_session_snapshot(sid)
     count = len(requests) + len(calls)
     observed, execution = [], []
@@ -93,9 +93,9 @@ def test_f1_real_stream_decision_acceptance_and_execution(action_chat_api, db, a
 
 
 @pytest.mark.parametrize("history, expected", [
-    (["分析600519", "如果600519下跌，就改看300750", "风险呢"], "600519"),
-    (["分析600519", "不要研究600519和300750的区别，继续分析600519", "风险呢"], "600519"),
-    (["如果600519下跌，就改看300750"], None),
+    (["分析AAPL", "如果AAPL下跌，就改看TSLA", "风险呢"], "AAPL"),
+    (["分析AAPL", "不要研究AAPL和TSLA的区别，继续分析AAPL", "风险呢"], "AAPL"),
+    (["如果AAPL下跌，就改看TSLA"], None),
 ])
 def test_f1_legacy_get_and_next_accept_keep_actual_provenance(action_chat_api, db, history, expected):
     client, requests, calls, _config = action_chat_api
@@ -129,8 +129,8 @@ def test_f1_legacy_get_and_next_accept_keep_actual_provenance(action_chat_api, d
 
 @pytest.mark.parametrize("token, only_other_market, runner, marker", [
     ("005930", False, False, 11), ("005930", True, False, None),
-    ("005930.KS", False, False, 77), ("600519", False, False, 33),
-    ("300750", False, False, None),
+    ("005930.KS", False, False, 77), ("AAPL", False, False, 33),
+    ("TSLA", False, False, None),
     ("005930", False, True, 11),
 ])
 def test_f2_validated_target_reaches_summary_recent_and_sql(db, monkeypatch, token, only_other_market, runner, marker):
@@ -155,7 +155,7 @@ def test_f2_validated_target_reaches_summary_recent_and_sql(db, monkeypatch, tok
     resolved = service.prepare_session_turn(Config.get_instance(), f"f2-{token}", f"分析{token}", [])
     accepted = service.commit_user_turn(resolved)
     with db.get_session() as session:
-        for i, (code, value) in enumerate([("005930.SZ", 11), ("005930.KS", 77), ("600519.SH", 33)]):
+        for i, (code, value) in enumerate([("005930.SZ", 11), ("005930.KS", 77), ("AAPL", 33)]):
             if only_other_market and code != "005930.KS":
                 continue
             history = AnalysisHistory(code=code, name=f"SYNTHETIC marker {value}", report_type="simple")
@@ -221,12 +221,12 @@ def numeric_backtest_data(db):
     service = BacktestService(db)
     engine = Config.get_instance().backtest_engine_version
     with db.get_session() as session:
-        history = AnalysisHistory(code="600519", name="SYNTHETIC unqualified legacy row", report_type="simple")
+        history = AnalysisHistory(code="HK00700", name="SYNTHETIC unqualified legacy row", report_type="simple")
         session.add(history)
         session.flush()
-        session.add(BacktestSummary(scope="stock", code="600519", eval_window_days=30, engine_version=engine,
+        session.add(BacktestSummary(scope="stock", code="HK00700", eval_window_days=30, engine_version=engine,
                                    win_rate_pct=33, total_evaluations=1, completed_count=1))
-        session.add(BacktestResult(analysis_history_id=history.id, code="600519", analysis_date=date(2026, 10, 6),
+        session.add(BacktestResult(analysis_history_id=history.id, code="HK00700", analysis_date=date(2026, 10, 6),
                                   eval_window_days=30, engine_version=engine, eval_status="completed", stock_return_pct=33))
         session.commit()
     return service, engine
@@ -236,11 +236,11 @@ def test_f2_normal_numeric_keys_are_readable_by_strict_and_legacy(numeric_backte
     from src.services.stock_list_parser import parse_analysis_target
 
     service, _engine = numeric_backtest_data
-    assert service.get_summary(scope="stock", code="600519", eval_window_days=30)["win_rate_pct"] == 33
-    assert service.get_recent_evaluations(code="600519", eval_window_days=30)["total"] == 1
-    target = parse_analysis_target("600519")
-    strict_summary = service.get_summary(scope="stock", code="600519", eval_window_days=30, analysis_target=target)
-    strict_recent = service.get_recent_evaluations(code="600519", eval_window_days=30, analysis_target=target)
+    assert service.get_summary(scope="stock", code="HK00700", eval_window_days=30)["win_rate_pct"] == 33
+    assert service.get_recent_evaluations(code="HK00700", eval_window_days=30)["total"] == 1
+    target = parse_analysis_target("HK00700")
+    strict_summary = service.get_summary(scope="stock", code="HK00700", eval_window_days=30, analysis_target=target)
+    strict_recent = service.get_recent_evaluations(code="HK00700", eval_window_days=30, analysis_target=target)
     assert strict_summary["win_rate_pct"] == 33
     assert strict_recent["total"] == 1 and strict_recent["items"][0]["stock_return_pct"] == 33
     record("F2-normal-numeric-and-legacy", {"legacy_summary_marker": 33, "legacy_total": 1,
@@ -264,15 +264,15 @@ def test_f2_supplied_invalid_target_or_unsupported_filter_never_falls_back(db, c
     from src.services.stock_list_parser import parse_analysis_target
 
     service = BacktestService(db)
-    target = parse_analysis_target("600519")
+    target = parse_analysis_target("HK00700")
     kwargs = {"scope": "stock"} if method == "get_summary" else {}
     read = getattr(service, method)
-    for invalid in (dataclasses.replace(target, canonical_id="sz600519"),
-                    dataclasses.replace(target, raw_input="300750"),
+    for invalid in (dataclasses.replace(target, canonical_id="hk09988"),
+                    dataclasses.replace(target, raw_input="TSLA"),
                     dataclasses.replace(target, asset_type="index")):
         with pytest.raises(ValueError):
-            read(code="600519", eval_window_days=30, analysis_target=invalid, **kwargs)
+            read(code="HK00700", eval_window_days=30, analysis_target=invalid, **kwargs)
     with pytest.raises(ValueError, match="dynamic filters"):
-        read(code="600519", eval_window_days=30, analysis_target=target, analysis_date_from=date(2026, 10, 1), **kwargs)
+        read(code="HK00700", eval_window_days=30, analysis_target=target, analysis_date_from=date(2026, 10, 1), **kwargs)
     with pytest.raises(ValueError, match="dynamic filters"):
-        read(code="600519", eval_window_days=30, analysis_target=target, analysis_phase="bull", **kwargs)
+        read(code="HK00700", eval_window_days=30, analysis_target=target, analysis_phase="bull", **kwargs)

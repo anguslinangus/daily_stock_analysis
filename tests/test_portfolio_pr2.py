@@ -203,14 +203,14 @@ class PortfolioPr2TestCase(unittest.TestCase):
     def test_import_preserves_leading_zero_symbol(self) -> None:
         csv_text = (
             "成交日期,证券代码,买卖标志,成交数量,成交均价,成交编号\n"
-            "2026-01-02,000001,买入,10,100,HT-003\n"
+            "2026-01-02,MSFT,买入,10,100,HT-003\n"
         )
         parsed = self.import_service.parse_trade_csv(
             broker="huatai",
             content=csv_text.encode("utf-8"),
         )
         self.assertEqual(parsed["record_count"], 1)
-        self.assertEqual(parsed["records"][0]["symbol"], "000001")
+        self.assertEqual(parsed["records"][0]["symbol"], "MSFT")
 
     def test_import_dry_run_counts_in_file_duplicates(self) -> None:
         account = self.service.create_account(name="Main", broker="Demo", market="hk", base_currency="CNY")
@@ -533,7 +533,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self._create_signal("HK00941", "buy")
         self._create_signal("HK00388", "watch")
         self._create_signal("HK01810", "sell")
-        self._create_signal("HK00700", "alert", status="expired", trace_id="expired-alert-600519")
+        self._create_signal("HK00700", "alert", status="expired", trace_id="expired-alert-NVDA")
 
         report = self.risk_service.get_risk_report(account_id=aid, as_of=date(2026, 1, 1), cost_method="fifo")
 

@@ -11,7 +11,7 @@ def _issue(severity, message):
 
 def test_check_config_prints_plain_text_status(capsys):
     config = SimpleNamespace(
-        stock_list=["600519"],
+        stock_list=["AAPL"],
         database_path="./data/test.db",
         max_workers=3,
         debug=False,

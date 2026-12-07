@@ -161,9 +161,9 @@ def _analysis_context_pack_overview() -> dict:
         "pack_version": "1.0",
         "created_at": "2026-04-10T08:30:00+00:00",
         "subject": {
-            "code": "600519",
-            "stock_name": "贵州茅台",
-            "market": "cn",
+            "code": "NVDA",
+            "stock_name": "英伟达",
+            "market": "us",
         },
         "blocks": [
             {
@@ -242,7 +242,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         }
         self._env_path = os.path.join(self._temp_dir.name, ".env")
         with open(self._env_path, "w", encoding="utf-8") as env_file:
-            env_file.write("STOCK_LIST=600519,000001\n")
+            env_file.write("STOCK_LIST=NVDA,MSFT\n")
 
         os.environ["ENV_FILE"] = self._env_path
         os.environ["DATABASE_PATH"] = self._db_path
@@ -315,7 +315,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         db.get_analysis_history_paginated.side_effect = get_records
         db.delete_analysis_history_records.side_effect = delete_records
 
-        response = delete_history_by_code("600519", db_manager=db)
+        response = delete_history_by_code("NVDA", db_manager=db)
 
         self.assertEqual(response.deleted, 10_001)
         self.assertEqual(remaining, {})
@@ -350,8 +350,8 @@ class AnalysisHistoryTestCase(unittest.TestCase):
     def _build_result(self) -> AnalysisResult:
         """构造分析结果"""
         return AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=78,
             trend_prediction="看多",
             operation_advice="持有",
@@ -391,7 +391,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
                 }
             }
         }
-        context_snapshot = {"enhanced_context": {"code": "600519"}}
+        context_snapshot = {"enhanced_context": {"code": "NVDA"}}
 
         saved = self.db.save_analysis_history(
             result=result,
@@ -404,7 +404,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
 
         self.assertGreater(saved, 0)
 
-        history = self.db.get_analysis_history(code="600519", days=7, limit=10)
+        history = self.db.get_analysis_history(code="NVDA", days=7, limit=10)
         self.assertEqual(len(history), 1)
 
         with self.db.get_session() as session:
@@ -602,12 +602,12 @@ class AnalysisHistoryTestCase(unittest.TestCase):
 
         simple_id = self.db.get_latest_analysis_history_id(
             query_id="query_latest_id",
-            code="600519",
+            code="NVDA",
             report_type="simple",
         )
         full_id = self.db.get_latest_analysis_history_id(
             query_id="query_latest_id",
-            code="600519",
+            code="NVDA",
             report_type="full",
         )
 
@@ -618,7 +618,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
     def test_get_latest_analysis_history_id_requires_report_type(self) -> None:
         """report_type 是必传参数，避免误取同 query/code 的其他报告。"""
         with self.assertRaises(TypeError):
-            self.db.get_latest_analysis_history_id(query_id="query", code="600519")
+            self.db.get_latest_analysis_history_id(query_id="query", code="NVDA")
 
     def test_save_analysis_history_without_snapshot(self) -> None:
         """关闭快照保存时不写入 context_snapshot"""
@@ -673,11 +673,11 @@ class AnalysisHistoryTestCase(unittest.TestCase):
             report_type="simple",
             news_content="新闻摘要",
             context_snapshot={
-                "enhanced_context": {"code": "600519"},
+                "enhanced_context": {"code": "NVDA"},
                 "diagnostics": {
                     "trace_id": "trace-1",
                     "query_id": "query_diag_patch",
-                    "stock_code": "600519",
+                    "stock_code": "NVDA",
                     "notification_runs": [],
                 },
             },
@@ -687,7 +687,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
 
         updated = self.db.update_analysis_history_diagnostics(
             query_id="query_diag_patch",
-            code="600519",
+            code="NVDA",
             notification_runs=[
                 {
                     "channel": "report",
@@ -706,7 +706,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
                 self.fail("未找到保存的历史记录")
             self.assertEqual(row.id, saved)
             snapshot = json.loads(row.context_snapshot or "{}")
-            self.assertEqual(snapshot["enhanced_context"]["code"], "600519")
+            self.assertEqual(snapshot["enhanced_context"]["code"], "NVDA")
             notification_run = snapshot["diagnostics"]["notification_runs"][-1]
             self.assertEqual(notification_run["status"], "success")
             self.assertEqual(notification_run["trace_id"], "trace-1")
@@ -765,11 +765,11 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         self.assertGreater(saved, 0)
 
         service = HistoryService(self.db)
-        payload = service.get_history_list(stock_code="600519.SH", page=1, limit=5)
+        payload = service.get_history_list(stock_code="NVDA", page=1, limit=5)
 
         self.assertEqual(payload["total"], 1)
         item = payload["items"][0]
-        self.assertEqual(item["stock_code"], "600519")
+        self.assertEqual(item["stock_code"], "NVDA")
         self.assertEqual(item["trend_prediction"], "看多")
         self.assertEqual(item["analysis_summary"], "基本面稳健，短期震荡")
         self.assertEqual(item["operation_advice"], "持有")
@@ -811,7 +811,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         self.assertGreater(saved, 0)
 
         service = HistoryService(self.db)
-        payload = service.get_history_list(stock_code="600519", page=1, limit=10)
+        payload = service.get_history_list(stock_code="NVDA", page=1, limit=10)
 
         self.assertEqual(payload["total"], 1)
         self.assertEqual(payload["items"][0]["operation_advice"], "观望")
@@ -933,7 +933,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
 
         records = self.db.get_distinct_stocks_from_history(limit=10)
 
-        self.assertEqual([record.code for record in records], ["600519"])
+        self.assertEqual([record.code for record in records], ["NVDA"])
 
     def test_stock_bar_item_derives_action_fields_from_legacy_advice(self) -> None:
         if get_stock_bar is None:
@@ -1042,8 +1042,8 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         service.resolve_and_get_detail.return_value = {
             "id": 1,
             "query_id": "query_action_conflict",
-            "stock_code": "600519",
-            "stock_name": "贵州茅台",
+            "stock_code": "NVDA",
+            "stock_name": "英伟达",
             "report_type": "detailed",
             "report_language": "zh",
             "created_at": "2026-05-21T17:40:00",
@@ -1342,9 +1342,12 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         self.assertEqual(report.meta.current_price, 100.0)
         self.assertEqual(report.meta.change_pct, 0.0)
 
-    def _save_simple_record(self, query_id: str) -> int:
+    def _save_simple_record(self, query_id: str, code: "str | None" = None) -> int:
+        result = self._build_result()
+        if code:
+            result.code = code
         saved = self.db.save_analysis_history(
-            result=self._build_result(),
+            result=result,
             query_id=query_id,
             report_type="simple",
             news_content="新闻摘要",
@@ -1361,11 +1364,11 @@ class AnalysisHistoryTestCase(unittest.TestCase):
 
         from src.services.fx_service import FxQuote
 
-        record_id = self._save_simple_record("query_currency_context_usd")
+        record_id = self._save_simple_record("query_currency_context_usd", code="hk00700")
 
         class _FakeFx:
             def get_quote(self, from_currency, to_currency, *, as_of=None, allow_fetch=False):
-                return FxQuote(from_currency, to_currency, 0.1384, "fresh", _date(2026, 11, 19), "test")
+                return FxQuote(from_currency, to_currency, 0.1282, "fresh", _date(2026, 11, 19), "test")
 
         with patch("src.services.report_currency.get_base_currency", return_value="USD"), \
                 patch("src.services.report_currency.FxService", _FakeFx):
@@ -1373,12 +1376,12 @@ class AnalysisHistoryTestCase(unittest.TestCase):
 
         context = report.meta.currency_context
         self.assertIsNotNone(context)
-        self.assertEqual(context.native_currency, "CNY")
+        self.assertEqual(context.native_currency, "HKD")
         self.assertEqual(context.base_currency, "USD")
-        self.assertAlmostEqual(context.rate, 0.1384)
+        self.assertAlmostEqual(context.rate, 0.1282)
         self.assertEqual(context.fx_status, "fresh")
         dumped = report.model_dump()["meta"]["currency_context"]
-        self.assertEqual(dumped["native_currency"], "CNY")
+        self.assertEqual(dumped["native_currency"], "HKD")
 
     def test_history_detail_currency_context_is_null_when_fx_fails(self) -> None:
         if get_history_detail is None:
@@ -1390,7 +1393,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
             report = get_history_detail(str(record_id), db_manager=self.db)
 
         self.assertIsNone(report.meta.currency_context)
-        self.assertEqual(report.meta.stock_code, "600519")
+        self.assertEqual(report.meta.stock_code, "NVDA")
 
     def test_history_detail_falls_back_to_realtime_quote_raw_change_pct(self) -> None:
         """缺少 enhanced_context.realtime.change_pct 时，应回退到 realtime_quote_raw。
@@ -1616,7 +1619,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
 
         self.db.save_fundamental_snapshot(
             query_id=query_id,
-            code="600519",
+            code="NVDA",
             payload={
                 "belong_boards": [{"name": "白酒", "type": "行业"}],
                 "boards": {
@@ -1725,7 +1728,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         }
         saved_snapshot = self.db.save_fundamental_snapshot(
             query_id=query_id,
-            code="600519",
+            code="NVDA",
             payload=fallback_fundamental,
         )
         self.assertGreater(saved_snapshot, 0)
@@ -1862,7 +1865,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
             report_type="simple",
             news_content="新闻摘要",
             context_snapshot={
-                "enhanced_context": {"code": "600519"},
+                "enhanced_context": {"code": "NVDA"},
                 "analysis_context_pack_overview": overview,
                 "market_phase_summary": {
                     **phase_summary,
@@ -1914,7 +1917,7 @@ class AnalysisHistoryTestCase(unittest.TestCase):
             report_type="simple",
             news_content="新闻摘要",
             context_snapshot={
-                "enhanced_context": {"code": "600519"},
+                "enhanced_context": {"code": "NVDA"},
                 "analysis_context_pack_overview": _analysis_context_pack_overview(),
             },
             save_snapshot=False,
@@ -2089,8 +2092,8 @@ class AnalysisHistoryTestCase(unittest.TestCase):
             )
 
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=38,
             trend_prediction="看空",
             operation_advice="减仓",
@@ -2193,8 +2196,8 @@ class AnalysisHistoryTestCase(unittest.TestCase):
 
         for malformed in ("bad-shape", ["bad-shape"], 42, True):
             result = AnalysisResult(
-                code="600519",
-                name="贵州茅台",
+                code="NVDA",
+                name="英伟达",
                 sentiment_score=50,
                 trend_prediction="震荡",
                 operation_advice="观望",
@@ -2212,8 +2215,8 @@ class AnalysisHistoryTestCase(unittest.TestCase):
             self.assertNotIn("多策略综合", markdown)
 
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=50,
             trend_prediction="震荡",
             operation_advice="观望",
@@ -2277,8 +2280,8 @@ class AnalysisHistoryTestCase(unittest.TestCase):
 
     def test_history_markdown_collapses_unavailable_chip_structure(self) -> None:
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -2497,16 +2500,16 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         with self.db.session_scope() as session:
             session.add(BacktestResult(
                 analysis_history_id=record_id,
-                code="600519",
+                code="NVDA",
                 analysis_date=None,
                 eval_window_days=10,
                 engine_version="v1",
                 eval_status="pending",
             ))
             linked_signal = DecisionSignalRecord(
-                stock_code="600519",
-                stock_name="贵州茅台",
-                market="cn",
+                stock_code="NVDA",
+                stock_name="英伟达",
+                market="us",
                 source_type="analysis",
                 source_report_id=record_id,
                 trace_id="trace-delete-linked",
@@ -2539,9 +2542,9 @@ class AnalysisHistoryTestCase(unittest.TestCase):
                 source="api",
             ))
             session.add(DecisionSignalRecord(
-                stock_code="000001",
-                stock_name="平安银行",
-                market="cn",
+                stock_code="MSFT",
+                stock_name="微软",
+                market="us",
                 source_type="analysis",
                 source_report_id=record_id + 999,
                 trace_id="trace-delete-unrelated",
@@ -2590,9 +2593,9 @@ class AnalysisHistoryTestCase(unittest.TestCase):
 
         with self.db.session_scope() as session:
             session.add(DecisionSignalRecord(
-                stock_code="600519",
-                stock_name="贵州茅台",
-                market="cn",
+                stock_code="NVDA",
+                stock_name="英伟达",
+                market="us",
                 source_type="manual",
                 source_report_id=missing_id,
                 trace_id="trace-delete-missing-history",
@@ -2622,9 +2625,9 @@ class AnalysisHistoryTestCase(unittest.TestCase):
 
         with self.db.session_scope() as session:
             session.add(DecisionSignalRecord(
-                stock_code="600519",
-                stock_name="贵州茅台",
-                market="cn",
+                stock_code="NVDA",
+                stock_name="英伟达",
+                market="us",
                 source_type="analysis",
                 source_report_id=record_id,
                 trace_id="trace-delete-analysis-bound",
@@ -2637,9 +2640,9 @@ class AnalysisHistoryTestCase(unittest.TestCase):
                 status="active",
             ))
             session.add(DecisionSignalRecord(
-                stock_code="600519",
-                stock_name="贵州茅台",
-                market="cn",
+                stock_code="NVDA",
+                stock_name="英伟达",
+                market="us",
                 source_type="manual",
                 source_report_id=record_id,
                 trace_id="trace-delete-manual-weak-ref",
@@ -2677,16 +2680,16 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         with self.db.session_scope() as session:
             session.add(BacktestResult(
                 analysis_history_id=record_id,
-                code="600519",
+                code="NVDA",
                 analysis_date=None,
                 eval_window_days=10,
                 engine_version="v1",
                 eval_status="pending",
             ))
             session.add(DecisionSignalRecord(
-                stock_code="600519",
-                stock_name="贵州茅台",
-                market="cn",
+                stock_code="NVDA",
+                stock_name="英伟达",
+                market="us",
                 source_type="analysis",
                 source_report_id=record_id,
                 trace_id="trace-delete-mixed-linked",
@@ -2699,9 +2702,9 @@ class AnalysisHistoryTestCase(unittest.TestCase):
                 status="active",
             ))
             session.add(DecisionSignalRecord(
-                stock_code="000001",
-                stock_name="平安银行",
-                market="cn",
+                stock_code="MSFT",
+                stock_name="微软",
+                market="us",
                 source_type="manual",
                 source_report_id=missing_id,
                 trace_id="trace-delete-mixed-missing",
@@ -2907,7 +2910,7 @@ class HistoryItemSchemaNegativeSentimentTest(unittest.TestCase):
         if self.HistoryItem is None:
             self.skipTest("fastapi / pydantic not installed in this test environment")
 
-        item = self.HistoryItem(query_id="q1", stock_code="600519", sentiment_score=-22)
+        item = self.HistoryItem(query_id="q1", stock_code="NVDA", sentiment_score=-22)
         self.assertEqual(item.sentiment_score, -22)
 
     def test_out_of_range_high_sentiment_score_does_not_raise(self) -> None:
@@ -2915,7 +2918,7 @@ class HistoryItemSchemaNegativeSentimentTest(unittest.TestCase):
         if self.HistoryItem is None:
             self.skipTest("fastapi / pydantic not installed in this test environment")
 
-        item = self.HistoryItem(query_id="q2", stock_code="600519", sentiment_score=150)
+        item = self.HistoryItem(query_id="q2", stock_code="NVDA", sentiment_score=150)
         self.assertEqual(item.sentiment_score, 150)
 
     def test_none_sentiment_score_is_allowed(self) -> None:
@@ -2923,7 +2926,7 @@ class HistoryItemSchemaNegativeSentimentTest(unittest.TestCase):
         if self.HistoryItem is None:
             self.skipTest("fastapi / pydantic not installed in this test environment")
 
-        item = self.HistoryItem(query_id="q3", stock_code="600519", sentiment_score=None)
+        item = self.HistoryItem(query_id="q3", stock_code="NVDA", sentiment_score=None)
         self.assertIsNone(item.sentiment_score)
 
     def test_report_summary_negative_sentiment_score_does_not_raise(self) -> None:

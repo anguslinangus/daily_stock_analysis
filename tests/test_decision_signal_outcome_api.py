@@ -42,7 +42,7 @@ def client_and_db(tmp_path):
     env_path.write_text(
         "\n".join(
             [
-                "STOCK_LIST=600519",
+                "STOCK_LIST=NVDA",
                 "GEMINI_API_KEY=test",
                 "ADMIN_AUTH_ENABLED=false",
                 f"DATABASE_PATH={db_path}",

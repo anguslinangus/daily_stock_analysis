@@ -182,8 +182,8 @@ class AnalysisResultResponse(BaseModel):
     model_config = ConfigDict(json_schema_extra={
         "example": {
             "query_id": "abc123def456",
-            "stock_code": "600519",
-            "stock_name": "贵州茅台",
+            "stock_code": "AAPL",
+            "stock_name": "苹果",
             "report": {
                 "summary": {
                     "sentiment_score": 75,
@@ -239,9 +239,9 @@ class BatchTaskAcceptedItem(BaseModel):
     model_config = ConfigDict(json_schema_extra={
         "example": {
             "task_id": "task_abc123",
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "status": "pending",
-            "message": "分析任务已加入队列: 600519",
+            "message": "分析任务已加入队列: AAPL",
             "analysis_phase": "auto"
         }
     })
@@ -256,9 +256,9 @@ class BatchDuplicateTaskItem(BaseModel):
 
     model_config = ConfigDict(json_schema_extra={
         "example": {
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "existing_task_id": "task_existing_123",
-            "message": "股票 600519 正在分析中 (task_id: task_existing_123)"
+            "message": "股票 AAPL 正在分析中 (task_id: task_existing_123)"
         }
     })
 
@@ -293,9 +293,9 @@ class BatchTaskAcceptedResponse(BaseModel):
             "accepted": [
                 {
                     "task_id": "task_abc123",
-                    "stock_code": "600519",
+                    "stock_code": "AAPL",
                     "status": "pending",
-                    "message": "分析任务已加入队列: 600519",
+                    "message": "分析任务已加入队列: AAPL",
                     "analysis_phase": "auto"
                 }
             ],
@@ -367,8 +367,8 @@ class TaskStatus(BaseModel):
             "result": None,
             "market_review_report": None,
             "error": None,
-            "stock_name": "贵州茅台",
-            "original_query": "茅台",
+            "stock_name": "苹果",
+            "original_query": "苹果",
             "selection_source": "autocomplete",
             "analysis_phase": "auto",
             "skills": ["bull_trend"]
@@ -415,8 +415,8 @@ class TaskInfo(BaseModel):
     model_config = ConfigDict(json_schema_extra={
         "example": {
             "task_id": "abc123def456",
-            "stock_code": "600519",
-            "stock_name": "贵州茅台",
+            "stock_code": "AAPL",
+            "stock_name": "苹果",
             "status": "processing",
             "progress": 50,
             "message": "正在分析中...",
@@ -425,7 +425,7 @@ class TaskInfo(BaseModel):
             "started_at": "2026-02-05T10:30:01",
             "completed_at": None,
             "error": None,
-            "original_query": "茅台",
+            "original_query": "苹果",
             "selection_source": "autocomplete",
             "analysis_phase": "auto",
             "skills": ["bull_trend"]
@@ -462,8 +462,8 @@ class DuplicateTaskErrorResponse(BaseModel):
     model_config = ConfigDict(json_schema_extra={
         "example": {
             "error": "duplicate_task",
-            "message": "股票 600519 正在分析中",
-            "stock_code": "600519",
+            "message": "股票 AAPL 正在分析中",
+            "stock_code": "AAPL",
             "existing_task_id": "abc123def456"
         }
     })

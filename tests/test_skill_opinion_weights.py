@@ -118,7 +118,7 @@ def _add_real_hits(
         for index in range(count):
             history = AnalysisHistory(
                 query_id=f"weight-{skill_id}-{index}",
-                code="600519",
+                code="AAPL",
                 report_type="simple",
                 operation_advice="buy",
             )
@@ -126,7 +126,7 @@ def _add_real_hits(
             session.flush()
             sample = SkillOpinionSampleRecord(
                 analysis_history_id=history.id,
-                stock_code="600519",
+                stock_code="AAPL",
                 skill_id=skill_id,
                 signal="buy",
                 confidence=1.0,

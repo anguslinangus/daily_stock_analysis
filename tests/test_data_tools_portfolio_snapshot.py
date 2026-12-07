@@ -16,7 +16,7 @@ class _FakePortfolioService:
         return {
             "as_of": "2026-03-15",
             "cost_method": "fifo",
-            "currency": "CNY",
+            "currency": "USD",
             "account_count": 1,
             "total_cash": 10000.0,
             "total_market_value": 50000.0,
@@ -28,8 +28,8 @@ class _FakePortfolioService:
                 {
                     "account_id": 1,
                     "account_name": "Main",
-                    "market": "cn",
-                    "base_currency": "CNY",
+                    "market": "us",
+                    "base_currency": "USD",
                     "total_equity": 60000.0,
                     "total_market_value": 50000.0,
                     "total_cash": 10000.0,
@@ -38,18 +38,18 @@ class _FakePortfolioService:
                     "fx_stale": False,
                     "positions": [
                         {
-                            "symbol": "600519",
-                            "market": "cn",
-                            "currency": "CNY",
+                            "symbol": "AAPL",
+                            "market": "us",
+                            "currency": "USD",
                             "quantity": 10.0,
                             "avg_cost": 1500.0,
                             "last_price": 1600.0,
                             "market_value_base": 16000.0,
                         },
                         {
-                            "symbol": "000001",
-                            "market": "cn",
-                            "currency": "CNY",
+                            "symbol": "MSFT",
+                            "market": "us",
+                            "currency": "USD",
                             "quantity": 100.0,
                             "avg_cost": 10.0,
                             "last_price": 11.0,
@@ -68,15 +68,15 @@ class _FakeRiskService:
     def get_risk_report(self, **_kwargs):
         return {
             "as_of": "2026-03-15",
-            "currency": "CNY",
+            "currency": "USD",
             "cost_method": "fifo",
             "thresholds": {"concentration_alert_pct": 35.0},
             "concentration": {
                 "alert": True,
                 "top_weight_pct": 40.12,
                 "top_positions": [
-                    {"symbol": "600519", "weight_pct": 40.12},
-                    {"symbol": "000001", "weight_pct": 12.3},
+                    {"symbol": "AAPL", "weight_pct": 40.12},
+                    {"symbol": "MSFT", "weight_pct": 12.3},
                 ],
             },
             "drawdown": {
@@ -89,7 +89,7 @@ class _FakeRiskService:
                 "near_alert": True,
                 "triggered_count": 1,
                 "near_count": 2,
-                "items": [{"symbol": "600519", "loss_pct": 9.8}],
+                "items": [{"symbol": "AAPL", "loss_pct": 9.8}],
             },
         }
 
@@ -108,7 +108,7 @@ class TestGetPortfolioSnapshotTool(unittest.TestCase):
         self.assertIn("top_positions", account)
         self.assertNotIn("positions", account)
         self.assertEqual(account["position_count"], 2)
-        self.assertEqual(account["top_positions"][0]["symbol"], "600519")
+        self.assertEqual(account["top_positions"][0]["symbol"], "AAPL")
 
     @patch("src.services.portfolio_service.PortfolioService", _FakePortfolioService)
     @patch("src.services.portfolio_risk_service.PortfolioRiskService", _FakeRiskService)

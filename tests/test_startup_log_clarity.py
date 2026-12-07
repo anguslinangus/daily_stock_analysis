@@ -8,7 +8,7 @@ import main
 from src.analyzer import _describe_llm_result_model
 from src.config import Config, ConfigIssue
 
-_MISSING_STOCK_MESSAGE = "未配置 STOCK_LIST。请设置至少一个股票代码，例如：600519,hk00700,AAPL。"
+_MISSING_STOCK_MESSAGE = "未配置 STOCK_LIST。请设置至少一个股票代码，例如：AAPL,hk00700,2330.TW。"
 
 
 def _config():
@@ -28,7 +28,7 @@ def test_all_warnings_kept_without_overriding_args():
 
 
 def test_cli_stocks_and_no_notify_resolve_their_warnings_only():
-    args = SimpleNamespace(stocks="600519", portfolio=None, no_notify=True)
+    args = SimpleNamespace(stocks="NVDA", portfolio=None, no_notify=True)
     assert main._startup_config_warnings(_config(), args) == ["no llm"]
 
 
@@ -37,7 +37,7 @@ def test_cli_overrides_filter_real_config_messages_without_mutating_config():
     original = config.validate()
     assert _MISSING_STOCK_MESSAGE in original
     assert "未配置通知渠道，将不发送推送通知" in original
-    args = SimpleNamespace(stocks="600519", no_notify=True)
+    args = SimpleNamespace(stocks="NVDA", no_notify=True)
     assert main._startup_config_warnings(config, args) == [
         message for message in original
         if message not in (_MISSING_STOCK_MESSAGE, "未配置通知渠道，将不发送推送通知")
@@ -62,7 +62,7 @@ def test_cli_stocks_do_not_hide_other_stock_related_issues():
             ),
         ]
     )
-    args = SimpleNamespace(stocks="600519", portfolio=None, no_notify=False)
+    args = SimpleNamespace(stocks="NVDA", portfolio=None, no_notify=False)
     assert main._startup_config_warnings(config, args) == [
         "invalid stock group",
         f"{_MISSING_STOCK_MESSAGE} unrelated",

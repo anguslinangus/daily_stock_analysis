@@ -35,16 +35,6 @@ from generate_index_from_csv import (
 class TestExtractSymbol:
     """测试 Symbol 提取函数"""
 
-    def test_a_stock_sz(self):
-        """测试 A股深圳"""
-        result = extract_symbol_from_ts_code("000001.SZ", "CN")
-        assert result == "000001"
-
-    def test_a_stock_sh(self):
-        """测试 A股上海"""
-        result = extract_symbol_from_ts_code("600519.SH", "CN")
-        assert result == "600519"
-
     def test_hk_stock(self):
         """测试港股"""
         result = extract_symbol_from_ts_code("00700.HK", "HK")
@@ -143,12 +133,6 @@ class TestDetermineMarket:
 class TestGetStockName:
     """测试股票名称获取函数"""
 
-    def test_cn_stock_name(self):
-        """测试 A股使用 name 字段"""
-        row = {'name': '平安银行', 'enname': 'Ping An Bank'}
-        result = get_stock_name(row, 'CN')
-        assert result == '平安银行'
-
     def test_hk_stock_name(self):
         """测试港股使用 name 字段"""
         row = {'name': '腾讯控股', 'enname': 'Tencent'}
@@ -182,20 +166,6 @@ class TestGetStockName:
 
 class TestDataCleaning:
     """测试数据清洗逻辑"""
-
-    def test_valid_cn_stock(self):
-        """测试有效的 A股记录"""
-        row = {
-            'ts_code': '000001.SZ',
-            'symbol': '000001',
-            'name': '平安银行'
-        }
-        result = parse_stock_row(row, 'CN')
-        assert result is not None
-        assert result['ts_code'] == '000001.SZ'
-        assert result['symbol'] == '000001'
-        assert result['name'] == '平安银行'
-        assert result['market'] == 'CN'
 
     def test_valid_hk_stock(self):
         """测试有效的港股记录"""
@@ -295,20 +265,20 @@ class TestDataCleaning:
         """测试空 ts_code 被过滤"""
         row = {
             'ts_code': '',
-            'symbol': '000001',
-            'name': '平安银行'
+            'name': '腾讯控股',
+            'enname': 'Tencent'
         }
-        result = parse_stock_row(row, 'CN')
+        result = parse_stock_row(row, 'HK')
         assert result is None
 
     def test_empty_name(self):
         """测试空名称被过滤"""
         row = {
-            'ts_code': '000001.SZ',
-            'symbol': '000001',
-            'name': ''
+            'ts_code': '00700.HK',
+            'name': '',
+            'enname': ''
         }
-        result = parse_stock_row(row, 'CN')
+        result = parse_stock_row(row, 'HK')
         assert result is None
 
     def test_us_empty_enname(self):
@@ -351,11 +321,6 @@ class TestNormalizeStockNameForIndex:
 class TestAliases:
     """测试别名生成函数"""
 
-    def test_cn_aliases(self):
-        """测试 A股别名"""
-        result = generate_aliases('贵州茅台', 'CN')
-        assert '茅台' in result
-
     def test_hk_aliases(self):
         """测试港股别名"""
         result = generate_aliases('腾讯控股', 'HK')
@@ -378,13 +343,13 @@ class TestOutputFormat:
     def test_compress_index_field_order(self):
         """测试压缩格式的字段顺序"""
         index = [{
-            "canonicalCode": "000001.SZ",
-            "displayCode": "000001",
-            "nameZh": "平安银行",
-            "pinyinFull": "pinganyinhang",
-            "pinyinAbbr": "pyyh",
-            "aliases": ["平银"],
-            "market": "CN",
+            "canonicalCode": "00700.HK",
+            "displayCode": "00700",
+            "nameZh": "腾讯控股",
+            "pinyinFull": "tengxunkonggu",
+            "pinyinAbbr": "txkg",
+            "aliases": ["腾讯"],
+            "market": "HK",
             "assetType": "stock",
             "active": True,
             "popularity": 100,
@@ -396,13 +361,13 @@ class TestOutputFormat:
         item = compressed[0]
 
         # 验证字段顺序
-        assert item[0] == "000001.SZ"      # canonicalCode
-        assert item[1] == "000001"         # displayCode
-        assert item[2] == "平安银行"       # nameZh
-        assert item[3] == "pinganyinhang"  # pinyinFull
-        assert item[4] == "pyyh"           # pinyinAbbr
-        assert item[5] == ["平银"]         # aliases
-        assert item[6] == "CN"             # market
+        assert item[0] == "00700.HK"       # canonicalCode
+        assert item[1] == "00700"          # displayCode
+        assert item[2] == "腾讯控股"       # nameZh
+        assert item[3] == "tengxunkonggu"  # pinyinFull
+        assert item[4] == "txkg"           # pinyinAbbr
+        assert item[5] == ["腾讯"]         # aliases
+        assert item[6] == "HK"             # market
         assert item[7] == "stock"          # assetType
         assert item[8] == True             # active
         assert item[9] == 100              # popularity
@@ -629,14 +594,14 @@ class TestPinyin:
         assert 'ST' not in result
 
         # 测试 N 前缀去除
-        result = normalize_name_for_pinyin('N平安银行')
+        result = normalize_name_for_pinyin('N腾讯控股')
         assert 'N' not in result
 
     def test_generate_pinyin(self):
         """测试拼音生成"""
-        pinyin_full, pinyin_abbr = generate_pinyin('平安银行')
-        assert pinyin_full == 'pinganyinhang'
-        assert pinyin_abbr == 'payh'
+        pinyin_full, pinyin_abbr = generate_pinyin('腾讯控股')
+        assert pinyin_full == 'tengxunkonggu'
+        assert pinyin_abbr == 'txkg'
 
     def test_generate_pinyin_requires_dependency(self, monkeypatch):
         """测试缺少 pypinyin 时不会生成降级拼音字段"""
@@ -645,7 +610,7 @@ class TestPinyin:
         monkeypatch.setattr(generate_index_from_csv, 'PYPINYIN_AVAILABLE', False)
 
         with pytest.raises(RuntimeError, match='pypinyin is required'):
-            generate_index_from_csv.generate_pinyin('平安银行')
+            generate_index_from_csv.generate_pinyin('腾讯控股')
 
     def test_main_fails_without_pypinyin(self, monkeypatch):
         """测试正式生成索引前必须具备 pypinyin"""

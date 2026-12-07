@@ -231,7 +231,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.db_path = self.data_dir / "alert_worker_test.db"
         self.env_path.write_text(
             "\n".join([
-                "STOCK_LIST=600519",
+                "STOCK_LIST=NVDA",
                 "GEMINI_API_KEY=test",
                 "ADMIN_AUTH_ENABLED=false",
                 f"DATABASE_PATH={self.db_path}",
@@ -263,7 +263,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         payload = {
             "name": "Moutai breakout",
             "target_scope": "single_symbol",
-            "target": "600519",
+            "target": "NVDA",
             "alert_type": "price_cross",
             "parameters": {"direction": "above", "price": 1800},
             "severity": "warning",
@@ -529,10 +529,10 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(build_context.call_args.kwargs["market"], "us")
 
     def test_enabled_db_rule_triggers_and_disabled_rule_is_ignored(self) -> None:
-        enabled_rule = self._create_rule(target="600519")
+        enabled_rule = self._create_rule(target="NVDA")
         self._create_rule(
             name="Disabled",
-            target="000001",
+            target="MSFT",
             parameters={"direction": "above", "price": 10},
             enabled=False,
         )
@@ -549,11 +549,11 @@ class AlertWorkerTestCase(unittest.TestCase):
 
         self.assertEqual(stats["loaded"], 1)
         self.assertEqual(stats["triggered"], 1)
-        self.assertEqual(seen_codes, ["600519"])
+        self.assertEqual(seen_codes, ["NVDA"])
         triggers = self._triggers(rule_id=enabled_rule["id"])
         self.assertEqual(len(triggers), 1)
         self.assertEqual(triggers[0]["status"], "triggered")
-        self.assertEqual(triggers[0]["target"], "600519")
+        self.assertEqual(triggers[0]["target"], "NVDA")
         self.assertEqual(triggers[0]["observed_value"], 1810.0)
         self.assertEqual(triggers[0]["threshold"], 1800.0)
         notifier.send_with_results.assert_called_once()
@@ -569,7 +569,7 @@ class AlertWorkerTestCase(unittest.TestCase):
                 "name": "non_triggered_status",
                 "fields": {
                     "rule_id": 1,
-                    "target": "600519",
+                    "target": "NVDA",
                     "status": "skipped",
                     "data_timestamp": date(2026, 5, 15),
                 },
@@ -577,7 +577,7 @@ class AlertWorkerTestCase(unittest.TestCase):
             {
                 "name": "missing_rule_id",
                 "fields": {
-                    "target": "600519",
+                    "target": "NVDA",
                     "status": "triggered",
                     "data_timestamp": date(2026, 5, 15),
                 },
@@ -586,7 +586,7 @@ class AlertWorkerTestCase(unittest.TestCase):
                 "name": "missing_data_timestamp",
                 "fields": {
                     "rule_id": 1,
-                    "target": "600519",
+                    "target": "NVDA",
                     "status": "triggered",
                     "data_timestamp": None,
                 },
@@ -598,14 +598,14 @@ class AlertWorkerTestCase(unittest.TestCase):
                     self.service.repo.create_trigger_if_absent(case["fields"])
 
     def test_legacy_rules_coexist_with_db_rules_and_db_rule_wins_duplicate_key(self) -> None:
-        self._create_rule(target="600519")
+        self._create_rule(target="NVDA")
         legacy_rules = (
-            '[{"stock_code":"600519","alert_type":"price_cross","direction":"above","price":1800},'
-            '{"stock_code":"300750","alert_type":"price_change_percent","direction":"down","change_pct":3.5}]'
+            '[{"stock_code":"NVDA","alert_type":"price_cross","direction":"above","price":1800},'
+            '{"stock_code":"TSLA","alert_type":"price_change_percent","direction":"down","change_pct":3.5}]'
         )
 
         async def _quote(_monitor, stock_code):
-            if stock_code == "300750":
+            if stock_code == "TSLA":
                 return {"pct_chg": "-3.75%"}
             return SimpleNamespace(price=1810.0)
 
@@ -620,11 +620,11 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(stats["loaded"], 2)
         self.assertEqual(stats["triggered"], 2)
         targets = {item["target"] for item in self._triggers()}
-        self.assertEqual(targets, {"600519", "300750"})
+        self.assertEqual(targets, {"NVDA", "TSLA"})
 
     def test_legacy_rules_keep_existing_duplicate_trigger_history(self) -> None:
         legacy_rules = (
-            '[{"stock_code":"600519","alert_type":"price_cross","direction":"above","price":1800}]'
+            '[{"stock_code":"NVDA","alert_type":"price_cross","direction":"above","price":1800}]'
         )
         notifier = self._notifier()
 
@@ -652,7 +652,7 @@ class AlertWorkerTestCase(unittest.TestCase):
 
     def test_legacy_json_parse_failure_does_not_crash_or_block_persisted_rules(self) -> None:
         before = self.env_path.read_text(encoding="utf-8")
-        self._create_rule(target="600519")
+        self._create_rule(target="NVDA")
         notifier = self._notifier()
         worker = AlertWorker(config_provider=lambda: self._config("[invalid"), service=self.service, notifier=notifier)
 
@@ -669,8 +669,8 @@ class AlertWorkerTestCase(unittest.TestCase):
 
     def test_all_invalid_legacy_rules_do_not_crash(self) -> None:
         invalid_rules = (
-            '[{"stock_code":"600519","alert_type":"price_cross","direction":"sideways","price":1800},'
-            '{"stock_code":"300750","alert_type":"price_change_percent","direction":"down","change_pct":0}]'
+            '[{"stock_code":"NVDA","alert_type":"price_cross","direction":"sideways","price":1800},'
+            '{"stock_code":"TSLA","alert_type":"price_change_percent","direction":"down","change_pct":0}]'
         )
         worker = AlertWorker(config_provider=lambda: self._config(invalid_rules), service=self.service)
 
@@ -690,7 +690,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(self._triggers(), [])
 
     def test_missing_quote_writes_skipped_trigger_without_notification(self) -> None:
-        self._create_rule(target="600519")
+        self._create_rule(target="NVDA")
         notifier = self._notifier()
         worker = AlertWorker(config_provider=lambda: self._config(), service=self.service, notifier=notifier)
 
@@ -700,12 +700,12 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(stats["skipped"], 1)
         triggers = self._triggers(status="skipped")
         self.assertEqual(len(triggers), 1)
-        self.assertEqual(triggers[0]["target"], "600519")
+        self.assertEqual(triggers[0]["target"], "NVDA")
         self.assertIn("No realtime quote", triggers[0]["diagnostics"])
         notifier.send_with_results.assert_not_called()
 
     def test_price_cross_numeric_yyyymmdd_quote_date_writes_correct_timestamp(self) -> None:
-        rule = self._create_rule(target="600519")
+        rule = self._create_rule(target="NVDA")
         notifier = self._notifier()
         worker = AlertWorker(config_provider=lambda: self._config(), service=self.service, notifier=notifier)
 
@@ -721,7 +721,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(triggers[0]["data_timestamp"], "2026-05-17T00:00:00")
 
     def test_price_cross_space_separated_quote_time_writes_timestamp(self) -> None:
-        rule = self._create_rule(target="600519")
+        rule = self._create_rule(target="NVDA")
         notifier = self._notifier()
         worker = AlertWorker(config_provider=lambda: self._config(), service=self.service, notifier=notifier)
 
@@ -737,7 +737,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(triggers[0]["data_timestamp"], "2026-05-17T15:00:00")
 
     def test_ambiguous_numeric_quote_timestamp_is_not_written_as_epoch(self) -> None:
-        rule = self._create_rule(target="600519")
+        rule = self._create_rule(target="NVDA")
         notifier = self._notifier()
         worker = AlertWorker(config_provider=lambda: self._config(), service=self.service, notifier=notifier)
 
@@ -753,7 +753,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertIsNone(triggers[0]["data_timestamp"])
 
     def test_service_test_rule_exception_uses_same_sanitized_reason_and_message(self) -> None:
-        rule = self._create_rule(target="600519")
+        rule = self._create_rule(target="NVDA")
 
         async def _raise(_rule, _monitor, **_kwargs):
             raise RuntimeError("token=secret-token failed at https://example.com/webhook")
@@ -896,13 +896,13 @@ class AlertWorkerTestCase(unittest.TestCase):
     def test_technical_indicator_rules_share_run_once_daily_cache(self) -> None:
         self._create_rule(
             name="MA one",
-            target="600519",
+            target="NVDA",
             alert_type="ma_price_cross",
             parameters={"window": 2, "direction": "above"},
         )
         self._create_rule(
             name="MA two",
-            target="600519",
+            target="NVDA",
             alert_type="ma_price_cross",
             parameters={"window": 2, "direction": "above"},
         )
@@ -929,12 +929,12 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(second["triggered"], 2)
         self.assertEqual(len(self._triggers(status="triggered")), 2)
         self.assertEqual(manager.get_daily_data.call_count, 2)
-        manager.get_daily_data.assert_called_with("600519", days=33)
+        manager.get_daily_data.assert_called_with("NVDA", days=33)
 
     def test_db_triggered_history_deduplicates_same_daily_signal(self) -> None:
         rule = self._create_rule(
             name="MA",
-            target="600519",
+            target="NVDA",
             alert_type="ma_price_cross",
             parameters={"window": 2, "direction": "above"},
             cooldown_policy={"cooldown_seconds": 60},
@@ -973,7 +973,7 @@ class AlertWorkerTestCase(unittest.TestCase):
     def test_db_triggered_history_keeps_distinct_data_timestamps(self) -> None:
         rule = self._create_rule(
             name="MA",
-            target="600519",
+            target="NVDA",
             alert_type="ma_price_cross",
             parameters={"window": 2, "direction": "above"},
             cooldown_policy={"cooldown_seconds": 60},
@@ -1017,7 +1017,7 @@ class AlertWorkerTestCase(unittest.TestCase):
     def test_cooldown_zero_reuses_same_trigger_history_but_keeps_notifications(self) -> None:
         rule = self._create_rule(
             name="MA",
-            target="600519",
+            target="NVDA",
             alert_type="ma_price_cross",
             parameters={"window": 2, "direction": "above"},
             cooldown_policy={"cooldown_seconds": 0},
@@ -1053,14 +1053,14 @@ class AlertWorkerTestCase(unittest.TestCase):
     def test_db_triggered_history_deduplicates_per_rule_id(self) -> None:
         first_rule = self._create_rule(
             name="MA one",
-            target="600519",
+            target="NVDA",
             alert_type="ma_price_cross",
             parameters={"window": 2, "direction": "above"},
             cooldown_policy={"cooldown_seconds": 60},
         )
         second_rule = self._create_rule(
             name="MA two",
-            target="600519",
+            target="NVDA",
             alert_type="ma_price_cross",
             parameters={"window": 2, "direction": "above"},
             cooldown_policy={"cooldown_seconds": 60},
@@ -1090,7 +1090,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual({item["rule_id"] for item in triggers}, {first_rule["id"], second_rule["id"]})
 
     def test_non_triggered_status_history_is_not_deduplicated(self) -> None:
-        self._create_rule(name="Skipped", target="600519")
+        self._create_rule(name="Skipped", target="NVDA")
         self._create_rule(
             name="Degraded",
             target="000858",
@@ -1099,14 +1099,14 @@ class AlertWorkerTestCase(unittest.TestCase):
         )
         self._create_rule(
             name="Failed",
-            target="300750",
+            target="TSLA",
             alert_type="price_change_percent",
             parameters={"direction": "down", "change_pct": 3.0},
         )
         status_by_target = {
-            "600519": "skipped",
+            "NVDA": "skipped",
             "000858": "degraded",
-            "300750": "failed",
+            "TSLA": "failed",
         }
 
         async def _evaluate(rule, _monitor, **_kwargs):
@@ -1136,7 +1136,7 @@ class AlertWorkerTestCase(unittest.TestCase):
     def test_technical_indicator_insufficient_data_writes_degraded_trigger(self) -> None:
         rule = self._create_rule(
             name="MA insufficient",
-            target="600519",
+            target="NVDA",
             alert_type="ma_price_cross",
             parameters={"window": 20, "direction": "above"},
         )
@@ -1161,15 +1161,15 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(stats["degraded"], 1)
         triggers = self._triggers(rule_id=rule["id"], status="degraded")
         self.assertEqual(len(triggers), 1)
-        self.assertEqual(triggers[0]["target"], "600519")
+        self.assertEqual(triggers[0]["target"], "NVDA")
         self.assertIn("insufficient data: need 21 bars, got 3", triggers[0]["diagnostics"])
-        manager.get_daily_data.assert_called_once_with("600519", days=63)
+        manager.get_daily_data.assert_called_once_with("NVDA", days=63)
         notifier.send_with_results.assert_not_called()
 
     def test_technical_indicator_fetch_exception_writes_failed_trigger(self) -> None:
         self._create_rule(
             name="MA",
-            target="600519",
+            target="NVDA",
             alert_type="ma_price_cross",
             parameters={"window": 2, "direction": "above"},
         )
@@ -1195,7 +1195,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.service.repo.create_rule({
             "name": "Future rule",
             "target_scope": "single_symbol",
-            "target": "600519",
+            "target": "NVDA",
             "alert_type": "future_indicator",
             "parameters": "{}",
             "severity": "warning",
@@ -1282,17 +1282,17 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(triggers[0]["data_source"], "market_light")
 
     def test_single_rule_failure_does_not_block_other_rules(self) -> None:
-        self._create_rule(target="600519")
+        self._create_rule(target="NVDA")
         self._create_rule(
             name="CATL drop",
-            target="300750",
+            target="TSLA",
             alert_type="price_change_percent",
             parameters={"direction": "down", "change_pct": 3.0},
         )
         notifier = self._notifier()
 
         async def _quote(_monitor, stock_code):
-            if stock_code == "600519":
+            if stock_code == "NVDA":
                 raise RuntimeError("token=secret-token failed at https://example.com/webhook")
             return {"pct_chg": "-3.25%"}
 
@@ -1309,17 +1309,17 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(len(self._triggers(status="triggered")), 1)
 
     def test_notification_failure_does_not_block_other_rules(self) -> None:
-        self._create_rule(target="600519")
+        self._create_rule(target="NVDA")
         self._create_rule(
             name="CATL drop",
-            target="300750",
+            target="TSLA",
             alert_type="price_change_percent",
             parameters={"direction": "down", "change_pct": 3.0},
         )
         notifier = self._notifier(RuntimeError("webhook secret failed"), self._dispatch_result(True))
 
         async def _quote(_monitor, stock_code):
-            if stock_code == "600519":
+            if stock_code == "NVDA":
                 return SimpleNamespace(price=1810.0)
             return {"pct_chg": "-3.25%"}
 
@@ -1334,7 +1334,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(notifier.send_with_results.call_count, 2)
 
     def test_notification_dispatch_results_are_recorded_and_success_updates_cooldown(self) -> None:
-        rule = self._create_rule(target="600519", cooldown_policy={"cooldown_seconds": 60})
+        rule = self._create_rule(target="NVDA", cooldown_policy={"cooldown_seconds": 60})
 
         class FakeNotifier:
             def send_with_results(self, *_args, **_kwargs):
@@ -1365,13 +1365,13 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertTrue(by_channel["custom"]["success"])
         cooldown = self.service.repo.get_rule_cooldown_summary(
             rule_id=rule["id"],
-            target="600519",
+            target="NVDA",
             severity="warning",
         )
         self.assertIsNotNone(cooldown)
 
     def test_noise_suppression_records_synthetic_attempt_without_upserting_cooldown(self) -> None:
-        rule = self._create_rule(target="600519", cooldown_policy={"cooldown_seconds": 60})
+        rule = self._create_rule(target="NVDA", cooldown_policy={"cooldown_seconds": 60})
 
         class FakeNotifier:
             def send_with_results(self, *_args, **_kwargs):
@@ -1398,13 +1398,13 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(notifications[0]["error_code"], "noise_suppressed")
         cooldown = self.service.repo.get_rule_cooldown_summary(
             rule_id=rule["id"],
-            target="600519",
+            target="NVDA",
             severity="warning",
         )
         self.assertIsNone(cooldown)
 
     def test_no_channel_and_all_failed_do_not_upsert_cooldown(self) -> None:
-        rule = self._create_rule(target="600519", cooldown_policy={"cooldown_seconds": 60})
+        rule = self._create_rule(target="NVDA", cooldown_policy={"cooldown_seconds": 60})
         dispatches = [
             NotificationDispatchResult(dispatched=False, success=False, status="no_channel", message="no channel"),
             NotificationDispatchResult(
@@ -1433,16 +1433,16 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(channels, {"__no_channel__", "wechat"})
         cooldown = self.service.repo.get_rule_cooldown_summary(
             rule_id=rule["id"],
-            target="600519",
+            target="NVDA",
             severity="warning",
         )
         self.assertIsNone(cooldown)
 
     def test_trigger_record_failure_does_not_block_other_rules(self) -> None:
-        self._create_rule(target="600519")
+        self._create_rule(target="NVDA")
         self._create_rule(
             name="CATL drop",
-            target="300750",
+            target="TSLA",
             alert_type="price_change_percent",
             parameters={"direction": "down", "change_pct": 3.0},
         )
@@ -1450,12 +1450,12 @@ class AlertWorkerTestCase(unittest.TestCase):
         original_create_trigger = self.service.repo.create_trigger
 
         def _create_trigger(fields):
-            if fields["target"] == "600519":
+            if fields["target"] == "NVDA":
                 raise RuntimeError("database locked")
             return original_create_trigger(fields)
 
         async def _quote(_monitor, stock_code):
-            if stock_code == "600519":
+            if stock_code == "NVDA":
                 return SimpleNamespace(price=1810.0)
             return {"pct_chg": "-3.25%"}
 
@@ -1469,10 +1469,10 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(stats["notified"], 2)
         triggers = self._triggers(status="triggered")
         self.assertEqual(len(triggers), 1)
-        self.assertEqual(triggers[0]["target"], "300750")
+        self.assertEqual(triggers[0]["target"], "TSLA")
 
     def test_db_cooldown_suppresses_duplicate_notifications_but_expires(self) -> None:
-        self._create_rule(target="600519", cooldown_policy={"cooldown_seconds": 60})
+        self._create_rule(target="NVDA", cooldown_policy={"cooldown_seconds": 60})
         notifier = self._notifier()
         now = {"value": 1000.0}
 
@@ -1500,7 +1500,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(cooldown_attempts[0]["error_code"], "cooldown_active")
 
     def test_db_cooldown_read_failure_uses_fingerprint_fallback(self) -> None:
-        self._create_rule(target="600519", cooldown_policy={"cooldown_seconds": 60})
+        self._create_rule(target="NVDA", cooldown_policy={"cooldown_seconds": 60})
         notifier = self._notifier()
         now = {"value": 1000.0}
 
@@ -1536,7 +1536,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertNotIn("secret-token", suppressed_attempts[0]["diagnostics"] or "")
 
     def test_failed_db_notification_does_not_start_read_failure_fallback_window(self) -> None:
-        self._create_rule(target="600519", cooldown_policy={"cooldown_seconds": 60})
+        self._create_rule(target="NVDA", cooldown_policy={"cooldown_seconds": 60})
         notifier = self._notifier(self._dispatch_result(False), self._dispatch_result(True))
         now = {"value": 1000.0}
 
@@ -1568,7 +1568,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(len(self._notifications(channel="__cooldown_read_failed__")), 1)
 
     def test_db_rule_with_cooldown_zero_is_not_suppressed_by_fingerprint(self) -> None:
-        self._create_rule(target="600519", cooldown_policy={"cooldown_seconds": 0})
+        self._create_rule(target="NVDA", cooldown_policy={"cooldown_seconds": 0})
         notifier = self._notifier()
         now = {"value": 1000.0}
 
@@ -1592,7 +1592,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(self._notifications(channel="__cooldown__"), [])
 
     def test_legacy_rule_still_uses_fingerprint_suppression(self) -> None:
-        raw_rules = '[{"stock_code":"600519","alert_type":"price_cross","direction":"above","price":1800}]'
+        raw_rules = '[{"stock_code":"NVDA","alert_type":"price_cross","direction":"above","price":1800}]'
         notifier = self._notifier()
         now = {"value": 1000.0}
 
@@ -1617,7 +1617,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(len(self._triggers(status="triggered")), 3)
 
     def test_failed_db_notification_attempts_do_not_start_cooldown_window(self) -> None:
-        self._create_rule(target="600519")
+        self._create_rule(target="NVDA")
         notifier = self._notifier(
             self._dispatch_result(False),
             RuntimeError("temporary webhook failure"),
@@ -1662,7 +1662,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         )
         notifier = self._notifier()
         config = self._config()
-        config.stock_list = ["600519", "000001"]
+        config.stock_list = ["NVDA", "MSFT"]
         now = {"value": 1000.0}
 
         async def _quote(_monitor, _stock_code):
@@ -1689,7 +1689,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(second["cooldown_suppressed"], 2)
         self.assertEqual(notifier.send_with_results.call_count, 2)
         targets = {item["target"] for item in self._triggers(status="triggered")}
-        self.assertEqual(targets, {"600519", "000001"})
+        self.assertEqual(targets, {"NVDA", "MSFT"})
 
     def test_p6_empty_watchlist_writes_skipped_trigger(self) -> None:
         self._create_rule(

@@ -31,7 +31,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self.env_path.write_text(
             "\n".join(
                 [
-                    "STOCK_LIST=600519,000001",
+                    "STOCK_LIST=NVDA,MSFT",
                     "GEMINI_API_KEY=secret-key-value",
                     "SCHEDULE_TIME=18:00",
                     "LOG_LEVEL=INFO",
@@ -62,7 +62,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
     # one reason, so an assertion about the Agent check cannot be satisfied by an
     # unrelated primary-model error.
     _AGENT_ONLY_BROKEN_ENV = (
-        "STOCK_LIST=600519",
+        "STOCK_LIST=NVDA",
         "AGENT_LITELLM_MODEL=openai/hermes-agent",
         "LLM_CHANNELS=primary,hermes",
         "LLM_PRIMARY_PROTOCOL=openai",
@@ -185,7 +185,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_get_config_masks_hermes_secret_fields(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "LLM_CHANNELS=hermes",
             "LLM_HERMES_API_KEY=sk-hermes-secret-value",
             "LLM_HERMES_API_KEYS=sk-old-secret-value",
@@ -204,7 +204,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_get_config_masks_ibkr_flex_token(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "IBKR_FLEX_TOKEN=flex-secret-token",
             "IBKR_FLEX_QUERY_ID=1712897",
         )
@@ -216,7 +216,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_hermes_saved_secret_changed_port_does_not_send_request(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "LLM_CHANNELS=hermes",
             "LLM_HERMES_PROTOCOL=openai",
             "LLM_HERMES_BASE_URL=http://127.0.0.1:8642/v1",
@@ -239,7 +239,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_hermes_saved_secret_runtime_env_cannot_rebind_endpoint(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "LLM_CHANNELS=hermes",
             "LLM_HERMES_PROTOCOL=openai",
             "LLM_HERMES_BASE_URL=http://127.0.0.1:8642/v1",
@@ -550,7 +550,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_hermes_saved_literal_masked_key_is_not_reused(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "LLM_CHANNELS=hermes",
             "LLM_HERMES_BASE_URL=http://127.0.0.1:8642/v1",
             "LLM_HERMES_API_KEY=******",
@@ -708,7 +708,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_get_config_masks_llm_usage_hmac_secret(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "LLM_USAGE_HMAC_SECRET=telemetry-secret",
             "LLM_USAGE_HMAC_KEY_VERSION=test-v1",
         )
@@ -730,7 +730,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self.assertFalse(items["REPORT_SHOW_LLM_MODEL"]["raw_value_exists"])
 
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "GEMINI_API_KEY=secret-key-value",
             "SCHEDULE_TIME=18:00",
             "LOG_LEVEL=INFO",
@@ -757,7 +757,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         for backend in sorted(GENERATION_ONLY_BACKEND_IDS):
             with self.subTest(backend=backend):
                 self._rewrite_env(
-                    "STOCK_LIST=600519,000001",
+                    "STOCK_LIST=NVDA,MSFT",
                     f"AGENT_GENERATION_BACKEND={backend}",
                 )
 
@@ -773,7 +773,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_get_config_preserves_explicit_empty_switch_value(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "GEMINI_API_KEY=secret-key-value",
             "SCHEDULE_TIME=18:00",
             "LOG_LEVEL=INFO",
@@ -788,7 +788,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_get_config_preserves_explicit_empty_report_show_llm_model_value(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "GEMINI_API_KEY=secret-key-value",
             "SCHEDULE_TIME=18:00",
             "LOG_LEVEL=INFO",
@@ -803,14 +803,14 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_get_config_uses_runtime_env_as_display_fallback(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
             "LOG_LEVEL=INFO",
         )
 
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "300750",
+                "STOCK_LIST": "AMZN",
                 "LITELLM_MODEL": "openai/gpt-5",
                 "LLM_CHANNELS": "my_proxy",
                 "LLM_MY_PROXY_BASE_URL": "https://proxy.example.com/v1",
@@ -824,7 +824,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
         items = {item["key"]: item for item in payload["items"]}
         raw_items = {item["key"]: item for item in raw_payload["items"]}
-        self.assertEqual(items["STOCK_LIST"]["value"], "600519")
+        self.assertEqual(items["STOCK_LIST"]["value"], "NVDA")
         self.assertTrue(items["STOCK_LIST"]["raw_value_exists"])
         self.assertEqual(items["LITELLM_MODEL"]["value"], "openai/gpt-5")
         self.assertFalse(items["LITELLM_MODEL"]["raw_value_exists"])
@@ -841,7 +841,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_get_config_runtime_env_fallback_does_not_persist_llm_fields_on_save(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
             "LOG_LEVEL=INFO",
         )
 
@@ -869,13 +869,13 @@ class SystemConfigServiceTestCase(unittest.TestCase):
             current_version = self.manager.get_config_version()
             response = self.service.update(
                 config_version=current_version,
-                items=[{"key": "STOCK_LIST", "value": "300750"}],
+                items=[{"key": "STOCK_LIST", "value": "AMZN"}],
                 reload_now=False,
             )
             self.assertTrue(response["success"])
 
             current_map = self.manager.read_config_map()
-            self.assertEqual(current_map["STOCK_LIST"], "300750")
+            self.assertEqual(current_map["STOCK_LIST"], "AMZN")
             self.assertNotIn("LITELLM_MODEL", current_map)
             self.assertNotIn("LLM_MY_PROXY_BASE_URL", current_map)
             self.assertNotIn("LLM_MY_PROXY_MODELS", current_map)
@@ -894,7 +894,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_runtime_env_fallback_does_not_override_saved_provider_and_base_url_settings(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
             "LOG_LEVEL=INFO",
             "LITELLM_MODEL=openai/gpt-4o-mini",
             "OPENAI_MODEL=gpt-4.1",
@@ -922,13 +922,13 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
             response = self.service.update(
                 config_version=self.manager.get_config_version(),
-                items=[{"key": "STOCK_LIST", "value": "300750"}],
+                items=[{"key": "STOCK_LIST", "value": "AMZN"}],
                 reload_now=False,
             )
             self.assertTrue(response["success"])
 
             current_map = self.manager.read_config_map()
-            self.assertEqual(current_map["STOCK_LIST"], "300750")
+            self.assertEqual(current_map["STOCK_LIST"], "AMZN")
             self.assertEqual(current_map["LITELLM_MODEL"], "openai/gpt-4o-mini")
             self.assertEqual(current_map["OPENAI_MODEL"], "gpt-4.1")
             self.assertNotIn("OPENAI_BASE_URL", current_map)
@@ -936,7 +936,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_validate_uses_runtime_injected_llm_channels_for_support_keys(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
             "LOG_LEVEL=INFO",
         )
 
@@ -965,7 +965,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_partial_updates_scope_llm_checks_but_routing_changes_still_validate(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
             "LLM_CHANNELS=primary",
             "LLM_PRIMARY_PROTOCOL=openai",
             "LLM_PRIMARY_API_KEY=test-secret",
@@ -1195,7 +1195,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_get_config_switch_type_uses_runtime_env_display_fallback(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
             "LOG_LEVEL=INFO",
         )
 
@@ -1208,7 +1208,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_get_config_with_schema_hides_unregistered_env_keys(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "DATABASE_PATH=./custom/stock_analysis.db",
             "SQLITE_WAL_ENABLED=true",
             "USE_PROXY=true",
@@ -1230,7 +1230,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_get_config_with_schema_keeps_declared_llm_channel_support_keys(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "LLM_CHANNELS=deepseek,my_proxy",
             "LLM_DEEPSEEK_PROTOCOL=deepseek",
             "LLM_DEEPSEEK_BASE_URL=https://api.deepseek.com",
@@ -1257,7 +1257,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_get_config_without_schema_keeps_unregistered_env_keys(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "DATABASE_PATH=./custom/stock_analysis.db",
             "SQLITE_WAL_ENABLED=true",
         )
@@ -1285,7 +1285,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self._rewrite_env(
             "LITELLM_MODEL=gemini/gemini-3-flash-preview",
             "GEMINI_API_KEY=secret-key-value",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True):
@@ -1513,7 +1513,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self._rewrite_env(
             "GENERATION_BACKEND=codex_cli",
             "GENERATION_FALLBACK_BACKEND=",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True), \
@@ -1553,7 +1553,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self._rewrite_env(
             "GENERATION_BACKEND=codex_cli",
             "GENERATION_FALLBACK_BACKEND=",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True), \
@@ -1572,7 +1572,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
             "GENERATION_FALLBACK_BACKEND=",
             "AGENT_LITELLM_MODEL=openai/gpt-6.1-sol",
             "OPENAI_API_KEY=secret-key-value",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True), \
@@ -1590,7 +1590,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
             "GENERATION_FALLBACK_BACKEND=",
             "LITELLM_MODEL=openai/gpt-6.1-sol",
             "OPENAI_API_KEY=secret-key-value",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True), \
@@ -1614,7 +1614,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
             "LLM_HERMES_API_KEY=test-key",
             "LLM_HERMES_MODELS=hermes-agent",
             "LITELLM_MODEL=openai/hermes-agent",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True), \
@@ -1635,7 +1635,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self._rewrite_env(
             "GENERATION_BACKEND=codex_cli",
             "AGENT_GENERATION_BACKEND=codex_cli",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True), \
@@ -1652,7 +1652,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
                 self._rewrite_env(
                     "GENERATION_BACKEND=litellm",
                     f"AGENT_GENERATION_BACKEND={backend}",
-                    "STOCK_LIST=600519",
+                    "STOCK_LIST=NVDA",
                 )
 
                 with patch.dict(os.environ, {}, clear=True):
@@ -1666,7 +1666,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self._rewrite_env(
             "GENERATION_BACKEND=opencode_cli",
             "GENERATION_FALLBACK_BACKEND=",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True), \
@@ -1681,7 +1681,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self._rewrite_env(
             "GENERATION_BACKEND=codex_cli",
             "AGENT_GENERATION_BACKEND=litellm",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True), \
@@ -1696,7 +1696,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
     def test_get_setup_status_accepts_anspire_one_key_llm(self) -> None:
         self._rewrite_env(
             "ANSPIRE_API_KEYS=sk-anspire-test-value",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True):
@@ -1713,7 +1713,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
             "LLM_ANSPIRE_ENABLED=",
             "ANSPIRE_LLM_ENABLED=false",
             "ANSPIRE_API_KEYS=sk-anspire-test-value",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True):
@@ -1729,7 +1729,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
             "LLM_CHANNELS=anspire",
             "LLM_ANSPIRE_ENABLED=false",
             "ANSPIRE_API_KEYS=sk-anspire-test-value",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True):
@@ -1743,7 +1743,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
     def test_get_setup_status_accepts_direct_env_primary_without_provider_key(self) -> None:
         self._rewrite_env(
             "LITELLM_MODEL=minimax/MiniMax-M1",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
 
         with patch.dict(os.environ, {}, clear=True):
@@ -1758,7 +1758,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         base_lines = [
             "LITELLM_MODEL=gemini/gemini-3-flash-preview",
             "GEMINI_API_KEY=secret-key-value",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         ]
 
         self._rewrite_env(*base_lines, "PUSHOVER_USER_KEY=user-key")
@@ -1819,7 +1819,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self._rewrite_env(
             "LITELLM_MODEL=gemini/gemini-3-flash-preview",
             "GEMINI_API_KEY=secret-key-value",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
             "FEISHU_APP_ID=cli_xxx",
             "FEISHU_APP_SECRET=secret_xxx",
             "FEISHU_CHAT_ID=oc_xxx",
@@ -1835,7 +1835,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         base_lines = [
             "LITELLM_MODEL=gemini/gemini-3-flash-preview",
             "GEMINI_API_KEY=secret-key-value",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         ]
         partial_cases = [
             ("FEISHU_APP_ID=cli_xxx", "FEISHU_APP_SECRET=secret_xxx"),
@@ -1859,7 +1859,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
             {
                 "LITELLM_MODEL": "gemini/gemini-3-flash-preview",
                 "GEMINI_API_KEY": "runtime-secret",
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "NVDA",
             },
             clear=True,
         ), patch("src.services.system_config_service.Config.reset_instance") as mock_reset, \
@@ -2012,7 +2012,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
                  next_step="请调整 AGENT_LITELLM_MODEL 或补齐对应渠道配置。",
                  next_code="llm_agent.fix_agent_model"),
             # stock_list
-            dict(env=("STOCK_LIST=600519,000001,AAPL",), key="stock_list", code="stock_list.configured",
+            dict(env=("STOCK_LIST=NVDA,MSFT,AAPL",), key="stock_list", code="stock_list.configured",
                  params={"count": 3}, message="已配置 3 只股票。", next_step=None, next_code=None),
             dict(env=("",), key="stock_list", code="stock_list.empty", params={},
                  message="当前 STOCK_LIST 为空。", next_step="请至少添加 1 只股票用于首次试跑。",
@@ -2089,7 +2089,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
     def test_get_setup_status_stock_list_scenario_from_spec(self) -> None:
         checks = self._setup_checks_for(
             *("LITELLM_MODEL=gemini/gemini-3-flash-preview", "GEMINI_API_KEY=secret-key-value",
-              "STOCK_LIST=600519,000001,AAPL"),
+              "STOCK_LIST=NVDA,MSFT,AAPL"),
         )
         stock = checks["stock_list"]
         self.assertEqual(stock["key"], "stock_list")
@@ -2108,7 +2108,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self._rewrite_env(
             "LITELLM_MODEL=gemini/gemini-3-flash-preview",
             "GEMINI_API_KEY=secret-key-value",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
             f"DATABASE_PATH={db_path}",
         )
 
@@ -2121,7 +2121,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_export_desktop_env_returns_raw_text(self) -> None:
         self.env_path.write_text(
-            "# Desktop config\nSTOCK_LIST=600519,000001\n\nGEMINI_API_KEY=secret-key-value\n",
+            "# Desktop config\nSTOCK_LIST=NVDA,MSFT\n\nGEMINI_API_KEY=secret-key-value\n",
             encoding="utf-8",
         )
 
@@ -2129,13 +2129,13 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
         self.assertEqual(
             payload["content"],
-            "# Desktop config\nSTOCK_LIST=600519,000001\n\nGEMINI_API_KEY=secret-key-value\n",
+            "# Desktop config\nSTOCK_LIST=NVDA,MSFT\n\nGEMINI_API_KEY=secret-key-value\n",
         )
         self.assertEqual(payload["config_version"], self.manager.get_config_version())
 
     def test_export_desktop_env_preserves_hidden_web_settings_keys(self) -> None:
         self.env_path.write_text(
-            "STOCK_LIST=600519\nDATABASE_PATH=./custom/stock_analysis.db\nUSE_PROXY=true\n",
+            "STOCK_LIST=NVDA\nDATABASE_PATH=./custom/stock_analysis.db\nUSE_PROXY=true\n",
             encoding="utf-8",
         )
 
@@ -2149,13 +2149,13 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
         payload = self.service.import_desktop_env(
             config_version=current_version,
-            content="STOCK_LIST=300750\nCUSTOM_NOTE=desktop backup\n",
+            content="STOCK_LIST=AMZN\nCUSTOM_NOTE=desktop backup\n",
             reload_now=False,
         )
 
         self.assertTrue(payload["success"])
         current_map = self.manager.read_config_map()
-        self.assertEqual(current_map["STOCK_LIST"], "300750")
+        self.assertEqual(current_map["STOCK_LIST"], "AMZN")
         self.assertEqual(current_map["CUSTOM_NOTE"], "desktop backup")
         self.assertEqual(current_map["GEMINI_API_KEY"], "secret-key-value")
 
@@ -2189,12 +2189,12 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
         self.service.import_desktop_env(
             config_version=current_version,
-            content="STOCK_LIST=000001\nSTOCK_LIST=300750\n",
+            content="STOCK_LIST=MSFT\nSTOCK_LIST=AMZN\n",
             reload_now=False,
         )
 
         current_map = self.manager.read_config_map()
-        self.assertEqual(current_map["STOCK_LIST"], "300750")
+        self.assertEqual(current_map["STOCK_LIST"], "AMZN")
 
     def test_import_desktop_env_allows_empty_assignment(self) -> None:
         current_version = self.manager.get_config_version()
@@ -2254,7 +2254,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         with self.assertRaises(ConfigConflictError):
             self.service.import_desktop_env(
                 config_version="stale-version",
-                content="STOCK_LIST=300750\n",
+                content="STOCK_LIST=AMZN\n",
                 reload_now=False,
             )
 
@@ -2264,7 +2264,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
             config_version=old_version,
             items=[
                 {"key": "GEMINI_API_KEY", "value": "******"},
-                {"key": "STOCK_LIST", "value": "600519,300750"},
+                {"key": "STOCK_LIST", "value": "NVDA,AMZN"},
             ],
             mask_token="******",
             reload_now=False,
@@ -2276,12 +2276,12 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self.assertIn("STOCK_LIST", response["updated_keys"])
 
         current_map = self.manager.read_config_map()
-        self.assertEqual(current_map["STOCK_LIST"], "600519,300750")
+        self.assertEqual(current_map["STOCK_LIST"], "NVDA,AMZN")
         self.assertEqual(current_map["GEMINI_API_KEY"], "secret-key-value")
 
     def test_update_builtin_screening_enable_does_not_rewrite_llm_fields(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "LITELLM_MODEL=openai/gpt-4o-mini",
             "AGENT_LITELLM_MODEL=openai/gpt-4o",
             "OPENAI_BASE_URL=https://api.openai.com/v1",
@@ -3230,7 +3230,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
             "key": "AGENT_EVENT_ALERT_RULES_JSON",
             "value": (
                 "[\n"
-                '  {"stock_code":"600519","alert_type":"price_cross","direction":"above","price":1800}\n'
+                '  {"stock_code":"NVDA","alert_type":"price_cross","direction":"above","price":1800}\n'
                 "]"
             ),
         }])
@@ -3245,7 +3245,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
                 "key": "AGENT_EVENT_ALERT_RULES_JSON",
                 "value": (
                     "[\n"
-                    '  {"stock_code":"600519","alert_type":"price_cross","direction":"above","price":1800}\n'
+                    '  {"stock_code":"NVDA","alert_type":"price_cross","direction":"above","price":1800}\n'
                     "]"
                 ),
             }],
@@ -3256,7 +3256,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         current_map = self.manager.read_config_map()
         self.assertEqual(
             current_map["AGENT_EVENT_ALERT_RULES_JSON"],
-            '[{"stock_code":"600519","alert_type":"price_cross","direction":"above","price":1800}]',
+            '[{"stock_code":"NVDA","alert_type":"price_cross","direction":"above","price":1800}]',
         )
 
     def test_validate_accepts_legacy_agent_orchestrator_mode_alias(self) -> None:
@@ -3456,7 +3456,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
     def test_minimal_modelflare_config_is_valid_and_ready_without_persisting_defaults(self) -> None:
         self._rewrite_env(
             "MODELFLARE_KEY=sk-test",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
         before = self.env_path.read_text(encoding="utf-8")
         with patch.dict(os.environ, {}, clear=True):
@@ -3472,7 +3472,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self.assertEqual(self.env_path.read_text(encoding="utf-8"), before)
 
     def test_modelflare_one_key_runtime_display_and_draft_validation_do_not_persist(self) -> None:
-        self._rewrite_env("STOCK_LIST=600519")
+        self._rewrite_env("STOCK_LIST=NVDA")
         before = self.env_path.read_text(encoding="utf-8")
         with patch.dict(os.environ, {"MODELFLARE_KEY": "sk-test"}, clear=True):
             config = self.service.get_config()
@@ -3493,7 +3493,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         self._rewrite_env(
             "LLM_CHANNELS=modelflare", "LLM_MODELFLARE_API_KEY=sk-test",
             "LITELLM_MODEL=openai/account-model", "LITELLM_FALLBACK_MODELS=openai/fallback-model",
-            "STOCK_LIST=600519",
+            "STOCK_LIST=NVDA",
         )
         before = self.env_path.read_text(encoding="utf-8")
         completion.return_value = self._mock_completion_response()
@@ -4071,7 +4071,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_update_runtime_model_cleanup_does_not_rewrite_temperature(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "LLM_CHANNELS=deepseek",
             "LLM_DEEPSEEK_PROTOCOL=deepseek",
             "LLM_DEEPSEEK_BASE_URL=https://api.deepseek.com",
@@ -4109,7 +4109,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_update_warns_when_clearing_unsupported_hermes_keys(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "LLM_CHANNELS=hermes",
             "LLM_HERMES_PROTOCOL=openai",
             "LLM_HERMES_BASE_URL=http://127.0.0.1:8642/v1",
@@ -4769,7 +4769,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
     def test_validate_reports_invalid_event_rule_semantics(self) -> None:
         validation = self.service.validate(items=[{
             "key": "AGENT_EVENT_ALERT_RULES_JSON",
-            "value": '[{"stock_code":"600519","alert_type":"price_cross","status":"bad","direction":"above","price":1800}]',
+            "value": '[{"stock_code":"NVDA","alert_type":"price_cross","status":"bad","direction":"above","price":1800}]',
         }])
 
         self.assertFalse(validation["valid"])
@@ -4779,7 +4779,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         validation = self.service.validate(items=[{
             "key": "AGENT_EVENT_ALERT_RULES_JSON",
             "value": (
-                '[{"stock_code":"300750","alert_type":"price_change_percent",'
+                '[{"stock_code":"AMZN","alert_type":"price_change_percent",'
                 '"direction":"down","change_pct":3.0}]'
             ),
         }])
@@ -4790,7 +4790,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
     def test_validate_rejects_unsupported_event_rule_type(self) -> None:
         validation = self.service.validate(items=[{
             "key": "AGENT_EVENT_ALERT_RULES_JSON",
-            "value": '[{"stock_code":"600519","alert_type":"sentiment_shift"}]',
+            "value": '[{"stock_code":"NVDA","alert_type":"sentiment_shift"}]',
         }])
 
         self.assertFalse(validation["valid"])
@@ -4822,7 +4822,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         """
         response = self.service.update(
             config_version=self.manager.get_config_version(),
-            items=[{"key": "STOCK_LIST", "value": "600519"}],
+            items=[{"key": "STOCK_LIST", "value": "NVDA"}],
             reload_now=True,
         )
 
@@ -4830,16 +4830,16 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         mock_reload_runtime_singletons.assert_not_called()
 
     def test_update_with_reload_applies_updated_env_file_when_process_env_is_stale(self) -> None:
-        os.environ["STOCK_LIST"] = "600519,000001"
+        os.environ["STOCK_LIST"] = "NVDA,MSFT"
 
         response = self.service.update(
             config_version=self.manager.get_config_version(),
-            items=[{"key": "STOCK_LIST", "value": "300750,TSLA"}],
+            items=[{"key": "STOCK_LIST", "value": "AMZN,TSLA"}],
             reload_now=True,
         )
 
         self.assertTrue(response["success"])
-        self.assertEqual(Config.get_instance().stock_list, ["300750", "TSLA"])
+        self.assertEqual(Config.get_instance().stock_list, ["AMZN", "TSLA"])
 
     @patch.object(SystemConfigService, "_reload_runtime_singletons")
     def test_update_escapes_custom_webhook_template_and_runtime_reads_literals(
@@ -4897,7 +4897,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
         with self.assertRaises(ConfigConflictError):
             self.service.update(
                 config_version="stale-version",
-                items=[{"key": "STOCK_LIST", "value": "600519"}],
+                items=[{"key": "STOCK_LIST", "value": "NVDA"}],
                 reload_now=False,
             )
 
@@ -5021,7 +5021,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_update_warns_when_runtime_model_references_are_cleared(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "LLM_CHANNELS=deepseek",
             "LLM_DEEPSEEK_PROTOCOL=deepseek",
             "LLM_DEEPSEEK_BASE_URL=https://api.deepseek.com",
@@ -5130,7 +5130,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_import_desktop_env_restores_runtime_models_after_cleanup(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "LLM_CHANNELS=deepseek",
             "LLM_DEEPSEEK_PROTOCOL=deepseek",
             "LLM_DEEPSEEK_BASE_URL=https://api.deepseek.com",
@@ -5179,7 +5179,7 @@ class SystemConfigServiceTestCase(unittest.TestCase):
 
     def test_import_desktop_env_restores_provider_and_base_url_after_provider_cleanup(self) -> None:
         self._rewrite_env(
-            "STOCK_LIST=600519,000001",
+            "STOCK_LIST=NVDA,MSFT",
             "LITELLM_MODEL=openai/gpt-4o-mini",
             "OPENAI_MODEL=gpt-4.1",
             "OPENAI_BASE_URL=https://openai.example.com/v1",

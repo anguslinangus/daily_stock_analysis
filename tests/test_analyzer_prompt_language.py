@@ -95,7 +95,7 @@ class EnglishStockPromptTemplateTestCase(unittest.TestCase):
     def test_english_system_prompt_has_no_chinese_template_text(self) -> None:
         for legacy in (True, False):
             analyzer = _make_analyzer(legacy=legacy, skill_instructions="### Skill 1: swing\n- watch support")
-            for code in ("600519", "AAPL", "hk00700"):
+            for code in ("NVDA", "AAPL", "hk00700"):
                 with self.subTest(legacy=legacy, code=code):
                     prompt = analyzer._get_analysis_system_prompt("en", stock_code=code)
                     self.assertEqual(_cjk_chars(prompt), "")
@@ -107,8 +107,8 @@ class EnglishStockPromptTemplateTestCase(unittest.TestCase):
         for legacy in (True, False):
             analyzer = _make_analyzer(legacy=legacy)
             with self.subTest(legacy=legacy):
-                zh_keys = _JSON_KEY_RE.findall(analyzer._get_analysis_system_prompt("zh", stock_code="600519"))
-                en_keys = _JSON_KEY_RE.findall(analyzer._get_analysis_system_prompt("en", stock_code="600519"))
+                zh_keys = _JSON_KEY_RE.findall(analyzer._get_analysis_system_prompt("zh", stock_code="NVDA"))
+                en_keys = _JSON_KEY_RE.findall(analyzer._get_analysis_system_prompt("en", stock_code="NVDA"))
                 self.assertGreater(len(zh_keys), 50)
                 self.assertEqual(en_keys, zh_keys)
 
@@ -139,7 +139,7 @@ class EnglishStockPromptTemplateTestCase(unittest.TestCase):
         self.assertNotEqual(_cjk_chars(skill_instructions), "")
 
         analyzer = _make_analyzer(legacy=False, skill_instructions=skill_instructions)
-        prompt = analyzer._get_analysis_system_prompt("en", stock_code="600519")
+        prompt = analyzer._get_analysis_system_prompt("en", stock_code="NVDA")
 
         self.assertIn(f"## Active Trading Skills\n\n{skill_instructions}\n", prompt)
         self.assertEqual(_cjk_chars(prompt.replace(skill_instructions, "")), "")
@@ -196,7 +196,7 @@ class EnglishStockPromptTemplateTestCase(unittest.TestCase):
         fake_cfg = SimpleNamespace(news_max_age_days=3, news_strategy_profile="short")
         with patch("src.analyzer.get_config", return_value=fake_cfg):
             prompt = analyzer._format_prompt(_rich_context(), "Apple", news_context="n", report_language="zh")
-        system_prompt = analyzer._get_analysis_system_prompt("zh", stock_code="600519")
+        system_prompt = analyzer._get_analysis_system_prompt("zh", stock_code="NVDA")
 
         self.assertIn("# 决策仪表盘分析请求", prompt)
         self.assertIn("## 技术面数据", prompt)
@@ -268,7 +268,6 @@ class NativeCurrencyPromptNotationTestCase(unittest.TestCase):
 
     CASES = (
         # code, close, expected close cell, expected sniper example
-        ("600519", 1850.0, "1850.0 元", "XX元"),
         ("AAPL", 185.2, "$185.2", "$XX"),
         ("hk00700", 320.4, "HK$320.4", "HK$XX"),
         ("2330.TW", 612, "NT$612", "NT$XX"),
@@ -302,14 +301,6 @@ class NativeCurrencyPromptNotationTestCase(unittest.TestCase):
             self.assertNotIn("XX元", system_prompt)
             self.assertIn("$120.0B", prompt)  # total market cap in USD compact units
 
-    def test_a_share_prompt_keeps_yuan_notation(self) -> None:
-        analyzer = _make_analyzer(legacy=True)
-        prompt = self._prompt(analyzer, "600519", 1850.0)
-        self.assertIn("| 当前价格 | 10.5 元 |", prompt)
-        # Chip distribution (A-share only) is no longer part of the prompt.
-        self.assertNotIn("平均成本", prompt)
-        self.assertIn("亿元", prompt)
-
 
 class PromptQuoteRawValueTestCase(unittest.TestCase):
     """Prompt quote cells keep HEAD output when values are missing and raw precision otherwise."""
@@ -331,8 +322,8 @@ class PromptQuoteRawValueTestCase(unittest.TestCase):
     def test_missing_today_bar_renders_na_like_head(self) -> None:
         for base in (None, "USD"):
             with self.subTest(base=base):
-                prompt = self._prompt("600519", {}, base)
-                self.assertIn("| N/A 元 |", prompt)
+                prompt = self._prompt("hk00700", {}, base)
+                self.assertIn("| N/A |", prompt)
                 self.assertNotIn("None", prompt.split("当前价格")[0])
                 us_prompt = self._prompt("AAPL", {}, base)
                 self.assertNotIn("| None |", us_prompt)

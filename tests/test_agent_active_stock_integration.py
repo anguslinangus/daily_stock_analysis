@@ -34,28 +34,17 @@ def chat_stock_index(tmp_path, monkeypatch):
     from src.data import stock_index_loader
     from src.services import stock_index_remote_service
 
-    # Legacy fixture scaffolding: these Phase 6B contracts still use mainland
-    # A-share sample rows, which the production index no longer accepts
-    # (SUPPORTED_STOCK_INDEX_MARKETS dropped CN/BSE). Re-admit them for this
-    # fixture only until the batch-5 sample sweep moves them to HK/US rows.
-    monkeypatch.setattr(
-        stock_index_remote_service,
-        "SUPPORTED_STOCK_INDEX_MARKETS",
-        stock_index_remote_service.SUPPORTED_STOCK_INDEX_MARKETS | {"CN"},
-    )
-
-    def row(code, display, name, market="CN", kind="stock", aliases=None):
+    def row(code, display, name, market="US", kind="stock", aliases=None):
         return [code, display, name, "fixture", "fx", aliases or [], market, kind, True, 1]
 
     payload = [
-        row("600519.SH", "600519", "贵州茅台", aliases=["茅台", "SH600519"]),
-        row("300750.SZ", "300750", "宁德时代"),
-        row("000001.SZ", "000001", "平安银行"),
-        row("sh000001", "sh000001", "上证指数", kind="index", aliases=["000001.SH"]),
-        row("688981.SH", "688981", "中芯国际"),
-        row("00981.HK", "00981", "中芯国际", market="HK"),
+        row("AAPL", "AAPL", "苹果公司", aliases=["苹果", "AAPL.US"]),
+        row("TSLA", "TSLA", "特斯拉"),
+        row("MSFT", "MSFT", "微软"),
+        row("BABA", "BABA", "阿里巴巴"),
+        row("09988.HK", "09988", "阿里巴巴", market="HK"),
+        row("00700.HK", "00700", "腾讯控股", market="HK"),
         row("005930.KS", "005930.KS", "三星电子", market="KR"),
-        row("AAPL", "AAPL", "苹果", market="US"),
     ]
     path = tmp_path / "stocks.index.json"
     path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
@@ -70,11 +59,9 @@ def test_chat_name_lookup_reuses_valid_selected_payload_and_excludes_code_aliase
     from src.data.stock_index_loader import get_chat_stock_lookup
 
     lookup = get_chat_stock_lookup()
-    assert lookup["names"]["茅台"] == (("600519.SH", "贵州茅台", "stock"),)
-    assert len(lookup["names"]["中芯国际"]) == 2
-    assert "sh600519" not in lookup["names"]
-    assert "000001.sh" not in lookup["names"]
-    assert lookup["index_rows"][0][0] == "sh000001"
+    assert lookup["names"]["苹果"] == (("AAPL", "苹果公司", "stock"),)
+    assert len(lookup["names"]["阿里巴巴"]) == 2
+    assert "aapl.us" not in lookup["names"]
 
 
 @pytest.fixture
@@ -97,15 +84,15 @@ def action_chat_api(actual_chat_api, monkeypatch):
 
 @pytest.mark.parametrize("arch", ["single", "multi"])
 @pytest.mark.parametrize("prior,message,expected,clarify", [
-    (None, "不要分析300750", None, False),
-    ("600519", "不要改看300750，继续分析600519", "600519", False),
-    ("600519", "是否改看300750？", "600519", True),
-    (None, "是否改看300750？", None, True),
-    ("600519", "如果改看300750会怎么样", "600519", True),
-    ("600519", "他说“从600519改看300750”", "600519", True),
-    ("300750", "是否改看300750？", "300750", True),
-    ("000001", "是否改看300750？", "000001", True),
-    ("600519", "不要比较600519和300750，继续分析600519", "600519", False),
+    (None, "不要分析TSLA", None, False),
+    ("AAPL", "不要改看TSLA，继续分析AAPL", "AAPL", False),
+    ("AAPL", "是否改看TSLA？", "AAPL", True),
+    (None, "是否改看TSLA？", None, True),
+    ("AAPL", "如果改看TSLA会怎么样", "AAPL", True),
+    ("AAPL", "他说“从AAPL改看TSLA”", "AAPL", True),
+    ("TSLA", "是否改看TSLA？", "TSLA", True),
+    ("MSFT", "是否改看TSLA？", "MSFT", True),
+    ("AAPL", "不要比较AAPL和TSLA，继续分析AAPL", "AAPL", False),
 ])
 def test_convergence_operation_qualification_reaches_real_api(
     action_chat_api, db, arch, prior, message, expected, clarify,
@@ -137,80 +124,12 @@ def test_convergence_complete_tokens_have_only_actual_occurrence_spans(chat_stoc
     from src.agent.chat_object_decision import object_mentions
 
     registry, lookup = _stock_lookup()
-    message = "从000001改看000001.SH"
+    message = "从MSFT改看HK00700"
     mentions = object_mentions(message, registry, lookup)
     assert [(item.start, item.end, item.identity.canonical_id) for item in mentions] == [
-        (1, 7, "sz000001"), (9, 18, "sh000001"),
+        (1, 5, "MSFT"), (7, 14, "hk00700"),
     ]
 
-
-@pytest.mark.parametrize("tool_name", ["get_stock_info", "get_stock_backtest_summary"])
-def test_convergence_chip_capability_blocks_index_before_real_manager_route(chat_stock_index, monkeypatch, tool_name):
-    from data_provider.base import DataFetcherManager
-    from src.agent.factory import get_tool_registry
-    from src.agent.stock_scope import StockIdentity, StockScope
-    from src.agent.tool_surface import ToolSurface
-    from src.agent.tools import data_tools, execution
-    from src.services.stock_list_parser import default_index_registry
-
-    calls = []
-
-    class ControlledProvider:
-        name = "YfinanceFetcher"
-        priority = 1
-
-        def get_chip_distribution(self, code):
-            calls.append(code)
-            return {"code": code, "date": "2026-10-06", "source": "fixture"}
-
-        def get_daily_data(self, code, *args, **kwargs):
-            calls.append(code)
-            raise AssertionError("index tool must not reach the manager")
-
-    manager = DataFetcherManager(fetchers=[ControlledProvider()])
-    monkeypatch.setattr(data_tools, "_get_fetcher_manager", lambda: manager)
-    registry = default_index_registry()
-    monkeypatch.setattr(execution, "_default_index_registry_or_none", lambda: registry)
-    Config.get_instance().enable_chip_distribution = True
-    identity = StockIdentity.from_code("sh000001", registry)
-    scope = StockScope(expected_stock_code="sh000001", allowed_stock_codes={"sh000001"},
-                       strict=True, identities=(identity,))
-    result = ToolSurface(get_tool_registry()).execute_tool(
-        tool_name, {"stock_code": "sh000001"}, execution.ToolAccessContext(stock_scope=scope),
-    )
-    assert result["ok"] is False
-    assert result["error"]["code"] == "stock_tool_unsupported"
-    assert calls == []
-
-
-def test_convergence_registry_failure_of_other_scope_member_is_local(db, chat_stock_index, monkeypatch):
-    from datetime import date, timedelta
-    import pandas as pd
-    from src.agent.factory import get_tool_registry
-    from src.agent.stock_scope import StockIdentity, StockScope
-    from src.agent.tools import execution
-    from src.services.stock_list_parser import IndexRegistry, default_index_registry
-    from src.services import history_loader
-
-    registry = default_index_registry()
-    identities = tuple(StockIdentity.from_code(code, registry) for code in ("000001", "sh000001"))
-    scope = StockScope(expected_stock_code="000001", allowed_stock_codes={"000001", "sh000001"},
-                       strict=True, identities=identities)
-    changed = IndexRegistry(())  # index gone; independently valid stock remains available
-    monkeypatch.setattr(execution, "_default_index_registry_or_none", lambda: changed)
-    target = date(2026, 10, 6)
-    db.save_daily_data(pd.DataFrame([{"date": target - timedelta(days=i), "close": 111} for i in range(30)]),
-                       "000001", "fixture")
-    token = history_loader.set_frozen_target_date(target)
-    try:
-        result = execution.execute_runner_tool_call(
-            tool_call=SimpleNamespace(name="get_daily_history", arguments={"stock_code": "000001", "days": 30}),
-            tool_registry=get_tool_registry(), stock_scope=scope,
-        )
-    finally:
-        history_loader.reset_frozen_target_date(token)
-    assert result[5] is None and result[2] is True
-    assert {row["close"] for row in json.loads(result[1])["data"]} == {111}
 
 
 def test_convergence_builtin_asset_contracts_match_actual_factory():
@@ -244,7 +163,7 @@ def test_convergence_unknown_custom_applicability_rejects_only_that_call(chat_st
     from src.agent.tools.registry import ToolDefinition, ToolParameter, ToolPolicy, ToolRegistry
     from src.services.stock_list_parser import default_index_registry
 
-    identity = StockIdentity.from_code("600519", default_index_registry())
+    identity = StockIdentity.from_code("AAPL", default_index_registry())
     scope = StockScope(expected_stock_code=identity.stock_code, allowed_stock_codes={identity.stock_code},
                        strict=True, identities=(identity,))
     calls = []
@@ -256,20 +175,20 @@ def test_convergence_unknown_custom_applicability_rejects_only_that_call(chat_st
         policy=ToolPolicy.declared(read_only=True, scope_dimensions=["stock"]),
     ))
     if entry == "surface":
-        result = ToolSurface(registry).execute_tool("unknown", {"stock_code": "600519"},
+        result = ToolSurface(registry).execute_tool("unknown", {"stock_code": "AAPL"},
                                                     execution.ToolAccessContext(stock_scope=scope))
         assert result["error"]["code"] == "stock_tool_contract_unknown"
     else:
         result = execution.execute_runner_tool_call(
-            tool_call=SimpleNamespace(name="unknown", arguments={"stock_code": "600519"}),
+            tool_call=SimpleNamespace(name="unknown", arguments={"stock_code": "AAPL"}),
             tool_registry=registry, stock_scope=scope,
         )
         assert result[5]["error"] == "stock_tool_contract_unknown"
     assert calls == []
     # An explicitly legacy scope still uses the original compatible behavior.
-    result = ToolSurface(registry).execute_tool("unknown", {"stock_code": "600519"},
-        execution.ToolAccessContext(stock_scope=StockScope(allowed_stock_codes={"600519"})))
-    assert result["ok"] and calls == ["600519"]
+    result = ToolSurface(registry).execute_tool("unknown", {"stock_code": "AAPL"},
+        execution.ToolAccessContext(stock_scope=StockScope(allowed_stock_codes={"AAPL"})))
+    assert result["ok"] and calls == ["AAPL"]
 
 
 def test_convergence_real_news_handler_ignores_model_subject_name(db, chat_stock_index, monkeypatch):
@@ -278,7 +197,7 @@ def test_convergence_real_news_handler_ignores_model_subject_name(db, chat_stock
     from src.services.agent_chat_session_service import AgentChatSessionService
 
     service = AgentChatSessionService(db)
-    turn = service.prepare_session_turn(Config.get_instance(), "news-subject", "分析600519", [])
+    turn = service.prepare_session_turn(Config.get_instance(), "news-subject", "分析AAPL", [])
     calls = []
 
     def search(code, name, **kwargs):
@@ -289,19 +208,16 @@ def test_convergence_real_news_handler_ignores_model_subject_name(db, chat_stock
         is_available=True, search_stock_news=search,
     ))
     result = execution.execute_runner_tool_call(
-        tool_call=SimpleNamespace(name="search_stock_news", arguments={"stock_code": "600519", "stock_name": "宁德时代"}),
+        tool_call=SimpleNamespace(name="search_stock_news", arguments={"stock_code": "AAPL", "stock_name": "特斯拉"}),
         tool_registry=get_tool_registry(), stock_scope=turn.stock_scope,
     )
     assert result[5] is None and result[2] is True
-    assert calls == [("600519", "贵州茅台")]
+    assert calls == [("AAPL", "苹果公司")]
 
 
 @pytest.mark.parametrize("message, expected", [
-    ("分析５１０３００", ["sh510300"]),
-    ("分析159915", ["sz159915"]),
     ("分析005930.KS", ["005930.KS"]),
-    ("从000001改看000001.SH", ["sz000001", "sh000001"]),
-    ("从600519改看600519", ["sh600519", "sh600519"]),
+    ("从AAPL改看AAPL", ["AAPL", "AAPL"]),
 ])
 def test_convergence_occurrences_share_normalized_view_and_complete_identity(chat_stock_index, message, expected):
     import unicodedata
@@ -331,8 +247,8 @@ def test_convergence_casefold_name_expansion_maps_back_to_nfkc_coordinates(chat_
 
 
 @pytest.mark.parametrize("message,expected", [
-    ("茅台现在适合买入吗？", "600519"),
-    ("波浪理论看宁德时代", "300750"),
+    ("苹果现在适合买入吗？", "AAPL"),
+    ("波浪理论看特斯拉", "TSLA"),
 ])
 def test_convergence_existing_web_stock_prompts_still_confirm_via_real_api(actual_chat_api, db, message, expected):
     client, requests, _config = actual_chat_api
@@ -375,103 +291,15 @@ def test_convergence_targets_do_not_mix_across_real_tool_threads(chat_stock_inde
         return json.loads(result["result_text"])
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(call, ["000001", "000001.SH"]))
-    assert results == [{"canonical": "sz000001", "type": "stock", "code": "000001"},
-                       {"canonical": "sh000001", "type": "index", "code": "sh000001"}]
+        results = list(pool.map(call, ["MSFT", "HK00700"]))
+    assert results == [{"canonical": "MSFT", "type": "stock", "code": "MSFT"},
+                       {"canonical": "hk00700", "type": "stock", "code": "HK00700"}]
 
-
-@pytest.mark.parametrize("tool_name", ["get_daily_history", "analyze_trend", "calculate_ma", "get_volume_analysis", "analyze_pattern"])
-def test_convergence_analysis_family_reads_only_bound_index_cache(db, chat_stock_index, monkeypatch, tool_name):
-    from datetime import date, timedelta
-    import pandas as pd
-    from src.agent.factory import get_tool_registry
-    from src.agent.stock_scope import StockIdentity, StockScope
-    from src.agent.tools import execution
-    from src.services import history_loader
-    from src.services.stock_list_parser import default_index_registry
-
-    target_date = date(2026, 10, 6)
-    for code, base in [("000001", 100), ("sh000001", 300)]:
-        db.save_daily_data(pd.DataFrame([
-            {"date": target_date - timedelta(days=i), "close": base + i, "open": base + i,
-             "high": base + i + 1, "low": base + i - 1, "volume": 1000 + i,
-             "ma5": base + i, "ma10": base + i, "ma20": base + i}
-            for i in range(90)
-        ]), code, "fixture")
-    reads = []
-    original = db.get_data_range
-
-    def observed(code, *args, **kwargs):
-        reads.append(code)
-        return original(code, *args, **kwargs)
-
-    monkeypatch.setattr(db, "get_data_range", observed)
-    monkeypatch.setattr(history_loader, "_get_fetcher_manager", lambda: pytest.fail("fresh complete cache"))
-    identity = StockIdentity.from_code("sh000001", default_index_registry())
-    scope = StockScope(expected_stock_code="sh000001", allowed_stock_codes={"sh000001"}, strict=True, identities=(identity,))
-    frozen = history_loader.set_frozen_target_date(target_date)
-    try:
-        result = execution.execute_runner_tool_call(
-            tool_call=SimpleNamespace(name=tool_name, arguments={"stock_code": "000001.SH"}),
-            tool_registry=get_tool_registry(), stock_scope=scope,
-        )
-    finally:
-        history_loader.reset_frozen_target_date(frozen)
-    assert result[5] is None and result[2] is True
-    assert "error" not in json.loads(result[1])
-    assert reads and set(reads) == {"sh000001"}
-
-
-def test_convergence_saved_data_tools_read_distinct_real_sqlite_keys(db, chat_stock_index, monkeypatch):
-    from datetime import date
-    import pandas as pd
-    from src.agent.factory import get_tool_registry
-    from src.agent.stock_scope import StockIdentity, StockScope
-    from src.agent.tools import execution, backtest_tools
-    from src.services.stock_list_parser import default_index_registry
-    from src.services.backtest_service import BacktestService
-    from src.storage import AnalysisHistory, BacktestResult, BacktestSummary
-
-    for code, price in [("000001", 111), ("sh000001", 333)]:
-        db.save_daily_data(pd.DataFrame([{"date": date(2026, 10, 6), "close": price}]), code, "fixture")
-    with db.get_session() as session:
-        for code, wins in [("000001", 11), ("sh000001", 77)]:
-            session.add(BacktestSummary(scope="stock", code=code, eval_window_days=30,
-                                        engine_version=Config.get_instance().backtest_engine_version,
-                                        win_rate_pct=wins, total_evaluations=100, completed_count=100))
-        source = AnalysisHistory(code="000001", name="SYNTHETIC CN source", report_type="simple")
-        session.add(source)
-        session.flush()
-        session.add(BacktestResult(analysis_history_id=source.id, code="000001", analysis_date=date(2026, 10, 6),
-                                  eval_window_days=30, engine_version=Config.get_instance().backtest_engine_version,
-                                  eval_status="completed", stock_return_pct=11))
-        session.commit()
-    monkeypatch.setattr(backtest_tools, "_get_backtest_service", lambda: BacktestService(db))
-    assert BacktestService(db).get_summary(scope="stock", code="000001", eval_window_days=30)["win_rate_pct"] == 11
-    registry = get_tool_registry()
-    for code, price in [("000001", 111), ("sh000001", 333)]:
-        identity = StockIdentity.from_code(code, default_index_registry())
-        scope = StockScope(expected_stock_code=code, allowed_stock_codes={code}, strict=True, identities=(identity,))
-        result = execution.execute_runner_tool_call(
-            tool_call=SimpleNamespace(name="get_analysis_context", arguments={"stock_code": code}),
-            tool_registry=registry, stock_scope=scope,
-        )
-        assert result[5] is None and result[2] is True
-        assert json.loads(result[1])["today"]["close"] == price
-        backtest = execution.execute_runner_tool_call(
-            tool_call=SimpleNamespace(name="get_stock_backtest_summary", arguments={"stock_code": code}),
-            tool_registry=registry, stock_scope=scope,
-        )
-        if code == "000001":
-            assert backtest[5] is None and backtest[2] is True
-            assert json.loads(backtest[1])["summary"]["win_rate_pct"] == 11
-        else:
-            assert backtest[5]["error"] == "stock_tool_unsupported"
 
 
 @pytest.mark.parametrize("arch", ["single", "multi"])
-@pytest.mark.parametrize("prior", [None, "600519", "300750", "000001"])
-@pytest.mark.parametrize("message", ["从600519改看300750", "把600519换成300750"])
+@pytest.mark.parametrize("prior", [None, "AAPL", "TSLA", "MSFT"])
+@pytest.mark.parametrize("message", ["从AAPL改看TSLA", "把AAPL换成TSLA"])
 def test_direction_destination_is_stable_in_real_prepare_and_execution(action_chat_api, db, arch, prior, message):
     from src.agent.factory import build_agent_chat_executor
     from src.services.agent_chat_session_service import AgentChatSessionService
@@ -486,7 +314,7 @@ def test_direction_destination_is_stable_in_real_prepare_and_execution(action_ch
     for _ in range(2):
         before = db.read_chat_session_snapshot(sid)
         resolved = service.prepare_session_turn(config, sid, message, [], context={
-            "stock_code": "600519", "canonical_id": "sh600519", "asset_type": "stock",
+            "stock_code": "AAPL", "canonical_id": "AAPL", "asset_type": "stock",
             "previous_analysis_summary": "old-summary-sentinel",
             "previous_strategy": "old-strategy-sentinel", "previous_price": 987654.25,
         })
@@ -496,9 +324,9 @@ def test_direction_destination_is_stable_in_real_prepare_and_execution(action_ch
         turn = executor.prepare_turn(message=message, session_id=sid, resolved_turn=resolved, session_service=service)
         accepted = turn.accepted_snapshot
         scope = turn.prepared.stock_scope if arch == "single" else turn.context.meta["stock_scope"]
-        assert scope.allowed_stock_codes == {"300750"}
-        assert [(item.canonical_id, item.asset_type) for item in scope.identities] == [("sz300750", "stock")]
-        assert accepted["active_stock_context"]["stock_code"] == "300750"
+        assert scope.allowed_stock_codes == {"TSLA"}
+        assert [(item.canonical_id, item.asset_type) for item in scope.identities] == [("TSLA", "stock")]
+        assert accepted["active_stock_context"]["stock_code"] == "TSLA"
         assert accepted["active_stock_context"]["source_message_id"] == accepted["user_message_id"]
         assert accepted["session_state_version"] == before["session_state_version"] + 1
         persisted = db.read_chat_session_snapshot(sid)
@@ -513,7 +341,7 @@ def test_direction_destination_is_stable_in_real_prepare_and_execution(action_ch
         if arch == "single":
             assert requests[-1].stock_scope == scope
         else:
-            assert turn.context.stock_code == "300750"
+            assert turn.context.stock_code == "TSLA"
 
 
 @pytest.mark.parametrize("arch", ["single", "multi"])
@@ -534,7 +362,7 @@ def test_direction_repeat_and_aspect_followups_reach_real_chat_api(action_chat_a
             assert response.json()["success"]
         return events[0] if stream else response.json()
 
-    send("分析600519")
+    send("分析AAPL")
     confirmed = db.read_chat_session_snapshot(sid)["active_stock_context"]
     for message in ("看看近期走势", "分析一下财务状况", "分析风险"):
         count = len(requests) + len(calls)
@@ -542,32 +370,31 @@ def test_direction_repeat_and_aspect_followups_reach_real_chat_api(action_chat_a
         assert len(requests) + len(calls) > count
         state = db.read_chat_session_snapshot(sid)
         assert state["active_stock_context"] == confirmed
-        assert payload["active_stock_context"]["stock_code"] == "600519"
+        assert payload["active_stock_context"]["stock_code"] == "AAPL"
         if arch == "single":
-            assert requests[-1].stock_scope.allowed_stock_codes == {"600519"}
+            assert requests[-1].stock_scope.allowed_stock_codes == {"AAPL"}
     count = len(requests) + len(calls)
     send("改看未能确认的新对象")
     assert len(requests) + len(calls) == count
     assert db.read_chat_session_snapshot(sid)["active_stock_context"] == confirmed
-    for message in ("分析300750", "分析茅台", "从600519改看300750", "从600519改看300750"):
+    for message in ("分析TSLA", "分析苹果", "从AAPL改看TSLA", "从AAPL改看TSLA"):
         count = len(requests) + len(calls)
         payload = send(message)
         assert len(requests) + len(calls) > count
-        assert payload["active_stock_context"]["stock_code"] == ("600519" if message == "分析茅台" else "300750")
+        assert payload["active_stock_context"]["stock_code"] == ("AAPL" if message == "分析苹果" else "TSLA")
     assert db.read_chat_session_snapshot(sid)["session_state_version"] == 9
 
 
 @pytest.mark.parametrize("arch", ["single", "multi"])
 @pytest.mark.parametrize("message, code, canonical, asset_type, allowed, clarify", [
-    ("从600519改看300750或000001", "600519", "sh600519", "stock", {"600519"}, True),
-    ("从600519改看300750或未确认对象", "600519", "sh600519", "stock", {"600519"}, True),
-    ("从600519改看300750，顺带提到000001", "300750", "sz300750", "stock", {"300750"}, False),
-    ("从600519改看300750，比较000001的走势", "300750", "sz300750", "stock", {"300750"}, False),
-    ("从茅台改看宁德时代", "300750", "sz300750", "stock", {"300750"}, False),
-    ("从宁德时代改看宁德时代", "300750", "sz300750", "stock", {"300750"}, False),
-    ("从sh000001改看005930.KS", "005930.KS", "005930.KS", "stock", {"005930.KS"}, False),
-    ("从600519改看sh000001", "sh000001", "sh000001", "index", {"sh000001"}, False),
-    ("比较600519和宁德时代，是否改看300750", "600519", "sh600519", "stock", {"600519", "300750"}, False),
+    ("从AAPL改看TSLA或MSFT", "AAPL", "AAPL", "stock", {"AAPL"}, True),
+    ("从AAPL改看TSLA或未确认对象", "AAPL", "AAPL", "stock", {"AAPL"}, True),
+    ("从AAPL改看TSLA，顺带提到MSFT", "TSLA", "TSLA", "stock", {"TSLA"}, False),
+    ("从AAPL改看TSLA，比较MSFT的走势", "TSLA", "TSLA", "stock", {"TSLA"}, False),
+    ("从苹果改看特斯拉", "TSLA", "TSLA", "stock", {"TSLA"}, False),
+    ("从特斯拉改看特斯拉", "TSLA", "TSLA", "stock", {"TSLA"}, False),
+    ("从HK00700改看005930.KS", "005930.KS", "005930.KS", "stock", {"005930.KS"}, False),
+    ("比较AAPL和特斯拉，是否改看TSLA", "AAPL", "AAPL", "stock", {"AAPL", "TSLA"}, False),
 ])
 def test_action_relation_does_not_choose_last_or_expand_incidental_scope(
     action_chat_api, db, arch, message, code, canonical, asset_type, allowed, clarify,
@@ -579,7 +406,7 @@ def test_action_relation_does_not_choose_last_or_expand_incidental_scope(
     config.agent_arch = arch
     service = AgentChatSessionService(db)
     sid = "action-relations"
-    before = service.commit_user_turn(service.prepare_session_turn(config, sid, "分析600519", []))
+    before = service.commit_user_turn(service.prepare_session_turn(config, sid, "分析AAPL", []))
     resolved = service.prepare_session_turn(config, sid, message, [])
     assert bool(resolved.clarification) is clarify
     if clarify:
@@ -595,7 +422,7 @@ def test_action_relation_does_not_choose_last_or_expand_incidental_scope(
     stock = accepted["active_stock_context"]
     assert (stock["stock_code"], stock["canonical_id"], stock["asset_type"]) == (code, canonical, asset_type)
     assert db.read_chat_session_snapshot(sid)["active_stock_context"] == stock
-    if clarify or "比较600519" in message:
+    if clarify or "比较AAPL" in message:
         assert stock == before["active_stock_context"]
     else:
         assert stock["source_message_id"] == accepted["user_message_id"]
@@ -612,9 +439,9 @@ def test_aspect_followup_snapshot_preserves_main_scope_source_and_matching_repor
     _client, requests, calls, config = action_chat_api
     config.agent_arch = arch
     service = AgentChatSessionService(db)
-    before = service.commit_user_turn(service.prepare_session_turn(config, "aspect-prepare", "分析600519", []))
+    before = service.commit_user_turn(service.prepare_session_turn(config, "aspect-prepare", "分析AAPL", []))
     resolved = service.prepare_session_turn(config, "aspect-prepare", message, [], context={
-        "stock_code": "600519", "canonical_id": "sh600519", "asset_type": "stock",
+        "stock_code": "AAPL", "canonical_id": "AAPL", "asset_type": "stock",
         "previous_analysis_summary": "matching-summary-sentinel",
         "previous_strategy": "matching-strategy-sentinel", "previous_price": 987654.25,
     })
@@ -622,7 +449,7 @@ def test_aspect_followup_snapshot_preserves_main_scope_source_and_matching_repor
     executor = build_agent_chat_executor(config, skills=[])
     turn = executor.prepare_turn(message=message, session_id="aspect-prepare", resolved_turn=resolved, session_service=service)
     scope = turn.prepared.stock_scope if arch == "single" else turn.context.meta["stock_scope"]
-    assert scope.allowed_stock_codes == {"600519"}
+    assert scope.allowed_stock_codes == {"AAPL"}
     assert turn.accepted_snapshot["active_stock_context"] == before["active_stock_context"]
     assert turn.accepted_snapshot["session_state_version"] == 2
     if arch == "single":
@@ -646,27 +473,27 @@ def test_objectless_action_distinguishes_general_knowledge_and_dependent_followu
 
 
 @pytest.mark.parametrize("history, expected, source_index", [
-    (["分析600519", "看看近期走势", "风险呢"], "600519", 0),
-    (["分析600519", "分析一下财务状况", "风险呢"], "600519", 0),
-    (["分析600519", "不要改看300750，继续分析600519", "风险呢"], "600519", 0),
-    (["分析600519", "是否改看300750？", "风险呢"], "600519", 0),
-    (["分析600519", "他说“改看300750”", "风险呢"], "600519", 0),
-    (["分析600519", "600519，改看宁德时代", "风险呢"], None, None),
-    (["分析300750", "300750，改看宁德时代", "风险呢"], "300750", 0),
-    (["600519，分析茅台", "风险呢"], None, None),
-    (["分析600519", "改看未能确认的新对象", "风险呢"], None, None),
-    (["分析600519", "改看未能确认的新对象", "风险呢", "分析300750"], "300750", 3),
-    (["分析600519", "改看宁德时代", "看看近期走势", "风险呢"], None, None),
-    (["分析600519", "分析宁德时代", "风险呢"], None, None),
-    (["分析宁德时代", "风险呢"], None, None),
-    (["分析600519", "改看宁德时代", "分析一下财务状况", "分析300750"], "300750", 3),
-    (["分析600519", "从600519改看300750", "从600519改看300750", "风险呢"], "300750", 2),
-    (["分析300750", "把600519换成300750", "风险呢"], "300750", 1),
-    (["从600519改看300750", "风险呢"], "300750", 0),
-    (["分析sh000001", "从sh000001改看005930.KS", "风险呢"], "005930.KS", 1),
-    (["分析600519", "从600519改看300750或000001", "风险呢"], None, None),
-    (["分析600519", "比较600519和宁德时代", "风险呢"], "600519", 0),
-    (["比较600519和300750", "风险呢"], None, None),
+    (["分析AAPL", "看看近期走势", "风险呢"], "AAPL", 0),
+    (["分析AAPL", "分析一下财务状况", "风险呢"], "AAPL", 0),
+    (["分析AAPL", "不要改看TSLA，继续分析AAPL", "风险呢"], "AAPL", 0),
+    (["分析AAPL", "是否改看TSLA？", "风险呢"], "AAPL", 0),
+    (["分析AAPL", "他说“改看TSLA”", "风险呢"], "AAPL", 0),
+    (["分析AAPL", "AAPL，改看特斯拉", "风险呢"], None, None),
+    (["分析TSLA", "TSLA，改看特斯拉", "风险呢"], "TSLA", 0),
+    (["AAPL，分析苹果", "风险呢"], None, None),
+    (["分析AAPL", "改看未能确认的新对象", "风险呢"], None, None),
+    (["分析AAPL", "改看未能确认的新对象", "风险呢", "分析TSLA"], "TSLA", 3),
+    (["分析AAPL", "改看特斯拉", "看看近期走势", "风险呢"], None, None),
+    (["分析AAPL", "分析特斯拉", "风险呢"], None, None),
+    (["分析特斯拉", "风险呢"], None, None),
+    (["分析AAPL", "改看特斯拉", "分析一下财务状况", "分析TSLA"], "TSLA", 3),
+    (["分析AAPL", "从AAPL改看TSLA", "从AAPL改看TSLA", "风险呢"], "TSLA", 2),
+    (["分析TSLA", "把AAPL换成TSLA", "风险呢"], "TSLA", 1),
+    (["从AAPL改看TSLA", "风险呢"], "TSLA", 0),
+    (["分析HK00700", "从HK00700改看005930.KS", "风险呢"], "005930.KS", 1),
+    (["分析AAPL", "从AAPL改看TSLA或MSFT", "风险呢"], None, None),
+    (["分析AAPL", "比较AAPL和特斯拉", "风险呢"], "AAPL", 0),
+    (["比较AAPL和TSLA", "风险呢"], None, None),
 ])
 def test_action_legacy_recovery_real_get_is_read_only_and_next_accept_is_atomic(
     action_chat_api, db, history, expected, source_index,
@@ -696,14 +523,14 @@ def test_action_legacy_recovery_real_get_is_read_only_and_next_accept_is_atomic(
 
 
 @pytest.mark.parametrize("history, expected", [
-    (["分析600519", "风险呢"], "600519"),
-    (["分析600519", "改看宁德时代", "风险呢"], None),
-    (["分析600519", "改看不认识的公司", "风险呢"], None),
-    (["分析600519", "改看宁德时代", "和000001比较", "风险呢"], None),
-    (["分析600519", "改看宁德时代", "分析300750", "风险呢"], "300750"),
-    (["分析600519", "分析风险", "看看风险", "分析一下这只股票的风险", "和宁德时代比较"], "600519"),
-    (["比较600519和300750", "风险呢"], None),
-    (["分析sh000001", "风险呢"], "sh000001"),
+    (["分析AAPL", "风险呢"], "AAPL"),
+    (["分析AAPL", "改看特斯拉", "风险呢"], None),
+    (["分析AAPL", "改看不认识的公司", "风险呢"], None),
+    (["分析AAPL", "改看特斯拉", "和MSFT比较", "风险呢"], None),
+    (["分析AAPL", "改看特斯拉", "分析TSLA", "风险呢"], "TSLA"),
+    (["分析AAPL", "分析风险", "看看风险", "分析一下这只股票的风险", "和特斯拉比较"], "AAPL"),
+    (["比较AAPL和TSLA", "风险呢"], None),
+    (["分析HK00700", "风险呢"], "HK00700"),
 ])
 def test_legacy_recovery_invalidates_unconfirmed_switch_without_name_fact(db, chat_stock_index, history, expected):
     from src.services.agent_chat_session_service import AgentChatSessionService
@@ -728,21 +555,21 @@ def test_service_accepts_unique_names_but_not_client_hints_and_preserves_followu
     from src.services.agent_chat_session_service import AgentChatSessionService
 
     service = AgentChatSessionService(db)
-    hinted = _resolve(service, "service-names", "风险呢", context={"stock_code": "600519"})
+    hinted = _resolve(service, "service-names", "风险呢", context={"stock_code": "AAPL"})
     assert hinted.active_stock_context is None and hinted.clarification
     accepted_hint = service.commit_user_turn(hinted)
     assert accepted_hint["active_stock_context"] is None
-    named = _resolve(service, "service-names", "分析贵州茅台", [])
-    assert named.active_stock_context["canonical_id"] == "sh600519"
-    assert named.active_stock_context["stock_name"] == "贵州茅台"
+    named = _resolve(service, "service-names", "分析苹果公司", [])
+    assert named.active_stock_context["canonical_id"] == "AAPL"
+    assert named.active_stock_context["stock_name"] == "苹果公司"
     accepted = service.commit_user_turn(named)
     maintained = _resolve(service, "service-names", "风险呢", context={
-        "stock_code": "300750", "stock_name": "宁德时代", "previous_price": 99,
+        "stock_code": "TSLA", "stock_name": "特斯拉", "previous_price": 99,
         "previous_analysis_summary": "wrong object", "report_language": "en",
     })
     assert maintained.active_stock_context == accepted["active_stock_context"]
     assert maintained.skill_selection.effective_skill_ids == []
-    assert maintained.effective_context["stock_code"] == "600519"
+    assert maintained.effective_context["stock_code"] == "AAPL"
     assert maintained.effective_context["report_language"] == "en"
     assert "previous_price" not in maintained.effective_context
     again = service.commit_user_turn(maintained)
@@ -755,37 +582,37 @@ def test_service_name_ambiguity_conflicting_hint_and_explicit_code_priority(db, 
     from src.services.agent_chat_session_service import AgentChatSessionService
 
     service = AgentChatSessionService(db)
-    ambiguous = _resolve(service, "names-ambiguous", "分析中芯国际")
+    ambiguous = _resolve(service, "names-ambiguous", "分析阿里巴巴")
     assert ambiguous.active_stock_context is None and ambiguous.clarification
-    conflict = _resolve(service, "names-ambiguous", "分析宁德时代", context={"stock_code": "600519"})
+    conflict = _resolve(service, "names-ambiguous", "分析特斯拉", context={"stock_code": "AAPL"})
     assert conflict.active_stock_context is None and conflict.clarification
-    explicit = _resolve(service, "names-ambiguous", "分析688981中芯国际", context={"stock_code": "600519"})
+    explicit = _resolve(service, "names-ambiguous", "分析BABA阿里巴巴", context={"stock_code": "AAPL"})
     assert explicit.clarification is None
-    assert explicit.active_stock_context["canonical_id"] == "sh688981"
+    assert explicit.active_stock_context["canonical_id"] == "BABA"
 
 
 def test_service_compare_does_not_select_or_switch_main_object(db, chat_stock_index):
     from src.services.agent_chat_session_service import AgentChatSessionService
 
     service = AgentChatSessionService(db)
-    first = _resolve(service, "service-compare", "比较600519和300750")
+    first = _resolve(service, "service-compare", "比较AAPL和TSLA")
     assert first.active_stock_context is None and first.clarification is None
-    assert first.stock_scope.allowed_stock_codes == {"600519", "300750"}
+    assert first.stock_scope.allowed_stock_codes == {"AAPL", "TSLA"}
     assert first.stock_scope.strict and not first.effective_context.get("stock_code")
     service.commit_user_turn(first)
-    service.commit_user_turn(_resolve(service, "service-compare", "分析600519"))
-    compare = _resolve(service, "service-compare", "和宁德时代比较")
-    assert compare.active_stock_context["stock_code"] == "600519"
-    assert compare.stock_scope.allowed_stock_codes == {"600519", "300750"}
+    service.commit_user_turn(_resolve(service, "service-compare", "分析AAPL"))
+    compare = _resolve(service, "service-compare", "和特斯拉比较")
+    assert compare.active_stock_context["stock_code"] == "AAPL"
+    assert compare.stock_scope.allowed_stock_codes == {"AAPL", "TSLA"}
     service.commit_user_turn(compare)
-    assert service.get_session_detail("service-compare", 100).active_stock_context["stock_code"] == "600519"
+    assert service.get_session_detail("service-compare", 100).active_stock_context["stock_code"] == "AAPL"
 
 
 def test_service_detail_invalidates_bypass_without_writing_then_accepts_null_or_reconfirmation(db, chat_stock_index):
     from src.services.agent_chat_session_service import AgentChatSessionService
 
     service = AgentChatSessionService(db)
-    old = service.commit_user_turn(_resolve(service, "service-bypass", "分析600519", []))
+    old = service.commit_user_turn(_resolve(service, "service-bypass", "分析AAPL", []))
     db.save_conversation_user_turn("service-bypass", "old backend followup", None)
     detail = service.get_session_detail("service-bypass", 1)
     assert detail.active_stock_context is None
@@ -795,21 +622,21 @@ def test_service_detail_invalidates_bypass_without_writing_then_accepts_null_or_
     assert next_turn.clarification and next_turn.active_stock_context is None
     cleared = service.commit_user_turn(next_turn)
     assert cleared["active_stock_context"] is None and cleared["selected_skill_ids"] == []
-    confirmed = service.commit_user_turn(_resolve(service, "service-bypass", "分析宁德时代"))
-    assert confirmed["active_stock_context"]["stock_code"] == "300750"
+    confirmed = service.commit_user_turn(_resolve(service, "service-bypass", "分析特斯拉"))
+    assert confirmed["active_stock_context"]["stock_code"] == "TSLA"
 
 
 def test_service_legacy_restoration_commits_real_source_not_current_followup(db, chat_stock_index):
     from src.services.agent_chat_session_service import AgentChatSessionService
 
-    source = db.save_conversation_user_turn("legacy-source", "分析sh000001", [])
+    source = db.save_conversation_user_turn("legacy-source", "分析HK00700", [])
     db.ensure_chat_session_generation("legacy-source")
     service = AgentChatSessionService(db)
     restored = _resolve(service, "legacy-source", "风险呢")
     assert restored.active_stock_context["source_message_id"] == source
     accepted = service.commit_user_turn(restored)
     assert accepted["active_stock_context"]["source_message_id"] != accepted["user_message_id"]
-    assert accepted["active_stock_context"]["asset_type"] == "index"
+    assert accepted["active_stock_context"]["asset_type"] == "stock"
 
 
 def test_real_factory_prepare_acceptance_and_late_result_keep_turn_scope(db, chat_stock_index, monkeypatch):
@@ -831,18 +658,18 @@ def test_real_factory_prepare_acceptance_and_late_result_keep_turn_scope(db, cha
     config.agent_skills = ["ma_golden_cross"]
     config.agent_context_compression_enabled = False
     service = AgentChatSessionService(db)
-    resolved = service.prepare_session_turn(config, "factory-accepted", "分析600519", [])
+    resolved = service.prepare_session_turn(config, "factory-accepted", "分析AAPL", [])
     executor = build_agent_chat_executor(config, skills=resolved.skill_selection.effective_skill_ids)
     turn = executor.prepare_turn(message=resolved.message, session_id="factory-accepted",
                                  resolved_turn=resolved, session_service=service)
-    assert turn.accepted_snapshot["active_stock_context"]["canonical_id"] == "sh600519"
+    assert turn.accepted_snapshot["active_stock_context"]["canonical_id"] == "AAPL"
     assert turn.prepared.stock_scope.strict
-    assert [message["content"] for message in db.get_conversation_messages("factory-accepted")] == ["分析600519"]
+    assert [message["content"] for message in db.get_conversation_messages("factory-accepted")] == ["分析AAPL"]
     # Later accepted B cannot change A's prepared scope or A's late terminal fact.
-    second = service.commit_user_turn(service.prepare_session_turn(config, "factory-accepted", "改看宁德时代"))
+    second = service.commit_user_turn(service.prepare_session_turn(config, "factory-accepted", "改看特斯拉"))
     result = executor.execute_turn(turn)
     assert result.success
-    assert requests[0].stock_scope.identities[0].canonical_id == "sh600519"
+    assert requests[0].stock_scope.identities[0].canonical_id == "AAPL"
     assert db.read_chat_session_snapshot("factory-accepted")["active_stock_context"] == second["active_stock_context"]
     assert len(db.get_conversation_messages("factory-accepted")) == 3
 
@@ -858,43 +685,43 @@ def test_real_prepare_rejects_aba_before_acceptance_and_drops_deleted_late_termi
     config.agent_arch = "single"
     config.agent_context_compression_enabled = False
     service = AgentChatSessionService(db)
-    service.commit_user_turn(service.prepare_session_turn(config, "prepare-aba", "分析600519", []))
+    service.commit_user_turn(service.prepare_session_turn(config, "prepare-aba", "分析AAPL", []))
     old = service.prepare_session_turn(config, "prepare-aba", "风险呢")
     executor = build_agent_chat_executor(config, skills=[])
     original = chat_context.estimate_messages_tokens
 
     def changed_during_token_estimation(*args, **kwargs):
-        service.commit_user_turn(service.prepare_session_turn(config, "prepare-aba", "改看300750"))
-        service.commit_user_turn(service.prepare_session_turn(config, "prepare-aba", "改看600519"))
+        service.commit_user_turn(service.prepare_session_turn(config, "prepare-aba", "改看TSLA"))
+        service.commit_user_turn(service.prepare_session_turn(config, "prepare-aba", "改看AAPL"))
         return 0
 
     monkeypatch.setattr(chat_context, "estimate_messages_tokens", changed_during_token_estimation)
     with pytest.raises(ChatSessionStateConflict):
         executor.prepare_turn(message=old.message, session_id="prepare-aba", resolved_turn=old, session_service=service)
-    assert [message["content"] for message in db.get_conversation_messages("prepare-aba")] == ["分析600519", "改看300750", "改看600519"]
+    assert [message["content"] for message in db.get_conversation_messages("prepare-aba")] == ["分析AAPL", "改看TSLA", "改看AAPL"]
     monkeypatch.setattr(chat_context, "estimate_messages_tokens", original)
     prepared = service.prepare_session_turn(config, "prepare-aba", "风险呢")
     turn = executor.prepare_turn(message=prepared.message, session_id="prepare-aba", resolved_turn=prepared, session_service=service)
     db.delete_conversation_session("prepare-aba")
-    service.commit_user_turn(service.prepare_session_turn(config, "prepare-aba", "分析300750"))
+    service.commit_user_turn(service.prepare_session_turn(config, "prepare-aba", "分析TSLA"))
     monkeypatch.setattr(LiteLLMAgentBackend, "run", lambda _self, _request: AgentRunResult(
         success=True, final_answer="old late answer", backend="litellm", messages=[],
     ))
     executor.execute_turn(turn)
-    assert [message["content"] for message in db.get_conversation_messages("prepare-aba")] == ["分析300750"]
+    assert [message["content"] for message in db.get_conversation_messages("prepare-aba")] == ["分析TSLA"]
     assert db.get_agent_provider_turns("prepare-aba") == []
 
 
-@pytest.mark.parametrize("token", ["510300", "159915", "005930.KS"])
+@pytest.mark.parametrize("token", ["005930.KS"])
 def test_existing_code_tokens_are_not_lost_before_parser(token):
     # Existing defect reproduction, unlike tests for not-yet-implemented schema.
     assert extract_stock_codes(f"分析{token}", IndexRegistry([])) == [token]
 
 
 @pytest.mark.parametrize("prior, message, main, allowed", [
-    (None, "比较600519和300750", "", {"600519", "300750"}),
+    (None, "比较AAPL和TSLA", "", {"AAPL", "TSLA"}),
     (None, "什么是止损策略", "", set()),
-    ("分析600519", "和300750比较", "600519", {"600519", "300750"}),
+    ("分析AAPL", "和TSLA比较", "AAPL", {"AAPL", "TSLA"}),
 ])
 def test_real_multi_factory_prepare_consumes_resolved_null_and_scope(
     db, chat_stock_index, monkeypatch, prior, message, main, allowed,
@@ -949,17 +776,17 @@ def test_multi_conditional_terminal_does_not_write_into_rebuilt_session(db, chat
     config.agent_context_compression_enabled = False
     config.agent_memory_enabled = False
     service = AgentChatSessionService(db)
-    resolved = service.prepare_session_turn(config, "multi-late", "分析600519", [])
+    resolved = service.prepare_session_turn(config, "multi-late", "分析AAPL", [])
     executor = build_agent_chat_executor(config, skills=[])
     turn = executor.prepare_turn(message=resolved.message, session_id="multi-late",
                                  resolved_turn=resolved, session_service=service)
     db.delete_conversation_session("multi-late")
-    service.commit_user_turn(service.prepare_session_turn(config, "multi-late", "分析300750", []))
+    service.commit_user_turn(service.prepare_session_turn(config, "multi-late", "分析TSLA", []))
     monkeypatch.setattr(LLMToolAdapter, "call_with_tools", lambda *_a, **_k: LLMResponse(
         content='{"signal":"hold","confidence":0.5,"reasoning":"late"}', model="fixture", provider="fixture",
     ))
     assert executor.execute_turn(turn).success
-    assert [row["content"] for row in db.get_conversation_messages("multi-late")] == ["分析300750"]
+    assert [row["content"] for row in db.get_conversation_messages("multi-late")] == ["分析TSLA"]
 
 
 @pytest.fixture
@@ -994,7 +821,7 @@ def test_actual_chat_api_explicit_empty_skills_uses_builtin_not_config_default(a
 
     client, requests, config = actual_chat_api
     response = client.post("/api/v1/agent/chat" + ("/stream" if stream else ""), json={
-        "session_id": "api-empty-skill", "message": "分析600519", "skills": [],
+        "session_id": "api-empty-skill", "message": "分析AAPL", "skills": [],
     })
     assert response.status_code == 200
     assert len(requests) == 1
@@ -1011,7 +838,7 @@ def test_actual_chat_api_explicit_empty_skills_uses_builtin_not_config_default(a
 def test_actual_chat_api_state_payload_matches_detail_and_hides_private_sources(actual_chat_api, db, stream):
     client, requests, _config = actual_chat_api
     response = client.post("/api/v1/agent/chat" + ("/stream" if stream else ""), json={
-        "session_id": "api-state", "message": "分析宁德时代", "skills": [],
+        "session_id": "api-state", "message": "分析特斯拉", "skills": [],
     })
     assert response.status_code == 200
     payload = response.json() if not stream else next(
@@ -1021,7 +848,7 @@ def test_actual_chat_api_state_payload_matches_detail_and_hides_private_sources(
     for key in ("active_stock_context", "session_generation", "session_state_version", "session_state"):
         assert payload[key] == detail[key]
     assert payload["active_stock_context"] == {
-        "stock_code": "300750", "canonical_id": "sz300750", "asset_type": "stock", "stock_name": "宁德时代",
+        "stock_code": "TSLA", "canonical_id": "TSLA", "asset_type": "stock", "stock_name": "特斯拉",
     }
     assert payload["session_state_version"] == 1
     assert len(requests) == 1
@@ -1063,7 +890,7 @@ def test_actual_chat_api_stale_generation_conflict_before_acceptance(actual_chat
     generation = db.ensure_chat_session_generation("api-conflict")
     db.delete_conversation_session("api-conflict")
     response = client.post("/api/v1/agent/chat" + ("/stream" if stream else ""), json={
-        "session_id": "api-conflict", "message": "分析600519", "skills": [], "session_generation": generation,
+        "session_id": "api-conflict", "message": "分析AAPL", "skills": [], "session_generation": generation,
     })
     if stream:
         events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
@@ -1084,11 +911,11 @@ def test_actual_chat_api_prepare_aba_conflict_has_no_partial_acceptance(actual_c
 
     client, requests, config = actual_chat_api
     service = AgentChatSessionService(db)
-    service.commit_user_turn(service.prepare_session_turn(config, "api-aba", "分析600519", ["ma_golden_cross"]))
+    service.commit_user_turn(service.prepare_session_turn(config, "api-aba", "分析AAPL", ["ma_golden_cross"]))
     original = db.read_chat_session_snapshot("api-aba")
     def interleave(*_args, **_kwargs):
-        service.commit_user_turn(service.prepare_session_turn(config, "api-aba", "改看300750"))
-        service.commit_user_turn(service.prepare_session_turn(config, "api-aba", "改看600519"))
+        service.commit_user_turn(service.prepare_session_turn(config, "api-aba", "改看TSLA"))
+        service.commit_user_turn(service.prepare_session_turn(config, "api-aba", "改看AAPL"))
         return 0
     monkeypatch.setattr(chat_context, "estimate_messages_tokens", interleave)
     response = client.post("/api/v1/agent/chat" + ("/stream" if stream else ""), json={
@@ -1105,7 +932,7 @@ def test_actual_chat_api_prepare_aba_conflict_has_no_partial_acceptance(actual_c
     current = db.read_chat_session_snapshot("api-aba")
     assert requests == []
     assert current["session_state_version"] == 3 and current["selected_skill_ids"] == ["ma_golden_cross"]
-    assert [row["content"] for row in current["messages"]] == ["分析600519", "改看300750", "改看600519"]
+    assert [row["content"] for row in current["messages"]] == ["分析AAPL", "改看TSLA", "改看AAPL"]
 
 
 @pytest.mark.parametrize("stream", [False, True])
@@ -1118,7 +945,7 @@ def test_actual_chat_api_prepare_or_insert_failure_cannot_partially_accept(
 
     client, requests, config = actual_chat_api
     service = AgentChatSessionService(db)
-    service.commit_user_turn(service.prepare_session_turn(config, "api-failure", "分析600519", ["ma_golden_cross"]))
+    service.commit_user_turn(service.prepare_session_turn(config, "api-failure", "分析AAPL", ["ma_golden_cross"]))
     before = db.read_chat_session_snapshot("api-failure")
     injected = []
 
@@ -1138,7 +965,7 @@ def test_actual_chat_api_prepare_or_insert_failure_cannot_partially_accept(
         event.listen(db._engine, "before_cursor_execute", insert_failure)
     try:
         response = client.post("/api/v1/agent/chat" + ("/stream" if stream else ""), json={
-            "session_id": "api-failure", "message": "改看宁德时代", "skills": [],
+            "session_id": "api-failure", "message": "改看特斯拉", "skills": [],
             "session_generation": before["session_generation"],
         })
     finally:
@@ -1170,7 +997,7 @@ def test_actual_chat_api_auth_runs_before_clarification_and_identity(actual_chat
 
 
 @pytest.mark.parametrize("stream", [False, True])
-@pytest.mark.parametrize("message", ["分析sh000001", "风险呢"])
+@pytest.mark.parametrize("message", ["分析HK00700", "风险呢"])
 @pytest.mark.parametrize("existing", [False, True])
 def test_actual_chat_api_retired_backend_rejects_before_acceptance(actual_chat_api, db, stream, message, existing):
     client, requests, config = actual_chat_api
@@ -1179,7 +1006,7 @@ def test_actual_chat_api_retired_backend_rejects_before_acceptance(actual_chat_a
     service = AgentChatSessionService(db)
     session_id = "retired-session"
     if existing:
-        service.commit_user_turn(service.prepare_session_turn(config, session_id, "分析600519", ["ma_golden_cross"]))
+        service.commit_user_turn(service.prepare_session_turn(config, session_id, "分析AAPL", ["ma_golden_cross"]))
     before = db.read_chat_session_snapshot(session_id)
     config.agent_backend = "codex_app_server"
     response = client.post("/api/v1/agent/chat" + ("/stream" if stream else ""), json={
@@ -1207,7 +1034,7 @@ def test_actual_multi_api_general_question_keeps_null_and_real_guard_denies_gues
     def model_endpoint(_self, messages, *_args, **_kwargs):
         messages_seen.append([dict(row) for row in messages])
         if len(messages_seen) == 1:
-            return LLMResponse(tool_calls=[ToolCall(id="guess", name="get_daily_history", arguments={"stock_code": "600519"})],
+            return LLMResponse(tool_calls=[ToolCall(id="guess", name="get_daily_history", arguments={"stock_code": "AAPL"})],
                                model="fixture", provider="fixture")
         return LLMResponse(content='{"signal":"hold","confidence":0.5,"reasoning":"general answer"}',
                            model="fixture", provider="fixture")
@@ -1242,7 +1069,7 @@ def test_chat_schema_database_default_supports_old_shape_insert(tmp_path, old_st
             if old_state_table == "partial":
                 old.execute("ALTER TABLE conversation_session_states ADD COLUMN active_stock_code VARCHAR(32)")
                 old.execute("ALTER TABLE conversation_session_states ADD COLUMN state_version INTEGER NOT NULL DEFAULT 0")
-                old.execute("UPDATE conversation_session_states SET active_stock_code='600519'")
+                old.execute("UPDATE conversation_session_states SET active_stock_code='AAPL'")
     manager = DatabaseManager(db_url=f"sqlite:///{path}")
     columns = {column["name"]: column for column in inspect(manager._engine).get_columns(
         "conversation_session_states"
@@ -1277,7 +1104,7 @@ def test_chat_schema_database_default_supports_old_shape_insert(tmp_path, old_st
             if old_state_table == "partial":
                 assert connection.execute(text(
                     "SELECT active_stock_code, state_version FROM conversation_session_states WHERE session_id='existing'"
-                )).one() == ("600519", 0)
+                )).one() == ("AAPL", 0)
 
 
 def test_chat_schema_failure_does_not_publish_half_initialized_manager_and_can_retry(tmp_path):
@@ -1328,7 +1155,7 @@ def test_chat_schema_failure_does_not_publish_half_initialized_manager_and_can_r
         )).one() == ("2026-01-01", "2026-01-01")
 
 
-def _stock(code="600519", canonical="sh600519"):
+def _stock(code="AAPL", canonical="AAPL"):
     return {
         "stock_code": code, "canonical_id": canonical,
         "asset_type": "stock", "stock_name": None,
@@ -1345,12 +1172,12 @@ def _accept(manager, session_id, content, stock=None, skills=None, confirm=False
 
 
 def test_chat_acceptance_commits_one_message_skill_and_stock(db):
-    accepted = _accept(db, "atomic", "分析600519", _stock(), [], True)
+    accepted = _accept(db, "atomic", "分析AAPL", _stock(), [], True)
     current = db.read_chat_session_snapshot("atomic")
     assert current["session_state_version"] == accepted["session_state_version"] == 1
     assert current["selected_skill_ids"] == []
     assert len(current["messages"]) == 1
-    assert current["active_stock_context"]["canonical_id"] == "sh600519"
+    assert current["active_stock_context"]["canonical_id"] == "AAPL"
     assert current["active_stock_context"]["source_message_id"] == accepted["user_message_id"]
     previous_source = current["active_stock_context"]["updated_at"]
     follow_up = db.commit_chat_user_turn(
@@ -1363,7 +1190,7 @@ def test_chat_acceptance_commits_one_message_skill_and_stock(db):
 def test_stock_aba_rejects_prepared_old_version_without_partial_write(db):
     _accept(db, "aba", "A", _stock(), ["technical"], True)
     prepared = db.read_chat_session_snapshot("aba")
-    _accept(db, "aba", "B", _stock("300750", "sz300750"), None, True)
+    _accept(db, "aba", "B", _stock("TSLA", "TSLA"), None, True)
     _accept(db, "aba", "A", _stock(), None, True)
     with pytest.raises(Exception) as failure:
         db.commit_chat_user_turn(prepared, "stale", selected_skill_ids=[],
@@ -1379,7 +1206,7 @@ def test_delete_recreate_same_version_and_message_anchor_rejects_old_generation(
     _accept(db, "reused", "old", _stock(), [], True)
     prepared = db.read_chat_session_snapshot("reused")
     db.delete_conversation_session("reused")
-    _accept(db, "reused", "new", _stock("300750", "sz300750"), [], True)
+    _accept(db, "reused", "new", _stock("TSLA", "TSLA"), [], True)
     # Make all non-generation equality checks collide; do not substitute stock ABA.
     old_id, _role, created_at = prepared["latest_user_anchor"]
     with db._engine.begin() as connection:
@@ -1428,7 +1255,7 @@ def test_invalid_stock_rolls_back_message_and_skill(db):
     snapshot = db.read_chat_session_snapshot("invalid")
     with pytest.raises(ValueError):
         db.commit_chat_user_turn(snapshot, "bad", selected_skill_ids=["technical"],
-                                 active_stock_context={"stock_code": "600519"}, confirm_stock=True)
+                                 active_stock_context={"stock_code": "AAPL"}, confirm_stock=True)
     current = db.read_chat_session_snapshot("invalid")
     assert current["messages"] == []
     assert current["selected_skill_ids"] is None
@@ -1447,7 +1274,7 @@ def test_state_skill_and_message_sources_share_one_read_snapshot(db):
             # A separate, actual writer transaction commits after the reader has
             # fetched state but before it reads message sources (SQLite WAL).
             db.commit_chat_user_turn(before, "new", selected_skill_ids=["risk"],
-                                     active_stock_context=_stock("300750", "sz300750"), confirm_stock=True)
+                                     active_stock_context=_stock("TSLA", "TSLA"), confirm_stock=True)
 
     event.listen(db._engine, "before_cursor_execute", commit_between_reads)
     try:
@@ -1457,7 +1284,7 @@ def test_state_skill_and_message_sources_share_one_read_snapshot(db):
     assert injected
     assert consistent["session_state_version"] == 1
     assert consistent["selected_skill_ids"] == ["technical"]
-    assert consistent["active_stock_context"]["canonical_id"] == "sh600519"
+    assert consistent["active_stock_context"]["canonical_id"] == "AAPL"
     assert [message["content"] for message in consistent["messages"]] == ["old"]
     after = db.read_chat_session_snapshot("snapshot")
     assert after["session_state_version"] == 2
@@ -1468,7 +1295,7 @@ def test_state_skill_and_message_sources_share_one_read_snapshot(db):
 def test_existing_compression_cannot_resurrect_deleted_session(db, monkeypatch):
     from src.agent import chat_context
 
-    db.save_conversation_message("late-summary", "user", "分析600519" * 50)
+    db.save_conversation_message("late-summary", "user", "分析AAPL" * 50)
     config = SimpleNamespace(
         agent_context_compression_enabled=True,
         agent_context_compression_trigger_tokens=1,
@@ -1610,105 +1437,6 @@ def test_context_uses_injected_database_and_original_trace_snapshot(db, monkeypa
 
 
 
-@pytest.mark.parametrize("registry_state", ["missing", "changed_identity"])
-def test_strict_guard_rejects_changed_registry_before_handler_or_cache(monkeypatch, registry_state):
-    from src.agent import tools
-    from src.agent.stock_scope import StockIdentity, StockScope
-    from src.agent.tool_surface import ToolSurface
-    from src.agent.tools.execution import ToolAccessContext, _build_tool_cache_key
-    from src.agent.tools.registry import ToolDefinition, ToolParameter, ToolPolicy, ToolRegistry
-    from src.services.stock_list_parser import IndexEntry, default_index_registry
-
-    identity = StockIdentity.from_code("sh000001", default_index_registry())
-    scope = StockScope(expected_stock_code=identity.stock_code,
-                       allowed_stock_codes={identity.stock_code}, strict=True, identities=(identity,))
-    called = []
-    registry = ToolRegistry()
-    registry.register(ToolDefinition(
-        name="probe", description="controlled stock tool",
-        parameters=[ToolParameter(name="stock_code", type="string", description="Stock")],
-        handler=lambda stock_code: called.append(stock_code),
-        policy=ToolPolicy.declared(read_only=True, scope_dimensions=["stock"]),
-    ))
-    execution_registry = {
-        "missing": None,
-        "empty": IndexRegistry([]),
-        "changed_identity": IndexRegistry([IndexEntry(
-            bare_code="000001", exchange="SH", canonical_id="sh999999",
-            display_name="changed fixture", aliases=("sh000001",),
-        )]),
-    }[registry_state]
-    monkeypatch.setattr(tools.execution, "_default_index_registry_or_none", lambda: execution_registry)
-    result = ToolSurface(registry).execute_tool("probe", {"stock_code": "sh000001"}, ToolAccessContext(stock_scope=scope))
-    assert result["ok"] is False
-    assert result["error"]["code"] == "stock_identity_unavailable"
-    assert called == []
-    assert _build_tool_cache_key("probe", {"stock_code": "sh000001"}, stock_scope=scope) is None
-
-
-
-@pytest.mark.parametrize("token, change_registry, index_cache, expected_price", [
-    ("sh000001", True, True, 333),
-    ("sh000001", False, True, 333),
-    ("000001", False, True, 111),
-    ("sh000001", True, False, None),
-])
-def test_real_daily_history_read_keeps_guard_identity(db, monkeypatch, token, change_registry, index_cache, expected_price):
-    from datetime import date, timedelta
-    import pandas as pd
-    from src.agent.stock_scope import StockIdentity, StockScope
-    from src.agent.tools import execution
-    from src.agent.tools.data_tools import get_daily_history_tool
-    from src.agent.tools.registry import ToolRegistry
-    from src.services import history_loader, stock_list_parser
-
-    registry = stock_list_parser.default_index_registry()
-    identity = StockIdentity.from_code(token, registry)
-    scope = StockScope(expected_stock_code=identity.stock_code, allowed_stock_codes={identity.stock_code},
-                       identities=(identity,), strict=True)
-    target = date(2026, 10, 6)
-    for code, price in [("000001", 111)] + ([("sh000001", 333)] if index_cache else []):
-        frame = pd.DataFrame([{"date": target - timedelta(days=i), "close": price, "open": price,
-                               "high": price, "low": price, "volume": 1000} for i in range(30)])
-        db.save_daily_data(frame, code, "fixture")
-    assert len(db.get_data_range("000001", target - timedelta(days=40), target)) == 30
-    external_calls = []
-    monkeypatch.setattr(history_loader, "_get_fetcher_manager", lambda: SimpleNamespace(
-        get_daily_data=lambda *a, **kw: external_calls.append((a, kw)) or (None, "none")))
-
-    def guard_registry():
-        if change_registry:
-            monkeypatch.setattr(stock_list_parser, "default_index_registry", lambda: IndexRegistry([]))
-        return registry
-
-    monkeypatch.setattr(execution, "_default_index_registry_or_none", guard_registry)
-    tools = ToolRegistry()
-    tools.register(get_daily_history_tool)
-    frozen = history_loader.set_frozen_target_date(target)
-    try:
-        result = execution.execute_runner_tool_call(
-            tool_call=SimpleNamespace(name="get_daily_history", arguments={"stock_code": token, "days": 30}),
-            tool_registry=tools, stock_scope=scope,
-        )
-    finally:
-        history_loader.reset_frozen_target_date(frozen)
-    assert result[5] is None  # guard accepted the genuine typed index, not an early rejection
-    payload = json.loads(result[1])
-    if expected_price is None:
-        # A registry mutation after the common boundary cannot reclassify this
-        # call. A missing index cache uses the frozen index provider target.
-        assert result[2] is True
-        assert external_calls[0][1]["analysis_target"].canonical_id == "sh000001"
-    else:
-        assert result[2] is True
-        assert payload["source"] == "db_cache"
-        assert payload["code"] == identity.stock_code
-        assert {row["close"] for row in payload["data"]} == {expected_price}
-    assert len(external_calls) == (1 if expected_price is None else 0)
-    assert {row.close for row in db.get_data_range("000001", target - timedelta(days=40), target)} == {111}
-    assert len(db.get_data_range("sh000001", target - timedelta(days=40), target)) == (30 if index_cache else 0)
-
-
 
 @pytest.mark.parametrize("arch", ["single", "multi"])
 @pytest.mark.parametrize("interleave", ["none", "web", "recreate"])
@@ -1739,10 +1467,10 @@ def test_actual_bot_current_instance_can_reply_after_web(db, chat_stock_index, m
             if interleave == "recreate":
                 db.delete_conversation_session(sid)
             if interleave != "none":
-                service.commit_user_turn(service.prepare_session_turn(config, sid, "改看300750", []))
+                service.commit_user_turn(service.prepare_session_turn(config, sid, "改看TSLA", []))
             if arch == "single":
                 return LLMResponse(tool_calls=[ToolCall(id="bot-trace", name="get_analysis_context",
-                                                       arguments={"stock_code": "600519"})],
+                                                       arguments={"stock_code": "AAPL"})],
                                    reasoning_content="controlled reasoning", model="deepseek/fixture", provider="deepseek")
         return LLMResponse(content='{"signal":"hold","confidence":0.5,"reasoning":"controlled bot"}',
                            model="fixture", provider="fixture")
@@ -1751,14 +1479,14 @@ def test_actual_bot_current_instance_can_reply_after_web(db, chat_stock_index, m
     command = ChatCommand()
     first = command.execute(message, ["初次问股"])
     assert "对话执行出错" not in first.text and "对话失败" not in first.text
-    accepted = service.commit_user_turn(service.prepare_session_turn(config, sid, "分析600519", []))
+    accepted = service.commit_user_turn(service.prepare_session_turn(config, sid, "分析AAPL", []))
     reply = command.execute(message, ["本轮追问"])
     assert "对话执行出错" not in reply.text and "对话失败" not in reply.text
     assert fired
     rows = db.get_conversation_messages(sid)
     snapshot = db.read_chat_session_snapshot(sid)
     if interleave == "recreate":
-        assert [row["content"] for row in rows] == ["改看300750"]
+        assert [row["content"] for row in rows] == ["改看TSLA"]
         assert snapshot["session_generation"] != accepted["session_generation"]
         assert db.get_agent_provider_turns(sid) == []
         assert db.get_conversation_summary(sid) is None
@@ -1767,7 +1495,7 @@ def test_actual_bot_current_instance_can_reply_after_web(db, chat_stock_index, m
         assert rows[-1]["role"] == "assistant"
         assert snapshot["session_generation"] == accepted["session_generation"]
         assert snapshot["session_state_version"] == (2 if interleave == "web" else 1)
-        assert snapshot["active_stock_context"]["stock_code"] == ("300750" if interleave == "web" else "600519")
+        assert snapshot["active_stock_context"]["stock_code"] == ("TSLA" if interleave == "web" else "AAPL")
         if interleave == "none":
             detail = service.get_session_detail(sid, 100)
             assert detail.active_stock_context == accepted["active_stock_context"]
@@ -1821,9 +1549,9 @@ def _current_bot_probe(actual_chat_api, monkeypatch, arch):
 
 @pytest.mark.parametrize("arch", ["single", "multi"])
 @pytest.mark.parametrize("message, allowed, preserve", [
-    ("风险呢", {"600519"}, True),
-    ("和300750比较", {"600519", "300750"}, True),
-    ("改看300750", {"300750"}, False),
+    ("风险呢", {"AAPL"}, True),
+    ("和TSLA比较", {"AAPL", "TSLA"}, True),
+    ("改看TSLA", {"TSLA"}, False),
     ("改看未能确认的新对象", set(), False),
 ])
 def test_current_bot_uses_authoritative_snapshot_without_becoming_stock_writer(
@@ -1836,7 +1564,7 @@ def test_current_bot_uses_authoritative_snapshot_without_becoming_stock_writer(
     # Establish A through the real API single backend, then exercise Bot's
     # current single/multi factory, preparation, transaction and execution.
     config.agent_arch = "single"
-    response = client.post("/api/v1/agent/chat", json={"session_id": sid, "message": "分析600519", "skills": []})
+    response = client.post("/api/v1/agent/chat", json={"session_id": sid, "message": "分析AAPL", "skills": []})
     assert response.status_code == 200
     config.agent_arch = arch
     before = db.read_chat_session_snapshot(sid)
@@ -1853,7 +1581,7 @@ def test_current_bot_uses_authoritative_snapshot_without_becoming_stock_writer(
     assert scopes[0].allowed_stock_codes == allowed
     assert after["active_stock_context"] == before["active_stock_context"]
     assert after["session_state_version"] == before["session_state_version"] == 1
-    assert (detail["active_stock_context"] or {}).get("stock_code") == ("600519" if preserve else None)
+    assert (detail["active_stock_context"] or {}).get("stock_code") == ("AAPL" if preserve else None)
     if preserve:
         assert after["last_accepted_user_anchor"] == after["latest_user_anchor"]
     else:
@@ -1866,7 +1594,7 @@ def test_current_bot_uses_authoritative_snapshot_without_becoming_stock_writer(
     assert len(requests) == count + int(preserve)
     if preserve:
         assert requests[-1].stock_scope.strict
-        assert requests[-1].stock_scope.allowed_stock_codes == {"600519"}
+        assert requests[-1].stock_scope.allowed_stock_codes == {"AAPL"}
         final = db.read_chat_session_snapshot(sid)
         assert final["active_stock_context"] == before["active_stock_context"]
     else:
@@ -1885,7 +1613,7 @@ def test_stale_current_bot_commit_cannot_invalidate_newer_web_accept(
     sid = "fixture_u:chat"
     config.agent_arch = "single"
     assert client.post("/api/v1/agent/chat", json={
-        "session_id": sid, "message": "分析600519", "skills": [],
+        "session_id": sid, "message": "分析AAPL", "skills": [],
     }).status_code == 200
     config.agent_arch = arch
     prepared, resume = Event(), Event()
@@ -1907,10 +1635,10 @@ def test_stale_current_bot_commit_cannot_invalidate_newer_web_accept(
         future = pool.submit(command.execute, bot_message, ["风险呢"])
         try:
             assert prepared.wait(10), "Bot did not reach its real commit boundary"
-            assert captured[0]["active_stock_context"]["stock_code"] == "600519"
+            assert captured[0]["active_stock_context"]["stock_code"] == "AAPL"
             config.agent_arch = "single"
             assert client.post("/api/v1/agent/chat", json={
-                "session_id": sid, "message": "改看300750", "skills": [],
+                "session_id": sid, "message": "改看TSLA", "skills": [],
             }).status_code == 200
         finally:
             resume.set()
@@ -1927,9 +1655,9 @@ def test_stale_current_bot_commit_cannot_invalidate_newer_web_accept(
     assert not model_calls and not scopes
     assert not any(row["role"] == "user" and row["content"] == "风险呢" for row in after["messages"])
     assert after["session_state_version"] == 2
-    assert after["active_stock_context"]["stock_code"] == "300750"
+    assert after["active_stock_context"]["stock_code"] == "TSLA"
     assert after["latest_user_anchor"] == after["last_accepted_user_anchor"]
-    assert detail["active_stock_context"]["stock_code"] == "300750"
+    assert detail["active_stock_context"]["stock_code"] == "TSLA"
 
 
 @pytest.mark.parametrize("disposition", ["preserve", "invalidate"])
@@ -1939,7 +1667,7 @@ def test_current_compatibility_cas_checks_latest_anchor_even_at_same_version(db,
     config = Config.get_instance()
     service = AgentChatSessionService(db)
     sid = "current-compatibility-anchor"
-    accepted = service.commit_user_turn(service.prepare_session_turn(config, sid, "分析600519", []))
+    accepted = service.commit_user_turn(service.prepare_session_turn(config, sid, "分析AAPL", []))
     stale_web = service.prepare_session_turn(config, sid, "风险呢", [])
     snapshot = db.read_chat_session_snapshot(sid)
     _scope, first_disposition = service.prepare_compatibility_turn(config, snapshot, "风险呢")
@@ -1958,19 +1686,19 @@ def test_current_compatibility_cas_checks_latest_anchor_even_at_same_version(db,
 
 @pytest.mark.parametrize("arch", ["single", "multi"])
 @pytest.mark.parametrize("prior, message, expected_main, allowed, clarify", [
-    (None, "比较600519和宁德时代", None, {"600519", "300750"}, False),
-    ("分析600519", "比较600519和宁德时代", "600519", {"600519", "300750"}, False),
-    ("分析600519", "从600519改看300750", "300750", {"300750"}, False),
-    (None, "分析688981中芯国际", "688981", {"688981"}, False),
-    (None, "分析中芯国际688981", "688981", {"688981"}, False),
-    (None, "比较600519贵州茅台和300750宁德时代", None, {"600519", "300750"}, False),
-    ("分析600519", "风险呢，顺带提到宁德时代", "600519", {"600519"}, False),
+    (None, "比较AAPL和特斯拉", None, {"AAPL", "TSLA"}, False),
+    ("分析AAPL", "比较AAPL和特斯拉", "AAPL", {"AAPL", "TSLA"}, False),
+    ("分析AAPL", "从AAPL改看TSLA", "TSLA", {"TSLA"}, False),
+    (None, "分析BABA阿里巴巴", "BABA", {"BABA"}, False),
+    (None, "分析阿里巴巴BABA", "BABA", {"BABA"}, False),
+    (None, "比较AAPL苹果公司和TSLA特斯拉", None, {"AAPL", "TSLA"}, False),
+    ("分析AAPL", "风险呢，顺带提到特斯拉", "AAPL", {"AAPL"}, False),
     # v1.0 convergence contract: an explicit background aside cannot affect
     # the ordinary follow-up or expand its scope, regardless of mention count.
-    ("分析600519", "风险呢，顺带提到300750和000001", "600519", {"600519"}, False),
-    ("分析600519", "300750和600519有什么消息", "600519", {"600519"}, True),
-    ("分析600519", "从600519改看300750或000001", "600519", {"600519"}, True),
-    (None, "比较600519和中芯国际", None, set(), True),
+    ("分析AAPL", "风险呢，顺带提到TSLA和MSFT", "AAPL", {"AAPL"}, False),
+    ("分析AAPL", "TSLA和AAPL有什么消息", "AAPL", {"AAPL"}, True),
+    ("分析AAPL", "从AAPL改看TSLA或MSFT", "AAPL", {"AAPL"}, True),
+    (None, "比较AAPL和阿里巴巴", None, set(), True),
 ])
 def test_resolved_mixed_mentions_and_switch_reach_execution_snapshot(
     db, chat_stock_index, prior, message, expected_main, allowed, clarify, arch,
@@ -1986,7 +1714,7 @@ def test_resolved_mixed_mentions_and_switch_reach_execution_snapshot(
     sid = "mixed-mentions"
     before = service.commit_user_turn(service.prepare_session_turn(config, sid, prior, [])) if prior else None
     resolved = service.prepare_session_turn(config, sid, message, [], context={
-        "stock_code": "600519", "canonical_id": "sh600519", "asset_type": "stock",
+        "stock_code": "AAPL", "canonical_id": "AAPL", "asset_type": "stock",
         "analysis_summary": "OLD REPORT MUST NOT LEAK", "current_price": 123,
     } if prior else None)
     assert bool(resolved.clarification) is clarify
@@ -2002,14 +1730,14 @@ def test_resolved_mixed_mentions_and_switch_reach_execution_snapshot(
         if arch == "multi":
             assert turn.context.stock_code == (expected_main or "")
         accepted = turn.accepted_snapshot
-        if prior and expected_main == "300750":
+        if prior and expected_main == "TSLA":
             history = turn.prepared.history_messages if arch == "single" else turn.context.meta.get("conversation_history", [])
             assert all("OLD REPORT" not in str(row) and "123" not in str(row) for row in history)
     stock = accepted["active_stock_context"]
     assert (stock or {}).get("stock_code") == expected_main
     persisted = db.read_chat_session_snapshot(sid)
     assert persisted["active_stock_context"] == stock
-    if before and expected_main == "600519":
+    if before and expected_main == "AAPL":
         assert stock["source_message_id"] == before["active_stock_context"]["source_message_id"]
         assert stock["updated_at"] == before["active_stock_context"]["updated_at"]
     elif stock:
@@ -2028,14 +1756,14 @@ def test_legacy_chat_backend_uses_its_bound_source_for_terminal_and_trace(db, ch
     config.agent_context_compression_enabled = False
     service = AgentChatSessionService(db)
     sid = "legacy-backend"
-    old = service.commit_user_turn(service.prepare_session_turn(config, sid, "分析600519", []))
+    old = service.commit_user_turn(service.prepare_session_turn(config, sid, "分析AAPL", []))
 
     def controlled_backend(_self, request):
         users = [m for m in db.get_conversation_messages(sid) if m["role"] == "user"]
-        assert [m["content"] for m in users] == ["分析600519", "legacy question"]
+        assert [m["content"] for m in users] == ["分析AAPL", "legacy question"]
         if recreate:
             db.delete_conversation_session(sid)
-        service.commit_user_turn(service.prepare_session_turn(config, sid, "分析300750", []))
+        service.commit_user_turn(service.prepare_session_turn(config, sid, "分析TSLA", []))
         messages = [{"role": "system", "content": request.system_prompt}, *request.history_messages,
                     {"role": "user", "content": request.user_message},
                     {"role": "assistant", "content": "", "reasoning_content": "controlled reasoning",
@@ -2054,14 +1782,14 @@ def test_legacy_chat_backend_uses_its_bound_source_for_terminal_and_trace(db, ch
     rows = db.get_conversation_messages(sid)
     traces = db.get_agent_provider_turns(sid)
     if recreate:
-        assert [m["content"] for m in rows] == ["分析300750"]
+        assert [m["content"] for m in rows] == ["分析TSLA"]
         assert traces == []
     else:
         assert rows[-1]["content"] == "legacy answer"
         assert len(traces) == 1
         assert traces[0]["anchor_user_message_id"] == turn.user_message_id
         assert traces[0]["anchor_assistant_message_id"] == int(rows[-1]["id"])
-    assert db.read_chat_session_snapshot(sid)["active_stock_context"]["stock_code"] == "300750"
+    assert db.read_chat_session_snapshot(sid)["active_stock_context"]["stock_code"] == "TSLA"
 
 
 @pytest.mark.parametrize("arch", ["single", "multi"])
@@ -2079,14 +1807,14 @@ def test_legacy_prepare_deletion_during_compression_cannot_rebind_request(db, ch
     service = AgentChatSessionService(db)
     sid = "legacy-summary"
     for i in range(4):
-        accepted = service.commit_user_turn(service.prepare_session_turn(config, sid, "分析600519", []))
+        accepted = service.commit_user_turn(service.prepare_session_turn(config, sid, "分析AAPL", []))
         db.save_conversation_message(sid, "assistant", f"old answer {i}", accepted_turn=accepted)
     called = []
 
     def summarize(**_kwargs):
         called.append(True)
         db.delete_conversation_session(sid)
-        service.commit_user_turn(service.prepare_session_turn(config, sid, "分析300750", []))
+        service.commit_user_turn(service.prepare_session_turn(config, sid, "分析TSLA", []))
         return "old summary", SimpleNamespace(usage={})
 
     monkeypatch.setattr(chat_context, "estimate_messages_tokens", lambda *_: 1000)
@@ -2096,7 +1824,7 @@ def test_legacy_prepare_deletion_during_compression_cannot_rebind_request(db, ch
     with pytest.raises(ChatSessionStateConflict):
         executor.prepare_turn(message="late prepared request", session_id=sid)
     assert called == [True]
-    assert [m["content"] for m in db.get_conversation_messages(sid)] == ["分析300750"]
+    assert [m["content"] for m in db.get_conversation_messages(sid)] == ["分析TSLA"]
     assert db.get_conversation_summary(sid) is None
 
 

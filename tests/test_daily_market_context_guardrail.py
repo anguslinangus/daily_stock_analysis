@@ -9,8 +9,8 @@ from src.daily_market_context_guardrail import apply_daily_market_context_guardr
 
 def _result() -> AnalysisResult:
     return AnalysisResult(
-        code="600519",
-        name="贵州茅台",
+        code="AAPL",
+        name="苹果",
         sentiment_score=82,
         trend_prediction="看多",
         operation_advice="立即买入并积极加仓",

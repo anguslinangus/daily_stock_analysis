@@ -79,7 +79,7 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
             news_max_age_days=3,
             news_strategy_profile="medium",  # 7
         )
-        service.search_stock_news("600519", "贵州茅台", max_results=5)
+        service.search_stock_news("AAPL", "苹果", max_results=5)
         kwargs = mock_search.call_args[1]
         self.assertEqual(kwargs["days"], 3)
 
@@ -108,7 +108,7 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
             news_max_age_days=30,
             news_strategy_profile="invalid_profile",
         )
-        service.search_stock_news("600519", "贵州茅台", max_results=5)
+        service.search_stock_news("AAPL", "苹果", max_results=5)
         kwargs = mock_search.call_args[1]
         self.assertEqual(kwargs["days"], 3)
 
@@ -134,7 +134,7 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
             ),
         )
 
-        resp = service.search_stock_news("600519", "贵州茅台", max_results=5)
+        resp = service.search_stock_news("AAPL", "苹果", max_results=5)
         titles = [r.title for r in resp.results]
         self.assertEqual(titles, ["future_1", "fresh"])
         for item in resp.results:
@@ -146,7 +146,7 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
             news_max_age_days=3,
             news_strategy_profile="short",
         )
-        service.search_stock_news("600519", "贵州茅台", max_results=4)
+        service.search_stock_news("AAPL", "苹果", max_results=4)
         args, kwargs = mock_search.call_args
         requested = kwargs.get("max_results")
         if requested is None:
@@ -178,7 +178,7 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
         )
         service._providers = [p1, p2]
 
-        resp = service.search_stock_news("600519", "贵州茅台", max_results=3)
+        resp = service.search_stock_news("AAPL", "苹果", max_results=3)
         self.assertEqual([r.title for r in resp.results], ["fresh"])
         p1.search.assert_called_once()
         p2.search.assert_called_once()
@@ -202,7 +202,7 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
         searxng = SimpleNamespace(
             is_available=True,
             name="SearXNG",
-            search=MagicMock(return_value=_response([_result("贵州茅台 600519 最新公告", fresh)])),
+            search=MagicMock(return_value=_response([_result("苹果 AAPL 最新公告", fresh)])),
         )
         service._providers = [tavily, searxng]
 
@@ -210,159 +210,22 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
             trace_id="trace-news",
             task_id="task-news",
             query_id="query-news",
-            stock_code="600519",
+            stock_code="AAPL",
             trigger_source="api",
         )
         try:
-            response = service.search_stock_news("600519", "贵州茅台", max_results=3)
+            response = service.search_stock_news("AAPL", "苹果", max_results=3)
             diagnostics = current_diagnostic_snapshot()
         finally:
             reset_run_diagnostic_context(token)
 
-        self.assertEqual([item.title for item in response.results], ["贵州茅台 600519 最新公告"])
+        self.assertEqual([item.title for item in response.results], ["苹果 AAPL 最新公告"])
         provider_runs = diagnostics["provider_runs"]
         self.assertEqual([run["data_type"] for run in provider_runs], ["news_search", "news_search"])
         self.assertEqual([run["provider"] for run in provider_runs], ["Tavily", "SearXNG"])
         self.assertFalse(provider_runs[0]["success"])
         self.assertTrue(provider_runs[1]["success"])
         self.assertEqual(provider_runs[1]["record_count"], 1)
-
-    def test_search_stock_news_tries_next_provider_when_chinese_context_is_english_only(self) -> None:
-        """Chinese-preferred queries should not stop on English-only provider results."""
-        fresh = datetime.now().date().isoformat()
-        service = SearchService(
-            bocha_keys=["dummy_key"],
-            searxng_public_instances_enabled=False,
-            news_max_age_days=3,
-            news_strategy_profile="short",
-        )
-
-        p1 = SimpleNamespace(
-            is_available=True,
-            name="P1",
-            search=MagicMock(
-                return_value=_response(
-                    [
-                        _result("English headline", fresh),
-                        _result("Another English story", fresh),
-                    ]
-                )
-            ),
-        )
-        p2 = SimpleNamespace(
-            is_available=True,
-            name="P2",
-            search=MagicMock(return_value=_response([_result("中文资讯", fresh)])),
-        )
-        service._providers = [p1, p2]
-
-        resp = service.search_stock_news("600519", "贵州茅台", max_results=3)
-        self.assertEqual([r.title for r in resp.results], ["中文资讯"])
-        p1.search.assert_called_once()
-        p2.search.assert_called_once()
-
-    def test_search_stock_news_prioritizes_chinese_items_within_mixed_results(self) -> None:
-        """Chinese items should be ordered ahead of English items in mixed batches."""
-        fresh = datetime.now().date().isoformat()
-        service = SearchService(
-            bocha_keys=["dummy_key"],
-            searxng_public_instances_enabled=False,
-            news_max_age_days=3,
-            news_strategy_profile="short",
-        )
-
-        mixed_provider = SimpleNamespace(
-            is_available=True,
-            name="Mixed",
-            search=MagicMock(
-                return_value=_response(
-                    [
-                        _result("English headline", fresh),
-                        _result("中文快讯", fresh),
-                        _result("Second English headline", fresh),
-                    ]
-                )
-            ),
-        )
-        service._providers = [mixed_provider]
-
-        resp = service.search_stock_news("600519", "贵州茅台", max_results=3)
-        self.assertEqual(
-            [r.title for r in resp.results],
-            ["中文快讯", "English headline", "Second English headline"],
-        )
-
-    def test_search_stock_news_prioritizes_chinese_before_truncating_results(self) -> None:
-        """Chinese candidates beyond the first raw slot should still win after reprioritization."""
-        fresh = datetime.now().date().isoformat()
-        service = SearchService(
-            bocha_keys=["dummy_key"],
-            searxng_public_instances_enabled=False,
-            news_max_age_days=3,
-            news_strategy_profile="short",
-        )
-
-        p1 = SimpleNamespace(
-            is_available=True,
-            name="P1",
-            search=MagicMock(
-                return_value=_response(
-                    [
-                        _result("English headline", fresh),
-                        _result("中文快讯", fresh),
-                    ]
-                )
-            ),
-        )
-        p2 = SimpleNamespace(
-            is_available=True,
-            name="P2",
-            search=MagicMock(return_value=_response([_result("后续中文资讯", fresh)])),
-        )
-        service._providers = [p1, p2]
-
-        resp = service.search_stock_news("600519", "贵州茅台", max_results=1)
-        self.assertEqual([r.title for r in resp.results], ["中文快讯"])
-        p1.search.assert_called_once()
-        p2.search.assert_called_once()
-
-    def test_search_stock_news_prefers_chinese_direct_hit_before_score_truncation(self) -> None:
-        """Chinese direct hits should outrank higher-scored English direct hits before limiting."""
-        fresh = datetime.now().date().isoformat()
-        service = SearchService(
-            bocha_keys=["dummy_key"],
-            searxng_public_instances_enabled=False,
-            news_max_age_days=3,
-            news_strategy_profile="short",
-        )
-
-        provider = SimpleNamespace(
-            is_available=True,
-            name="MixedDirect",
-            search=MagicMock(
-                return_value=_response(
-                    [
-                        _result(
-                            "Kweichow Moutai 600519 announces buyback",
-                            fresh,
-                            snippet="The company reported an updated share repurchase plan.",
-                        ),
-                        _result(
-                            "贵州茅台 发布回购公告",
-                            fresh,
-                            snippet="公司披露回购方案。",
-                        ),
-                    ]
-                )
-            ),
-        )
-        service._providers = [provider]
-
-        resp = service.search_stock_news("600519", "贵州茅台", max_results=1)
-
-        self.assertEqual([r.title for r in resp.results], ["贵州茅台 发布回购公告"])
-        self.assertEqual(resp.results[0].relevance_category, "direct_company_news")
-        provider.search.assert_called_once()
 
     def test_a_share_chinese_sector_provider_beats_higher_scored_english_sector(self) -> None:
         """When no direct hit exists, Chinese-preferred flows should compare language before score."""
@@ -407,7 +270,7 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
         )
         service._providers = [p1, p2]
 
-        resp = service.search_stock_news("600519", "贵州茅台", max_results=1)
+        resp = service.search_stock_news("AAPL", "苹果", max_results=1)
 
         self.assertEqual([r.title for r in resp.results], ["白酒板块资金回暖"])
         self.assertEqual(resp.results[0].relevance_category, "sector_related_news")
@@ -474,9 +337,9 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
                     [
                         _result("沪指震荡收涨，市场情绪回暖", fresh),
                         _result(
-                            "贵州茅台 600519 发布回购公告",
+                            "苹果 AAPL 发布回购公告",
                             fresh,
-                            snippet="贵州茅台披露公司公告，董事会审议通过回购方案。",
+                            snippet="苹果披露公司公告，董事会审议通过回购方案。",
                             source="cninfo",
                         ),
                     ]
@@ -485,9 +348,9 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
         )
         service._providers = [p1, p2]
 
-        resp = service.search_stock_news("600519", "贵州茅台", max_results=2)
+        resp = service.search_stock_news("AAPL", "苹果", max_results=2)
 
-        self.assertEqual(resp.results[0].title, "贵州茅台 600519 发布回购公告")
+        self.assertEqual(resp.results[0].title, "苹果 AAPL 发布回购公告")
         self.assertEqual(resp.results[0].relevance_category, "direct_company_news")
         self.assertIn("股票代码", "；".join(resp.results[0].relevance_reasons or []))
         p1.search.assert_called_once()
@@ -612,7 +475,7 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
             response=_response(
                 [
                     _result(
-                        "证券时报客户端讯，贵州茅台 600519 发布回购公告",
+                        "证券时报客户端讯，苹果 AAPL 发布回购公告",
                         fresh,
                         snippet="贵茅披露股票回购公告。",
                         source="finance.example.invalid",
@@ -621,11 +484,11 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
             ),
         )
 
-        resp = service.search_stock_news("600519", "贵州茅台", max_results=1)
+        resp = service.search_stock_news("AAPL", "苹果", max_results=1)
 
         self.assertEqual(
             [item.title for item in resp.results],
-            ["证券时报客户端讯，贵州茅台 600519 发布回购公告"],
+            ["证券时报客户端讯，苹果 AAPL 发布回购公告"],
         )
 
     def test_outer_market_phrase_is_not_filtered_as_adult_spam(self) -> None:
@@ -975,19 +838,19 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
             response=_response(
                 [
                     _result(
-                        "贵州茅台 600519 发布回购公告",
+                        "苹果 AAPL 发布回购公告",
                         fresh,
-                        snippet="证券时报客户端讯，贵州茅台披露股份回购公告。",
-                        url="https://finance.example.invalid/news/600519-buyback",
+                        snippet="证券时报客户端讯，苹果披露股份回购公告。",
+                        url="https://finance.example.invalid/news/AAPL-buyback",
                         source="证券时报",
                     )
                 ]
             ),
         )
 
-        resp = service.search_stock_news("600519", "贵州茅台", max_results=1)
+        resp = service.search_stock_news("AAPL", "苹果", max_results=1)
 
-        self.assertEqual([item.title for item in resp.results], ["贵州茅台 600519 发布回购公告"])
+        self.assertEqual([item.title for item in resp.results], ["苹果 AAPL 发布回购公告"])
         self.assertEqual(resp.results[0].relevance_category, "direct_company_news")
 
     def test_market_peripheral_phrase_does_not_trigger_adult_spam_filter(self) -> None:
@@ -1348,21 +1211,21 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
                         published_date=fresh,
                     ),
                     _result(
-                        "贵州茅台 600519 发布回购公告",
+                        "苹果 AAPL 发布回购公告",
                         fresh,
-                        snippet="贵州茅台披露股份回购公告。",
-                        url="https://finance.example.invalid/news/600519-buyback",
+                        snippet="苹果披露股份回购公告。",
+                        url="https://finance.example.invalid/news/AAPL-buyback",
                         source="finance.example.invalid",
                     ),
                 ]
             ),
         )
 
-        resp = service.search_stock_news("600519", "贵州茅台", max_results=2)
+        resp = service.search_stock_news("AAPL", "苹果", max_results=2)
 
         self.assertEqual(
             [item.title for item in resp.results],
-            ["贵州茅台 600519 发布回购公告", "上市公司公告"],
+            ["苹果 AAPL 发布回购公告", "上市公司公告"],
         )
         official_result = resp.results[1]
         self.assertGreater(official_result.relevance_score or 0, 0)
@@ -1470,55 +1333,6 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
             ["腾讯控股 00700 发布回购公告"],
         )
         mock_search.assert_called_once()
-
-    def test_a_share_chinese_direct_news_beats_english_direct_provider_fallback(self) -> None:
-        """Chinese-preferred queries should keep looking past English-only direct hits."""
-        fresh = datetime.now().date().isoformat()
-        service = SearchService(
-            bocha_keys=["dummy_key"],
-            searxng_public_instances_enabled=False,
-            news_max_age_days=3,
-            news_strategy_profile="short",
-        )
-
-        p1 = SimpleNamespace(
-            is_available=True,
-            name="EnglishDirect",
-            search=MagicMock(
-                return_value=_response(
-                    [
-                        _result(
-                            "Kweichow Moutai 600519 announces buyback",
-                            fresh,
-                            snippet="The company reported an updated share repurchase plan.",
-                        )
-                    ]
-                )
-            ),
-        )
-        p2 = SimpleNamespace(
-            is_available=True,
-            name="ChineseDirect",
-            search=MagicMock(
-                return_value=_response(
-                    [
-                        _result(
-                            "贵州茅台 600519 发布回购公告",
-                            fresh,
-                            snippet="贵州茅台披露公司回购公告。",
-                        )
-                    ]
-                )
-            ),
-        )
-        service._providers = [p1, p2]
-
-        resp = service.search_stock_news("600519", "贵州茅台", max_results=1)
-
-        self.assertEqual(resp.results[0].title, "贵州茅台 600519 发布回购公告")
-        self.assertEqual(resp.results[0].relevance_category, "direct_company_news")
-        p1.search.assert_called_once()
-        p2.search.assert_called_once()
 
     def test_hk_stock_relevance_drops_similar_name_noise(self) -> None:
         """HK stock matching should drop similar-name noise when exact hits exist."""
@@ -1634,7 +1448,6 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
         """Suffixed market codes should still emit canonical direct-match variants."""
         cases = (
             ("00700.HK", {"00700", "HK00700"}),
-            ("600519.SH", {"600519", "600519.SH"}),
             ("AAPL.US", {"AAPL", "NASDAQ:AAPL", "NYSE:AAPL"}),
         )
         for stock_code, expected_terms in cases:
@@ -1647,7 +1460,6 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
         fresh = datetime.now().date().isoformat()
         cases = (
             ("00700.HK", "HK00700 announces buyback"),
-            ("600519.SH", "600519 发布回购公告"),
             ("AAPL.US", "AAPL announces quarterly results"),
         )
         for stock_code, title in cases:
@@ -1843,20 +1655,20 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
 
     def test_relevance_metadata_is_visible_in_news_context(self) -> None:
         result = SearchResult(
-            title="贵州茅台 600519 发布公告",
+            title="苹果 AAPL 发布公告",
             snippet="公司披露董事会决议。",
             url="https://example.com/news",
             source="cninfo",
             published_date=datetime.now().date().isoformat(),
             relevance_score=100,
             relevance_category="direct_company_news",
-            relevance_reasons=["标题命中股票代码 600519", "标题命中公司名 贵州茅台"],
+            relevance_reasons=["标题命中股票代码 AAPL", "标题命中公司名 苹果"],
         )
-        context = SearchResponse(query="贵州茅台", results=[result], provider="Unit").to_context()
+        context = SearchResponse(query="苹果", results=[result], provider="Unit").to_context()
 
         self.assertIn("关联度", context)
         self.assertIn("direct_company_news", context)
-        self.assertIn("标题命中股票代码 600519", context)
+        self.assertIn("标题命中股票代码 AAPL", context)
 
     def test_search_stock_news_brave_locale_matches_market_context(self) -> None:
         """Brave locale should follow Chinese-preferred vs US-stock contexts."""
@@ -1864,7 +1676,6 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
         fresh_iso = fresh_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
         for stock_code, stock_name, expected_lang, expected_country, title, description in (
-            ("600519", "贵州茅台", "zh-hans", "CN", "中文资讯", "中文摘要"),
             ("AAPL", "Apple", "en", "US", "Apple earnings beat", "English summary"),
         ):
             with self.subTest(stock_code=stock_code):
@@ -1916,8 +1727,8 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
         ]
         with patch("src.search_service.time.sleep"):
             intel = service.search_comprehensive_intel(
-                stock_code="600519",
-                stock_name="贵州茅台",
+                stock_code="AAPL",
+                stock_name="苹果",
                 max_searches=2,
             )
 
@@ -1955,8 +1766,8 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
 
         with patch("src.search_service.time.sleep"):
             intel = service.search_comprehensive_intel(
-                stock_code="600519",
-                stock_name="贵州茅台",
+                stock_code="AAPL",
+                stock_name="苹果",
                 max_searches=5,
             )
 
@@ -2002,8 +1813,8 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
 
         with patch("src.search_service.time.sleep"):
             intel = service.search_comprehensive_intel(
-                stock_code="600519",
-                stock_name="贵州茅台",
+                stock_code="AAPL",
+                stock_name="苹果",
                 max_searches=5,
             )
 
@@ -2067,8 +1878,8 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
 
         with patch("src.search_service.time.sleep"):
             intel = service.search_comprehensive_intel(
-                stock_code="600519",
-                stock_name="贵州茅台",
+                stock_code="AAPL",
+                stock_name="苹果",
                 max_searches=3,
             )
 
@@ -2301,14 +2112,14 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
             name="EventProvider",
             search=MagicMock(
                 return_value=_response(
-                    [_result("贵州茅台年度报告", datetime.now().date().isoformat())]
+                    [_result("苹果年度报告", datetime.now().date().isoformat())]
                 )
             ),
         )
         service._providers = [provider]
 
-        first = service.search_stock_events("600519", "贵州茅台")
-        second = service.search_stock_events("600519", "贵州茅台")
+        first = service.search_stock_events("AAPL", "苹果")
+        second = service.search_stock_events("AAPL", "苹果")
 
         self.assertIs(second, first)
         provider.search.assert_called_once()

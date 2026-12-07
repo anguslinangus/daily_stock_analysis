@@ -95,12 +95,12 @@ class TestFetcherLogging(unittest.TestCase):
         fetcher = _SuccessFetcher()
 
         with self.assertLogs("data_provider.base", level="INFO") as captured:
-            df = fetcher.get_daily_data("600519", start_date="2026-03-01", end_date="2026-03-08")
+            df = fetcher.get_daily_data("AAPL", start_date="2026-03-01", end_date="2026-03-08")
 
         log_text = "\n".join(captured.output)
         self.assertFalse(df.empty)
-        self.assertIn("[SuccessFetcher] 开始获取 600519 日线数据", log_text)
-        self.assertIn("[SuccessFetcher] 600519 获取成功:", log_text)
+        self.assertIn("[SuccessFetcher] 开始获取 AAPL 日线数据", log_text)
+        self.assertIn("[SuccessFetcher] AAPL 获取成功:", log_text)
         self.assertIn("rows=2", log_text)
 
 

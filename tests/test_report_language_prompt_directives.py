@@ -175,20 +175,20 @@ class AnalyzerZhTwDirectiveTestCase(unittest.TestCase):
         )
         cfg_patch.start()
         self.addCleanup(cfg_patch.stop)
-        self.context = {"code": "600519", "stock_name": "贵州茅台", "date": "2026-03-16", "today": {}}
+        self.context = {"code": "AAPL", "stock_name": "苹果", "date": "2026-03-16", "today": {}}
 
     def _user_prompt(self, language: str) -> str:
         import copy
 
         return self.analyzer._format_prompt(
-            copy.deepcopy(self.context), "贵州茅台", news_context=None, report_language=language
+            copy.deepcopy(self.context), "苹果", news_context=None, report_language=language
         )
 
     def test_zh_tw_system_prompt_uses_taiwan_directive(self) -> None:
-        zh = self.analyzer._get_analysis_system_prompt("zh", stock_code="600519")
+        zh = self.analyzer._get_analysis_system_prompt("zh", stock_code="AAPL")
         for value in ("zh-TW", "zh_tw", "zh-hant", "tw"):
             with self.subTest(value=value):
-                zh_tw = self.analyzer._get_analysis_system_prompt(value, stock_code="600519")
+                zh_tw = self.analyzer._get_analysis_system_prompt(value, stock_code="AAPL")
                 self.assertTrue(zh_tw.endswith(_ZH_TW_SYSTEM_DIRECTIVE))
                 self.assertEqual(zh_tw[: -len(_ZH_TW_SYSTEM_DIRECTIVE)], zh[: -len(_ZH_SYSTEM_DIRECTIVE)])
 
@@ -200,7 +200,7 @@ class AnalyzerZhTwDirectiveTestCase(unittest.TestCase):
 
     def test_existing_language_directives_unchanged(self) -> None:
         self.assertTrue(
-            self.analyzer._get_analysis_system_prompt("zh", stock_code="600519").endswith(_ZH_SYSTEM_DIRECTIVE)
+            self.analyzer._get_analysis_system_prompt("zh", stock_code="AAPL").endswith(_ZH_SYSTEM_DIRECTIVE)
         )
         self.assertTrue(self._user_prompt("zh").endswith(_ZH_USER_DIRECTIVE))
         self.assertIn(_EN_USER_DIRECTIVE_LINE, self._user_prompt("en"))
@@ -208,7 +208,7 @@ class AnalyzerZhTwDirectiveTestCase(unittest.TestCase):
         for language in ("zh", "en", "ko"):
             with self.subTest(language=language):
                 prompt = self._user_prompt(language) + self.analyzer._get_analysis_system_prompt(
-                    language, stock_code="600519"
+                    language, stock_code="AAPL"
                 )
                 self.assertNotIn("台灣", prompt)
 
@@ -226,14 +226,14 @@ class AnalyzerZhTwDirectiveTestCase(unittest.TestCase):
         with patch.object(self.analyzer, "_get_runtime_config", return_value=config), \
                 patch.object(self.analyzer, "_get_analysis_system_prompt", side_effect=_capture_system):
             with self.assertRaises(RuntimeError):
-                self.analyzer.analyze({"code": "600519"})
+                self.analyzer.analyze({"code": "AAPL"})
         self.assertEqual(seen["system"], "zh-TW")
 
         config = SimpleNamespace(report_language="en", report_locale="en")
         with patch.object(self.analyzer, "_get_runtime_config", return_value=config), \
                 patch.object(self.analyzer, "_get_analysis_system_prompt", side_effect=_capture_system):
             with self.assertRaises(RuntimeError):
-                self.analyzer.analyze({"code": "600519"})
+                self.analyzer.analyze({"code": "AAPL"})
         self.assertEqual(seen["system"], "en")
 
 

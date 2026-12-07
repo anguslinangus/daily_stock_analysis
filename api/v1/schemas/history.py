@@ -61,8 +61,8 @@ class HistoryItem(BaseModel):
         "example": {
             "id": 1234,
             "query_id": "abc123",
-            "stock_code": "600519",
-            "stock_name": "贵州茅台",
+            "stock_code": "AAPL",
+            "stock_name": "苹果",
             "report_type": "detailed",
             "sentiment_score": 75,
             "operation_advice": "持有",
@@ -340,8 +340,8 @@ class AnalysisReport(BaseModel):
         "example": {
             "meta": {
                 "query_id": "abc123",
-                "stock_code": "600519",
-                "stock_name": "贵州茅台",
+                "stock_code": "AAPL",
+                "stock_name": "苹果",
                 "report_type": "detailed",
                 "report_language": "zh",
                 "created_at": "2024-01-01T12:00:00"
@@ -371,7 +371,7 @@ class MarkdownReportResponse(BaseModel):
 
     model_config = ConfigDict(json_schema_extra={
         "example": {
-            "content": "# 贵州茅台 (600519) 分析报告\n\n> 分析日期：**2024-01-01**\n\n..."
+            "content": "# 苹果 (AAPL) 分析报告\n\n> 分析日期：**2024-01-01**\n\n..."
         }
     })
 
@@ -407,8 +407,8 @@ class StockBarItem(BaseModel):
     model_config = ConfigDict(json_schema_extra={
         "example": {
             "id": 1234,
-            "stock_code": "600519",
-            "stock_name": "贵州茅台",
+            "stock_code": "AAPL",
+            "stock_name": "苹果",
             "report_type": "detailed",
             "sentiment_score": 75,
             "operation_advice": "持有",
@@ -467,11 +467,11 @@ class RunDiagnosticSummaryResponse(BaseModel):
         "example": {
             "trace_id": "task_abc123",
             "query_id": "task_abc123",
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "status": "degraded",
             "status_label": "部分降级",
             "reason": "实时行情失败：timeout",
             "components": {},
-            "copy_text": "trace_id: task_abc123\nstock_code: 600519\n...",
+            "copy_text": "trace_id: task_abc123\nstock_code: AAPL\n...",
         }
     })

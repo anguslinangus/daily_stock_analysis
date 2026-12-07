@@ -49,8 +49,8 @@ def _quote(
     **overrides,
 ) -> UnifiedRealtimeQuote:
     return UnifiedRealtimeQuote(
-        code="600519",
-        name="贵州茅台",
+        code="AAPL",
+        name="苹果",
         source=source,
         price=1880.0,
         change_pct=1.2,
@@ -62,13 +62,13 @@ def _quote(
 
 def _artifacts(**overrides) -> PipelineAnalysisArtifacts:
     data = {
-        "code": "600519",
-        "stock_name": "贵州茅台",
-        "market": "cn",
-        "phase": {"market": "cn", "phase": "intraday"},
+        "code": "AAPL",
+        "stock_name": "苹果",
+        "market": "us",
+        "phase": {"market": "us", "phase": "intraday"},
         "base_context": {
-            "code": "600519",
-            "stock_name": "贵州茅台",
+            "code": "AAPL",
+            "stock_name": "苹果",
             "date": "2026-05-24",
             "today": {"date": "2026-05-24", "close": 1880.0},
             "yesterday": {"date": "2026-05-23", "close": 1860.0},
@@ -312,8 +312,8 @@ def test_daily_bars_uses_base_context_and_keeps_dates_out_of_timestamp() -> None
     pack = AnalysisContextBuilder.build(
         _artifacts(
             base_context={
-                "code": "600519",
-                "stock_name": "贵州茅台",
+                "code": "AAPL",
+                "stock_name": "苹果",
                 "date": "2026-05-24",
                 "data_missing": True,
                 "today": {},
@@ -530,9 +530,9 @@ def test_portfolio_block_is_auxiliary_and_does_not_change_quality_score() -> Non
             portfolio_context={
                 "account_id": 7,
                 "account_name": "Main",
-                "symbol": "600519",
-                "market": "cn",
-                "currency": "CNY",
+                "symbol": "AAPL",
+                "market": "us",
+                "currency": "USD",
                 "quantity": 100,
                 "avg_cost": 100.0,
                 "total_cost": 10000.0,
@@ -560,12 +560,12 @@ def test_portfolio_block_is_auxiliary_and_does_not_change_quality_score() -> Non
 def test_build_batch_returns_one_pack_per_artifact() -> None:
     packs = AnalysisContextBuilder.build_batch(
         [
-            _artifacts(code="600519", stock_name="贵州茅台"),
-            _artifacts(code="000001", stock_name="平安银行"),
+            _artifacts(code="AAPL", stock_name="苹果"),
+            _artifacts(code="MSFT", stock_name="微软"),
         ]
     )
 
-    assert [pack.subject.code for pack in packs] == ["600519", "000001"]
+    assert [pack.subject.code for pack in packs] == ["AAPL", "MSFT"]
 
 
 def test_builder_output_safe_dict_redacts_sensitive_mapping_keys() -> None:

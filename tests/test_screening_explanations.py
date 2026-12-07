@@ -152,7 +152,7 @@ def test_top_factors_only_use_weighted_strategy_contributors() -> None:
 def test_fallback_reason_uses_the_same_strategy_weights_as_top_factors() -> None:
     candidate = _normalize_candidate(
         {
-            "code": "600519",
+            "code": "AAPL",
             "factor_scores": {"topic_alignment": 99.0, "value": 70.0, "momentum": 90.0},
         },
         1,
@@ -244,7 +244,7 @@ def test_llm_risk_summary_stays_inferred_and_keeps_rank_fallback() -> None:
 
 def test_risk_summary_is_not_promoted_to_selection_reason_when_reason_is_missing() -> None:
     candidate = _normalize_candidate({
-        "code": "600519",
+        "code": "AAPL",
         "risk_summary": "估值过高",
         "factor_scores": {},
     }, 1)
@@ -259,7 +259,7 @@ def test_risk_summary_is_not_promoted_to_selection_reason_when_reason_is_missing
 
 def test_post_analyzer_summary_keeps_inferred_provenance() -> None:
     candidate = _normalize_candidate({
-        "code": "600519",
+        "code": "AAPL",
         "post_analysis_summaries": {"dsa": "模型生成的后分析摘要"},
         "factor_scores": {},
     }, 1)
@@ -275,7 +275,7 @@ def test_post_analyzer_summary_keeps_inferred_provenance() -> None:
 
 def test_local_scorecard_summary_keeps_observed_provenance() -> None:
     candidate = _normalize_candidate({
-        "code": "600519",
+        "code": "AAPL",
         "post_analysis_summaries": {"scorecard": "本地因子计分摘要"},
         "factor_scores": {},
     }, 1)
@@ -290,7 +290,7 @@ def test_local_scorecard_summary_keeps_observed_provenance() -> None:
 
 def test_scorecard_using_llm_fields_keeps_inferred_provenance() -> None:
     candidate = _normalize_candidate({
-        "code": "600519",
+        "code": "AAPL",
         "post_analysis_summaries": {"scorecard": "本地评分叠加模型风险"},
         "llm_confidence": 0.8,
         "llm_risks": ["模型风险"],
@@ -307,7 +307,7 @@ def test_scorecard_using_llm_fields_keeps_inferred_provenance() -> None:
 
 def test_explicit_reason_keeps_distinct_post_analysis_summaries() -> None:
     candidate = _normalize_candidate({
-        "code": "600519",
+        "code": "AAPL",
         "ranking_reason": "量价和质量因子排名靠前",
         "post_analysis_summaries": {
             "scorecard": "本地因子计分摘要",
@@ -349,9 +349,9 @@ def test_reranked_pick_keeps_llm_reason_and_completed_analyzer_summary(
     monkeypatch, analyzer: str, confidence: float | None, quality: str,
 ) -> None:
     picks = [
-        Pick(rank=1, code="600519", name="Original leader", final_score=85, screen_score=85),
+        Pick(rank=1, code="AAPL", name="Original leader", final_score=85, screen_score=85),
         Pick(
-            rank=2, code="000001", name="Promoted pick", final_score=84, screen_score=84,
+            rank=2, code="MSFT", name="Promoted pick", final_score=84, screen_score=84,
             ranking_reason="LLM ranking reason", llm_confidence=confidence,
             factor_scores={"value": 90, "stability": 80},
         ),
@@ -364,13 +364,13 @@ def test_reranked_pick_keeps_llm_reason_and_completed_analyzer_summary(
             body = {
                 "summary": "DSA completed summary",
                 "report": {"summary": {
-                    "operation_advice": "买入" if json["stock_code"] == "000001" else "中性",
+                    "operation_advice": "买入" if json["stock_code"] == "MSFT" else "中性",
                 }},
             }
         else:
             body = {"ranked": [
                 {"code": pick["code"], "summary": "External completed summary",
-                 "score_delta": 3 if pick["code"] == "000001" else 0}
+                 "score_delta": 3 if pick["code"] == "MSFT" else 0}
                 for pick in json["candidates"]
             ]}
         return Mock(json=Mock(return_value=body))
@@ -386,7 +386,7 @@ def test_reranked_pick_keeps_llm_reason_and_completed_analyzer_summary(
 
     assert degradation == []
     promoted = analyzed[0]
-    assert promoted.code == "000001"
+    assert promoted.code == "MSFT"
     assert promoted.rank == 1
     assert promoted.final_score > 85
     assert promoted.post_analysis_status[analyzer] == "completed"
@@ -403,7 +403,7 @@ def test_reranked_pick_keeps_llm_reason_and_completed_analyzer_summary(
 
 def test_post_analysis_summary_matching_explicit_reason_is_not_duplicated() -> None:
     candidate = _normalize_candidate({
-        "code": "600519",
+        "code": "AAPL",
         "reason": "同一条后分析摘要",
         "post_analysis_summaries": {
             "scorecard": "同一条后分析摘要",
@@ -430,7 +430,7 @@ def test_summaryless_score_change_survives_normalization(
     analyzer: str, llm_inputs: dict, quality: str, wrapped: bool, delta: float,
 ) -> None:
     payload = {
-        "code": "000001",
+        "code": "MSFT",
         "ranking_reason": "独立排名理由",
         "post_analysis_status": {analyzer: "completed"},
         "post_analysis_score_deltas": {analyzer: delta},
@@ -471,7 +471,7 @@ def test_score_change_explanation_requires_completed_nonzero_delta_without_summa
     status, delta, summary, expected_codes,
 ) -> None:
     payload = {
-        "code": "000001",
+        "code": "MSFT",
         "post_analysis_status": {"external_http": status},
         "post_analysis_score_deltas": {"external_http": delta},
     }
@@ -484,7 +484,7 @@ def test_score_change_explanation_requires_completed_nonzero_delta_without_summa
 
 def test_risk_level_is_not_promoted_to_selection_reason() -> None:
     candidate = _normalize_candidate({
-        "code": "600519",
+        "code": "AAPL",
         "risk_level": "high",
         "industry": "白酒",
         "factor_scores": {},
@@ -603,9 +603,9 @@ def test_recent_relative_provider_date_is_observed_why_now_evidence() -> None:
     {"risk": "只应显示在风险区"},
 ])
 def test_accepted_ranker_rationale_survives_as_individual_inferred_items(rationale) -> None:
-    original = Pick(rank=1, code="600519", name="测试", final_score=80, screen_score=80)
+    original = Pick(rank=1, code="AAPL", name="测试", final_score=80, screen_score=80)
     parsed = _parse_ranking_response_detail(
-        json.dumps({"ranked": [{"code": "600519", "llm_score": 90, **rationale}]}),
+        json.dumps({"ranked": [{"code": "AAPL", "llm_score": 90, **rationale}]}),
         [original],
     )
     assert parsed.coverage == 1.0
@@ -622,7 +622,7 @@ def test_accepted_ranker_rationale_survives_as_individual_inferred_items(rationa
 
 def test_equal_summary_text_keeps_each_analyzer_provenance() -> None:
     candidate = _normalize_candidate({
-        "code": "600519",
+        "code": "AAPL",
         "post_analysis_summaries": {"scorecard": "同文案", "external_http": "同文案"},
     }, 1)
     result = _attach_candidate_explanations(candidate)
@@ -636,7 +636,7 @@ def test_equal_summary_text_keeps_each_analyzer_provenance() -> None:
 
 def test_explicit_post_summary_alias_does_not_invent_observed_local_source() -> None:
     candidate = _normalize_candidate({
-        "code": "600519", "reason": "远程摘要",
+        "code": "AAPL", "reason": "远程摘要",
         "post_analysis_summaries": {"dsa": "远程摘要"},
     }, 1)
     result = _attach_candidate_explanations(candidate)
@@ -648,14 +648,14 @@ def test_explicit_post_summary_alias_does_not_invent_observed_local_source() -> 
 
 def test_raw_wrapper_uses_merged_ranking_and_scorecard_inputs() -> None:
     candidate = _normalize_candidate({
-        "code": "600519", "ranking_reason": "外层模型理由", "llm_risks": ["模型风险"],
+        "code": "AAPL", "ranking_reason": "外层模型理由", "llm_risks": ["模型风险"],
         "raw": {"post_analysis_summaries": {"scorecard": "本地评分叠加模型风险"}},
     }, 1)
     result = _attach_candidate_explanations(candidate)
     assert any(item["text"] == "外层模型理由" and item["source"] == "llm" for item in result["why_selected"])
     assert any(item["source"] == "post_analyzer:scorecard" and item["quality"] == "inferred" for item in result["why_selected"])
     fallback = _normalize_candidate({
-        "code": "600519", "llm_risks": ["模型风险"],
+        "code": "AAPL", "llm_risks": ["模型风险"],
         "raw": {"post_analysis_summaries": {"scorecard": "本地评分叠加模型风险"}},
     }, 1)
     assert fallback["reason_quality"] == "inferred"
@@ -685,7 +685,7 @@ def test_refresh_unusable_pre_enrichment_before_why_now(monkeypatch, location, m
     cached = {"news": [dict(current)], "events": [dict(current)]}
     cached[kind] = [unusable]
     context = {"enriched": True, "quote": {"price": 10}, "fundamentals": {"status": "ok"}}
-    payload = {"code": "000001", "dsa_context": context}
+    payload = {"code": "MSFT", "dsa_context": context}
     for category, items in cached.items():
         if location == "top_level":
             payload[f"dsa_{category}"] = items
@@ -723,7 +723,7 @@ def test_usable_pre_enrichment_skips_refresh(monkeypatch, location, text_fields)
     current = {**text_fields, "source": "provider",
                "published_date": datetime.now().date().isoformat()}
     context = {"enriched": True, "warnings": ["cached warning"]}
-    payload = {"code": "000001", "dsa_context": context}
+    payload = {"code": "MSFT", "dsa_context": context}
     for kind in ("news", "events"):
         if location == "top_level":
             payload[f"dsa_{kind}"] = [dict(current)]
@@ -747,7 +747,7 @@ def test_failed_refresh_keeps_stale_evidence_out_of_why_now(monkeypatch):
     from src.services import screening_service as service
 
     old = {"title": "stale", "source": "provider", "published_date": "2000-01-01"}
-    payload = {"code": "000001", "dsa_news": [old], "dsa_events": [old],
+    payload = {"code": "MSFT", "dsa_news": [old], "dsa_events": [old],
                "dsa_context": {"enriched": True, "quote": {"price": 10}, "fundamentals": {"status": "ok"}}}
     monkeypatch.setattr(service, "_get_dsa_fetcher_manager", lambda: Mock(get_stock_name=Mock(return_value="Name")))
     monkeypatch.setattr(service, "search_dsa_stock_news", Mock(side_effect=RuntimeError("offline")))
@@ -764,21 +764,21 @@ def test_failed_refresh_keeps_stale_evidence_out_of_why_now(monkeypatch):
 def test_reasonless_accepted_llm_ranking_keeps_inferred_quality(monkeypatch, rationale, score):
     from src.services.screening import ranker
 
-    response = {"code": "000001", **rationale}
+    response = {"code": "MSFT", **rationale}
     if score is not None:
         response["llm_score"] = score
     monkeypatch.setattr(ranker, "_call_llm", lambda *args, **kwargs: json.dumps({"ranked": [
-        response, {"code": "600519", "llm_score": 0},
+        response, {"code": "AAPL", "llm_score": 0},
     ]}))
     ranked = rank_candidates_with_metadata(
-        [Pick(rank=1, code="600519", name="Original leader", final_score=90, screen_score=90,
+        [Pick(rank=1, code="AAPL", name="Original leader", final_score=90, screen_score=90,
               factor_scores={"value": 90}),
-         Pick(rank=2, code="000001", name="Promoted pick", final_score=80, screen_score=80,
+         Pick(rank=2, code="MSFT", name="Promoted pick", final_score=80, screen_score=80,
               factor_scores={"value": 80})],
         "", "test-key", "test-model", max_retries=0, rank_weight=1,
     )
     assert ranked.ranked
-    assert [pick.code for pick in ranked.picks] == ["000001", "600519"]
+    assert [pick.code for pick in ranked.picks] == ["MSFT", "AAPL"]
     assert [pick.rank for pick in ranked.picks] == [1, 2]
     for pick in ranked.picks:
         candidate = _normalize_candidate(pick, pick.rank, factor_weights={"value": 1})
@@ -799,7 +799,7 @@ def test_failed_llm_ranking_does_not_invent_inferred_participation(monkeypatch):
 
     monkeypatch.setattr(ranker, "_call_llm", lambda *args, **kwargs: "invalid")
     ranked = rank_candidates_with_metadata(
-        [Pick(rank=1, code="000001", name="Name", final_score=80, screen_score=80,
+        [Pick(rank=1, code="MSFT", name="Name", final_score=80, screen_score=80,
               factor_scores={"value": 80})], "", "test-key", "test-model", max_retries=0,
     )
     assert not ranked.ranked

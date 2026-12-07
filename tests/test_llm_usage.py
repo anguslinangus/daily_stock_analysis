@@ -229,7 +229,7 @@ class TestRecordLLMUsage(unittest.TestCase):
             prompt_tokens=100,
             completion_tokens=200,
             total_tokens=300,
-            stock_code="600519",
+            stock_code="AAPL",
         )
         with self.db.session_scope() as session:
             rows = session.query(LLMUsage).all()
@@ -237,7 +237,7 @@ class TestRecordLLMUsage(unittest.TestCase):
             row = rows[0]
             self.assertEqual(row.call_type, "analysis")
             self.assertEqual(row.model, "gemini/gemini-2.5-flash")
-            self.assertEqual(row.stock_code, "600519")
+            self.assertEqual(row.stock_code, "AAPL")
             self.assertEqual(row.prompt_tokens, 100)
             self.assertEqual(row.completion_tokens, 200)
             self.assertEqual(row.total_tokens, 300)
@@ -1246,8 +1246,8 @@ class TestLegacyMessageStabilityAudit(unittest.TestCase):
                 "content": (
                     "# 决策仪表盘分析请求\n\n"
                     "## 股票基础信息\n"
-                    "| 股票代码 | **600519** |\n"
-                    "| 股票名称 | **贵州茅台** |\n"
+                    "| 股票代码 | **AAPL** |\n"
+                    "| 股票名称 | **苹果** |\n"
                     "| 分析日期 | 2026-06-19 |\n\n"
                     "## 技术面数据\n"
                     "收盘价 1500 元\n\n"
@@ -1260,7 +1260,7 @@ class TestLegacyMessageStabilityAudit(unittest.TestCase):
     def _audit_context(self):
         return {
             "language": "zh",
-            "market_group": "cn",
+            "market_group": "us",
             "analysis_mode": "stock_analysis",
             "legacy_prompt_mode": "skill_aware",
             "skill_config": {
@@ -1271,8 +1271,8 @@ class TestLegacyMessageStabilityAudit(unittest.TestCase):
             "provider": "gemini",
             "transport": "litellm",
             "dynamic_markers": [
-                {"marker_name": "stock_code", "message_role": "user", "text": "600519"},
-                {"marker_name": "stock_name", "message_role": "user", "text": "贵州茅台"},
+                {"marker_name": "stock_code", "message_role": "user", "text": "AAPL"},
+                {"marker_name": "stock_name", "message_role": "user", "text": "苹果"},
                 {"marker_name": "analysis_date", "message_role": "user", "text": "2026-06-19"},
                 {"marker_name": "quote", "message_role": "user", "text": "## 技术面数据"},
                 {"marker_name": "news_context", "message_role": "user", "text": "IMPORTANT_NEWS_TEXT"},
@@ -1288,7 +1288,7 @@ class TestLegacyMessageStabilityAudit(unittest.TestCase):
         )
 
         self.assertEqual(usage["language"], "zh")
-        self.assertEqual(usage["market_group"], "cn")
+        self.assertEqual(usage["market_group"], "us")
         self.assertEqual(usage["analysis_mode"], "stock_analysis")
         self.assertEqual(usage["legacy_prompt_mode"], "skill_aware")
         self.assertEqual(len(usage["skill_config_hmac"]), 64)
@@ -1315,8 +1315,8 @@ class TestLegacyMessageStabilityAudit(unittest.TestCase):
         self.assertIsInstance(markers[0]["char_offset"], int)
 
         serialized = json.dumps(usage, ensure_ascii=False, sort_keys=True)
-        self.assertNotIn("600519", marker_json)
-        self.assertNotIn("贵州茅台", marker_json)
+        self.assertNotIn("AAPL", marker_json)
+        self.assertNotIn("苹果", marker_json)
         self.assertNotIn("2026-06-19", marker_json)
         self.assertNotIn("IMPORTANT_NEWS_TEXT", marker_json)
         self.assertNotIn("RSI breakout skill raw instructions", serialized)
@@ -1352,7 +1352,7 @@ class TestLegacyMessageStabilityAudit(unittest.TestCase):
             self._audit_context(),
         )
         user_content = messages[1]["content"]
-        first_marker_offset = user_content.index("600519")
+        first_marker_offset = user_content.index("AAPL")
 
         self.assertGreater(usage["approx_common_prefix_chars"], first_marker_offset)
         self.assertEqual(
@@ -1364,7 +1364,7 @@ class TestLegacyMessageStabilityAudit(unittest.TestCase):
         context = dict(self._audit_context())
         context["known_dynamic_markers"] = []
         context["markers"] = [
-            {"marker_name": "stock_code", "message_role": "user", "text": "600519"},
+            {"marker_name": "stock_code", "message_role": "user", "text": "AAPL"},
         ]
 
         usage = attach_legacy_message_stability_audit(
@@ -1400,7 +1400,7 @@ class TestLegacyMessageStabilityAudit(unittest.TestCase):
             self._audit_context(),
         )
         db = _fresh_db()
-        persist_llm_usage(usage, "gemini/gemini-test", call_type="analysis", stock_code="600519")
+        persist_llm_usage(usage, "gemini/gemini-test", call_type="analysis", stock_code="AAPL")
 
         with db.session_scope() as session:
             row = session.query(LLMUsage).one()
@@ -1417,7 +1417,7 @@ class TestLegacyMessageStabilityAudit(unittest.TestCase):
             }
 
         self.assertEqual(persisted["language"], "zh")
-        self.assertEqual(persisted["market_group"], "cn")
+        self.assertEqual(persisted["market_group"], "us")
         self.assertEqual(persisted["analysis_mode"], "stock_analysis")
         self.assertEqual(persisted["legacy_prompt_mode"], "skill_aware")
         self.assertEqual(len(persisted["skill_config_hmac"]), 64)
@@ -1427,7 +1427,7 @@ class TestLegacyMessageStabilityAudit(unittest.TestCase):
         self.assertIsInstance(persisted["known_dynamic_marker_positions"], str)
         parsed = json.loads(persisted["known_dynamic_marker_positions"])
         self.assertEqual(parsed[0]["marker_name"], "stock_code")
-        self.assertNotIn("600519", persisted["known_dynamic_marker_positions"])
+        self.assertNotIn("AAPL", persisted["known_dynamic_marker_positions"])
 
     def test_does_not_emit_block_level_p05b_fields(self):
         usage = attach_legacy_message_stability_audit(
@@ -1564,7 +1564,7 @@ class TestPersistUsageHelper(unittest.TestCase):
             {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30},
             "gemini/gemini-2.5-flash",
             call_type="analysis",
-            stock_code="000001",
+            stock_code="MSFT",
         )
         with self.db.session_scope() as session:
             rows = session.query(LLMUsage).all()
@@ -1637,7 +1637,7 @@ class TestPersistUsageHelper(unittest.TestCase):
             usage,
             "openai/gpt-4o",
             call_type="analysis",
-            stock_code="000001",
+            stock_code="MSFT",
         )
 
         with self.db.session_scope() as session:
@@ -1672,7 +1672,7 @@ class TestPersistUsageHelper(unittest.TestCase):
             filtered,
             "openai/gpt-4o",
             call_type="analysis",
-            stock_code="000001",
+            stock_code="MSFT",
         )
 
         with self.db.session_scope() as session:
@@ -1695,7 +1695,7 @@ class TestPersistUsageHelper(unittest.TestCase):
             filtered,
             "openai/gpt-4o",
             call_type="analysis",
-            stock_code="000001",
+            stock_code="MSFT",
         )
 
         with self.db.session_scope() as session:
@@ -1726,7 +1726,7 @@ class TestPersistUsageHelper(unittest.TestCase):
             usage,
             "gateway/custom-model",
             call_type="analysis",
-            stock_code="000001",
+            stock_code="MSFT",
         )
 
         with self.db.session_scope() as session:

@@ -15,7 +15,7 @@ from unittest.mock import ANY, MagicMock, patch
 _ORIGINAL_ENVIRON = dict(os.environ)
 _MODULE_TEMP_DIR = tempfile.TemporaryDirectory()
 _MODULE_ENV_FILE = Path(_MODULE_TEMP_DIR.name) / ".env"
-_MODULE_ENV_FILE.write_text("STOCK_LIST=600519,000001\n", encoding="utf-8")
+_MODULE_ENV_FILE.write_text("STOCK_LIST=NVDA,GOOGL\n", encoding="utf-8")
 os.environ["ENV_FILE"] = str(_MODULE_ENV_FILE)
 
 from tests.litellm_stub import ensure_litellm_stub
@@ -70,9 +70,9 @@ def _analysis_context_pack_overview() -> dict:
         "pack_version": "1.0",
         "created_at": "2026-04-10T08:30:00+00:00",
         "subject": {
-            "code": "600519",
-            "stock_name": "贵州茅台",
-            "market": "cn",
+            "code": "NVDA",
+            "stock_name": "英伟达",
+            "market": "us",
         },
         "blocks": [
             {
@@ -768,8 +768,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                     task_id=f"task-{task_status.value}",
                     region=None,
                     trace_id=f"trace-{task_status.value}",
-                    stock_code="600519",
-                    stock_name="贵州茅台",
+                    stock_code="NVDA",
+                    stock_name="英伟达",
                     status=task_status,
                     progress=42,
                     result=None,
@@ -796,15 +796,15 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         queue.get_task.return_value = SimpleNamespace(
             task_id="task-queue-1",
             region=None,
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             status=analysis_endpoint_module.TaskStatusEnum.COMPLETED,
             progress=100,
             result={
-                "stock_code": "600519",
-                "stock_name": "贵州茅台",
+                "stock_code": "NVDA",
+                "stock_name": "英伟达",
                 "report": {
-                    "meta": {"query_id": "task-queue-1", "stock_code": "600519"},
+                    "meta": {"query_id": "task-queue-1", "stock_code": "NVDA"},
                     "summary": {"analysis_summary": "summary", "operation_advice": "不建议买入"},
                 },
             },
@@ -822,8 +822,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         self.assertEqual(status.status, "completed")
         self.assertIsNotNone(status.result)
         self.assertEqual(status.result.query_id, "task-queue-1")
-        self.assertEqual(status.result.stock_code, "600519")
-        self.assertEqual(status.result.stock_name, "贵州茅台")
+        self.assertEqual(status.result.stock_code, "NVDA")
+        self.assertEqual(status.result.stock_name, "英伟达")
         self.assertEqual(status.result.created_at, created_at.isoformat())
         self.assertEqual(
             status.result.report["summary"]["analysis_summary"],
@@ -842,17 +842,17 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         queue.get_task.return_value = SimpleNamespace(
             task_id="task-queue-action-conflict",
             region=None,
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             status=analysis_endpoint_module.TaskStatusEnum.COMPLETED,
             progress=100,
             result={
-                "stock_code": "600519",
-                "stock_name": "贵州茅台",
+                "stock_code": "NVDA",
+                "stock_name": "英伟达",
                 "report": {
                     "meta": {
                         "query_id": "task-queue-action-conflict",
-                        "stock_code": "600519",
+                        "stock_code": "NVDA",
                         "report_type": "detailed",
                         "report_language": "zh",
                     },
@@ -895,17 +895,17 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         queue.get_task.return_value = SimpleNamespace(
             task_id="task-queue-zero-score",
             region=None,
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             status=analysis_endpoint_module.TaskStatusEnum.COMPLETED,
             progress=100,
             result={
-                "stock_code": "600519",
-                "stock_name": "贵州茅台",
+                "stock_code": "NVDA",
+                "stock_name": "英伟达",
                 "report": {
                     "meta": {
                         "query_id": "task-queue-zero-score",
-                        "stock_code": "600519",
+                        "stock_code": "NVDA",
                         "report_type": "detailed",
                         "report_language": "zh",
                     },
@@ -948,17 +948,17 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         queue.get_task.return_value = SimpleNamespace(
             task_id="task-queue-zero-score-enriched",
             region=None,
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             status=analysis_endpoint_module.TaskStatusEnum.COMPLETED,
             progress=100,
             result={
-                "stock_code": "600519",
-                "stock_name": "贵州茅台",
+                "stock_code": "NVDA",
+                "stock_name": "英伟达",
                 "report": {
                     "meta": {
                         "query_id": "task-queue-zero-score-enriched",
-                        "stock_code": "600519",
+                        "stock_code": "NVDA",
                         "report_type": "detailed",
                         "report_language": "zh",
                     },
@@ -1145,15 +1145,15 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         queue.get_task.return_value = SimpleNamespace(
             task_id="task-queue-2",
             region=None,
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             status=analysis_endpoint_module.TaskStatusEnum.COMPLETED,
             progress=100,
             result={
-                "stock_code": "600519",
-                "stock_name": "贵州茅台",
+                "stock_code": "NVDA",
+                "stock_name": "英伟达",
                 "report": {
-                    "meta": {"query_id": "task-queue-2", "stock_code": "600519"},
+                    "meta": {"query_id": "task-queue-2", "stock_code": "NVDA"},
                     "summary": {"analysis_summary": "summary"},
                 },
             },
@@ -1272,8 +1272,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         mock_db.get_analysis_history.return_value = [
             SimpleNamespace(
                 id=1,
-                code="600519",
-                name="贵州茅台",
+                code="NVDA",
+                name="英伟达",
                 report_type="detailed",
                 raw_result={"report_language": "zh", "model_used": "test-model"},
                 context_snapshot={
@@ -1438,10 +1438,10 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         with patch("src.config.get_config", return_value=SimpleNamespace()), \
              patch("src.core.pipeline.StockAnalysisPipeline", return_value=pipeline_instance), \
-             patch.object(AnalysisService, "_build_analysis_response", return_value={"stock_code": "600519"}):
-            result = AnalysisService.analyze_stock(service, "600519", report_type="full", query_id="q1")
+             patch.object(AnalysisService, "_build_analysis_response", return_value={"stock_code": "NVDA"}):
+            result = AnalysisService.analyze_stock(service, "NVDA", report_type="full", query_id="q1")
 
-        self.assertEqual(result, {"stock_code": "600519"})
+        self.assertEqual(result, {"stock_code": "NVDA"})
         self.assertEqual(
             pipeline_instance.process_single_stock.call_args.kwargs["report_type"],
             ReportType.FULL,
@@ -1456,24 +1456,24 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         with patch("src.config.get_config", return_value=SimpleNamespace()), \
              patch("src.core.pipeline.StockAnalysisPipeline", return_value=pipeline_instance) as pipeline_cls, \
-             patch.object(AnalysisService, "_build_analysis_response", return_value={"stock_code": "600519"}):
+             patch.object(AnalysisService, "_build_analysis_response", return_value={"stock_code": "NVDA"}):
             result = AnalysisService.analyze_stock(
                 service,
-                "600519",
+                "NVDA",
                 report_type="full",
                 query_id="q1",
                 skills=request_skills,
             )
 
-        self.assertEqual(result, {"stock_code": "600519"})
+        self.assertEqual(result, {"stock_code": "NVDA"})
         self.assertEqual(pipeline_cls.call_args.kwargs["analysis_skills"], request_skills)
 
     def test_report_type_full_is_preserved_in_response_metadata(self) -> None:
         service = AnalysisService()
         pipeline_instance = MagicMock()
         pipeline_instance.process_single_stock.return_value = SimpleNamespace(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             current_price=1234.56,
             change_pct=1.23,
             model_used="test-model",
@@ -1490,7 +1490,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         with patch("src.config.get_config", return_value=SimpleNamespace()), \
              patch("src.core.pipeline.StockAnalysisPipeline", return_value=pipeline_instance):
-            result = service.analyze_stock("600519", report_type="full", query_id="q1", send_notification=False)
+            result = service.analyze_stock("NVDA", report_type="full", query_id="q1", send_notification=False)
 
         self.assertEqual(result["report"]["meta"]["report_type"], "full")
 
@@ -1504,7 +1504,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         with patch("src.config.get_config", return_value=SimpleNamespace()), \
              patch("src.core.pipeline.StockAnalysisPipeline", return_value=pipeline_instance):
-            result = service.analyze_stock("600519", report_type="detailed", query_id="q1", send_notification=False)
+            result = service.analyze_stock("NVDA", report_type="detailed", query_id="q1", send_notification=False)
 
         self.assertIsNone(result)
         self.assertEqual(service.last_error, "LLM stream interrupted")
@@ -1520,7 +1520,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         with patch("src.services.analysis_service.AnalysisService", return_value=service_instance):
             with self.assertRaises(Exception) as ctx:
                 _handle_sync_analysis(
-                    "600519",
+                    "NVDA",
                     SimpleNamespace(
                         report_type="detailed",
                         force_refresh=False,
@@ -1546,10 +1546,10 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         phase_summary = _market_phase_summary()
         service_instance = MagicMock()
         service_instance.analyze_stock.return_value = {
-            "stock_code": "600519",
-            "stock_name": "贵州茅台",
+            "stock_code": "NVDA",
+            "stock_name": "英伟达",
             "report": {
-                "meta": {"stock_code": "600519", "report_language": "zh"},
+                "meta": {"stock_code": "NVDA", "report_language": "zh"},
                 "summary": {"analysis_summary": "summary"},
                 "strategy": {},
                 "details": {"news_summary": "news"},
@@ -1562,7 +1562,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                  "api.v1.endpoints.analysis._load_sync_fundamental_sources",
                  return_value=(
                      {
-                         "enhanced_context": {"code": "600519"},
+                         "enhanced_context": {"code": "NVDA"},
                          "analysis_context_pack_overview": overview,
                          "market_phase_summary": phase_summary,
                      },
@@ -1571,7 +1571,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                  ),
              ):
             result = _handle_sync_analysis(
-                "600519",
+                "NVDA",
                 SimpleNamespace(
                     report_type="detailed",
                     force_refresh=False,
@@ -1748,8 +1748,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         service = AnalysisService()
         result = service._build_analysis_response(
             SimpleNamespace(
-                code="600519",
-                name="贵州茅台",
+                code="NVDA",
+                name="英伟达",
                 current_price=1234.56,
                 change_pct=1.23,
                 model_used="test-model",
@@ -1780,8 +1780,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         result = service._build_analysis_response(
             SimpleNamespace(
-                code="600519",
-                name="贵州茅台",
+                code="NVDA",
+                name="英伟达",
                 current_price=1234.56,
                 change_pct=1.23,
                 model_used="test-model",
@@ -1855,8 +1855,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         pipeline_instance = MagicMock()
         pipeline_instance.process_single_stock.return_value = SimpleNamespace(
             success=True,
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             current_price=1234.56,
             change_pct=1.23,
             model_used="test-model",
@@ -1876,7 +1876,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             return_value=pipeline_instance,
         ) as pipeline_cls:
             result = service.analyze_stock(
-                "600519",
+                "NVDA",
                 report_type="detailed",
                 send_notification=False,
                 analysis_phase="postmarket",
@@ -1897,8 +1897,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 "details": {"news_summary": "news"},
             },
             query_id="q1",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot={
                 "enhanced_context": {
                     "fundamental_context": {
@@ -1934,8 +1934,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 "details": {"decision_type": "buy"},
             },
             query_id="q1",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot=None,
             fallback_fundamental_payload=None,
         )
@@ -1960,8 +1960,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 "details": {},
             },
             query_id="q2",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot=None,
             fallback_fundamental_payload=None,
         )
@@ -1994,8 +1994,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 },
             },
             query_id="q1",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot=None,
             fallback_fundamental_payload=None,
         )
@@ -2020,8 +2020,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 "details": {},
             },
             query_id="q1",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot=None,
             fallback_fundamental_payload=None,
         )
@@ -2043,8 +2043,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 "details": {},
             },
             query_id="q1",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot={
                 "enhanced_context": {
                     "fundamental_context": {
@@ -2079,11 +2079,11 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 "details": {"news_summary": "news"},
             },
             query_id="q1",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot={
                 "enhanced_context": {
-                    "code": "600519",
+                    "code": "NVDA",
                     "portfolio_context": {
                         "quantity": 100,
                         "avg_cost": 1800,
@@ -2150,8 +2150,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 "details": {},
             },
             query_id="q-meta-phase",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot=None,
             fallback_fundamental_payload=None,
         )
@@ -2178,8 +2178,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 "details": {},
             },
             query_id="q-snapshot-phase",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot={"market_phase_summary": snapshot_summary},
             fallback_fundamental_payload=None,
         )
@@ -2286,8 +2286,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 "details": {},
             },
             query_id="q1",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot={
                 "fundamental_context": {
                     "belong_boards": [{"name": "白酒", "type": "行业"}],
@@ -2326,8 +2326,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 "details": {},
             },
             query_id="q1",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot={
                 "fundamental_context": {
                     "belong_boards": [],
@@ -2374,8 +2374,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 "details": {},
             },
             query_id="q1",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot={
                 "enhanced_context": {
                     "fundamental_context": {
@@ -2424,8 +2424,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 "details": {},
             },
             query_id="q1",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             context_snapshot={
                 "enhanced_context": {
                     "fundamental_context": {
@@ -2492,7 +2492,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         with patch("src.storage.DatabaseManager.get_instance", return_value=mock_db):
             context_snapshot, fundamental_snapshot, raw_result_snapshot = _load_sync_fundamental_sources(
                 query_id="q_sync_001",
-                stock_code="600519",
+                stock_code="NVDA",
             )
 
         self.assertIsNone(context_snapshot)
@@ -2500,12 +2500,12 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         self.assertEqual(raw_result_snapshot, raw_result_payload)
         mock_db.get_analysis_history.assert_called_once_with(
             query_id="q_sync_001",
-            code="600519",
+            code="NVDA",
             limit=1,
         )
         mock_db.get_latest_fundamental_snapshot.assert_called_once_with(
             query_id="q_sync_001",
-            code="600519",
+            code="NVDA",
         )
 
     def test_get_analysis_status_reads_price_fields_from_context_snapshot_preserving_zero_change_pct(self) -> None:
@@ -2514,8 +2514,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         record = SimpleNamespace(
             id=1,
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             report_type="detailed",
             created_at=datetime(2026, 4, 10, 12, 0, 0),
             raw_result=json.dumps({"model_used": "test-model", "report_language": "zh"}),
@@ -2625,8 +2625,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         phase_summary = _market_phase_summary()
         record = SimpleNamespace(
             id=1,
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             report_type="detailed",
             created_at=datetime(2026, 4, 10, 12, 0, 0),
             raw_result=json.dumps({"model_used": "test-model", "report_language": "zh"}),
@@ -2729,18 +2729,18 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         }
         task = QueueTaskInfo(
             task_id="task_agent_snapshot_in_memory_1",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             status=TaskStatus.COMPLETED,
             progress=100,
             result={
-                "stock_code": "600519",
-                "stock_name": "贵州茅台",
+                "stock_code": "NVDA",
+                "stock_name": "英伟达",
                 "report": {
                     "meta": {
                         "query_id": "task_agent_snapshot_in_memory_1",
-                        "stock_code": "600519",
-                        "stock_name": "贵州茅台",
+                        "stock_code": "NVDA",
+                        "stock_name": "英伟达",
                         "report_type": "detailed",
                         "report_language": "zh",
                         "created_at": "2026-04-10T12:00:00",
@@ -2801,7 +2801,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         )
         mock_db.get_analysis_history.assert_called_once_with(
             query_id="task_agent_snapshot_in_memory_1",
-            code="600519",
+            code="NVDA",
             limit=1,
         )
 
@@ -2812,19 +2812,19 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         phase_summary = _market_phase_summary()
         task = QueueTaskInfo(
             task_id="task_no_snapshot_in_memory_1",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             status=TaskStatus.COMPLETED,
             progress=100,
             analysis_phase="intraday",
             result={
-                "stock_code": "600519",
-                "stock_name": "贵州茅台",
+                "stock_code": "NVDA",
+                "stock_name": "英伟达",
                 "report": {
                     "meta": {
                         "query_id": "task_no_snapshot_in_memory_1",
-                        "stock_code": "600519",
-                        "stock_name": "贵州茅台",
+                        "stock_code": "NVDA",
+                        "stock_name": "英伟达",
                         "market_phase_summary": phase_summary,
                     },
                     "summary": {"analysis_summary": "summary"},
@@ -2855,7 +2855,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         )
         load_sources.assert_called_once_with(
             query_id="task_no_snapshot_in_memory_1",
-            stock_code="600519",
+            stock_code="NVDA",
         )
 
     def test_openapi_declares_single_and_batch_async_202_payloads(self) -> None:
@@ -3209,7 +3209,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         # 51 non-blank raw tokens: 1 valid + 50 unregistered CSI (rejected).
         # The pre-resolution limit must reject, otherwise the post-dedup check
         # (which only sees the single accepted code) would let the request through.
-        codes = ["600519"] + [f"{i:06d}.CSI" for i in range(100000, 100050)]
+        codes = ["NVDA"] + [f"{i:06d}.CSI" for i in range(100000, 100050)]
         with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
             with self.assertRaises(Exception) as ctx:
                 trigger_analysis(
@@ -3920,7 +3920,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                     stock_code=None,
                     stock_codes=["AAPL", "MSFT"],
                     stock_name="Apple",
-                    original_query="茅台,平安银行",
+                    original_query="英伟达,谷歌A",
                     selection_source="import",
                     report_type="detailed",
                     force_refresh=False,
@@ -3935,7 +3935,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         queue.submit_tasks_batch.assert_called_once_with(
             stock_codes=["AAPL", "MSFT"],
             stock_name=None,
-            original_query="茅台,平安银行",
+            original_query="英伟达,谷歌A",
             selection_source="import",
             report_type="detailed",
             analysis_phase="auto",
@@ -4040,8 +4040,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         task = SimpleNamespace(
             task_id="task-list-phase",
             trace_id="trace-list-phase",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             status=TaskStatus.PROCESSING,
             progress=42,
             message="running",
@@ -4050,7 +4050,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             started_at=datetime(2026, 4, 10, 12, 0, 1),
             completed_at=None,
             error=None,
-            original_query="茅台",
+            original_query="英伟达",
             selection_source="manual",
             analysis_phase="postmarket",
             skills=["growth_quality"],
@@ -4079,7 +4079,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         for expected_asset_type, stock_code, stock_name in (
             ("index", "sh000016", "上证50"),
-            ("stock", "600519", "贵州茅台"),
+            ("stock", "NVDA", "英伟达"),
         ):
             with self.subTest(asset_type=expected_asset_type):
                 task = SimpleNamespace(
@@ -4125,8 +4125,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         task = SimpleNamespace(
             task_id="task-list-legacy",
             trace_id="trace-list-legacy",
-            stock_code="600519",
-            stock_name="贵州茅台",
+            stock_code="NVDA",
+            stock_name="英伟达",
             status=TaskStatus.PENDING,
             progress=0,
             message="waiting",
@@ -4215,8 +4215,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         kwargs: dict = {
             "task_id": task_id,
             "trace_id": f"trace-{task_id}",
-            "stock_code": "600519",
-            "stock_name": "贵州茅台",
+            "stock_code": "NVDA",
+            "stock_name": "英伟达",
             "analysis_phase": "auto",
         }
         if with_task_list_fields:
@@ -4384,7 +4384,7 @@ class BatchTaskQueueContractTestCase(unittest.TestCase):
         queue._executor = FailingExecutor()
 
         with self.assertRaisesRegex(RuntimeError, "executor down"):
-            queue.submit_tasks_batch(["600519", "000858"], report_type="detailed")
+            queue.submit_tasks_batch(["NVDA", "000858"], report_type="detailed")
 
         self.assertEqual(queue._tasks, {})
         self.assertEqual(queue._analyzing_stocks, {})
@@ -4394,11 +4394,11 @@ class BatchTaskQueueContractTestCase(unittest.TestCase):
         queue = AnalysisTaskQueue(max_workers=1)
         queue._executor = type("ExecutorStub", (), {"submit": lambda self, *args, **kwargs: Future()})()
 
-        accepted, duplicates = queue.submit_tasks_batch(["600519", "   "], report_type="detailed")
+        accepted, duplicates = queue.submit_tasks_batch(["NVDA", "   "], report_type="detailed")
 
-        self.assertEqual([task.stock_code for task in accepted], ["600519"])
+        self.assertEqual([task.stock_code for task in accepted], ["NVDA"])
         self.assertEqual(duplicates, [])
-        self.assertEqual(sorted(task.stock_code for task in queue._tasks.values()), ["600519"])
+        self.assertEqual(sorted(task.stock_code for task in queue._tasks.values()), ["NVDA"])
 
     def test_batch_submit_and_worker_use_copied_request_skills(self) -> None:
         class CapturingExecutor:
@@ -4418,12 +4418,12 @@ class BatchTaskQueueContractTestCase(unittest.TestCase):
         portfolio_context = {
             "account_id": 7,
             "account_name": "Main",
-            "symbol": "600519",
+            "symbol": "NVDA",
             "quantity": 100,
         }
 
         accepted, duplicates = queue.submit_tasks_batch(
-            ["600519"],
+            ["NVDA"],
             report_type="detailed",
             analysis_phase="intraday",
             query_source="portfolio",
@@ -4449,7 +4449,7 @@ class BatchTaskQueueContractTestCase(unittest.TestCase):
         self.assertIsNone(executor.calls[0][1][6])
 
         service_instance = MagicMock()
-        service_instance.analyze_stock.return_value = {"stock_name": "贵州茅台"}
+        service_instance.analyze_stock.return_value = {"stock_name": "英伟达"}
         with patch("src.services.analysis_service.AnalysisService", return_value=service_instance):
             executor.calls[0][0](*executor.calls[0][1])
 
@@ -4469,22 +4469,22 @@ class BatchTaskQueueContractTestCase(unittest.TestCase):
         queue = AnalysisTaskQueue(max_workers=1)
         queue._executor = type("ExecutorStub", (), {"submit": lambda self, *args, **kwargs: Future()})()
 
-        accepted, duplicates = queue.submit_tasks_batch(["600519"], report_type="detailed")
+        accepted, duplicates = queue.submit_tasks_batch(["HK00700"], report_type="detailed")
 
         self.assertEqual(len(accepted), 1)
         self.assertEqual(duplicates, [])
-        self.assertTrue(queue.is_analyzing("600519.SH"))
-        self.assertEqual(queue.get_analyzing_task_id("600519.SH"), accepted[0].task_id)
+        self.assertTrue(queue.is_analyzing("00700.HK"))
+        self.assertEqual(queue.get_analyzing_task_id("00700.HK"), accepted[0].task_id)
 
         accepted_again, duplicates_again = queue.submit_tasks_batch(
-            ["600519.SH"],
+            ["00700.HK"],
             report_type="detailed",
             analysis_phase="intraday",
         )
 
         self.assertEqual(accepted_again, [])
         self.assertEqual(len(duplicates_again), 1)
-        self.assertEqual(duplicates_again[0].stock_code, "600519.SH")
+        self.assertEqual(duplicates_again[0].stock_code, "00700.HK")
         self.assertEqual(duplicates_again[0].existing_task_id, accepted[0].task_id)
 
     def test_submit_task_rejects_blank_stock_code(self) -> None:
@@ -4509,7 +4509,7 @@ class BatchTaskQueueContractTestCase(unittest.TestCase):
 
         queue._broadcast_event = record_broadcast
 
-        accepted, duplicates = queue.submit_tasks_batch(["600519", "000858"], report_type="detailed")
+        accepted, duplicates = queue.submit_tasks_batch(["NVDA", "000858"], report_type="detailed")
 
         self.assertEqual(len(accepted), 2)
         self.assertEqual(duplicates, [])
@@ -4518,7 +4518,7 @@ class BatchTaskQueueContractTestCase(unittest.TestCase):
     def test_update_task_progress_broadcasts_task_progress_event(self) -> None:
         queue = AnalysisTaskQueue(max_workers=1)
         queue._executor = type("ExecutorStub", (), {"submit": lambda self, *args, **kwargs: Future()})()
-        accepted, _ = queue.submit_tasks_batch(["600519"], report_type="detailed")
+        accepted, _ = queue.submit_tasks_batch(["NVDA"], report_type="detailed")
 
         events = []
         queue._broadcast_event = lambda event_type, data: events.append((event_type, data))
@@ -4542,12 +4542,12 @@ class BatchTaskQueueContractTestCase(unittest.TestCase):
 
     def test_stock_dedup_semantics_unchanged_with_analysis_targets_none(self) -> None:
         queue = self._executor_stub_queue()
-        accepted, duplicates = queue.submit_tasks_batch(["600519"], report_type="detailed")
+        accepted, duplicates = queue.submit_tasks_batch(["HK00700"], report_type="detailed")
 
         self.assertEqual(len(accepted), 1)
         self.assertEqual(duplicates, [])
-        self.assertTrue(queue.is_analyzing("600519.SH"))
-        self.assertEqual(queue.get_analyzing_task_id("600519.SH"), accepted[0].task_id)
+        self.assertTrue(queue.is_analyzing("00700.HK"))
+        self.assertEqual(queue.get_analyzing_task_id("00700.HK"), accepted[0].task_id)
         self.assertIsNone(accepted[0].analysis_target)
         self.assertIsNotNone(accepted[0].dedupe_key)
 
@@ -4601,7 +4601,7 @@ class ImageStockExtractorContractTestCase(unittest.TestCase):
             openai_base_url=None,
         )
         msg = MagicMock()
-        msg.content = '["600519"]'
+        msg.content = '["NVDA"]'
         choice = MagicMock()
         choice.message = msg
         response = MagicMock()
@@ -4611,7 +4611,7 @@ class ImageStockExtractorContractTestCase(unittest.TestCase):
              patch("src.services.image_stock_extractor.litellm.completion", return_value=response) as mock_completion:
             result = _call_litellm_vision("base64data", "image/jpeg")
 
-        self.assertEqual(result, '["600519"]')
+        self.assertEqual(result, '["NVDA"]')
         mock_completion.assert_called_once()
 
 

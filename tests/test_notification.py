@@ -90,7 +90,7 @@ def _make_feishu_message() -> BotMessage:
         user_name="tester",
         chat_id="chat-1",
         chat_type=ChatType.GROUP,
-        content="/a 600519",
+        content="/a NVDA",
     )
 
 
@@ -102,7 +102,7 @@ def _make_dingtalk_message() -> BotMessage:
         user_name="tester",
         chat_id="dingtalk-chat",
         chat_type=ChatType.GROUP,
-        content="/a 600519",
+        content="/a NVDA",
         raw_data={
             "sessionWebhook": "https://oapi.dingtalk.com/robot/sendBySession?session=abc123",
         },
@@ -117,7 +117,7 @@ def _make_telegram_message() -> BotMessage:
         user_name="tester",
         chat_id="100200300",
         chat_type=ChatType.PRIVATE,
-        content="/a 600519",
+        content="/a NVDA",
         raw_data={"chat_id": "100200300"},
     )
 
@@ -605,8 +605,8 @@ class TestNotificationServiceSendToMethods(unittest.TestCase):
         service = NotificationService()
 
         with mock.patch.object(service, "send_to_custom", return_value=True) as mock_custom:
-            self.assertTrue(service.send("content at 12:00", route_type="report", dedup_key="report:aggregate:simple:600519"))
-            self.assertFalse(service.send("content at 12:01", route_type="report", dedup_key="report:aggregate:simple:600519"))
+            self.assertTrue(service.send("content at 12:00", route_type="report", dedup_key="report:aggregate:simple:NVDA"))
+            self.assertFalse(service.send("content at 12:01", route_type="report", dedup_key="report:aggregate:simple:NVDA"))
 
         mock_custom.assert_called_once_with("content at 12:00")
 
@@ -625,14 +625,14 @@ class TestNotificationServiceSendToMethods(unittest.TestCase):
                 service.send(
                     "content at 12:00",
                     route_type="report",
-                    dedup_key="report:aggregate:simple:600519",
+                    dedup_key="report:aggregate:simple:NVDA",
                 )
             )
             self.assertTrue(
                 service.send(
                     "content at 12:01",
                     route_type="report",
-                    dedup_key="report:aggregate:simple:600519",
+                    dedup_key="report:aggregate:simple:NVDA",
                 )
             )
 
@@ -650,8 +650,8 @@ class TestNotificationServiceSendToMethods(unittest.TestCase):
 
         with mock.patch.object(service, "send_to_context", return_value=True) as mock_context, \
              mock.patch.object(service, "send_to_custom", return_value=True) as mock_custom:
-            self.assertTrue(service.send("content at 12:00", route_type="report", dedup_key="report:aggregate:simple:600519"))
-            self.assertTrue(service.send("content at 12:01", route_type="report", dedup_key="report:aggregate:simple:600519"))
+            self.assertTrue(service.send("content at 12:00", route_type="report", dedup_key="report:aggregate:simple:NVDA"))
+            self.assertTrue(service.send("content at 12:01", route_type="report", dedup_key="report:aggregate:simple:NVDA"))
 
         self.assertEqual(mock_context.call_count, 2)
         mock_custom.assert_called_once_with("content at 12:00")
@@ -876,8 +876,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config()
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1094,8 +1094,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=True)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1106,16 +1106,16 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
             out = service.generate_single_stock_report(result)
 
         mock_render.assert_not_called()
-        self.assertIn("贵州茅台", out)
-        self.assertIn("600519", out)
+        self.assertIn("英伟达", out)
+        self.assertIn("NVDA", out)
 
     @mock.patch("src.notification.get_config")
     def test_generate_brief_report_shows_model_by_default(self, mock_get_config: mock.MagicMock):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1132,8 +1132,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1152,8 +1152,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1186,8 +1186,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1195,7 +1195,7 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
             dashboard={
                 "core_conclusion": {"one_sentence": "等待确认"},
                 "phase_decision": {
-                    "phase_context": {"phase": "intraday", "market": "cn"},
+                    "phase_context": {"phase": "intraday", "market": "us"},
                     "watch_conditions": [],
                     "data_limitations": [],
                 },
@@ -1213,8 +1213,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = _attach_decision_signal_summary(AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1232,8 +1232,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
     ):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         result = _attach_decision_signal_summary(AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1253,8 +1253,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
     ):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         result = _attach_decision_signal_summary(AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1277,8 +1277,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
 
         for malformed in ("bad-shape", ["bad-shape"], 42, True):
             result = AnalysisResult(
-                code="600519",
-                name="贵州茅台",
+                code="NVDA",
+                name="英伟达",
                 sentiment_score=50,
                 trend_prediction="震荡",
                 operation_advice="观望",
@@ -1298,8 +1298,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
             self.assertNotIn("多策略综合", wechat)
 
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=50,
             trend_prediction="震荡",
             operation_advice="观望",
@@ -1334,8 +1334,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = _attach_decision_signal_summary(AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1354,8 +1354,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=True)
         service = NotificationService()
         result = _attach_decision_signal_summary(AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1372,8 +1372,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1381,7 +1381,7 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         )
         result.market_phase_summary = {
             "phase": "intraday",
-            "market": "cn",
+            "market": "us",
             "trigger_source": "portfolio",
             "is_partial_bar": True,
         }
@@ -1395,7 +1395,7 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
 
         out = service.generate_brief_report([result], report_date="2026-02-01")
 
-        self.assertIn("市场状态：A股 · 盘中", out)
+        self.assertIn("市场状态：美股 · 盘中", out)
         self.assertNotIn("阶段：intraday", out)
         self.assertNotIn("触发来源：portfolio", out)
         self.assertNotIn("盘中数据提示", out)
@@ -1411,8 +1411,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=True)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1420,7 +1420,7 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         )
         result.market_phase_summary = {
             "phase": "postmarket",
-            "market": "cn",
+            "market": "us",
             "trigger_source": "cli",
         }
         result.analysis_context_pack_overview = {
@@ -1432,7 +1432,7 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
 
         out = service.generate_dashboard_report([result], report_date="2026-02-01")
 
-        self.assertIn("市场状态：A股 · 盘后", out)
+        self.assertIn("市场状态：美股 · 盘后", out)
         self.assertEqual(out.count("市场状态："), 1)
         self.assertNotIn("阶段：postmarket", out)
         self.assertNotIn("触发来源：cli", out)
@@ -1444,8 +1444,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1462,8 +1462,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1493,8 +1493,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         )
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1617,8 +1617,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1649,8 +1649,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1705,7 +1705,7 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
                 "data": {
                     "financial_report": {
                         "report_date": "2024-09-30",
-                        "revenue": 1_236_000_000_000.0,  # 1.236 万亿 -> 12360.00 亿元
+                        "revenue": 1_236_000_000_000.0,  # 1.236 trillion -> $1.2T
                         "net_profit_parent": 60_800_000_000.0,
                         "operating_cash_flow": 72_500_000_000.0,
                         "roe": 22.45,
@@ -1768,8 +1768,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1782,13 +1782,13 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         # 财务摘要
         self.assertIn("财务摘要", out)
         self.assertIn("2024-09-30", out)
-        self.assertIn("12360.00 亿元", out)
+        self.assertIn("$1.2T", out)
         self.assertIn("22.45%", out)
         self.assertIn("15.23%", out)
         self.assertIn("91.55%", out)
         # 股东回报
         self.assertIn("股东回报", out)
-        self.assertIn("30.8760 元", out)
+        self.assertIn("30.8760 美元", out)
         self.assertIn("1.85%", out)
         self.assertIn("2024-06-26", out)
         # 关联板块（白酒带行业信号；MSCI中国 带概念信号）
@@ -1809,8 +1809,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1842,8 +1842,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1864,8 +1864,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -1888,7 +1888,7 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
 
         self.assertNotIn("财务摘要", out)
         self.assertIn("股东回报", out)
-        self.assertIn("0.5000 元", out)
+        self.assertIn("0.5000 美元", out)
         self.assertNotIn("关联板块", out)
 
     @mock.patch("src.notification.get_config")
@@ -2002,8 +2002,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -2036,8 +2036,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -2075,8 +2075,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -2169,12 +2169,12 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
     def test_dividend_currency_falls_back_to_financial_when_missing(
         self, mock_get_config: mock.MagicMock
     ):
-        """A-share AkShare payload has no dividend.currency — fall back to financial_report.currency."""
+        """Payload without dividend.currency falls back to financial_report / stock currency."""
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -2196,8 +2196,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
 
         out = service.generate_single_stock_report(result)
 
-        # Without explicit dividend currency, default to 元 (matches AkShare A-share semantics).
-        self.assertIn("27.6000 元", out)
+        # Without explicit dividend currency, default to the stock currency (USD for NVDA).
+        self.assertIn("27.6000 美元", out)
 
     @mock.patch("src.notification.get_config")
     def test_generate_dashboard_report_appends_fundamental_blocks(
@@ -2206,8 +2206,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_renderer_enabled=False)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -2238,8 +2238,8 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
         mock_get_config.return_value = _make_config(report_history_compare_n=3)
         service = NotificationService()
         result = AnalysisResult(
-            code="600519",
-            name="贵州茅台",
+            code="NVDA",
+            name="英伟达",
             sentiment_score=72,
             trend_prediction="看多",
             operation_advice="持有",
@@ -2249,13 +2249,13 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
 
         with mock.patch(
             "src.services.history_comparison_service.get_signal_changes_batch",
-            return_value={"600519": []},
+            return_value={"NVDA": []},
         ) as mock_batch:
             first = service._get_history_compare_context([result])
             second = service._get_history_compare_context([result])
 
-        self.assertEqual(first, {"history_by_code": {"600519": []}})
-        self.assertEqual(second, {"history_by_code": {"600519": []}})
+        self.assertEqual(first, {"history_by_code": {"NVDA": []}})
+        self.assertEqual(second, {"history_by_code": {"NVDA": []}})
         mock_batch.assert_called_once()
 
     @mock.patch("src.notification.get_config")
@@ -2374,7 +2374,7 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
             email_sender="user@qq.com",
             email_password="PASS",
             email_receivers=["default@example.com"],
-            stock_email_groups=[(["000001", "600519"], ["group@example.com"])],
+            stock_email_groups=[(["MSFT", "NVDA"], ["group@example.com"])],
         )
         mock_get_config.return_value = cfg
 
@@ -2383,7 +2383,7 @@ class TestNotificationServiceReportGeneration(unittest.TestCase):
 
         server = mock_smtp_ssl.return_value
 
-        ok = service.send("content", email_stock_codes=["000001"])
+        ok = service.send("content", email_stock_codes=["MSFT"])
 
         self.assertTrue(ok)
         mock_smtp_ssl.assert_called_once()
@@ -2830,8 +2830,8 @@ class TestNotificationBaseCurrencyEquivalents(unittest.TestCase):
 
     def test_sniper_rendering_with_usd_base(self):
         cases = [
-            ("600519", "贵州茅台", "理想买入点：18.50元（在MA5附近）", _PresetFx("fresh", 0.1384), "18.50元（在MA5附近）（≈ $2.56）"),
-            ("600519", "贵州茅台", "18.50元", _PresetFx("stale", 0.1384), "18.50元（≈ $2.56，汇率过期）"),
+            ("hk00700", "腾讯控股", "理想买入点：HK$320.40（在MA5附近）", _PresetFx("fresh", 0.1282), "HK$320.40（在MA5附近）（≈ $41.08）"),
+            ("hk00700", "腾讯控股", "HK$320.40", _PresetFx("stale", 0.1282), "HK$320.40（≈ $41.08，汇率过期）"),
             ("hk00700", "腾讯控股", "HK$320.40", _PresetFx("missing"), "HK$320.40（无汇率）"),
             ("AAPL", "Apple", "$185.20", _PresetFx("fresh", 1.0), "| $185.20 |"),
         ]
@@ -2840,7 +2840,7 @@ class TestNotificationBaseCurrencyEquivalents(unittest.TestCase):
                 out = self._render(self._dashboard_result(code, name, {"ideal_buy": raw}), "USD", fx)
                 self.assertIn(expected, out)
         out = self._render(
-            self._dashboard_result("600519", "贵州茅台", {"ideal_buy": "N/A"}), "USD", _PresetFx("fresh", 0.1384)
+            self._dashboard_result("hk00700", "腾讯控股", {"ideal_buy": "N/A"}), "USD", _PresetFx("fresh", 0.1282)
         )
         self.assertNotIn("≈", out)
 

@@ -36,9 +36,9 @@ def isolated_db(tmp_path):
 
 def _fields(**overrides):
     fields = {
-        "stock_code": "600519",
-        "stock_name": "贵州茅台",
-        "market": "cn",
+        "stock_code": "AAPL",
+        "stock_name": "苹果",
+        "market": "us",
         "source_type": "analysis",
         "source_agent": "test-agent",
         "source_report_id": 1001,
@@ -88,7 +88,7 @@ def test_create_if_absent_deduplicates_report_and_trace_keys(isolated_db) -> Non
     assert different_phase.id != row1.id
 
     different_market, market_created = repo.create_if_absent(
-        _fields(market="hk", stock_code="600519", target_price=1810)
+        _fields(market="hk", stock_code="AAPL", target_price=1810)
     )
     assert market_created is True
     assert different_market.id != row1.id
@@ -106,10 +106,10 @@ def test_create_if_absent_deduplicates_report_and_trace_keys(isolated_db) -> Non
     assert duplicate_manual.id == different_source_type.id
 
     trace_row1, trace_created1 = repo.create_if_absent(
-        _fields(source_report_id=None, trace_id="trace-only", stock_code="000001")
+        _fields(source_report_id=None, trace_id="trace-only", stock_code="MSFT")
     )
     trace_row2, trace_created2 = repo.create_if_absent(
-        _fields(source_report_id=None, trace_id="trace-only", stock_code="000001", reason="ignored")
+        _fields(source_report_id=None, trace_id="trace-only", stock_code="MSFT", reason="ignored")
     )
     assert trace_created1 is True
     assert trace_created2 is False
@@ -119,7 +119,7 @@ def test_create_if_absent_deduplicates_report_and_trace_keys(isolated_db) -> Non
         _fields(
             source_report_id=None,
             trace_id="trace-only",
-            stock_code="000001",
+            stock_code="MSFT",
             horizon="10d",
         )
     )
@@ -131,7 +131,7 @@ def test_create_if_absent_deduplicates_report_and_trace_keys(isolated_db) -> Non
             source_type="manual",
             source_report_id=None,
             trace_id="trace-only",
-            stock_code="000001",
+            stock_code="MSFT",
         )
     )
     assert trace_source_type_created is True
@@ -386,16 +386,16 @@ def test_list_latest_status_update_and_lazy_expire(isolated_db) -> None:
             {"created_at": utc_naive_now() - timedelta(days=1)}
         )
 
-    rows, total = repo.list(stock_codes=["600519"], action="buy", page=1, page_size=10)
+    rows, total = repo.list(stock_codes=["AAPL"], action="buy", page=1, page_size=10)
     assert total == 1
     assert rows[0].id == new_row.id
 
-    latest = repo.get_latest_active(stock_codes=["600519"], limit=2)
+    latest = repo.get_latest_active(stock_codes=["AAPL"], limit=2)
     assert [row.id for row in latest] == [new_row.id, old_row.id]
     assert repo.get(expired_row.id).status == "expired"
     assert repo.expire_due_signals() == 0
 
-    latest_after_expire = repo.get_latest_active(stock_codes=["600519"], limit=2)
+    latest_after_expire = repo.get_latest_active(stock_codes=["AAPL"], limit=2)
     assert [row.id for row in latest_after_expire] == [new_row.id, old_row.id]
 
     updated = repo.update_status(
@@ -623,19 +623,19 @@ def test_profile_filters_and_active_action_lookup_are_null_safe(isolated_db) -> 
     repo.create(_fields(source_report_id=2374, trace_id="trace-profile-balanced-sell", action="sell", decision_profile="balanced"))
 
     all_rows, all_total = repo.list(
-        stock_codes=["600519"],
+        stock_codes=["AAPL"],
         decision_profile_filter=normalize_decision_profile_filter(None),
         page=1,
         page_size=10,
     )
     unknown_rows, unknown_total = repo.list(
-        stock_codes=["600519"],
+        stock_codes=["AAPL"],
         decision_profile_filter=normalize_decision_profile_filter("unknown"),
         page=1,
         page_size=10,
     )
     balanced_rows, balanced_total = repo.list(
-        stock_codes=["600519"],
+        stock_codes=["AAPL"],
         action="buy",
         decision_profile_filter=normalize_decision_profile_filter("balanced"),
         page=1,
@@ -650,14 +650,14 @@ def test_profile_filters_and_active_action_lookup_are_null_safe(isolated_db) -> 
     assert balanced_rows[0].id == balanced_buy.id
 
     legacy_active = repo.list_active_by_stock_actions(
-        market="cn",
-        stock_code="600519",
+        market="us",
+        stock_code="AAPL",
         actions=["buy"],
         decision_profile=None,
     )
     balanced_active = repo.list_active_by_stock_actions(
-        market="cn",
-        stock_code="600519",
+        market="us",
+        stock_code="AAPL",
         actions=["buy"],
         decision_profile="balanced",
     )

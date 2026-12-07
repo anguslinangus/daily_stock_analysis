@@ -3292,7 +3292,7 @@ class Config:
         if not self.stock_list:
             issues.append(ConfigIssue(
                 severity="error",
-                message="未配置 STOCK_LIST。请设置至少一个股票代码，例如：600519,hk00700,AAPL。",
+                message="未配置 STOCK_LIST。请设置至少一个股票代码，例如：AAPL,hk00700,2330.TW。",
                 field="STOCK_LIST",
             ))
         elif self.stock_email_groups:

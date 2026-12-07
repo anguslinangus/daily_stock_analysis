@@ -347,7 +347,7 @@ class AgentSkillsEndpointTestCase(unittest.TestCase):
         request = agent.ChatRequest(
             message="hello",
             context={
-                "stock_code": "600519",
+                "stock_code": "AAPL",
                 "skills": ["old_skill"],
                 "strategies": ["older_strategy"],
             },
@@ -359,7 +359,7 @@ class AgentSkillsEndpointTestCase(unittest.TestCase):
             skills=None,
         )
 
-        self.assertEqual(context["stock_code"], "600519")
+        self.assertEqual(context["stock_code"], "AAPL")
         self.assertNotIn("skills", context)
         self.assertNotIn("strategies", context)
 

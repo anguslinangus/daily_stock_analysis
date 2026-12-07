@@ -80,9 +80,6 @@ from src.services.name_to_code_resolver import (
     stockAliases,  # 改名旧称（code→{旧名}）：实体索引与 resolver 口径对齐
     stockDB,  # 全局名称库（code→name，本地精选港股/美股）
 )
-from src.services.stock_code_utils import (  # 交易所推断权威实现（无 agent 反向依赖）
-    _infer_cn_exchange,
-)
 
 
 def _extract_markets_from_tokens(tokens: List[Token]) -> List[Market]:
@@ -119,7 +116,7 @@ def _recognition_rate(tokens: List[Token]) -> float:
 
 
 def _market_of_code(code: str) -> str:
-    """从代码形态推断市场：6 位→a、5 位→hk、字母 ticker→us（与
+    """从代码形态推断市场：5 位→hk、字母 ticker→us（与
     name_to_code_resolver._infer_code_market 语义一致）。"""
     c = (code or "").strip().upper()
     if not c:
@@ -127,8 +124,6 @@ def _market_of_code(code: str) -> str:
     if c.isdigit():
         if len(c) == 5:
             return "hk"
-        if len(c) == 6:
-            return "a"
         return ""
     if re.match(r"^[A-Z]{1,5}(\.[A-Z])?$", c):
         return "us"
@@ -136,8 +131,8 @@ def _market_of_code(code: str) -> str:
 
 
 def _canonical_stock_code(code: str, market: str) -> str:
-    """token 层股票代码的规范拼写：hk → HK+5 位，a/us 保持 stockDB 键原样
-    （6 位裸数字 / 大写 ticker）。名称路径产出的唯一归一点——不归一会与
+    """token 层股票代码的规范拼写：hk → HK+5 位，us 保持 stockDB 键原样
+    （大写 ticker）。名称路径产出的唯一归一点——不归一会与
     代码路径形成同一股票的双重身份。"""
     if market == "hk" and code.isdigit():
         return f"HK{code}"
@@ -227,7 +222,7 @@ def _split_by_stock_entities(text: str) -> List[Token]:
     静态完备）；窗口删空格后必须整体等于库中全名（含改名旧称），禁止
     子串/拼音/模糊（"贵 州 茅 台"/"中 国 海 洋 石 油"→整名命中）。
     全名恰为枚举行业词（"机器人"）时放行交 Step 6
-    打 sector；缩写（"茅台"）非全名，交 Step 6 多策略匹配承接。唯一命中
+    打 sector；缩写（"腾讯"）非全名，交 Step 6 多策略匹配承接。唯一命中
     → TAG_STOCK_NAME 确定实体；跨市场同名多只（"阿里巴巴"）→ 携带多候选
     交下游歧义确认。未命中片段保留为空 tag token 交后续步骤。
     """
@@ -533,11 +528,11 @@ def _split_by_special_punct(text: str) -> List[Token]:
 # 宽松匹配（宁多勿漏）：命中"像代码"的片段打 TAG_UNKNOWN_CODE，合法性交
 # _identify_stock_codes。纯文本匹配不查库、同位置多正则取最长、不推断市场。
 _CODE_CANDIDATE_PATTERNS: List[Tuple[str, int]] = [
-    # 1. 交易所前缀 + 任意位数字: SH600519, HK88888, SZ123
-    (r'(?<![a-zA-Z])(?:SH|SZ|BJ|HK)\d{1,}(?!\d)', re.IGNORECASE),
-    # 2. 数字.交易所后缀: 123456.HK, 235454354.sh
-    (r'(?<!\d)\d{1,}\.(?:SH|SZ|BJ|HK)(?!\d)', re.IGNORECASE),
-    # 3. 裸任意位数字: 600519, 12（形态歧义 → unknown_number，不按位数猜测）
+    # 1. 港股前缀 + 任意位数字: HK88888, HK700
+    (r'(?<![a-zA-Z])HK\d{1,}(?!\d)', re.IGNORECASE),
+    # 2. 数字.港股后缀: 123456.HK, 0700.hk
+    (r'(?<!\d)\d{1,}\.HK(?!\d)', re.IGNORECASE),
+    # 3. 裸任意位数字: 00700, 12（形态歧义 → unknown_number，不按位数猜测）
     (r'(?<!\d)\d{1,}(?!\d)', 0),
     # 4. 美股大写 ticker（左右不紧邻字母数字），可选交易所后缀 BRK.B——
     #    后缀与主体整体成 span，防止 "BRK" 与 ".B" 撕成两段
@@ -641,7 +636,7 @@ def _preprocess_text(text: str) -> Tuple[str, List[Token]]:
     """六步管道分词，返回 (原文本, token列表)。步骤与不变量见模块 docstring。
 
     入口对工作副本做 NFKC 宽度归一（返回的原文本不变）：全角数字/字母
-    （"６００５１９"/"Ａ股"）与半角同形参与全部步骤。unknown_code 随后由
+    （"００７００"/"ＨＫ"）与半角同形参与全部步骤。unknown_code 随后由
     _identify_stock_codes 辨认为 stock_code / wrong_{market}_code /
     unknown_{market}_code。
     """
@@ -669,22 +664,21 @@ def _preprocess_text(text: str) -> Tuple[str, List[Token]]:
 # =========================================================================
 
 def _is_valid_canonical_numeric_code(code: str) -> bool:
-    """extract_stock_codes 规范化后的数字代码是否满足裸格式约束（6 位 A 股
-    首码白名单 0/3/6/4/8 或 92 段、HK+5 位）。extract 只去前缀不校验白名单，
-    规范化结果必须再过本闸门，否则带前缀的非法代码会绕过确认直接执行。
+    """extract_stock_codes 规范化后的数字代码是否满足裸格式约束（HK+5 位；
+    陆股 6 位数字不再是合法代码）。extract 只去前缀不校验位数，规范化结果
+    必须再过本闸门，否则带前缀的非法代码会绕过确认直接执行。
     """
     c = (code or "").strip().upper()
     if c.startswith("HK"):
         digits = c[2:]
         return digits.isdigit() and len(digits) == 5
-    if c.isdigit():
-        return len(c) == 6 and (c[0] in "03648" or c.startswith("92"))
     return False
 
 
 def _shape_market(text: str, canonical: str) -> str:
-    """代码市场推断：优先规范化形态（HK 前缀 → hk、6 位 → a、字母 → us），
-    形态非法（canonical 为空）时回退原始文本的前缀/后缀形状；兜底 a。"""
+    """代码市场推断：优先规范化形态（HK 前缀 → hk、字母 → us），形态非法
+    （canonical 为空）时回退原始文本的前缀/后缀形状；含数字兜底 hk（唯一
+    支持数字代码的市场），否则 us。"""
     if canonical:
         if canonical.startswith("HK"):
             return "hk"
@@ -694,28 +688,27 @@ def _shape_market(text: str, canonical: str) -> str:
     t = (text or "").upper()
     if t.startswith("HK") or t.endswith(".HK"):
         return "hk"
-    if _isAlpha(t.split(".", 1)[0]) and not any(ch.isdigit() for ch in t):
-        return "us"
-    return "a"
+    if any(ch.isdigit() for ch in t):
+        return "hk"
+    return "us"
 
 
-# 显式交易所标注解析：前缀 SH/SZ/BJ/HK 或后缀 .SH/.SZ/.BJ/.HK（大小写
-# 不敏感），后缀优先。判决层权威解析，不复用 extract_stock_codes（那是
-# 候选收集器，位数不符时静默放行，不适用于判决）；标注市场与数字形态
-# 矛盾 → wrong_{标注市场}，绝不静默换市场解析
+# 显式港股标注解析：前缀 HK 或后缀 .HK（大小写不敏感）。判决层权威解析，
+# 不复用 extract_stock_codes（那是候选收集器，位数不符时静默放行，不适用
+# 于判决）；标注市场与数字形态矛盾 → wrong_hk_code，绝不静默换市场解析
 _EXPLICIT_MARKER_RE = re.compile(
-    r"^(?P<pfx>SH|SZ|BJ|HK)?(?P<digits>[0-9]+)(?:[.](?P<sfx>SH|SZ|BJ|HK))?$",
+    r"^(?P<pfx>HK)?(?P<digits>[0-9]+)(?:[.](?P<sfx>HK))?$",
     re.IGNORECASE,
 )
-_MARKER_MARKET = {"SH": "a", "SZ": "a", "BJ": "a", "HK": "hk"}
+_MARKER_MARKET = {"HK": "hk"}
 
 
 def _identify_one_code(t: Token) -> Token:
     """单个 TAG_UNKNOWN_CODE token 的辨认（_identify_stock_codes 子函数）：
     显式标注优先的确定性判决。
 
-    标注市场/交易所与数字形态矛盾 → wrong_{标注市场}（HK600519 / SH00700 /
-    SH000001 不静默改按其它市场或交易所解析）；形态合法则查库 → stock_code，
+    标注市场与数字形态矛盾 → wrong_{标注市场}（HK600519 不静默改按其它
+    市场解析）；形态合法则查库 → stock_code，
     未命中按该市场库全量与否细分 wrong/unknown。纯字母 → 美股 ticker 路径；
     无标注的防御形态走 extract 兜底（管道契约下 Step 3 不会产出该形态）。"""
     text = t.text
@@ -731,9 +724,6 @@ def _identify_one_code(t: Token) -> Token:
 
     m = _EXPLICIT_MARKER_RE.match(text)
     pfx, sfx = (m.group("pfx"), m.group("sfx")) if m else (None, None)
-    if pfx and sfx and pfx.upper() != sfx.upper():
-        # 前后缀双标注市场互斥（HK600519.SH）：静态规则断非法，按后缀市场
-        return Token(text, wrong_code_tag(_MARKER_MARKET[sfx.upper()]))
     marker = (sfx or pfx) if m else None
     if marker is not None:
         market = _MARKER_MARKET[marker.upper()]
@@ -742,17 +732,13 @@ def _identify_one_code(t: Token) -> Token:
         # stock_code_utils zfill(5) 归一口径；≥5 位 zfill 无操作，位数
         # 超标判决不受影响）
         canonical = f"HK{digits.zfill(5)}" if marker.upper() == "HK" else digits
-        # 标注市场的形态闸门（HK=5 位、A 股=6 位+首码白名单）：不符即
-        # wrong_{标注市场}，即使数字段恰为其它市场合法代码也不改判
+        # 标注市场的形态闸门（HK=5 位）：不符即 wrong_{标注市场}，即使
+        # 数字段恰为其它市场合法代码也不改判
         if not _is_valid_canonical_numeric_code(canonical):
-            return Token(text, wrong_code_tag(market))
-        if marker.upper() != "HK" and _infer_cn_exchange(digits) != marker.upper():
-            # 数字形态所属交易所与标注点名矛盾（SH000001/BJ600519）：
-            # wrong_{标注市场}，不得静默解析成其它交易所的同号代码
             return Token(text, wrong_code_tag(market))
         stock = lookup_stock_by_code(canonical)
         if stock is not None:
-            # 规范化拼写（hk00700 → HK00700、600519.SH → 600519）
+            # 规范化拼写（hk00700 → HK00700、0700.HK → HK00700）
             return Token(canonical, TAG_STOCK_CODE, stocks=(stock,))
         # 本地精选库非全量（hk/us）：未命中存疑交下游 LLM 判断
         return Token(text, unknown_code_tag(market))
@@ -773,7 +759,7 @@ def _identify_stock_codes(tokens: List[Token]) -> List[Token]:
     """对 TAG_UNKNOWN_CODE 逐个辨认，三种产出：
 
     - 库命中 → ``stock_code``：``stocks`` 附完整三元组，文本用规范化拼写
-      （hk00700 → HK00700、600519.SH → 600519，与名称路径
+      （hk00700 → HK00700、0700.HK → HK00700，与名称路径
       ``_canonical_stock_code`` 同源归一，同一股票共享同一代码身份）；
     - 形态非法或该市场库已全量未命中 → ``wrong_{market}_code``：确定不存在；
     - 该市场库非全量未命中 → ``unknown_{market}_code``：存疑交下游 LLM。

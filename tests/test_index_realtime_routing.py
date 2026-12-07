@@ -86,8 +86,8 @@ class HistoryCodeCandidatesIndexTestCase(unittest.TestCase):
     def test_stock_candidates_unchanged(self):
         from src.services.history_loader import _history_code_candidates as hc
 
-        _, normalized = hc("600519")
-        self.assertEqual(normalized, "600519")
+        _, normalized = hc("AAPL")
+        self.assertEqual(normalized, "AAPL")
         _, normalized = hc("1810.HK")
         self.assertEqual(normalized, "HK01810")
 

@@ -56,7 +56,7 @@ def isolated_db(tmp_path):
 def _add_signal(
     db: DatabaseManager,
     *,
-    code: str = "600519",
+    code: str = "NVDA",
     action: str = "buy",
     horizon: str = "3d",
     status: str = "active",
@@ -147,7 +147,7 @@ def _seed_completed_outcomes(
     db: DatabaseManager,
     *,
     outcomes: tuple[str, ...],
-    code: str = "600519",
+    code: str = "NVDA",
     horizon: str = "3d",
     data_quality_level: str = "high",
 ) -> list[int]:
@@ -174,9 +174,9 @@ def _seed_completed_outcomes(
 def test_get_stock_review_empty_outcomes_returns_observe(isolated_db) -> None:
     service = DecisionSignalOutcomeService(db_manager=isolated_db)
 
-    review = service.get_stock_review("600519")
+    review = service.get_stock_review("NVDA")
 
-    assert review["stock_code"] == "600519"
+    assert review["stock_code"] == "NVDA"
     assert review["scope"] == "stock"
     assert review["sample_size"] == 0
     assert review["completed"] == 0
@@ -191,7 +191,7 @@ def test_get_stock_review_insufficient_sample_stays_observe(isolated_db) -> None
     _seed_completed_outcomes(isolated_db, outcomes=("hit",) * (MIN_REVIEW_SAMPLE_SIZE - 1))
     service = DecisionSignalOutcomeService(db_manager=isolated_db)
 
-    review = service.get_stock_review("600519")
+    review = service.get_stock_review("NVDA")
 
     assert review["completed"] == MIN_REVIEW_SAMPLE_SIZE - 1
     assert review["hit_rate_pct"] == 100.0
@@ -213,7 +213,7 @@ def test_get_stock_review_high_unable_rate_stays_observe(isolated_db) -> None:
         )
     service = DecisionSignalOutcomeService(db_manager=isolated_db)
 
-    review = service.get_stock_review("600519")
+    review = service.get_stock_review("NVDA")
 
     assert review["sample_size"] == 23
     assert review["completed"] == 11
@@ -228,7 +228,7 @@ def test_get_stock_review_weak_data_quality_stays_observe(isolated_db) -> None:
     )
     service = DecisionSignalOutcomeService(db_manager=isolated_db)
 
-    review = service.get_stock_review("600519")
+    review = service.get_stock_review("NVDA")
 
     assert review["completed"] == 12
     assert review["confidence_adjustment"] == "observe"
@@ -242,7 +242,7 @@ def test_get_stock_review_sufficient_sample_upgrade_with_miss_reasons(isolated_d
     _add_feedback(isolated_db, signal_id=missed_ids[3], reason_code="chase_high")
     service = DecisionSignalOutcomeService(db_manager=isolated_db)
 
-    review = service.get_stock_review("600519")
+    review = service.get_stock_review("NVDA")
 
     assert review["sample_size"] == 12
     assert review["completed"] == 12
@@ -257,7 +257,7 @@ def test_get_stock_review_sufficient_sample_upgrade_with_miss_reasons(isolated_d
 def test_get_stock_review_sufficient_sample_downgrade_and_neutral(isolated_db) -> None:
     _seed_completed_outcomes(isolated_db, outcomes=("hit",) * 3 + ("miss",) * 9)
     service = DecisionSignalOutcomeService(db_manager=isolated_db)
-    review = service.get_stock_review("600519")
+    review = service.get_stock_review("NVDA")
     assert review["hit_rate_pct"] == 25.0
     assert review["confidence_adjustment"] == "downgrade"
 
@@ -265,17 +265,17 @@ def test_get_stock_review_sufficient_sample_downgrade_and_neutral(isolated_db) -
 def test_get_stock_review_neutral_band(isolated_db) -> None:
     _seed_completed_outcomes(isolated_db, outcomes=("hit",) * 5 + ("miss",) * 5)
     service = DecisionSignalOutcomeService(db_manager=isolated_db)
-    review = service.get_stock_review("600519")
+    review = service.get_stock_review("NVDA")
     assert review["hit_rate_pct"] == 50.0
     assert review["confidence_adjustment"] == "neutral"
 
 
 def test_get_stock_review_excludes_other_stocks(isolated_db) -> None:
-    _seed_completed_outcomes(isolated_db, outcomes=("hit",) * 12, code="600519")
-    _seed_completed_outcomes(isolated_db, outcomes=("miss",) * 12, code="000001")
+    _seed_completed_outcomes(isolated_db, outcomes=("hit",) * 12, code="NVDA")
+    _seed_completed_outcomes(isolated_db, outcomes=("miss",) * 12, code="MSFT")
     service = DecisionSignalOutcomeService(db_manager=isolated_db)
 
-    review = service.get_stock_review("600519")
+    review = service.get_stock_review("NVDA")
 
     assert review["sample_size"] == 12
     assert review["hit_rate_pct"] == 100.0
@@ -287,12 +287,12 @@ def test_get_stock_review_horizon_filter_and_validation(isolated_db) -> None:
     _seed_completed_outcomes(isolated_db, outcomes=("miss",) * 12, horizon="5d")
     service = DecisionSignalOutcomeService(db_manager=isolated_db)
 
-    review = service.get_stock_review("600519", horizon="3d")
+    review = service.get_stock_review("NVDA", horizon="3d")
     assert review["sample_size"] == 12
     assert review["hit_rate_pct"] == 100.0
 
     with pytest.raises(ValueError):
-        service.get_stock_review("600519", horizon="swing")
+        service.get_stock_review("NVDA", horizon="swing")
     with pytest.raises(ValueError):
         service.get_stock_review("")
 
@@ -322,7 +322,7 @@ def client_and_db(tmp_path):
     env_path.write_text(
         "\n".join(
             [
-                "STOCK_LIST=600519",
+                "STOCK_LIST=NVDA",
                 "GEMINI_API_KEY=test",
                 "ADMIN_AUTH_ENABLED=false",
                 f"DATABASE_PATH={db_path}",
@@ -359,11 +359,11 @@ def test_review_endpoint_returns_contract(client_and_db) -> None:
     client, db = client_and_db
     _seed_completed_outcomes(db, outcomes=("hit",) * 8 + ("miss",) * 4)
 
-    resp = client.get("/api/v1/decision-signals/stocks/600519/review")
+    resp = client.get("/api/v1/decision-signals/stocks/NVDA/review")
 
     assert resp.status_code == 200, resp.text
     data = resp.json()
-    assert data["stock_code"] == "600519"
+    assert data["stock_code"] == "NVDA"
     assert data["scope"] == "stock"
     assert data["sample_size"] == 12
     assert data["completed"] == 12
@@ -376,12 +376,12 @@ def test_review_endpoint_observe_and_invalid_params(client_and_db) -> None:
     client, db = client_and_db
     _seed_completed_outcomes(db, outcomes=("hit",) * 3)
 
-    observe_resp = client.get("/api/v1/decision-signals/stocks/600519/review")
+    observe_resp = client.get("/api/v1/decision-signals/stocks/NVDA/review")
     assert observe_resp.status_code == 200, observe_resp.text
     assert observe_resp.json()["confidence_adjustment"] == "observe"
 
     bad_horizon_resp = client.get(
-        "/api/v1/decision-signals/stocks/600519/review",
+        "/api/v1/decision-signals/stocks/NVDA/review",
         params={"horizon": "swing"},
     )
     assert bad_horizon_resp.status_code == 400, bad_horizon_resp.text
@@ -427,7 +427,7 @@ def test_get_stock_review_useful_feedback_not_counted_as_miss_reason(isolated_db
     )
     service = DecisionSignalOutcomeService(db_manager=isolated_db)
 
-    review = service.get_stock_review("600519")
+    review = service.get_stock_review("NVDA")
 
     assert review["common_miss_reasons"] == ["stale_news"]
 
@@ -445,7 +445,7 @@ def test_get_stock_review_free_text_reason_code_bucketed_as_other(isolated_db) -
     )
     service = DecisionSignalOutcomeService(db_manager=isolated_db)
 
-    review = service.get_stock_review("600519")
+    review = service.get_stock_review("NVDA")
 
     reasons = review["common_miss_reasons"]
     assert set(reasons) == {"other", "stale_news"}

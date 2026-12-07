@@ -21,8 +21,8 @@ from src.services.report_renderer import render
 
 
 def _make_result(
-    code: str = "600519",
-    name: str = "贵州茅台",
+    code: str = "NVDA",
+    name: str = "英伟达",
     sentiment_score: int = 72,
     operation_advice: str = "持有",
     analysis_summary: str = "稳健",
@@ -78,7 +78,7 @@ class TestReportRenderer(unittest.TestCase):
         out = render("markdown", [r], summary_only=True)
         self.assertIsNotNone(out)
         self.assertIn("决策仪表盘", out)
-        self.assertIn("贵州茅台", out)
+        self.assertIn("英伟达", out)
         self.assertIn("买入", out)
         self.assertIn("买入 1 · 观望 0 · 卖出 0", out)
 
@@ -203,7 +203,7 @@ class TestReportRenderer(unittest.TestCase):
         r = _make_result()
         out = render("wechat", [r])
         self.assertIsNotNone(out)
-        self.assertIn("贵州茅台", out)
+        self.assertIn("英伟达", out)
 
     def test_render_wechat_omits_decision_signal_excerpt(self) -> None:
         """Wechat reports omit the duplicated DecisionSignal excerpt."""
@@ -224,7 +224,7 @@ class TestReportRenderer(unittest.TestCase):
         out = render("brief", [r])
         self.assertIsNotNone(out)
         self.assertIn("决策简报", out)
-        self.assertIn("贵州茅台", out)
+        self.assertIn("英伟达", out)
 
     def test_render_brief_omits_decision_signal_excerpt(self) -> None:
         r = _with_decision_signal_summary(_make_result())
@@ -287,11 +287,11 @@ class TestReportRenderer(unittest.TestCase):
 
     def test_render_market_status_preserves_input_order(self) -> None:
         cn = _make_result(
-            code="600519",
-            name="贵州茅台",
+            code="hk00700",
+            name="腾讯控股",
             sentiment_score=60,
         )
-        cn.market_phase_summary = {"market": "cn", "phase": "postmarket"}
+        cn.market_phase_summary = {"market": "hk", "phase": "postmarket"}
         us = _make_result(
             code="AAPL",
             name="Apple",
@@ -302,7 +302,7 @@ class TestReportRenderer(unittest.TestCase):
         out = render("markdown", [cn, us], summary_only=True)
 
         self.assertIsNotNone(out)
-        self.assertIn("市场状态：A股 · 盘后", out)
+        self.assertIn("市场状态：港股 · 盘后", out)
         self.assertNotIn("市场状态：美股 · 盘前", out)
 
     def test_render_markdown_footer_uses_consistent_separator(self) -> None:
@@ -490,34 +490,38 @@ class TestReportRendererBaseCurrency(unittest.TestCase):
                 pass
 
             def get_quote(self, from_currency, to_currency, *, as_of=None, allow_fetch=False):
-                return FxQuote(from_currency, to_currency, 0.1384, "fresh", _date(2026, 11, 19))
+                return FxQuote(from_currency, to_currency, 0.1282, "fresh", _date(2026, 11, 19))
 
         config = _make_renderer_config()
         config.base_currency = "USD"
         result = _make_result(
+            code="hk00700",
+            name="腾讯控股",
             dashboard={
                 "core_conclusion": {"one_sentence": "持有观望"},
-                "battle_plan": {"sniper_points": {"ideal_buy": "理想买入点：18.50元（在MA5附近）"}},
+                "battle_plan": {"sniper_points": {"ideal_buy": "理想买入点：HK$320.40（在MA5附近）"}},
             }
         )
         with patch("src.services.report_renderer.get_config", return_value=config), patch(
             "src.services.report_currency.FxService", _Fx
         ):
             out = render("markdown", [result], report_date="2026-11-19", summary_only=False)
-        self.assertIn("18.50元（在MA5附近）（≈ $2.56）", out)
+        self.assertIn("HK$320.40（在MA5附近）（≈ $41.08）", out)
 
     def test_markdown_sniper_default_base_unchanged(self) -> None:
         config = _make_renderer_config()
-        config.base_currency = "CNY"
+        config.base_currency = "USD"
         result = _make_result(
+            code="AAPL",
+            name="Apple",
             dashboard={
                 "core_conclusion": {"one_sentence": "持有观望"},
-                "battle_plan": {"sniper_points": {"ideal_buy": "理想买入点：18.50元（在MA5附近）"}},
+                "battle_plan": {"sniper_points": {"ideal_buy": "理想买入点：$185.20（在MA5附近）"}},
             }
         )
         with patch("src.services.report_renderer.get_config", return_value=config), patch(
             "src.services.report_currency.FxService", side_effect=AssertionError("no FX")
         ):
             out = render("markdown", [result], report_date="2026-11-19", summary_only=False)
-        self.assertIn("| 18.50元（在MA5附近） |", out)
+        self.assertIn("| $185.20（在MA5附近） |", out)
         self.assertNotIn("≈", out)

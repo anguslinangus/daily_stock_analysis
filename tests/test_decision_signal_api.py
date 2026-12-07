@@ -65,7 +65,7 @@ def client_and_db(tmp_path):
     env_path.write_text(
         "\n".join(
             [
-                "STOCK_LIST=600519",
+                "STOCK_LIST=NVDA",
                 "GEMINI_API_KEY=test",
                 "ADMIN_AUTH_ENABLED=false",
                 f"DATABASE_PATH={db_path}",
@@ -133,7 +133,7 @@ def test_decision_signal_api_requires_session_when_admin_auth_enabled(tmp_path) 
     env_path.write_text(
         "\n".join(
             [
-                "STOCK_LIST=600519",
+                "STOCK_LIST=NVDA",
                 "GEMINI_API_KEY=test",
                 "ADMIN_AUTH_ENABLED=true",
                 f"DATABASE_PATH={db_path}",
@@ -1533,7 +1533,7 @@ def test_reassess_error_mapping(client_and_db) -> None:
 
     insufficient_id = _save_reassess_history(
         db,
-        code="600519",
+        code="NVDA",
         operation_advice=None,
         raw_result={"analysis_summary": "仅有摘要，不能推断动作"},
         context_snapshot=_valid_reassess_context(),
@@ -1807,7 +1807,7 @@ def test_reassess_persist_anchors_expired_signal_to_report_lifecycle(client_and_
     )
     assert listed.status_code == 200, listed.text
     assert [listed_item["id"] for listed_item in listed.json()["items"]] == [item["id"]]
-    latest = client.get("/api/v1/decision-signals/latest/600519", params={"limit": 5})
+    latest = client.get("/api/v1/decision-signals/latest/NVDA", params={"limit": 5})
     assert latest.status_code == 200, latest.text
     assert latest.json()["items"] == []
 

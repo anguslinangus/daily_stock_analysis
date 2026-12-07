@@ -482,7 +482,7 @@ def _startup_config_warnings(config: Config, args: argparse.Namespace) -> List[s
     resolved_issues = set()
     if getattr(args, "stocks", None) or getattr(args, "portfolio", None):
         resolved_issues.add(
-            ("STOCK_LIST", "未配置 STOCK_LIST。请设置至少一个股票代码，例如：600519,hk00700,AAPL。")
+            ("STOCK_LIST", "未配置 STOCK_LIST。请设置至少一个股票代码，例如：AAPL,hk00700,2330.TW。")
         )
     if getattr(args, "no_notify", False):
         # 该 field 是“未配置任何通知渠道”这一条告警的归属字段

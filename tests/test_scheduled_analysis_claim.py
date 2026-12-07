@@ -23,7 +23,7 @@ DUE = datetime(2026, 10, 2, 18, 0, tzinfo=timezone.utc)
 
 
 def _config(database_path, stocks=None):
-    return SimpleNamespace(database_path=database_path, stock_list=stocks or ["600519"])
+    return SimpleNamespace(database_path=database_path, stock_list=stocks or ["NVDA"])
 
 
 def _scheduler(config, task, args=None):
@@ -146,16 +146,16 @@ class ScheduledAnalysisClaimTests(unittest.TestCase):
     def test_distinct_workloads_are_not_suppressed(self):
         self.assertTrue(claim_scheduled_analysis(self.config, self.args, DUE))
         for config, args in [
-            (_config(self.database, ["000001"]), self.args),
+            (_config(self.database, ["MSFT"]), self.args),
             (self.config, SimpleNamespace(no_notify=True)),
             (self.config, SimpleNamespace(dry_run=True)),
             (self.config, SimpleNamespace(portfolio="futu")),
         ]:
             with self.subTest(args=args, config=config):
                 self.assertTrue(claim_scheduled_analysis(config, args, DUE))
-        config = _config(self.database, ["600519", "AAPL"])
+        config = _config(self.database, ["NVDA", "AAPL"])
         self.assertTrue(claim_scheduled_analysis(config, self.args, DUE))
-        reordered = _config(self.database, ["aapl", "600519", "AAPL"])
+        reordered = _config(self.database, ["aapl", "NVDA", "AAPL"])
         self.assertFalse(claim_scheduled_analysis(reordered, self.args, DUE))
 
     def test_startup_and_manual_callbacks_bypass_claims(self):
@@ -196,7 +196,7 @@ class ScheduledAnalysisClaimTests(unittest.TestCase):
         self.assertFalse(claim_scheduled_analysis(self.config, self.args, tomorrow))
 
     def test_config_edit_between_claim_and_execution_cannot_change_claimed_watchlist(self):
-        persisted = {"stocks": ["600519"]}
+        persisted = {"stocks": ["NVDA"]}
 
         class RefreshingConfig(SimpleNamespace):
             def refresh_stock_list(self):
@@ -207,8 +207,8 @@ class ScheduledAnalysisClaimTests(unittest.TestCase):
 
         def claim_then_edit(snapshot, args, due):
             claimed = claim_scheduled_analysis(snapshot, args, due)
-            persisted["stocks"] = ["000001"]
-            config.stock_list = ["000001"]
+            persisted["stocks"] = ["MSFT"]
+            config.stock_list = ["MSFT"]
             return claimed
 
         with patch(
@@ -223,4 +223,4 @@ class ScheduledAnalysisClaimTests(unittest.TestCase):
         )
         with self.assertRaises(ScheduledAnalysisSkipped):
             run_claimed_scheduled_analysis(config, self.args, DUE, lambda snapshot: executed.append(snapshot.stock_list))
-        self.assertEqual(executed, [["600519"], ["000001"]])
+        self.assertEqual(executed, [["NVDA"], ["MSFT"]])

@@ -61,7 +61,7 @@ def _add_outcome(
             query_id=(
                 f"stats-{skill_id}-{horizon}-{eval_status}-{next(_ROW_SEQUENCE)}"
             ),
-            code="600519",
+            code="AAPL",
             report_type="simple",
             operation_advice="hold",
         )
@@ -69,7 +69,7 @@ def _add_outcome(
         session.flush()
         sample = SkillOpinionSampleRecord(
             analysis_history_id=history.id,
-            stock_code="600519",
+            stock_code="AAPL",
             skill_id=skill_id,
             signal="buy" if eval_status != "observational" else "hold",
             confidence=0.8,

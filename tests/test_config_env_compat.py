@@ -56,7 +56,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519，300750  hk00700;AAPL、7203.T\n005930.KS",
+                "STOCK_LIST": "NVDA，AMZN  hk00700;AAPL、7203.T\n005930.KS",
             },
             clear=True,
         ):
@@ -64,7 +64,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
 
         self.assertEqual(
             config.stock_list,
-            ["600519", "300750", "HK00700", "AAPL", "7203.T", "005930.KS"],
+            ["NVDA", "AMZN", "HK00700", "AAPL", "7203.T", "005930.KS"],
         )
 
     @patch("src.config.setup_env")
@@ -75,7 +75,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "NVDA",
                 "TICKFLOW_API_KEY": "tf-secret",
             },
             clear=True,
@@ -178,7 +178,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "NVDA",
             },
             clear=True,
         ):
@@ -195,7 +195,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
     def test_generation_backend_env_defaults_to_litellm_contract(
         self, _mock_parse_litellm_yaml, _mock_setup_env
     ):
-        with patch.dict(os.environ, {"STOCK_LIST": "600519"}, clear=True):
+        with patch.dict(os.environ, {"STOCK_LIST": "NVDA"}, clear=True):
             config = Config._load_from_env()
 
         self.assertEqual(config.generation_backend, "litellm")
@@ -211,7 +211,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "NVDA",
                 "AGENT_BACKEND": " CODEX_APP_SERVER ",
             },
             clear=True,
@@ -228,7 +228,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "NVDA",
                 "GENERATION_BACKEND": " codex_CLI ",
                 "GENERATION_FALLBACK_BACKEND": "",
                 "GENERATION_BACKEND_TIMEOUT_SECONDS": "300",
@@ -257,7 +257,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "NVDA",
                 "GENERATION_BACKEND_TIMEOUT_SECONDS": "999999",
                 "GENERATION_BACKEND_MAX_OUTPUT_BYTES": "999999999",
                 "GENERATION_BACKEND_MAX_CONCURRENCY": "999",
@@ -277,7 +277,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
     def test_prompt_cache_config_defaults_are_safe(
         self, _mock_parse_litellm_yaml, _mock_setup_env
     ):
-        with patch.dict(os.environ, {"STOCK_LIST": "600519"}, clear=True):
+        with patch.dict(os.environ, {"STOCK_LIST": "NVDA"}, clear=True):
             config = Config._load_from_env()
 
         self.assertTrue(config.llm_prompt_cache_telemetry_enabled)
@@ -292,7 +292,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "NVDA",
                 "LLM_PROMPT_CACHE_TELEMETRY_ENABLED": "false",
                 "LLM_PROMPT_CACHE_HINTS_ENABLED": "true",
                 "LLM_PROMPT_CACHE_DIAGNOSTICS_LEVEL": " DEBUG ",
@@ -313,7 +313,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "NVDA",
                 "LLM_PROMPT_CACHE_DIAGNOSTICS_LEVEL": "verbose",
             },
             clear=True,
@@ -330,7 +330,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "NVDA",
             },
             clear=True,
         ):
@@ -347,7 +347,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "NVDA",
                 "SCHEDULE_TIME": "18:00",
                 "SCHEDULE_TIMES": "15:10,09:20,15:10",
             },
@@ -361,7 +361,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "NVDA",
                 "SCHEDULE_TIME": "09:30",
                 "SCHEDULE_TIMES": "",
             },
@@ -379,7 +379,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         _mock_setup_env,
     ) -> None:
         base_env = {
-            "STOCK_LIST": "600519",
+            "STOCK_LIST": "NVDA",
             "OPENAI_API_KEYS": "base-key-12345",
             "OPENAI_BASE_URL": "https://openai.example.com/v1",
             "LITELLM_MODEL": "openai/gpt-4.1",
@@ -523,7 +523,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
             env_path.write_text(
                 "\n".join(
                     [
-                        "STOCK_LIST=600519",
+                        "STOCK_LIST=NVDA",
                         "RUN_IMMEDIATELY=true",
                         "SCHEDULE_RUN_IMMEDIATELY=true",
                     ]
@@ -555,7 +555,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
             env_path.write_text(
                 "\n".join(
                     [
-                        "STOCK_LIST=600519",
+                        "STOCK_LIST=NVDA",
                         "SCHEDULE_TIME=",
                     ]
                 )
@@ -584,7 +584,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "NVDA",
                 "LITELLM_MODEL": "openai/gpt-6.1-sol",
                 "OPENAI_MODEL": "gpt-6.1-sol",
                 "OPENAI_API_KEY": "sk-openai-test",
@@ -712,7 +712,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
             env_path.write_text(
                 "\n".join(
                     [
-                        "STOCK_LIST=600519",
+                        "STOCK_LIST=NVDA",
                         "SCHEDULE_ENABLED=false",
                         "SCHEDULE_TIME=18:00",
                         "RUN_IMMEDIATELY=true",
@@ -727,7 +727,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
                 os.environ,
                 {
                     "ENV_FILE": str(env_path),
-                    "STOCK_LIST": "600519",
+                    "STOCK_LIST": "NVDA",
                     "SCHEDULE_ENABLED": "false",
                     "SCHEDULE_TIME": "18:00",
                     "RUN_IMMEDIATELY": "true",
@@ -739,7 +739,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
                 env_path.write_text(
                     "\n".join(
                         [
-                            "STOCK_LIST=300750,TSLA",
+                            "STOCK_LIST=AMZN,TSLA",
                             "SCHEDULE_ENABLED=true",
                             "SCHEDULE_TIME=09:30",
                             "RUN_IMMEDIATELY=false",
@@ -753,7 +753,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
                 setup_env(override=True)
                 config = Config._load_from_env()
 
-        self.assertEqual(config.stock_list, ["300750", "TSLA"])
+        self.assertEqual(config.stock_list, ["AMZN", "TSLA"])
         self.assertTrue(config.schedule_enabled)
         self.assertEqual(config.schedule_time, "09:30")
         self.assertFalse(config.run_immediately)
@@ -774,7 +774,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
             env_path.write_text(
                 "\n".join(
                     [
-                        "STOCK_LIST=300750,TSLA",
+                        "STOCK_LIST=AMZN,TSLA",
                         "SCHEDULE_ENABLED=true",
                         "SCHEDULE_TIME=09:30",
                         "RUN_IMMEDIATELY=false",
@@ -789,7 +789,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
                 os.environ,
                 {
                     "ENV_FILE": str(env_path),
-                    "STOCK_LIST": "600519,000001",
+                    "STOCK_LIST": "NVDA,MSFT",
                     "SCHEDULE_ENABLED": "false",
                     "SCHEDULE_TIME": "18:00",
                     "RUN_IMMEDIATELY": "true",
@@ -800,7 +800,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
                 config = Config._load_from_env()
 
         # Explicit process env overrides win when values differ from .env
-        self.assertEqual(config.stock_list, ["600519", "000001"])
+        self.assertEqual(config.stock_list, ["NVDA", "MSFT"])
         self.assertFalse(config.schedule_enabled)
         self.assertEqual(config.schedule_time, "18:00")
         self.assertTrue(config.run_immediately)
@@ -938,13 +938,13 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
                 os.environ,
                 {
                     "ENV_FILE": str(env_path),
-                    "STOCK_LIST": "600519,000001",
+                    "STOCK_LIST": "NVDA,MSFT",
                 },
                 clear=True,
             ):
                 config = Config._load_from_env()
 
-        self.assertEqual(config.stock_list, ["600519", "000001"])
+        self.assertEqual(config.stock_list, ["NVDA", "MSFT"])
 
     @patch.object(Config, "_parse_litellm_yaml", return_value=[])
     def test_custom_webhook_template_unescapes_compose_saved_placeholders(
@@ -1007,7 +1007,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
             env_path.write_text(
                 "\n".join(
                     [
-                        "STOCK_LIST=600519",
+                        "STOCK_LIST=NVDA",
                         "LITELLM_MODEL=openai/gpt-6.1-sol",
                         "OPENAI_MODEL=gpt-6.1-sol",
                         "OPENAI_API_KEY=runtime-openai-key",
@@ -1042,7 +1042,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
             env_path = Path(temp_dir) / ".env"
             env_path.write_text("STOCK_LIST=\n", encoding="utf-8")
 
-            config = Config(stock_list=["600519"])
+            config = Config(stock_list=["NVDA"])
             with patch.dict(os.environ, {"ENV_FILE": str(env_path)}, clear=True):
                 config.refresh_stock_list()
 
@@ -1055,18 +1055,18 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
     def test_refresh_stock_list_accepts_runtime_env_common_separators(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             missing_env_path = Path(temp_dir) / "missing.env"
-            config = Config(stock_list=["600519"])
+            config = Config(stock_list=["NVDA"])
             with patch.dict(
                 os.environ,
                 {
                     "ENV_FILE": str(missing_env_path),
-                    "STOCK_LIST": "600519，300750 AAPL",
+                    "STOCK_LIST": "NVDA，AMZN AAPL",
                 },
                 clear=True,
             ):
                 config.refresh_stock_list()
 
-        self.assertEqual(config.stock_list, ["600519", "300750", "AAPL"])
+        self.assertEqual(config.stock_list, ["NVDA", "AMZN", "AAPL"])
 
     def test_parse_report_language_accepts_known_alias_without_warning(self) -> None:
         with self.assertNoLogs("src.config", level="WARNING"):
@@ -1120,10 +1120,10 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         _mock_setup_env,
     ) -> None:
         env = {
-            "STOCK_LIST": "600519,300750",
-            "Stock_Group_1": "600519",
+            "STOCK_LIST": "NVDA,AMZN",
+            "Stock_Group_1": "NVDA",
             "Email_Group_1": "user1@example.com",
-            "stock_group_2": "300750",
+            "stock_group_2": "AMZN",
             "email_group_2": "user2@example.com",
         }
 
@@ -1133,8 +1133,8 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         self.assertEqual(
             config.stock_email_groups,
             [
-                (["600519"], ["user1@example.com"]),
-                (["300750"], ["user2@example.com"]),
+                (["NVDA"], ["user1@example.com"]),
+                (["AMZN"], ["user2@example.com"]),
             ],
         )
 
@@ -1149,8 +1149,8 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         runtime email routing matches the same equivalence used in
         validate_structured()."""
         env = {
-            "STOCK_LIST": "600519,HK00700",
-            "STOCK_GROUP_1": "SH600519,1810.HK",
+            "STOCK_LIST": "NVDA,HK00700",
+            "STOCK_GROUP_1": "00700.hk,1810.HK",
             "EMAIL_GROUP_1": "user@example.com",
         }
 
@@ -1158,7 +1158,7 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
             config = Config._load_from_env()
 
         stocks, emails = config.stock_email_groups[0]
-        self.assertEqual(stocks, ["600519", "HK01810"])
+        self.assertEqual(stocks, ["HK00700", "HK01810"])
         self.assertEqual(emails, ["user@example.com"])
 
 
