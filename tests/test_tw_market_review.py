@@ -72,8 +72,8 @@ def test_tw_prompt_uses_taiwan_context_and_discloses_partial_coverage(language):
     prompt = analyzer._build_review_prompt(MarketOverview(date="2026-11-10", indices=[_index()]), [])
 
     assert analyzer.profile.region == analyzer.strategy.region == "tw"
-    assert not analyzer.profile.has_market_stats
-    assert not analyzer.profile.has_sector_rankings
+    assert not hasattr(analyzer.profile, "has_market_stats")
+    assert not hasattr(analyzer.profile, "has_sector_rankings")
     assert "TWOII:" in prompt
     assert "TWII:" not in prompt
     assert "台股" in prompt if language == "zh" else "Taiwan market" in prompt
@@ -100,7 +100,8 @@ def test_tw_missing_indices_remain_visible_in_report_payload_and_poster(language
     assert payload["language"] == language
     assert "market_light" not in payload
     assert "breadth" not in payload
-    assert payload["sectors"] == {"top": [], "bottom": []}
+    assert "sectors" not in payload
+    assert "concepts" not in payload
     assert payload["markdown_report"] == report
     for code in ("TWII", "TWOII"):
         if code not in codes:

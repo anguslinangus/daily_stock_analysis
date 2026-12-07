@@ -48,7 +48,6 @@ logger = logging.getLogger(__name__)
 MARKET_REVIEW_HISTORY_CODE = "MARKET"
 MARKET_REVIEW_REPORT_TYPE = "market_review"
 _MARKET_REVIEW_MARKETS = (
-    ('cn', 'cn_title', 'A 股'),
     ('hk', 'hk_title', '港股'),
     ('us', 'us_title', '美股'),
     ('jp', 'jp_title', '日股'),
@@ -59,6 +58,11 @@ _MARKET_REVIEW_REGION_ORDER = MARKET_REVIEW_REGION_ORDER
 # Rendering stored payloads keeps the legacy cn section (first, as before) so
 # historical A-share market reviews stay readable; new runs never produce it.
 _MARKET_REVIEW_RENDER_ORDER = (LEGACY_MARKET_REVIEW_REGION_CN, *MARKET_REVIEW_REGION_ORDER)
+# Heading/metadata lookups also cover the legacy cn section of stored payloads.
+_MARKET_REVIEW_RENDER_MARKETS = (
+    (LEGACY_MARKET_REVIEW_REGION_CN, 'cn_title', 'A 股'),
+    *_MARKET_REVIEW_MARKETS,
+)
 
 
 @dataclass
@@ -164,7 +168,7 @@ def _get_market_review_text(language: str) -> dict[str, str]:
 def _get_market_review_market_heading(language: Any, market: str) -> str:
     review_text = _get_market_review_text(str(language or "zh"))
     title_key = next(
-        (candidate_title_key for mkt, candidate_title_key, _ in _MARKET_REVIEW_MARKETS if mkt == market),
+        (candidate_title_key for mkt, candidate_title_key, _ in _MARKET_REVIEW_RENDER_MARKETS if mkt == market),
         "",
     )
     return str(review_text.get(title_key) or market.upper()).lstrip("#").strip()
@@ -172,7 +176,7 @@ def _get_market_review_market_heading(language: Any, market: str) -> str:
 
 def _market_review_region_metadata(region: Any) -> str:
     normalized = str(region or "").strip().lower()
-    if normalized in {market for market, _, _ in _MARKET_REVIEW_MARKETS}:
+    if normalized in {market for market, _, _ in _MARKET_REVIEW_RENDER_MARKETS}:
         return f"[dsa-market-region]: # ({normalized})\n\n"
     return ""
 

@@ -8,10 +8,11 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+# "cn" stays accepted so stored legacy A-share snapshots remain readable.
 MarketRegion = Literal["cn", "hk", "us", "jp", "kr"]
 MarketLightStatus = Literal["green", "yellow", "red"]
 MarketLightDataQuality = Literal["ok", "partial", "unavailable"]
-MARKET_LIGHT_REGIONS = frozenset(("cn", "hk", "us"))
+MARKET_LIGHT_REGIONS = frozenset(("hk", "us"))
 
 
 class MarketLightDimension(BaseModel):

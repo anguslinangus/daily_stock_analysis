@@ -1949,8 +1949,8 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
             _response([_result("latest_news", fresh_text)]),
             _response([_result("market_analysis", None)]),
             _response([_result("risk_check", fresh_text)]),
-            _response([_result("announcement_item", fresh_text)]),
             _response([_result("earnings", None)]),
+            _response([_result("industry", fresh_text)]),
         ]
 
         with patch("src.search_service.time.sleep"):
@@ -1967,8 +1967,8 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
                 3,
                 service.ANALYTICAL_INTEL_LOOKBACK_DAYS,
                 3,
-                3,
                 service.ANALYTICAL_INTEL_LOOKBACK_DAYS,
+                3,
             ],
         )
 
@@ -1992,12 +1992,12 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
                 _result("market_analysis_in_window", in_window),
             ]),
             _response([_result("risk_check", fresh_text)]),
-            _response([_result("announcement_item", fresh_text)]),
             _response([
                 _result("earnings_too_old", very_old),
                 _result("earnings_unknown", None),
                 _result("earnings_in_window", in_window),
             ]),
+            _response([_result("industry", fresh_text)]),
         ]
 
         with patch("src.search_service.time.sleep"):
@@ -2077,89 +2077,38 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
         self.assertIsNone(intel["market_analysis"].results[0].published_date)
         self.assertEqual(intel["risk_check"].results, [])
 
-    def test_announcements_dimension_included_within_max_searches_5(self) -> None:
-        """announcements is now at index 3 so it is processed when max_searches>=4."""
+    def test_comprehensive_intel_has_no_a_share_announcement_dimension(self) -> None:
+        """No dimension targets mainland A-share announcement sites (US, HK, TW codes)."""
         fresh_dt = datetime.now(timezone.utc).replace(microsecond=0)
         fresh_text = fresh_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-        service, mock_search = self._create_service_with_mock_provider(
-            news_max_age_days=3,
-            news_strategy_profile="short",
-        )
-        mock_search.side_effect = [
-            _response([_result("latest_news", fresh_text)]),
-            _response([_result("market_analysis", None)]),
-            _response([_result("risk_check", fresh_text)]),
-            _response([_result("announcement_item", fresh_text)]),
-        ]
+        for stock_code, stock_name in (("AAPL", "Apple"), ("HK00700", "腾讯控股"), ("2330.TW", "台积电")):
+            with self.subTest(stock_code=stock_code):
+                service, mock_search = self._create_service_with_mock_provider(
+                    news_max_age_days=3,
+                    news_strategy_profile="short",
+                )
+                mock_search.side_effect = [
+                    _response([_result(f"item_{index}", fresh_text)]) for index in range(6)
+                ]
 
-        with patch("src.search_service.time.sleep"):
-            intel = service.search_comprehensive_intel(
-                stock_code="600519",
-                stock_name="贵州茅台",
-                max_searches=4,
-            )
+                with patch("src.search_service.time.sleep"):
+                    intel = service.search_comprehensive_intel(
+                        stock_code=stock_code,
+                        stock_name=stock_name,
+                        max_searches=6,
+                    )
 
-        self.assertIn("announcements", intel)
-        self.assertEqual(
-            [item.title for item in intel["announcements"].results],
-            ["announcement_item"],
-        )
-
-    def test_announcements_dimension_uses_news_topic_and_strict_filter(self) -> None:
-        """announcements uses tavily_topic='news' and strict_freshness=True."""
-        fresh_dt = datetime.now(timezone.utc).replace(microsecond=0)
-        fresh_text = fresh_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-        old = (datetime.now().date() - timedelta(days=30)).isoformat()
-
-        service, mock_search = self._create_service_with_mock_provider(
-            news_max_age_days=3,
-            news_strategy_profile="short",
-        )
-        mock_search.side_effect = [
-            _response([_result("latest_news", fresh_text)]),
-            _response([_result("market_analysis", None)]),
-            _response([_result("risk_check", fresh_text)]),
-            _response([_result("old_announcement", old), _result("fresh_announcement", fresh_text)]),
-        ]
-
-        with patch("src.search_service.time.sleep"):
-            intel = service.search_comprehensive_intel(
-                stock_code="600519",
-                stock_name="贵州茅台",
-                max_searches=4,
-            )
-
-        self.assertIn("announcements", intel)
-        # strict_freshness=True: stale result is filtered out
-        titles = [item.title for item in intel["announcements"].results]
-        self.assertNotIn("old_announcement", titles)
-        self.assertIn("fresh_announcement", titles)
-
-    def test_announcements_etf_is_not_strict(self) -> None:
-        """For ETF, announcements dimension also uses tavily_topic='news' and strict_freshness=True."""
-        fresh_dt = datetime.now(timezone.utc).replace(microsecond=0)
-        fresh_text = fresh_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-        service, mock_search = self._create_service_with_mock_provider(
-            news_max_age_days=3,
-            news_strategy_profile="short",
-        )
-        mock_search.side_effect = [
-            _response([_result("latest_news", fresh_text)]),
-            _response([_result("market_analysis", None)]),
-            _response([_result("risk_check", None)]),
-            _response([_result("announcement_item", fresh_text)]),
-        ]
-
-        with patch("src.search_service.time.sleep"):
-            intel = service.search_comprehensive_intel(
-                stock_code="510300",
-                stock_name="沪深300ETF",
-                max_searches=4,
-            )
-
-        self.assertIn("announcements", intel)
+                self.assertNotIn("announcements", intel)
+                self.assertEqual(
+                    list(intel),
+                    ["latest_news", "market_analysis", "risk_check", "earnings", "industry"],
+                )
+                queries = " ".join(str(call.args[0]) for call in mock_search.call_args_list)
+                self.assertEqual(len(mock_search.call_args_list), 5)
+                self.assertIn("latest news" if stock_code != "2330.TW" else "最新", queries)
+                for site in ("上交所", "深交所", "cninfo", "公司公告"):
+                    self.assertNotIn(site, queries)
 
     def test_effective_window_helper_has_no_side_effect(self) -> None:
         """_effective_news_window_days should not mutate stored news_window_days."""

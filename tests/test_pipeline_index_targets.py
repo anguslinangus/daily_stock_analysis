@@ -302,11 +302,10 @@ class PipelineMarketDatePropagationTestCase(unittest.TestCase):
 class PipelineCapabilityMatrixTestCase(unittest.TestCase):
     """V5/V6 — INDEX_SKIP_MODULES zero bottom-layer calls for index targets."""
 
-    def test_index_skip_modules_contains_all_six(self) -> None:
+    def test_index_skip_modules_contains_all_five(self) -> None:
         self.assertEqual(
             INDEX_SKIP_MODULES,
             frozenset({
-                "chip_distribution",
                 "fundamental",
                 "belong_boards",
                 "capital_flow",
@@ -342,9 +341,7 @@ class PipelineCapabilityMatrixTestCase(unittest.TestCase):
         for name in (
             "get_realtime_quote",
             "get_daily_history",
-            "get_chip_distribution",
             "get_stock_info",
-            "get_capital_flow",
             "get_analysis_context",
         ):
             registry.register(
@@ -371,9 +368,7 @@ class PipelineCapabilityMatrixTestCase(unittest.TestCase):
         self.assertIn("get_realtime_quote", names)
         self.assertIn("get_daily_history", names)
         self.assertIn("get_analysis_context", names)
-        self.assertNotIn("get_chip_distribution", names)
         self.assertNotIn("get_stock_info", names)
-        self.assertNotIn("get_capital_flow", names)
 
     @patch("src.agent.factory.build_agent_executor")
     def test_v6_agent_branch_applies_filter_and_target_aware_history(
@@ -409,7 +404,6 @@ class PipelineCapabilityMatrixTestCase(unittest.TestCase):
             query_id="q-agent-index",
             stock_name="红利低波100",
             realtime_quote=None,
-            chip_data=None,
             analysis_target=target,
         )
 
@@ -488,7 +482,6 @@ class PipelineDailySourceAttributionTestCase(unittest.TestCase):
             query_id="q-daily-agent",
             stock_name="红利低波100",
             realtime_quote=None,
-            chip_data=None,
             analysis_target=_index_target("930955.CSI"),
         )
 

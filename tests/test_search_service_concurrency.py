@@ -243,7 +243,7 @@ class SearchServiceConcurrencyTestCase(unittest.TestCase):
             news_strategy_profile="short",
         )
         response = SearchResponse(
-            query='"影视传媒" A股 最新消息 催化',
+            query='"影视传媒" 最新消息 催化',
             results=[
                 SearchResult(
                     title="影视传媒订单",
@@ -276,7 +276,7 @@ class SearchServiceConcurrencyTestCase(unittest.TestCase):
         first_owner = threading.Event()
         retry_owner = threading.Event()
         response = SearchResponse(
-            query='"影视传媒" A股 最新消息 催化',
+            query='"影视传媒" 最新消息 催化',
             results=[
                 SearchResult(
                     title="并发 owner 返回结果",
@@ -344,7 +344,7 @@ class SearchServiceConcurrencyTestCase(unittest.TestCase):
         first_owner = threading.Event()
         retry_owner = threading.Event()
         response = SearchResponse(
-            query='"影视传媒" A股 最新消息 催化',
+            query='"影视传媒" 最新消息 催化',
             results=[],
             provider="Filtered",
             success=True,

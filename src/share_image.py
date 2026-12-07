@@ -242,7 +242,6 @@ class MarketPoster:
     guidance: str = ""
     reasons: list[str] = field(default_factory=list)
     indices: list[tuple[str, str, str, str]] = field(default_factory=list)
-    breadth: list[tuple[str, str, str]] = field(default_factory=list)
     dimensions: list[tuple[str, str, str]] = field(default_factory=list)
     sectors: list[tuple[str, str, str]] = field(default_factory=list)
     laggards: list[tuple[str, str, str]] = field(default_factory=list)
@@ -585,20 +584,6 @@ def _number_text(value: object, *, suffix: str = "") -> str:
         return _clean_value(value, limit=18)
     rendered = f"{number:.2f}".rstrip("0").rstrip(".")
     return f"{rendered}{suffix}"
-
-
-def _compact_turnover(value: object, unit: object) -> str:
-    """Render large CNY turnover figures without forcing narrow cards to wrap."""
-
-    unit_text = _clean_value(unit, limit=8)
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        amount = _number_text(value)
-        return f"{amount}{unit_text}" if amount else ""
-    if unit_text in {"亿", "亿元"} and abs(number) >= 10000:
-        return f"{number / 10000:.2f}".rstrip("0").rstrip(".") + "万亿"
-    return f"{_number_text(number)}{unit_text}"
 
 
 def _signed_percent(value: object) -> str:
@@ -1327,45 +1312,7 @@ def _market_title(markdown_text: str) -> str:
         return f"{market}市场复盘"
     if _is_market_review_title(first_title):
         return first_title
-    return "A股市场复盘"
-
-
-def _parsed_breadth_metrics(overview: str) -> list[tuple[str, str]]:
-    metrics: list[tuple[str, str]] = []
-    advance_match = re.search(
-        r"Advancers\s+([^/;\n]+?)\s*/\s*Decliners\s+([^/;\n]+?)(?:\s*/\s*Flat\s+([^;\n]+?))?(?=$|;|\n)",
-        overview or "",
-        flags=re.IGNORECASE,
-    )
-    if advance_match:
-        metrics.extend(
-            [
-                ("上涨", _clean_value(advance_match.group(1), limit=32)),
-                ("下跌", _clean_value(advance_match.group(2), limit=32)),
-            ]
-        )
-
-    limit_match = re.search(
-        r"Limit(?:-|\s)?up\s+([^/;\n]+?)\s*/\s*Limit(?:-|\s)?down\s+([^;\n]+?)(?=$|;|\n)",
-        overview or "",
-        flags=re.IGNORECASE,
-    )
-    if limit_match:
-        metrics.extend(
-            [
-                ("涨停", _clean_value(limit_match.group(1), limit=32)),
-                ("跌停", _clean_value(limit_match.group(2), limit=32)),
-            ]
-        )
-
-    turnover_match = re.search(
-        r"Turnover\s+(.+?)(?=$|;|\n)",
-        overview or "",
-        flags=re.IGNORECASE,
-    )
-    if turnover_match:
-        metrics.append(("成交额", _clean_value(turnover_match.group(1), limit=48)))
-    return [(label, value) for label, value in metrics if value]
+    return "大盘复盘"
 
 
 def _parse_index_bullets(index_section: str) -> list[tuple[str, str, str, str]]:
@@ -1502,44 +1449,6 @@ def _market_data(markdown_text: str, generated_on: date) -> MarketPoster:
             inferred_positive_color = _positive_color_from_change(first_change, first_change)
             if inferred_positive_color:
                 positive_color = inferred_positive_color
-
-    breadth_table = (
-        _find_table(overview, "上涨", "成交额")
-        or _find_table(overview, "breadth")
-        or _find_table(overview, "상승", "거래대금")
-    )
-    if breadth_table:
-        mapping = _table_map(breadth_table)
-        advance = _mapped_value(mapping, "上涨/下跌", "advancers", "상승/하락")
-        limits = _mapped_value(mapping, "涨停/跌停", "limit-up", "상한가/하한가")
-        amount = _mapped_value(mapping, "成交额", "turnover", "거래대금")
-        if advance:
-            parts = [part.strip() for part in advance.split("/")]
-            if parts:
-                poster.breadth.append(("上涨", parts[0], positive_color))
-            if len(parts) > 1:
-                negative_color = "red" if positive_color == "green" else "green"
-                poster.breadth.append(("下跌", parts[1], negative_color))
-        if limits:
-            parts = [part.strip() for part in limits.split("/")]
-            if parts:
-                poster.breadth.append(("涨停", parts[0], positive_color))
-            if len(parts) > 1:
-                negative_color = "red" if positive_color == "green" else "green"
-                poster.breadth.append(("跌停", parts[1], negative_color))
-        if amount:
-            poster.breadth.append(("成交额", amount, "primary"))
-    if not poster.breadth:
-        for label, value in _parsed_breadth_metrics(overview):
-            if label == "上涨":
-                tone = positive_color
-            elif label in {"下跌", "跌停"}:
-                tone = "red" if positive_color == "green" else "green"
-            elif label == "涨停":
-                tone = positive_color
-            else:
-                tone = "primary"
-            poster.breadth.append((label, value, tone))
 
     sector_section = _section(markdown_text, "板块主线", "sector highlights", "섹터 하이라이트", "주도 섹터")
     sector_table = (
@@ -1696,24 +1605,6 @@ def _market_data_from_payload(
                 negative_tone=negative_tone,
             )
 
-    breadth = payload.get("breadth")
-    if isinstance(breadth, Mapping):
-        amount = _compact_turnover(
-            breadth.get("total_amount"),
-            breadth.get("turnover_unit"),
-        )
-        exact_breadth = [
-            item for item in (
-                ("上涨", _number_text(breadth.get("up_count")), positive_tone),
-                ("下跌", _number_text(breadth.get("down_count")), negative_tone),
-                ("涨停", _number_text(breadth.get("limit_up_count")), "hot"),
-                ("跌停", _number_text(breadth.get("limit_down_count")), negative_tone),
-                ("成交额", amount, "primary"),
-            ) if item[1]
-        ]
-        if exact_breadth:
-            poster.breadth = _merge_metrics(poster.breadth, exact_breadth)
-
     sectors = payload.get("sectors")
     top_sectors = sectors.get("top") if isinstance(sectors, Mapping) else None
     if isinstance(top_sectors, list):
@@ -1744,7 +1635,7 @@ def _should_keep_market_fallback(markdown_text: str, data: MarketPoster) -> bool
     expected_sections = (
         (
             _has_meaningful_section(markdown_text, "盘面总览", "market summary", "breadth & liquidity", "시장 요약"),
-            any((data.score, data.guidance, data.reasons, data.summary, data.breadth)),
+            any((data.score, data.guidance, data.reasons, data.summary)),
         ),
         (
             _has_meaningful_section(markdown_text, "指数结构", "major indices", "index commentary", "주요 지수", "지수 구조"),
@@ -1930,7 +1821,6 @@ def _market_body(data: MarketPoster, fallback_html: str, markdown_text: str) -> 
         for name, current, change, color in data.indices:
             cards.append(f'<div class="index-card"><span>{_escape(name)}</span><strong class="{color}">{_escape(change)}</strong><small>{_escape(current)}</small></div>')
         indices = f'<div class="index-grid">{"".join(cards)}</div>'
-    breadth = _section_html(_poster_text(language, "breadth"), f'<div class="metric-grid breadth-grid">{_metric_cards(data.breadth, language=language)}</div>') if data.breadth else ""
     dimensions = _section_html(
         _poster_text(language, "dimensions"),
         f'<div class="metric-grid dimension-grid">{_metric_cards(data.dimensions, language=language)}</div>',
@@ -1974,10 +1864,10 @@ def _market_body(data: MarketPoster, fallback_html: str, markdown_text: str) -> 
     ) if data.catalysts else ""
     plan = _section_html(_poster_text(language, "strategy"), _list_html(data.plan), "strategy-strip") if data.plan else ""
     risks = _section_html(_poster_text(language, "risks"), _list_html(data.risks), "risk-strip") if data.risks else ""
-    structured = any((signal, indices, breadth, dimensions, sector_dual, detail_dual, catalysts, plan, risks))
+    structured = any((signal, indices, dimensions, sector_dual, detail_dual, catalysts, plan, risks))
     keep_fallback = not structured or _should_keep_market_fallback(markdown_text, data)
     fallback = f'<section class="report-fallback"><article class="report-content">{fallback_html}</article></section>' if keep_fallback else ""
-    return f"{signal}{indices}{breadth}{dimensions}{sector_dual}{detail_dual}{catalysts}{plan}{risks}{fallback}"
+    return f"{signal}{indices}{dimensions}{sector_dual}{detail_dual}{catalysts}{plan}{risks}{fallback}"
 
 
 def _generic_body(report_html: str) -> str:

@@ -71,21 +71,21 @@ _NEWSNOW_DEFAULT_SOURCE_DEFS = [
         "template_id": "newsnow-cls-hot",
         "name": "NewsNow 财联社热门",
         "source_id": "cls-hot",
-        "market": "cn",
-        "description": "NewsNow 财联社热门财经资讯，适合 A 股大盘和题材热点。",
+        "market": "us",
+        "description": "NewsNow 财联社热门财经资讯，适合中文财经热点与市场情绪。",
     },
     {
         "template_id": "newsnow-xueqiu-hotstock",
         "name": "NewsNow 雪球热门股票",
         "source_id": "xueqiu-hotstock",
-        "market": "cn",
-        "description": "NewsNow 雪球热门股票，适合捕捉 A 股和港美股散户关注度。",
+        "market": "us",
+        "description": "NewsNow 雪球热门股票，适合捕捉港美股散户关注度。",
     },
     {
         "template_id": "newsnow-wallstreetcn-quick",
         "name": "NewsNow 华尔街见闻快讯",
         "source_id": "wallstreetcn-quick",
-        "market": "cn",
+        "market": "us",
         "description": "NewsNow 华尔街见闻快讯，适合宏观、商品和市场事件上下文。",
     },
     {
@@ -363,7 +363,7 @@ class IntelligenceService:
         source_type = str(payload.get("source_type") or "rss").strip().lower()
         scope_type = str(payload.get("scope_type") or "market").strip().lower()
         scope_value = str(payload.get("scope_value") or "").strip() or None
-        market = str(payload.get("market") or "cn").strip().lower()
+        market = str(payload.get("market") or "us").strip().lower()
         enabled = bool(payload.get("enabled", True))
         description = str(payload.get("description") or "").strip() or None
         if not name:

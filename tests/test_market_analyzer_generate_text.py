@@ -3172,7 +3172,7 @@ class TestAnalyzerGenerateText:
 class TestMarketAnalyzerBypassFix:
     def _make_market_analyzer_with_mock_generate_text(self, return_value="复盘报告"):
         """Return a MarketAnalyzer whose embedded Analyzer.generate_text is mocked."""
-        from src.core.market_profile import CN_PROFILE
+        from src.core.market_profile import US_PROFILE
         from src.core.market_strategy import get_market_strategy_blueprint
 
         with patch("src.analyzer.get_config") as mock_cfg, \
@@ -3186,7 +3186,7 @@ class TestMarketAnalyzerBypassFix:
             cfg.deepseek_api_keys = []
             cfg.llm_model_list = []
             cfg.openai_base_url = None
-            cfg.market_review_region = "cn"
+            cfg.market_review_region = "us"
             cfg.market_review_color_scheme = "green_up"
             cfg.report_language = "zh"
             cfg.generation_backend = "litellm"
@@ -3220,9 +3220,9 @@ class TestMarketAnalyzerBypassFix:
             ma = MarketAnalyzer.__new__(MarketAnalyzer)
             ma.analyzer = analyzer
             ma.config = cfg
-            ma.profile = CN_PROFILE
-            ma.strategy = get_market_strategy_blueprint("cn")
-            ma.region = "cn"
+            ma.profile = US_PROFILE
+            ma.strategy = get_market_strategy_blueprint("us")
+            ma.region = "us"
             return ma
 
     def test_no_access_to_private_model_attribute(self):
@@ -3967,42 +3967,6 @@ class TestMarketAnalyzerBypassFix:
         assert recorded.call_args.kwargs["success"] is False
         assert recorded.call_args.kwargs["error_type"] == "AllModelsFailed"
 
-    def test_generate_template_review_uses_english_shell_for_cn_when_report_language_is_en(self):
-        from src.market_analyzer import MarketOverview, MarketIndex
-
-        ma = self._make_market_analyzer_with_mock_generate_text(return_value=None)
-        ma.config.report_language = "en"
-        overview = MarketOverview(
-            date="2026-03-05",
-            indices=[
-                MarketIndex(
-                    code="000001",
-                    name="上证指数",
-                    current=3300.0,
-                    change=12.0,
-                    change_pct=0.36,
-                )
-            ],
-            up_count=3200,
-            down_count=1800,
-            limit_up_count=88,
-            limit_down_count=5,
-            total_amount=14567.0,
-            top_sectors=[{"name": "AI算力", "change_pct": 3.25}],
-            bottom_sectors=[{"name": "煤炭", "change_pct": -1.12}],
-        )
-
-        result = ma.generate_market_review(overview, [])
-
-        assert "A-share Market Recap" in result
-        assert "### 1. Market Summary" in result
-        assert "### 3. Breadth & Liquidity" in result
-        assert "- **Market Signal**:" in result
-        assert "Turnover 14567 (CNY 100m)" in result
-        assert "### 4. Sector / Theme Highlights" in result
-        assert "### 6. Strategy Framework" in result
-        assert "### 一、市场总结" not in result
-
     def test_generate_template_review_uses_jp_title_for_english_fallback(self):
         from src.core.market_profile import JP_PROFILE
         from src.core.market_strategy import get_market_strategy_blueprint
@@ -4114,24 +4078,16 @@ class TestMarketAnalyzerBypassFix:
             date="2026-03-05",
             indices=[
                 MarketIndex(
-                    code="000001",
-                    name="上证指数",
-                    current=3300.0,
-                    change=12.0,
+                    code="SPX",
+                    name="S&P 500",
+                    current=5300.0,
+                    change=19.0,
                     change_pct=0.36,
                     amount=145000000000.0,
                 )
             ],
-            up_count=3200,
-            down_count=1800,
-            flat_count=100,
-            limit_up_count=88,
-            limit_down_count=5,
-            total_amount=14567.0,
-            top_sectors=[{"name": "AI算力", "change_pct": 3.25}],
-            bottom_sectors=[{"name": "煤炭", "change_pct": -1.12}],
         )
-        review = """## 2026-03-05 A-share Market Recap
+        review = """## 2026-03-05 US Market Recap
 
 ### 1. Market Summary
 Summary text.
@@ -4139,20 +4095,17 @@ Summary text.
 ### 2. Index Commentary
 Index text.
 
-### 4. Sector Highlights
-Sector text.
+### 3. News Catalysts
+News text.
 """
 
         result = ma._inject_data_into_review(review, overview)
 
-        assert "- **Market Signal**: 66/100 (constructive, risk-on)" in result
-        assert "- **Breadth**: Advancers 3200 / Decliners 1800 / Flat 100;" in result
-        assert "Turnover 14567 (CNY 100m)" in result
-        assert "| Index | Last | Change % | Open | High | Low | Amplitude | Turnover (CNY 100m) |" in result
-        assert "#### Leading Industry Sectors" in result
-        assert "| 1 | AI算力 | +3.25% |" in result
-        assert "#### Lagging Industry Sectors" in result
-        assert "| 1 | 煤炭 | -1.12% |" in result
+        assert "- **Market Signal**: 51/100 (mixed, balanced)" in result
+        assert "- **Breadth**:" not in result
+        assert "| Index | Last | Change % | Open | High | Low | Amplitude | Turnover (USD bn) |" in result
+        assert "| S&P 500 | 5300.00 | +0.36% |" in result
+        assert "Sector" not in result
 
     def test_inject_data_into_review_matches_reference_style_chinese_headings(self):
         from src.market_analyzer import MarketOverview, MarketIndex
@@ -4162,26 +4115,18 @@ Sector text.
             date="2026-03-05",
             indices=[
                 MarketIndex(
-                    code="000001",
-                    name="上证指数",
-                    current=3300.0,
-                    change=12.0,
+                    code="SPX",
+                    name="S&P 500",
+                    current=5300.0,
+                    change=19.0,
                     change_pct=0.36,
-                    open=3288.0,
-                    high=3312.0,
-                    low=3276.0,
+                    open=5288.0,
+                    high=5312.0,
+                    low=5276.0,
                     amount=145000000000.0,
                     amplitude=1.1,
                 )
             ],
-            up_count=3200,
-            down_count=1800,
-            flat_count=100,
-            limit_up_count=88,
-            limit_down_count=5,
-            total_amount=14567.0,
-            top_sectors=[{"name": "AI算力", "change_pct": 3.25}],
-            bottom_sectors=[{"name": "煤炭", "change_pct": -1.12}],
         )
         news = [{"title": "AI算力板块走强", "snippet": "算力产业链延续活跃，成交额放大"}]
         review = """## 2026-03-05 大盘复盘
@@ -4192,17 +4137,14 @@ Sector text.
 ### 二、指数结构
 指数。
 
-### 三、板块主线
-板块。
-
-### 五、消息催化
+### 三、消息催化
 新闻。
 """
 
         result = ma._inject_data_into_review(review, overview, news)
 
         assert "盘面信号" in result
-        assert "66/100（偏暖，可进攻）" in result
+        assert "51/100（震荡，需观察）" in result
         assert "绿灯（可进攻）" not in result
         assert "大盘红绿灯" not in result
         assert "green（可进攻）" not in result
@@ -4210,44 +4152,20 @@ Sector text.
         signal_line = next(line for line in result.splitlines() if "**盘面信号**" in line)
         drivers_line = next(line for line in result.splitlines() if "**信号依据**" in line)
         assert signal_line.startswith("- ")
-        assert "66/100" in signal_line
+        assert "51/100" in signal_line
         assert "█" not in result
         assert "░" not in result
         assert "盘面温度" not in drivers_line
         assert "操作建议" in result
         assert "盘面温度" not in result
-        assert "| 上涨/下跌/平盘 | 3200 / 1800 / 100 |" in result
-        assert "| 指数 | 最新 | 涨跌幅 | 开盘 | 最高 | 最低 | 振幅 | 成交额(亿) |" in result
-        assert "| 上证指数 | 3300.00 | +0.36% | 3288.00 | 3312.00 | 3276.00 | 1.10% | 1450 |" in result
-        assert "#### 行业板块领涨 Top 5" in result
-        assert "| 1 | AI算力 | +3.25% |" in result
+        assert "上涨/下跌/平盘" not in result
+        assert "| 指数 | 最新 | 涨跌幅 | 开盘 | 最高 | 最低 | 振幅 | 成交额(十亿美元) |" in result
+        assert "| S&P 500 | 5300.00 | +0.36% | 5288.00 | 5312.00 | 5276.00 | 1.10% | 145.00 |" in result
+        assert "行业板块领涨" not in result
         assert "#### 近三日市场线索" not in result
         assert "AI算力板块走强" not in result
         assert "新闻。" in result
         assert "算力产业链延续活跃" not in result
-
-    def test_inject_data_into_review_appends_sector_block_when_heading_drifts(self):
-        from src.market_analyzer import MarketOverview
-
-        ma = self._make_market_analyzer_with_mock_generate_text(return_value="review")
-        overview = MarketOverview(
-            date="2026-03-05",
-            top_sectors=[{"name": "AI算力", "change_pct": 3.25}],
-            bottom_sectors=[{"name": "煤炭", "change_pct": -1.12}],
-        )
-        review = """## 2026-03-05 大盘复盘
-
-### 今日主线观察
-正文。
-"""
-
-        result = ma._inject_data_into_review(review, overview)
-
-        assert "### 三、板块主线" in result
-        assert "#### 行业板块领涨 Top 5" in result
-        assert "| 1 | AI算力 | +3.25% |" in result
-        assert "#### 行业板块领跌 Top 5" in result
-        assert "| 1 | 煤炭 | -1.12% |" in result
 
     @pytest.mark.parametrize(
         ("region", "profile_name", "index_code", "index_name", "report_title"),
@@ -4380,7 +4298,7 @@ Index text.
 
         ma = MarketAnalyzer.__new__(MarketAnalyzer)
         ma.config = SimpleNamespace(report_language="zh")
-        ma.region = "cn"
+        ma.region = "us"
         long_snippet = (
             "复盘必读 2026-05-06 复盘的意义在于更清晰地把握市场脉搏，"
             "综合描述 A 股三大指数今日集体反弹，成交额放大，科技成长方向领涨。"
@@ -4411,7 +4329,7 @@ Index text.
 
         ma = MarketAnalyzer.__new__(MarketAnalyzer)
         ma.config = SimpleNamespace(report_language="zh")
-        ma.region = "cn"
+        ma.region = "us"
 
         result = ma._build_news_block([
             {
@@ -4477,14 +4395,9 @@ Index text.
         overview = MarketOverview(
             date="2026-03-06",
             indices=[
-                MarketIndex(code="000001", name="上证指数", current=3200, change_pct=-1.8),
-                MarketIndex(code="399001", name="深证成指", current=9800, change_pct=-2.4),
+                MarketIndex(code="SPX", name="S&P 500", current=5000, change_pct=-3.0),
+                MarketIndex(code="IXIC", name="Nasdaq", current=16000, change_pct=-4.0),
             ],
-            up_count=900,
-            down_count=4100,
-            limit_up_count=10,
-            limit_down_count=80,
-            total_amount=9800.0,
         )
 
         snapshot = ma.build_market_light_snapshot(overview)
@@ -4492,13 +4405,13 @@ Index text.
         assert snapshot["status"] == "red"
         assert snapshot["label"] == "偏防守"
         assert snapshot["score"] < 40
-        assert snapshot["region"] == "cn"
+        assert snapshot["region"] == "us"
         assert snapshot["trade_date"] == "2026-03-06"
-        assert snapshot["data_quality"] == "ok"
-        assert snapshot["dimensions"]["breadth"]["available"] is True
+        assert snapshot["data_quality"] == "partial"
+        assert snapshot["dimensions"]["breadth"] == {"score": 50, "available": False}
         assert snapshot["dimensions"]["index"]["available"] is True
-        assert snapshot["dimensions"]["limit"]["available"] is True
-        assert any("亏钱效应" in reason for reason in snapshot["reasons"])
+        assert snapshot["dimensions"]["limit"] == {"score": 50, "available": False}
+        assert "主要指数平均涨跌幅 -3.50%" in snapshot["reasons"]
 
     def test_market_light_snapshot_uses_english_labels_and_reasons(self):
         from src.market_analyzer import MarketIndex, MarketOverview
@@ -4508,14 +4421,9 @@ Index text.
         overview = MarketOverview(
             date="2026-03-06",
             indices=[
-                MarketIndex(code="000001", name="SSE Composite", current=3200, change_pct=-1.8),
-                MarketIndex(code="399001", name="SZSE Component", current=9800, change_pct=-2.4),
+                MarketIndex(code="SPX", name="S&P 500", current=5000, change_pct=-3.0),
+                MarketIndex(code="IXIC", name="Nasdaq", current=16000, change_pct=-4.0),
             ],
-            up_count=900,
-            down_count=4100,
-            limit_up_count=10,
-            limit_down_count=80,
-            total_amount=9800.0,
         )
 
         snapshot = ma.build_market_light_snapshot(overview)
@@ -4526,10 +4434,7 @@ Index text.
             "Risk is elevated; prioritize drawdown control and avoid chasing weak rebounds."
         )
         assert not any(reason.startswith("market temperature ") for reason in snapshot["reasons"])
-        assert any(
-            reason.startswith("advancers ratio ") and "downside pressure dominates" in reason
-            for reason in snapshot["reasons"]
-        )
+        assert "average major-index change -3.50%" in snapshot["reasons"]
 
     def test_market_light_snapshot_marks_us_without_breadth_as_partial(self):
         from src.core.market_profile import US_PROFILE
@@ -4732,18 +4637,14 @@ Index text.
                 MarketIndex(code=code, name=code, change_pct=change)
                 for code, change in zip(codes, (1.0, -0.5))
             ],
-            up_count=600 if region == "cn" else 0,
-            down_count=400 if region == "cn" else 0,
-            limit_up_count=30 if region == "cn" else 0,
-            limit_down_count=10 if region == "cn" else 0,
         )
 
         snapshot = ma.build_market_light_snapshot(overview)
 
         assert snapshot["dimensions"]["index"] == {"score": 53, "available": True}
         assert snapshot["score"] == score
-        assert snapshot["status"] == ("green" if region == "cn" else "yellow")
-        assert snapshot["data_quality"] == ("ok" if region == "cn" else "partial")
+        assert snapshot["status"] == "yellow"
+        assert snapshot["data_quality"] == "partial"
         reason_prefix = "主要指数平均涨跌幅 " if language == "zh" else "average major-index change "
         assert reason_prefix + "+0.25%" in snapshot["reasons"]
 
@@ -4791,11 +4692,6 @@ Index text.
                 indices=[
                     MarketIndex(code="SPX", name="S&P 500", current=5200.0, change_pct=0.6),
                 ],
-                up_count=1000,
-                down_count=400,
-                limit_up_count=10,
-                limit_down_count=0,
-                total_amount=9800.0,
             ),
             [],
             "美股复盘报告",
@@ -4803,6 +4699,8 @@ Index text.
         )
 
         assert "breadth" not in payload
+        assert "sectors" not in payload
+        assert "concepts" not in payload
         assert payload["indices"][0]["code"] == "SPX"
         assert payload["color_scheme"] == "green_up"
 
@@ -4824,90 +4722,6 @@ Index text.
         )
 
         assert payload["color_scheme"] == "red_up"
-
-    def test_market_review_payload_omits_breadth_for_cn_market_without_available_stats(self):
-        from src.market_analyzer import MarketIndex, MarketOverview
-
-        ma = self._make_market_analyzer_with_mock_generate_text(return_value="复盘结果")
-        payload = ma.build_market_review_payload(
-            MarketOverview(
-                date="2026-03-18",
-                indices=[
-                    MarketIndex(code="000001", name="上证指数", current=3200.0, change_pct=0.6),
-                ],
-                up_count=0,
-                down_count=0,
-                flat_count=0,
-                limit_up_count=0,
-                limit_down_count=0,
-                total_amount=0.0,
-            ),
-            [],
-            "A股复盘报告",
-            market_light_snapshot={"dimensions": {"breadth": {"score": 55, "available": False}}},
-        )
-
-        assert "breadth" not in payload
-        assert payload["indices"][0]["name"] == "上证指数"
-
-    def test_market_review_payload_includes_breadth_only_when_stats_available(self):
-        from src.market_analyzer import MarketIndex, MarketOverview
-
-        ma = self._make_market_analyzer_with_mock_generate_text(return_value="复盘结果")
-        payload = ma.build_market_review_payload(
-            MarketOverview(
-                date="2026-03-18",
-                indices=[
-                    MarketIndex(code="000001", name="上证指数", current=3200.0, change_pct=0.6),
-                ],
-                up_count=1200,
-                down_count=900,
-                flat_count=60,
-                limit_up_count=12,
-                limit_down_count=4,
-                total_amount=12345.0,
-            ),
-            [],
-            "A股复盘报告",
-            market_light_snapshot={"dimensions": {"breadth": {"score": 62, "available": True}}},
-        )
-
-        assert payload["breadth"] is not None
-        assert payload["breadth"]["up_count"] == 1200
-        assert payload["breadth"]["down_count"] == 900
-        assert payload["breadth"]["limit_up_count"] == 12
-        assert payload["breadth"]["total_amount"] == 12345.0
-
-    def test_market_review_includes_concept_rankings_in_prompt_payload_and_tables(self):
-        from src.market_analyzer import MarketIndex, MarketOverview
-
-        ma = self._make_market_analyzer_with_mock_generate_text(return_value="复盘结果")
-        overview = MarketOverview(
-            date="2026-03-18",
-            indices=[
-                MarketIndex(code="000001", name="上证指数", current=3200.0, change_pct=0.6),
-            ],
-            top_sectors=[{"name": "半导体", "change_pct": 2.35}],
-            bottom_sectors=[{"name": "煤炭", "change_pct": -1.1}],
-            top_concepts=[{"name": "机器人概念", "change_pct": 4.2}],
-            bottom_concepts=[{"name": "转基因", "change_pct": -2.05}],
-        )
-
-        prompt = ma._build_review_prompt(overview, [])
-        table_block = ma._build_sector_block(overview)
-        payload = ma.build_market_review_payload(
-            overview,
-            [],
-            "A股复盘报告",
-            market_light_snapshot={"dimensions": {"breadth": {"score": 55, "available": False}}},
-        )
-
-        assert "行业领涨: 半导体(+2.35%)" in prompt
-        assert "概念领涨: 机器人概念(+4.20%)" in prompt
-        assert "#### 概念板块领涨 Top 5" in table_block
-        assert "| 1 | 机器人概念 | +4.20% |" in table_block
-        assert payload["sectors"]["top"][0]["name"] == "半导体"
-        assert payload["concepts"]["top"][0]["name"] == "机器人概念"
 
     def test_us_english_indices_do_not_label_turnover_as_cny(self):
         from src.core.market_profile import US_PROFILE

@@ -119,7 +119,10 @@ class DesktopBackendPackagingAssetsTestCase(unittest.TestCase):
         strategies_dir = self.repo_root / "strategies"
         strategy_names = sorted(path.stem for path in strategies_dir.glob("*.yaml"))
 
-        self.assertEqual(len(strategy_names), 15)
+        # dragon_head / emotion_cycle / hot_theme were A-share-only and removed.
+        self.assertEqual(len(strategy_names), 12)
+        for removed in ("dragon_head", "emotion_cycle", "hot_theme"):
+            self.assertNotIn(removed, strategy_names)
         self.assertIn("bottom_volume", strategy_names)
         self.assertIn("chan_theory", strategy_names)
         self.assertIn("ma_golden_cross", strategy_names)

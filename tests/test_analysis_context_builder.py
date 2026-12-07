@@ -85,15 +85,6 @@ def _artifacts(**overrides) -> PipelineAnalysisArtifacts:
                 "rsi_6": 66.0,
             }
         ),
-        "chip_data": _FakeChip(
-            {
-                "code": "600519",
-                "date": "2026-05-24",
-                "source": "akshare",
-                "profit_ratio": 0.72,
-                "avg_cost": 1700.0,
-            }
-        ),
         "fundamental_context": {
             "status": "ok",
             "coverage": {"valuation": "ok"},
@@ -416,17 +407,8 @@ def test_technical_missing_and_realtime_overlay_statuses_are_explicit() -> None:
     assert explicit_block.metadata["estimated_fields"] == ["close", "ma5"]
 
 
-def test_chip_missing_defaults_to_missing_and_explicit_not_supported() -> None:
-    missing = AnalysisContextBuilder.build(_artifacts(chip_data=None)).blocks["chip"]
-    assert missing.status == ContextFieldStatus.MISSING
-    assert (
-        missing.items["chip_distribution"].missing_reason
-        == "chip_distribution_missing"
-    )
-
-    not_supported = AnalysisContextBuilder.build(
-        _artifacts(chip_data=None, metadata={"chip_not_supported": True})
-    ).blocks["chip"]
+def test_chip_block_is_not_supported_for_every_market() -> None:
+    not_supported = AnalysisContextBuilder.build(_artifacts()).blocks["chip"]
     assert not_supported.status == ContextFieldStatus.NOT_SUPPORTED
     assert (
         not_supported.items["chip_distribution"].missing_reason
@@ -503,7 +485,8 @@ def test_news_block_treats_blank_as_missing_and_records_pack_metadata() -> None:
 def test_data_quality_scores_fixed_blocks_and_limits_auxiliary_missing() -> None:
     pack = AnalysisContextBuilder.build(_artifacts())
 
-    assert pack.data_quality.overall_score == 100
+    # The chip block is always not_supported (A-share-only data was removed).
+    assert pack.data_quality.overall_score == 98
     assert pack.data_quality.level == "good"
     assert pack.data_quality.block_scores == {
         "quote": 100,
@@ -511,7 +494,7 @@ def test_data_quality_scores_fixed_blocks_and_limits_auxiliary_missing() -> None
         "technical": 100,
         "news": 100,
         "fundamentals": 100,
-        "chip": 100,
+        "chip": 70,
     }
     assert pack.data_quality.limitations == []
 
@@ -528,7 +511,7 @@ def test_data_quality_scores_fixed_blocks_and_limits_auxiliary_missing() -> None
     )
     assert failed_fundamentals.blocks["fundamentals"].status == ContextFieldStatus.FETCH_FAILED
     assert failed_fundamentals.data_quality.block_scores["fundamentals"] == 25
-    assert failed_fundamentals.data_quality.overall_score == 92
+    assert failed_fundamentals.data_quality.overall_score == 91
     assert failed_fundamentals.data_quality.level == "good"
     assert failed_fundamentals.data_quality.limitations == ["fundamentals: fetch_failed"]
 

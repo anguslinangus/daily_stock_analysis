@@ -354,8 +354,8 @@ def test_market_share_image_prefers_structured_market_metrics():
     assert '<div class="market-label">可进攻</div>' in html
     assert '<div class="market-label">强势</div>' not in html
     assert "+0.72%" in html
-    assert "4690" in html
-    assert "2.56万亿" in html
+    # A-share breadth cards (advancers, limit-up, turnover) are no longer rendered.
+    assert "市场宽度" not in html
     assert "半导体" in html
     assert "科创50" in html
     assert "信号拆解" in html
@@ -463,39 +463,6 @@ def test_market_share_image_merges_partial_structured_indices_with_markdown_fall
     assert "+2.21%" in html
     assert "2328.31" in html
     assert "+3.06%" in html
-
-
-def test_market_share_image_merges_partial_structured_breadth_with_markdown_fallback():
-    payload = {
-        "kind": "market_review",
-        "region": "cn",
-        "breadth": {
-            "up_count": 3200,
-            "total_amount": 12500,
-            "turnover_unit": "亿元",
-        },
-    }
-
-    html = build_share_image_html(
-        """# A股大盘复盘
-
-## 盘面总览
-
-| 指标 | 数值 |
-| --- | --- |
-| 上涨/下跌 | 3000 / 1800 |
-| 涨停/跌停 | 80 / 6 |
-| 两市成交额 | 1.10万亿 |
-""",
-        generated_on=date(2026, 8, 1),
-        structured_payload=payload,
-    )
-
-    assert "3200" in html
-    assert "1800" in html
-    assert "80" in html
-    assert "6" in html
-    assert "1.25万亿" in html
 
 
 def test_market_share_image_uses_payload_color_scheme_for_sector_rankings():
@@ -690,7 +657,7 @@ def test_market_share_image_populates_decision_modules_from_report_contract():
     assert '<section class="market-signal">' in html
     assert '<strong>66</strong><small>/100</small>' in html
     assert "上证指数" in html
-    assert "3298" in html
+    assert "市场宽度" not in html
     assert "半导体" in html
     assert "建设性偏多" in html
     assert "高位板块回撤" in html
@@ -819,7 +786,7 @@ def test_market_share_image_preserves_report_color_scheme_from_index_markers():
     )
 
     assert '<strong class="red">+0.80%</strong>' in html
-    assert 'class="metric red"><span>上涨</span>' in html
+    assert "市场宽度" not in html
 
 
 def test_generic_share_image_wraps_long_preformatted_lines_and_urls_in_fallback():
@@ -1566,37 +1533,6 @@ def test_hidden_market_region_metadata_overrides_body_scope_mentions():
     assert "A股市场复盘" not in html
 
 
-def test_english_breadth_line_populates_structured_market_breadth_cards():
-    html = build_share_image_html(
-        """# US Market Recap
-
-## 2026-07-31 US Market Recap
-
-> Breadth and liquidity both improved.
-
-### 1. Market Summary
-
-- **Market Signal**: 66/100 (constructive, risk-on)
-- **Breadth**: Advancers 3200 / Decliners 1800 / Flat 100; Limit-up 88 / Limit-down 5; Turnover 14567 (CNY 100m)
-
-### 2. Major Indices
-
-| Index | Last | Change % |
-| --- | --- | --- |
-| S&P 500 | 6500 | +0.80% |
-""",
-        generated_on=date(2026, 7, 31),
-    )
-
-    assert 'class="poster market"' in html
-    assert "US Market Recap" in html
-    assert "Market Breadth" in html
-    assert "3200" in html
-    assert "1800" in html
-    assert "88" in html
-    assert "14567 (CNY 100m)" in html
-
-
 def test_market_share_image_keeps_signal_card_without_breadth_for_hk_review():
     html = build_share_image_html(
         """# HK Market Recap
@@ -1757,54 +1693,6 @@ def test_market_share_image_parses_fallback_major_indices_bullets():
     assert "↓0.20%" in html
 
 
-def test_arrow_only_fallback_keeps_default_gain_color_when_first_index_declines():
-    html = build_share_image_html(
-        """# US Market Recap
-
-## Market Summary
-
-- **Breadth**: Advancers 1200 / Decliners 3800
-
-## Major Indices
-
-- **S&P 500**: 5000.00 (↓0.80%)
-""",
-        generated_on=date(2026, 8, 1),
-    )
-
-    assert 'class="metric green"><span>Advancers</span>' in html
-    assert 'class="metric red"><span>Decliners</span>' in html
-
-
-def test_market_share_image_uses_red_up_gain_color_for_breadth_when_all_indices_decline():
-    html = build_share_image_html(
-        """# 大盘复盘
-
-### 一、盘面总览
-
-- **盘面信号**：60/100（偏弱，防守）
-
-| 指标 | 数值 |
-| --- | --- |
-| 上涨/下跌 | 1200 / 3800 |
-| 涨停/跌停 | 18 / 42 |
-| 两市成交额 | 9200 亿 |
-
-### 二、指数结构
-
-| 指数 | 最新 | 涨跌幅 |
-| --- | --- | --- |
-| 上证指数 | 3200 | 🟢 -0.80% |
-| 深证成指 | 9800 | 🟢 -1.20% |
-""",
-        generated_on=date(2026, 7, 31),
-    )
-
-    assert '<strong class="green">-0.80%</strong>' in html
-    assert 'class="metric red"><span>上涨</span>' in html
-    assert 'class="metric green"><span>下跌</span>' in html
-
-
 def test_market_share_image_preserves_red_up_colors_for_english_fallback_index_bullets():
     html = build_share_image_html(
         """# US Market Recap
@@ -1828,8 +1716,7 @@ def test_market_share_image_preserves_red_up_colors_for_english_fallback_index_b
 
     assert '<strong class="red">🔴 +0.80%</strong>' in html
     assert '<strong class="green">🟢 -0.20%</strong>' in html
-    assert 'class="metric red"><span>Advancers</span>' in html
-    assert 'class="metric green"><span>Decliners</span>' in html
+    assert "Market Breadth" not in html
 
 
 def test_single_stock_dashboard_title_routes_to_stock_poster():

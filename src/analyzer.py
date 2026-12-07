@@ -107,7 +107,6 @@ from src.schemas.report_schema import AnalysisReportSchema
 from src.market_context import detect_market, get_market_role, get_market_guidelines
 from src.services.daily_market_context import format_daily_market_context_prompt_section
 from src.market_phase_prompt import format_market_phase_prompt_section
-from src.market_structure_prompt import format_market_structure_prompt_section
 
 logger = logging.getLogger(__name__)
 
@@ -4365,12 +4364,6 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
         )
         if daily_market_context_section:
             prompt += daily_market_context_section
-        market_structure_section = format_market_structure_prompt_section(
-            context.get("market_structure_context"),
-            report_language=report_language,
-        )
-        if market_structure_section:
-            prompt += market_structure_section
         if isinstance(analysis_context_pack_summary, str) and analysis_context_pack_summary:
             prompt += analysis_context_pack_summary
         if english:

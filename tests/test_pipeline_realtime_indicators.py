@@ -265,7 +265,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             ma20=14.9,
         )
         enhanced = self.pipeline._enhance_context(
-            context, quote, None, trend, "贵州茅台"
+            context, quote, trend, "贵州茅台"
         )
         self.assertEqual(enhanced["today"]["close"], 15.72)
         self.assertEqual(enhanced["today"]["ma5"], 15.5)
@@ -321,7 +321,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
         )
 
         enhanced = self.pipeline._enhance_context(
-            context, quote, None, trend, "灿芯股份"
+            context, quote, trend, "灿芯股份"
         )
 
         self.assertEqual(enhanced["today"]["volume"], 10931723)
@@ -372,7 +372,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
         enhanced = self.pipeline._enhance_context(
             context,
             quote,
-            None,
             trend,
             "贵州茅台",
             market_phase_context={"is_partial_bar": True},
@@ -427,7 +426,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
         )
 
         enhanced = self.pipeline._enhance_context(
-            context, quote, None, trend, "贵州茅台"
+            context, quote, trend, "贵州茅台"
         )
 
         self.assertNotIn("amount", enhanced["today"])
@@ -439,7 +438,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
     def test_enhance_context_injects_runtime_news_window_days(self) -> None:
         context = {"code": "600519", "today": {"close": 15.0}}
         enhanced = self.pipeline._enhance_context(
-            context, None, None, None, "贵州茅台"
+            context, None, None, "贵州茅台"
         )
         self.assertEqual(
             enhanced["news_window_days"],
@@ -450,7 +449,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
         context = {"code": "600519", "today": {"close": 15.0}}
         quote = _make_realtime_quote(price=15.72)
         enhanced = self.pipeline._enhance_context(
-            context, quote, None, None, "贵州茅台"
+            context, quote, None, "贵州茅台"
         )
         self.assertEqual(enhanced["today"]["close"], 15.0)
 
@@ -458,7 +457,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
         context = {"code": "600519", "today": {"close": 15.0}}
         trend = TrendAnalysisResult(code="600519", ma5=15.0, ma10=14.8, ma20=14.5)
         enhanced = self.pipeline._enhance_context(
-            context, None, None, trend, "贵州茅台"
+            context, None, trend, "贵州茅台"
         )
         self.assertEqual(enhanced["today"]["close"], 15.0)
 
@@ -468,7 +467,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
         quote = _make_realtime_quote(price=15.72)
         trend = TrendAnalysisResult(code="600519")  # 默认 ma5=ma10=ma20=0.0
         enhanced = self.pipeline._enhance_context(
-            context, quote, None, trend, "贵州茅台"
+            context, quote, trend, "贵州茅台"
         )
         self.assertEqual(enhanced["today"]["close"], 15.0)
         self.assertEqual(enhanced["today"]["ma5"], 14.8)
@@ -532,7 +531,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             enhanced = self.pipeline._enhance_context(
                 stored_context,
                 quote,
-                None,
                 trend,
                 stock_name="SamsungElec",
                 fundamental_context={"status": "not_supported"},
@@ -598,7 +596,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
                 enhanced_context={},
                 realtime_quote=quote,
                 trend_result=self._kr_005930_trend(),
-                chip_data=None,
                 fundamental_context={"status": "not_supported"},
                 news_context=None,
                 news_result_count=None,
@@ -618,7 +615,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             enhanced = self.pipeline._enhance_context(
                 self._kr_005930_context(),
                 quote,
-                None,
                 self._kr_005930_trend(),
                 stock_name="SamsungElec",
                 fundamental_context={"status": "not_supported"},
@@ -750,7 +746,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             enhanced = self.pipeline._enhance_context(
                 self._kr_005930_context(),
                 quote,
-                None,
                 self._kr_005930_trend(),
                 stock_name="SamsungElec",
                 fundamental_context={"status": "not_supported"},
@@ -780,8 +775,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
                     patch("src.core.pipeline.get_market_now", return_value=now):
                 enhanced = self.pipeline._enhance_context(
                     self._kr_005930_context(),
-                    self._kr_005930_quote(provider_timestamp=timestamp),
-                    None, self._kr_005930_trend(), "SamsungElec",
+                    self._kr_005930_quote(provider_timestamp=timestamp), self._kr_005930_trend(), "SamsungElec",
                     fundamental_context={"status": "not_supported"},
                     market_phase_context=phase,
                 )
@@ -799,7 +793,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             enhanced = self.pipeline._enhance_context(
                 stored_context,
                 quote,
-                None,
                 trend,
                 stock_name="SamsungElec",
                 fundamental_context={"status": "not_supported"},
@@ -820,7 +813,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
                 )
                 with patch("src.core.pipeline.get_market_now", return_value=now):
                     enhanced = self.pipeline._enhance_context(
-                        context, quote, None, self._kr_005930_trend(),
+                        context, quote, self._kr_005930_trend(),
                         stock_name="SamsungElec",
                         fundamental_context={"status": "not_supported"},
                         market_phase_context=phase,
@@ -872,7 +865,7 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             phase = build_market_phase_context(market="hk", current_time=session_now).to_dict()
             with patch("src.core.pipeline.get_market_now", return_value=session_now):
                 enhanced = self.pipeline._enhance_context(
-                    context, quote, None, trend, stock_name="腾讯控股",
+                    context, quote, trend, stock_name="腾讯控股",
                     fundamental_context={"status": "not_supported"},
                     market_phase_context=phase,
                 )
@@ -894,7 +887,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             enhanced_current = self.pipeline._enhance_context(
                 self._kr_005930_context(),
                 current_quote,
-                None,
                 trend,
                 stock_name="SamsungElec",
                 fundamental_context={"status": "not_supported"},
@@ -909,7 +901,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             enhanced_stale_ts = self.pipeline._enhance_context(
                 self._kr_005930_context(),
                 stale_ts_quote,
-                None,
                 trend,
                 stock_name="SamsungElec",
                 fundamental_context={"status": "not_supported"},
@@ -934,7 +925,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             enhanced_stale_fb = self.pipeline._enhance_context(
                 self._kr_005930_context(),
                 stale_fallback_quote,
-                None,
                 trend,
                 stock_name="SamsungElec",
                 fundamental_context={"status": "not_supported"},
@@ -956,7 +946,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
                 enhanced = self.pipeline._enhance_context(
                     self._kr_005930_context(),
                     quote,
-                    None,
                     trend,
                     stock_name="SamsungElec",
                     fundamental_context={"status": "not_supported"},
@@ -970,7 +959,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             enhanced_no_phase = self.pipeline._enhance_context(
                 self._kr_005930_context(),
                 quote,
-                None,
                 trend,
                 stock_name="SamsungElec",
                 fundamental_context={"status": "not_supported"},
@@ -988,7 +976,6 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
             enhanced_existing = self.pipeline._enhance_context(
                 already_current_ctx,
                 quote,
-                None,
                 trend,
                 stock_name="SamsungElec",
                 fundamental_context={"status": "not_supported"},

@@ -171,7 +171,6 @@ def _build_analysis_context_pack_summary(
         if realtime_quote is not None
         else {"price": 1880.0, "source": "mock_quote"},
         trend_result={"trend_status": "available"},
-        chip_data={"source": "mock_chip", "date": "2026-03-26"},
         fundamental_context=fundamental_context
         if fundamental_context is not None
         else {
@@ -313,8 +312,8 @@ class TestAgentExecutor(unittest.TestCase):
         assert messages[1:3] == compressed_history
         assert messages[3]["role"] == "user"
         assert messages[3]["content"].startswith("[系统提供的历史分析上下文，可供参考对比]")
-        assert "## 市场结构上下文" in messages[3]["content"]
-        assert "个股主关联题材：白酒" in messages[3]["content"]
+        # Market-structure context (A-share themes) is no longer injected.
+        assert "## 市场结构上下文" not in messages[3]["content"]
         assert messages[4]["role"] == "assistant"
         assert messages[-1] == {"role": "user", "content": "当前问题"}
         assert captured["stock_scope"].expected_stock_code == "600519"

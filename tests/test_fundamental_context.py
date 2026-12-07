@@ -39,7 +39,6 @@ class TestFundamentalContext(unittest.TestCase):
         )
         quote = SimpleNamespace(pe_ratio=12, pb_ratio=0, total_mv=100, circ_mv=80)
         bundle = {"status": "not_supported", "growth": {}, "earnings": {}}
-        block = {"status": "not_supported", "data": {}, "source_chain": [], "errors": []}
         for code in ("AAPL", "HK00700"):
             for supplied in (quote, None):
                 with self.subTest(code=code, quote=supplied):
@@ -47,10 +46,7 @@ class TestFundamentalContext(unittest.TestCase):
                     with patch("src.config.get_config", return_value=cfg), \
                             patch.object(manager, "get_realtime_quote") as fetch_quote, \
                             patch.object(manager, "_fetch_offshore_fundamental_bundle",
-                                         return_value=(bundle, None, 0, "yfinance")), \
-                            patch.object(manager, "get_capital_flow_context", return_value=block), \
-                            patch.object(manager, "get_dragon_tiger_context", return_value=block), \
-                            patch.object(manager, "get_board_context", return_value=block):
+                                         return_value=(bundle, None, 0, "yfinance")):
                         ctx = manager.get_fundamental_context(code, realtime_quote=supplied)
                     fetch_quote.assert_not_called()
                     self.assertEqual(ctx["valuation"]["data"]["pe_ratio"], 12 if supplied else None)
@@ -204,7 +200,15 @@ class TestFundamentalContext(unittest.TestCase):
             rankings=([{"name": "地产", "change_pct": 2.0}], [{"name": "煤炭", "change_pct": -2.0}]),
         )
         manager = DataFetcherManager(fetchers=[fetcher])
-        self.assertEqual(manager.get_sector_rankings(1), ([], []))
+        for method in (
+            "get_sector_rankings",
+            "get_concept_rankings",
+            "get_market_stats",
+            "get_hot_stocks",
+            "get_limit_up_pool",
+        ):
+            with self.subTest(method=method):
+                self.assertFalse(hasattr(manager, method))
 
     def test_unrecognised_market_never_routes_to_an_a_share_adapter(self) -> None:
         manager = DataFetcherManager(fetchers=[])
@@ -358,13 +362,11 @@ class TestFundamentalContext(unittest.TestCase):
         self.assertIn("budget=", key_low)
 
 
-    def test_capital_flow_not_supported_status(self) -> None:
+    def test_a_share_only_block_lookups_are_removed(self) -> None:
         manager = DataFetcherManager(fetchers=[])
-        for code in ("AAPL", "HK00700", "600519"):
-            with self.subTest(code=code):
-                self.assertEqual(manager.get_capital_flow_context(code, budget_seconds=0.5)["status"], "not_supported")
-                self.assertEqual(manager.get_dragon_tiger_context(code, budget_seconds=0.5)["status"], "not_supported")
-                self.assertEqual(manager.get_board_context(code, budget_seconds=0.5)["status"], "not_supported")
+        for method in ("get_capital_flow_context", "get_dragon_tiger_context", "get_board_context"):
+            with self.subTest(method=method):
+                self.assertFalse(hasattr(manager, method))
 
 
     def test_missing_value_helpers_keep_common_null_compatibility(self) -> None:

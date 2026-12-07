@@ -3,7 +3,7 @@
 大盘复盘市场区域配置
 
 定义各市场区域的指数、新闻搜索词、Prompt 提示等元数据，
-供 MarketAnalyzer 按 region 切换 A 股/港股/美股/日韩/台股复盘行为。
+供 MarketAnalyzer 按 region 切换港股/美股/日韩/台股复盘行为。
 """
 
 from dataclasses import dataclass
@@ -14,31 +14,14 @@ from typing import List
 class MarketProfile:
     """大盘复盘市场区域配置"""
 
-    region: str  # "cn" | "hk" | "us" | "jp" | "kr" | "tw"
-    # 用于判断整体走势的指数代码，cn 用上证 000001，us 用标普 SPX
+    region: str  # "hk" | "us" | "jp" | "kr" | "tw"
+    # 用于判断整体走势的指数代码，例如 us 用标普 SPX
     mood_index_code: str
     # 新闻搜索关键词
     news_queries: List[str]
     # 指数点评 Prompt 提示语
     prompt_index_hint: str
-    # 市场概况是否包含涨跌家数、涨停跌停（A 股有，美股无）
-    has_market_stats: bool
-    # 市场概况是否包含板块涨跌（A 股有，美股暂无）
-    has_sector_rankings: bool
 
-
-CN_PROFILE = MarketProfile(
-    region="cn",
-    mood_index_code="000001",
-    news_queries=[
-        "A股 大盘 复盘",
-        "股市 行情 分析",
-        "A股 市场 热点 板块",
-    ],
-    prompt_index_hint="分析上证、深证、创业板等各指数走势特点",
-    has_market_stats=True,
-    has_sector_rankings=True,
-)
 
 US_PROFILE = MarketProfile(
     region="us",
@@ -49,8 +32,6 @@ US_PROFILE = MarketProfile(
         "S&P 500 NASDAQ",
     ],
     prompt_index_hint="分析标普500、纳斯达克、道指等各指数走势特点",
-    has_market_stats=False,
-    has_sector_rankings=False,
 )
 
 HK_PROFILE = MarketProfile(
@@ -62,8 +43,6 @@ HK_PROFILE = MarketProfile(
         "恒生指数 行情",
     ],
     prompt_index_hint="分析恒生指数、恒生科技指数、国企指数等各指数走势特点",
-    has_market_stats=False,
-    has_sector_rankings=False,
 )
 
 JP_PROFILE = MarketProfile(
@@ -75,8 +54,6 @@ JP_PROFILE = MarketProfile(
         "日经225 东证指数 行情",
     ],
     prompt_index_hint="分析日经225、东证指数等日本主要指数走势特点",
-    has_market_stats=False,
-    has_sector_rankings=False,
 )
 
 KR_PROFILE = MarketProfile(
@@ -88,8 +65,6 @@ KR_PROFILE = MarketProfile(
         "KOSPI KOSDAQ 行情",
     ],
     prompt_index_hint="分析 KOSPI、KOSDAQ 等韩国主要指数走势特点",
-    has_market_stats=False,
-    has_sector_rankings=False,
 )
 
 
@@ -102,8 +77,6 @@ TW_PROFILE = MarketProfile(
         "台股 半導體 台積電 市場新聞",
     ],
     prompt_index_hint="分析台湾加权指数、柜买指数走势；缺失指数时说明覆盖范围，不推断未提供的行情",
-    has_market_stats=False,
-    has_sector_rankings=False,
 )
 
 

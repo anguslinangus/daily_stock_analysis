@@ -429,11 +429,11 @@ class AlertWorkerTestCase(unittest.TestCase):
         for runtime_rule in (
             SimpleNamespace(
                 key="market:cn",
-                rule=SimpleNamespace(target_scope="market", target="cn", metadata={}),
+                rule=SimpleNamespace(target_scope="market", target="us", metadata={}),
                 source="db",
                 severity="warning",
-                effective_target="cn",
-                display_target="cn",
+                effective_target="us",
+                display_target="us",
             ),
             SimpleNamespace(
                 key="portfolio_account:all",
@@ -495,8 +495,8 @@ class AlertWorkerTestCase(unittest.TestCase):
         worker = AlertWorker(config_provider=lambda: self._config(), service=self.service)
         runtime_rule = SimpleNamespace(
             target_scope="market",
-            target="cn",
-            effective_target="cn",
+            target="us",
+            effective_target="us",
         )
         result = {
             "status": "triggered",
@@ -507,7 +507,7 @@ class AlertWorkerTestCase(unittest.TestCase):
             "src.services.alert_worker.build_market_phase_context",
             return_value={
                 "phase": "intraday",
-                "market": "cn",
+                "market": "us",
                 "trigger_source": "alert",
                 "is_trading_day": True,
                 "is_partial_bar": True,
@@ -523,10 +523,10 @@ class AlertWorkerTestCase(unittest.TestCase):
         visibility = payload["analysis_visibility"]
         self.assertEqual(visibility["source"], "alert_trigger_market_context")
         self.assertEqual(visibility["market_phase_summary"]["phase"], "intraday")
-        self.assertEqual(visibility["market_phase_summary"]["market"], "cn")
+        self.assertEqual(visibility["market_phase_summary"]["market"], "us")
         self.assertTrue(visibility["market_phase_summary"]["is_partial_bar"])
         build_context.assert_called_once()
-        self.assertEqual(build_context.call_args.kwargs["market"], "cn")
+        self.assertEqual(build_context.call_args.kwargs["market"], "us")
 
     def test_enabled_db_rule_triggers_and_disabled_rule_is_ignored(self) -> None:
         enabled_rule = self._create_rule(target="600519")
@@ -1214,12 +1214,12 @@ class AlertWorkerTestCase(unittest.TestCase):
         rule = self._create_rule(
             name="Market risk-off",
             target_scope="market",
-            target="cn",
+            target="us",
             alert_type="market_light_status",
             parameters={"statuses": ["red", "yellow"]},
         )
         snapshot = {
-            "region": "cn",
+            "region": "us",
             "trade_date": "2026-03-07",
             "status": "red",
             "score": 35,
@@ -1249,7 +1249,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(notifier.send_with_results.call_args.kwargs["route_type"], "alert")
         triggers = self._triggers(rule_id=rule["id"], status="triggered")
         self.assertEqual(len(triggers), 1)
-        self.assertEqual(triggers[0]["target"], "cn")
+        self.assertEqual(triggers[0]["target"], "us")
         self.assertEqual(triggers[0]["observed_value"], 35.0)
         self.assertEqual(triggers[0]["data_source"], "market_light")
         self.assertEqual(triggers[0]["data_timestamp"], "2026-03-07T00:00:00")
@@ -1258,7 +1258,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self._create_rule(
             name="Market risk-off",
             target_scope="market",
-            target="cn",
+            target="us",
             alert_type="market_light_status",
             parameters={"statuses": ["red"]},
         )
@@ -1278,7 +1278,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         build_snapshot.assert_not_called()
         triggers = self._triggers(status="skipped")
         self.assertEqual(len(triggers), 1)
-        self.assertEqual(triggers[0]["target"], "cn")
+        self.assertEqual(triggers[0]["target"], "us")
         self.assertEqual(triggers[0]["data_source"], "market_light")
 
     def test_single_rule_failure_does_not_block_other_rules(self) -> None:

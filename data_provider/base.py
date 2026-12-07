@@ -1828,59 +1828,13 @@ class DataFetcherManager:
         return []
 
     # ------------------------------------------------------------------
-    # Mainland-only market data. The A-share providers were removed, so no
-    # market has these any more; the stubs keep the legacy callers (market
-    # review, agent tools, pipeline board injection) fail-open until those
-    # callers are removed in batch 3 of remove-a-share-market.
+    # Board membership was an A-share-only lookup. The stub stays for the
+    # portfolio risk sector classification of legacy cn positions, which
+    # still calls it; every market returns an empty list.
     # ------------------------------------------------------------------
     def get_belong_boards(self, stock_code: str) -> List[Dict[str, Any]]:
         """Board membership is A-share only; always empty."""
         return []
-
-    def get_market_stats(self, *, purpose: str = "unspecified") -> Dict[str, Any]:
-        """Market breadth (up/down/limit counts) is A-share only; always empty."""
-        logger.debug("[MarketStats] component=market_stats action=skip reason=not_supported purpose=%s", purpose)
-        return {}
-
-    def get_sector_rankings(self, n: int = 5) -> Tuple[List[Dict], List[Dict]]:
-        """Sector rankings are A-share only; always empty."""
-        return [], []
-
-    def get_concept_rankings(self, n: int = 5) -> Tuple[List[Dict], List[Dict]]:
-        """Concept rankings are A-share only; always empty."""
-        return [], []
-
-    def get_hot_stocks(self, n: int = 10) -> List[Dict[str, Any]]:
-        """Hot-stock lists are A-share only; always empty."""
-        return []
-
-    def get_limit_up_pool(
-        self,
-        date: Optional[str] = None,
-        n: int = 20,
-    ) -> List[Dict[str, Any]]:
-        """Limit-up pools are A-share only; always empty."""
-        return []
-
-    def _not_supported_block(self) -> Dict[str, Any]:
-        return self._build_fundamental_block(
-            "not_supported",
-            {},
-            [{"provider": "fundamental_pipeline", "result": "not_supported", "duration_ms": 0}],
-            ["not supported"],
-        )
-
-    def get_capital_flow_context(self, stock_code: str, budget_seconds: Optional[float] = None) -> Dict[str, Any]:
-        """资金流向块：A 股资金流数据源已移除，所有市场均为 not_supported。"""
-        return self._not_supported_block()
-
-    def get_dragon_tiger_context(self, stock_code: str, budget_seconds: Optional[float] = None) -> Dict[str, Any]:
-        """龙虎榜块：A 股专属，所有市场均为 not_supported。"""
-        return self._not_supported_block()
-
-    def get_board_context(self, stock_code: str, budget_seconds: Optional[float] = None) -> Dict[str, Any]:
-        """板块榜单块：A 股专属，所有市场均为 not_supported。"""
-        return self._not_supported_block()
 
     def _run_with_timeout(
         self,

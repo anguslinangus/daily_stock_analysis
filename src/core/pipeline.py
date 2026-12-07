@@ -77,12 +77,10 @@ from src.services.daily_market_context import (
 )
 from src.services.social_sentiment_service import SocialSentimentService
 from src.services.intelligence_service import IntelligenceService
-from src.services.market_hotspot_service import MarketHotspotService
 from src.services.analysis_context_builder import (
     AnalysisContextBuilder,
     PipelineAnalysisArtifacts,
 )
-from src.services.market_structure_service import MarketStructureService
 from src.services.run_diagnostics import (
     activate_run_diagnostic_context,
     current_diagnostic_snapshot,
@@ -123,7 +121,6 @@ logger = logging.getLogger(__name__)
 # split, so the underlying provider calls are never reached.
 # ---------------------------------------------------------------------------
 INDEX_SKIP_MODULES = frozenset({
-    "chip_distribution",
     "fundamental",
     "belong_boards",
     "capital_flow",
@@ -289,18 +286,8 @@ class StockAnalysisPipeline:
         set_notifier_locale = getattr(self.notifier, "set_report_locale", None)
         if callable(set_notifier_locale):
             set_notifier_locale(self._report_locale())
-        self.market_structure_service = MarketStructureService(fetcher_manager=self.fetcher_manager)
-        self.market_hotspot_service: Optional[MarketHotspotService] = None
-        try:
-            self.market_hotspot_service = MarketHotspotService(
-                fetcher_manager=self.fetcher_manager,
-            )
-        except Exception as exc:
-            logger.debug("market hotspot service init failed (fail-open): %s", exc)
         self._single_stock_notify_lock = threading.Lock()
         self._daily_market_context_service_lock = threading.Lock()
-        self._concept_rankings_cache_lock = threading.Lock()
-        self._concept_rankings_cache: Dict[str, Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]] = {}
         self._last_local_report_path: Optional[str] = None
         self._last_local_report_error: Optional[str] = None
         
@@ -547,9 +534,6 @@ class StockAnalysisPipeline:
             if not stock_name:
                 stock_name = f'股票{code}'
 
-            # 筹码分布为陆股专属数据，已随陆股数据源移除；新分析不再抓取。
-            chip_data = None
-
             # If agent mode is explicitly enabled, or specific agent skills are configured, use the Agent analysis pipeline.
             # NOTE: use config.agent_mode (explicit opt-in) instead of
             # config.is_agent_available() so that users who only configured an
@@ -612,14 +596,6 @@ class StockAnalysisPipeline:
                     code,
                     fundamental_context,
                 )
-            market_structure_context = self._build_market_structure_context(
-                code=code,
-                stock_name=stock_name,
-                market=market,
-                fundamental_context=fundamental_context,
-                trade_date=daily_market_target_date,
-                market_phase_summary=market_phase_summary,
-            )
 
             # P0: write-only snapshot, fail-open, no read dependency on this table.
             if not is_index:
@@ -665,14 +641,12 @@ class StockAnalysisPipeline:
                     query_id,
                     stock_name,
                     realtime_quote,
-                    chip_data,
                     fundamental_context,
                     trend_result,
                     market_phase_context=market_phase_context_dict,
                     market_phase_summary=market_phase_summary,
                     daily_market_context=daily_market_context,
                     portfolio_context=portfolio_context,
-                    market_structure_context=market_structure_context,
                     analysis_target=analysis_target,
                 )
 
@@ -772,11 +746,10 @@ class StockAnalysisPipeline:
                     'yesterday': {}
                 }
             
-            # Step 6: 增强上下文数据（添加实时行情、筹码、趋势分析结果、股票名称）
+            # Step 6: 增强上下文数据（添加实时行情、趋势分析结果、股票名称）
             enhanced_context = self._enhance_context(
                 context, 
                 realtime_quote, 
-                chip_data,
                 trend_result,
                 stock_name,  # 传入股票名称
                 fundamental_context,
@@ -791,8 +764,6 @@ class StockAnalysisPipeline:
             )
             if portfolio_context is not None:
                 enhanced_context["portfolio_context"] = dict(portfolio_context)
-            if isinstance(market_structure_context, dict):
-                enhanced_context["market_structure_context"] = market_structure_context
             
             # Step 7: 调用 AI 分析（传入增强的上下文和新闻）
             (
@@ -808,7 +779,6 @@ class StockAnalysisPipeline:
                     enhanced_context=enhanced_context,
                     realtime_quote=realtime_quote,
                     trend_result=trend_result,
-                    chip_data=chip_data,
                     fundamental_context=fundamental_context,
                     news_context=news_context,
                     news_result_count=news_result_count,
@@ -922,8 +892,6 @@ class StockAnalysisPipeline:
                     )
                 if isinstance(fundamental_context, dict):
                     result.fundamental_context = fundamental_context
-                if isinstance(market_structure_context, dict):
-                    result.market_structure_context = market_structure_context
                 result.market_phase_summary = market_phase_summary
                 result.analysis_context_pack_overview = analysis_context_pack_overview
                 self._refresh_decision_action_for_final_result(
@@ -944,7 +912,6 @@ class StockAnalysisPipeline:
                         news_content=news_context,
                         news_result_count=news_result_count,
                         realtime_quote=realtime_quote,
-                        chip_data=chip_data,
                         analysis_context_pack_overview=analysis_context_pack_overview,
                         market_phase_summary=market_phase_summary,
                     )
@@ -998,7 +965,6 @@ class StockAnalysisPipeline:
         self,
         context: Dict[str, Any],
         realtime_quote,
-        chip_data: Optional[Any],
         trend_result: Optional[TrendAnalysisResult],
         stock_name: str = "",
         fundamental_context: Optional[Dict[str, Any]] = None,
@@ -1008,12 +974,11 @@ class StockAnalysisPipeline:
         """
         增强分析上下文
         
-        将实时行情、筹码分布、趋势分析结果、股票名称添加到上下文中
+        将实时行情、趋势分析结果、股票名称添加到上下文中
         
         Args:
             context: 原始上下文
             realtime_quote: 实时行情数据（UnifiedRealtimeQuote 或 None）
-            chip_data: 筹码分布数据
             trend_result: 趋势分析结果
             stock_name: 股票名称
             market_phase_context: 已构建的市场阶段上下文，用于标记盘中 partial bar
@@ -1225,10 +1190,12 @@ class StockAnalysisPipeline:
         fundamental_context: Optional[Dict[str, Any]],
     ) -> Dict[str, Any]:
         """
-        Attach A-share board membership as a top-level supplemental field.
+        Expose provider-supplied board membership as a top-level field.
 
-        Keep this as a shallow copy so cached fundamental contexts are not
-        mutated in place after retrieval.
+        Only providers that already return ``belong_boards`` (Futu for HK,
+        yfinance sector/industry for HK/US) contribute; there is no separate
+        board-membership lookup any more. Keep this as a shallow copy so cached
+        fundamental contexts are not mutated in place after retrieval.
         """
         if isinstance(fundamental_context, dict):
             enriched_context = dict(fundamental_context)
@@ -1238,165 +1205,9 @@ class StockAnalysisPipeline:
                 "invalid fundamental context",
             )
 
-        market = enriched_context.get("market")
-        if not isinstance(market, str) or not market.strip():
-            market = get_market_for_stock(normalize_stock_code(code))
-
         existing_boards = enriched_context.get("belong_boards")
-        existing_board_list = list(existing_boards) if isinstance(existing_boards, list) else None
-        if existing_board_list:
-            enriched_context["belong_boards"] = existing_board_list
-            self._attach_concept_rankings_to_fundamental_context(code, enriched_context, market)
-            return enriched_context
-
-        boards_block = enriched_context.get("boards")
-        boards_status = boards_block.get("status") if isinstance(boards_block, dict) else None
-        coverage = enriched_context.get("coverage")
-        boards_coverage = coverage.get("boards") if isinstance(coverage, dict) else None
-
-        # For HK/US: the offshore adapter already populates belong_boards from
-        # yfinance sector/industry. Don't overwrite it (and we have no AkShare
-        # 板块 endpoint for those markets anyway). Default to [] when callers
-        # pass a minimal context without the key.
-        if market != "cn":
-            enriched_context["belong_boards"] = existing_board_list or []
-            return enriched_context
-
-        if boards_status == "not_supported" or boards_coverage == "not_supported":
-            enriched_context["belong_boards"] = existing_board_list or []
-            return enriched_context
-
-        boards: List[Dict[str, Any]] = []
-        try:
-            raw_boards = self.fetcher_manager.get_belong_boards(code)
-            if isinstance(raw_boards, list):
-                boards = raw_boards
-        except Exception as e:
-            logger.debug("%s attach belong_boards failed (fail-open): %s", code, e)
-
-        enriched_context["belong_boards"] = boards or existing_board_list or []
-        self._attach_concept_rankings_to_fundamental_context(code, enriched_context, market)
+        enriched_context["belong_boards"] = list(existing_boards) if isinstance(existing_boards, list) else []
         return enriched_context
-
-    def _attach_concept_rankings_to_fundamental_context(
-        self,
-        code: str,
-        enriched_context: Dict[str, Any],
-        market: str,
-    ) -> None:
-        """Attach concept/theme rankings for A-share related-board signals."""
-        if market != "cn" or isinstance(enriched_context.get("concept_boards"), dict):
-            return
-
-        top_concepts, bottom_concepts = self._get_concept_rankings_for_market(market)
-
-        concept_data: Dict[str, Any] = {
-            "top": top_concepts,
-            "bottom": bottom_concepts,
-        }
-        if not top_concepts and not bottom_concepts:
-            # Empty lists are removed while fundamental contexts are merged.
-            # Keep a non-empty internal marker so downstream consumers can
-            # distinguish an attempted empty result from a missing preload.
-            concept_data["fetch_attempted"] = True
-        enriched_context["concept_boards"] = {
-            "status": "ok" if top_concepts and bottom_concepts else "partial",
-            "data": concept_data,
-        }
-
-    def _get_concept_rankings_for_market(
-        self,
-        market: str,
-    ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-        """Fetch market-wide concept rankings once per pipeline run."""
-        if market != "cn":
-            return [], []
-
-        service = getattr(self, "market_hotspot_service", None)
-        if service is None:
-            try:
-                service = MarketHotspotService(fetcher_manager=self.fetcher_manager)
-            except Exception as exc:
-                logger.debug(
-                    "market hotspot service init failed in concept ranking path (fail-open): %s",
-                    exc,
-                )
-                service = None
-            else:
-                self.market_hotspot_service = service
-
-        cache = getattr(self, "_concept_rankings_cache", None)
-        if not isinstance(cache, dict):
-            cache = {}
-            self._concept_rankings_cache = cache
-
-        lock = getattr(self, "_concept_rankings_cache_lock", None)
-        if lock is None:
-            lock = threading.Lock()
-            self._concept_rankings_cache_lock = lock
-
-        with lock:
-            if market in cache:
-                top_concepts, bottom_concepts = cache[market]
-                return list(top_concepts), list(bottom_concepts)
-
-            top_concepts: List[Dict[str, Any]] = []
-            bottom_concepts: List[Dict[str, Any]] = []
-            try:
-                if service is None:
-                    fetch_rankings = getattr(self.fetcher_manager, "get_concept_rankings", None)
-                    if callable(fetch_rankings):
-                        rankings = fetch_rankings(5)
-                        if isinstance(rankings, tuple) and len(rankings) == 2:
-                            raw_top, raw_bottom = rankings
-                            if isinstance(raw_top, list):
-                                top_concepts = list(raw_top)
-                            if isinstance(raw_bottom, list):
-                                bottom_concepts = list(raw_bottom)
-                else:
-                    top_concepts, bottom_concepts = service.get_concept_rankings(5)
-            except Exception as e:
-                logger.debug("attach concept_rankings failed (fail-open): %s", e)
-
-            cache[market] = (top_concepts, bottom_concepts)
-            return list(top_concepts), list(bottom_concepts)
-
-    def _build_market_structure_context(
-        self,
-        *,
-        code: str,
-        stock_name: str,
-        market: str,
-        fundamental_context: Optional[Dict[str, Any]],
-        trade_date: Any = None,
-        market_phase_summary: Optional[Dict[str, Any]] = None,
-    ) -> Optional[Dict[str, Any]]:
-        """Build market structure context without blocking the main analysis."""
-        service = getattr(self, "market_structure_service", None)
-        if service is None:
-            try:
-                service = MarketStructureService(fetcher_manager=self.fetcher_manager)
-                self.market_structure_service = service
-            except Exception as exc:
-                logger.debug("market structure service init failed (fail-open): %s", exc)
-                return None
-        try:
-            return service.build_context(
-                code=code,
-                stock_name=stock_name,
-                market=market,
-                fundamental_context=fundamental_context,
-                trade_date=trade_date,
-                market_phase_summary=market_phase_summary,
-            )
-        except Exception as exc:
-            logger.debug(
-                "%s market structure context build failed (fail-open): %s",
-                code,
-                exc,
-                exc_info=True,
-            )
-            return None
 
     def _ensure_agent_history(
         self,
@@ -1429,19 +1240,17 @@ class StockAnalysisPipeline:
         """Return an executor whose tool registry excludes index-incompatible tools.
 
         Maps ``INDEX_SKIP_MODULES`` to the agent tool names that would otherwise
-        invoke the skipped bottom-layer providers (chip distribution, fundamental
-        aggregation, capital flow). The filtered registry carries the source
+        invoke the skipped bottom-layer providers (fundamental aggregation).
+        The filtered registry carries the source
         category-timeout map so per-category ceilings survive the subset copy.
         """
         tool_modules = {
-            "get_chip_distribution": {"chip_distribution"},
             "get_stock_info": {
                 "fundamental",
                 "belong_boards",
                 "lhb",
                 "corporate_events",
             },
-            "get_capital_flow": {"capital_flow"},
         }
         index_skip_tool_names = {
             name
@@ -1469,7 +1278,6 @@ class StockAnalysisPipeline:
         query_id: str,
         stock_name: str,
         realtime_quote: Any,
-        chip_data: Optional[Any],
         fundamental_context: Optional[Dict[str, Any]] = None,
         trend_result: Optional[TrendAnalysisResult] = None,
         *,
@@ -1477,7 +1285,6 @@ class StockAnalysisPipeline:
         market_phase_summary: Optional[Dict[str, Any]] = None,
         daily_market_context: Optional[DailyMarketContext] = None,
         portfolio_context: Optional[Dict[str, Any]] = None,
-        market_structure_context: Optional[Dict[str, Any]] = None,
         analysis_target: Optional[AnalysisTarget] = None,
     ) -> Optional[AnalysisResult]:
         """
@@ -1501,7 +1308,7 @@ class StockAnalysisPipeline:
             executor = build_agent_executor(self.config, requested_skills)
 
             # 指数目标：从 Agent 工具面剔除与 INDEX_SKIP_MODULES 对应的底层 provider
-            # 工具（筹码/基本面/资金流），确保 Agent 分支同样零调用（Story 1.5 V6）。
+            # 工具（基本面），确保 Agent 分支同样零调用（Story 1.5 V6）。
             if is_index:
                 executor = self._filter_agent_tools_for_index(executor)
 
@@ -1520,8 +1327,6 @@ class StockAnalysisPipeline:
                 initial_context["skills"] = self.analysis_skills
             if market_phase_context is not None:
                 initial_context["market_phase_context"] = market_phase_context
-            if isinstance(market_structure_context, dict):
-                initial_context["market_structure_context"] = market_structure_context
             self._attach_daily_market_context(
                 initial_context,
                 daily_market_context,
@@ -1530,8 +1335,6 @@ class StockAnalysisPipeline:
             
             if realtime_quote:
                 initial_context["realtime_quote"] = self._safe_to_dict(realtime_quote)
-            if chip_data:
-                initial_context["chip_distribution"] = self._safe_to_dict(chip_data)
             if trend_result:
                 initial_context["trend_result"] = self._safe_to_dict(trend_result)
 
@@ -1800,8 +1603,6 @@ class StockAnalysisPipeline:
                     action_chain_valid = False
                 if isinstance(fundamental_context, dict):
                     result.fundamental_context = fundamental_context
-                if isinstance(market_structure_context, dict):
-                    result.market_structure_context = market_structure_context
                 result.market_phase_summary = market_phase_summary
                 result.analysis_context_pack_overview = analysis_context_pack_overview
                 final_action = normalize_decision_action(getattr(result, "action", None))
@@ -1876,7 +1677,6 @@ class StockAnalysisPipeline:
                         },
                         news_content=initial_context.get("news_context"),
                         realtime_quote=realtime_quote,
-                        chip_data=chip_data,
                         analysis_context_pack_overview=analysis_context_pack_overview,
                         market_phase_summary=market_phase_summary,
                     )
@@ -2873,7 +2673,6 @@ class StockAnalysisPipeline:
         enhanced_context: Dict[str, Any],
         news_content: Optional[str],
         realtime_quote: Any,
-        chip_data: Optional[Any],
         news_result_count: Optional[int] = None,
         analysis_context_pack_overview: Optional[Dict[str, Any]] = None,
         market_phase_summary: Optional[Dict[str, Any]] = None,
@@ -2885,11 +2684,7 @@ class StockAnalysisPipeline:
             "enhanced_context": self._without_runtime_prompt_context(enhanced_context),
             "news_content": news_content,
             "realtime_quote_raw": self._safe_to_dict(realtime_quote),
-            "chip_distribution_raw": self._safe_to_dict(chip_data),
         }
-        market_structure_context = enhanced_context.get("market_structure_context")
-        if isinstance(market_structure_context, dict):
-            snapshot["market_structure_context"] = market_structure_context
         if news_content is not None:
             snapshot["news_retrieval_content"] = news_content
         if news_result_count is not None:
@@ -3132,21 +2927,16 @@ class StockAnalysisPipeline:
         *,
         query_id: str,
         market: Optional[str],
-        chip_data: Any,
     ) -> Dict[str, Any]:
-        """Build artifacts metadata; mark the chip block as not supported.
+        """Build artifacts metadata.
 
         Chip distribution was an A-share-only source and is no longer fetched,
-        so every market reports ``chip_not_supported`` unless an agent tool
-        result still carried legacy chip data.
+        so the context pack always reports its chip block as not supported.
         """
-        metadata: Dict[str, Any] = {
+        return {
             "query_id": query_id,
             "trigger_source": self.query_source,
         }
-        if not chip_data:
-            metadata["chip_not_supported"] = True
-        return metadata
 
     def _build_legacy_analysis_artifacts(
         self,
@@ -3159,7 +2949,6 @@ class StockAnalysisPipeline:
         enhanced_context: Dict[str, Any],
         realtime_quote: Any,
         trend_result: Optional[TrendAnalysisResult],
-        chip_data: Optional[Any],
         fundamental_context: Optional[Dict[str, Any]],
         news_context: Optional[str],
         news_result_count: Optional[int],
@@ -3175,13 +2964,10 @@ class StockAnalysisPipeline:
             enhanced_context=enhanced_context,
             realtime_quote=realtime_quote,
             trend_result=trend_result,
-            chip_data=chip_data,
             fundamental_context=fundamental_context,
             news_context=news_context,
             news_result_count=news_result_count,
-            metadata=self._build_artifacts_metadata(
-                query_id=query_id, market=market, chip_data=chip_data
-            ),
+            metadata=self._build_artifacts_metadata(query_id=query_id, market=market),
             portfolio_context=dict(portfolio_context) if isinstance(portfolio_context, dict) else None,
         )
 
@@ -3224,15 +3010,10 @@ class StockAnalysisPipeline:
             enhanced_context={},
             realtime_quote=initial_context.get("realtime_quote"),
             trend_result=initial_context.get("trend_result"),
-            chip_data=initial_context.get("chip_distribution"),
             fundamental_context=fundamental_context,
             news_context=initial_context.get("news_context"),
             news_result_count=None,
-            metadata=self._build_artifacts_metadata(
-                query_id=query_id,
-                market=market,
-                chip_data=initial_context.get("chip_distribution"),
-            ),
+            metadata=self._build_artifacts_metadata(query_id=query_id, market=market),
             portfolio_context=dict(portfolio_context) if isinstance(portfolio_context, dict) else None,
         )
 

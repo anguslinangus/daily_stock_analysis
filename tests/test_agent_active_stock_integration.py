@@ -133,7 +133,7 @@ def test_convergence_complete_tokens_have_only_actual_occurrence_spans(chat_stoc
     ]
 
 
-@pytest.mark.parametrize("tool_name", ["get_chip_distribution", "get_stock_info", "get_capital_flow", "get_stock_backtest_summary"])
+@pytest.mark.parametrize("tool_name", ["get_stock_info", "get_stock_backtest_summary"])
 def test_convergence_chip_capability_blocks_index_before_real_manager_route(chat_stock_index, monkeypatch, tool_name):
     from data_provider.base import DataFetcherManager
     from src.agent.factory import get_tool_registry
@@ -207,8 +207,8 @@ def test_convergence_builtin_asset_contracts_match_actual_factory():
 
     expected = {
         "get_realtime_quote": ("stock", "index"), "get_daily_history": ("stock", "index"),
-        "get_chip_distribution": ("stock",), "get_analysis_context": ("stock", "index"),
-        "get_stock_info": ("stock",), "get_capital_flow": ("stock",),
+        "get_analysis_context": ("stock", "index"),
+        "get_stock_info": ("stock",),
         "analyze_trend": ("stock", "index"), "calculate_ma": ("stock", "index"),
         "get_volume_analysis": ("stock", "index"), "analyze_pattern": ("stock", "index"),
         "search_stock_news": ("stock", "index"), "search_comprehensive_intel": ("stock", "index"),

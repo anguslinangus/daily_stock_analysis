@@ -37,12 +37,12 @@ class AnalyzeRequest(BaseModel):
     stock_code: Optional[str] = Field(
         None, 
         description="单只股票代码", 
-        json_schema_extra={"example": "600519"},
+        json_schema_extra={"example": "AAPL"},
     )
     stock_codes: Optional[List[str]] = Field(
         None, 
         description="多只股票代码（与 stock_code 二选一）",
-        json_schema_extra={"example": ["600519", "000858"]},
+        json_schema_extra={"example": ["AAPL", "HK00700"]},
     )
     report_type: str = Field(
         "detailed",
@@ -64,12 +64,12 @@ class AnalyzeRequest(BaseModel):
     stock_name: Optional[str] = Field(
         None,
         description="用户选中的股票名称（自动补全时提供）",
-        json_schema_extra={"example": "贵州茅台"},
+        json_schema_extra={"example": "Apple"},
     )
     original_query: Optional[str] = Field(
         None,
-        description="用户原始输入（如茅台、gzmt、600519）",
-        json_schema_extra={"example": "茅台"},
+        description="用户原始输入（如 Apple、aapl、AAPL）",
+        json_schema_extra={"example": "apple"},
     )
     selection_source: Optional[str] = Field(
         None,
@@ -95,13 +95,13 @@ class AnalyzeRequest(BaseModel):
 
     model_config = ConfigDict(json_schema_extra={
         "example": {
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "report_type": "detailed",
             "force_refresh": False,
             "async_mode": False,
             "analysis_phase": "auto",
-            "stock_name": "贵州茅台",
-            "original_query": "茅台",
+            "stock_name": "Apple",
+            "original_query": "apple",
             "selection_source": "autocomplete",
             "notify": True,
             "report_language": "zh",

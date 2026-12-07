@@ -3,14 +3,14 @@
 
 import unittest
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from src.core.market_strategy import get_market_strategy_blueprint
 from src.market_analyzer import MarketAnalyzer, MarketOverview
 
 
 class TestMarketStrategyBlueprint(unittest.TestCase):
-    """Validate CN/US strategy blueprint basics."""
+    """Validate US/HK/JP/KR/TW strategy blueprint basics."""
 
 
     def test_us_blueprint_contains_regime_strategy(self):
@@ -93,16 +93,17 @@ class TestMarketAnalyzerStrategyPrompt(unittest.TestCase):
             self.assertNotIn("解读成交额、涨跌停结构、市场宽度", prompt)
             self.assertNotIn("A/H/美股市场分析师", prompt)
 
-    def test_cn_prompt_uses_english_shell_when_report_language_is_en(self):
+    def test_legacy_cn_region_falls_back_to_us_prompt(self):
         with patch("src.market_analyzer.get_config", return_value=SimpleNamespace(report_language="en")):
             analyzer = MarketAnalyzer(region="cn")
 
         prompt = analyzer._build_review_prompt(MarketOverview(date="2026-02-24"), [])
 
+        self.assertEqual(analyzer.region, "us")
         self.assertIn("# Today's Market Data", prompt)
         self.assertIn("### 1. Market Summary", prompt)
-        self.assertIn("A-share Three-Phase Recap Strategy", prompt)
-        self.assertNotIn("### 一、市场总结", prompt)
+        self.assertIn("US Market Regime Strategy", prompt)
+        self.assertNotIn("A-share", prompt)
         self.assertNotIn("A股市场三段式复盘策略", prompt)
 
     def test_jp_kr_strategy_blocks_are_localized_when_report_language_is_en(self):
@@ -164,26 +165,6 @@ class TestMarketAnalyzerStrategyPrompt(unittest.TestCase):
                 self.assertIn(f"你是一位专业的{chinese_market}分析师", prompt)
                 self.assertNotIn("A/H/美股市场分析师", prompt)
 
-    def test_market_stats_passes_market_review_purpose(self):
-        analyzer = MarketAnalyzer.__new__(MarketAnalyzer)
-        analyzer.region = "hk"
-        analyzer.data_manager = MagicMock()
-        analyzer.data_manager.get_market_stats.return_value = {
-            "up_count": 3,
-            "down_count": 2,
-            "flat_count": 1,
-            "limit_up_count": 0,
-            "limit_down_count": 0,
-            "total_amount": 12.0,
-        }
-        overview = MarketOverview(date="2026-02-24")
-
-        analyzer._get_market_statistics(overview)
-
-        analyzer.data_manager.get_market_stats.assert_called_once_with(
-            purpose="market_review:hk"
-        )
-        self.assertEqual(overview.up_count, 3)
 
 
 if __name__ == "__main__":

@@ -844,25 +844,25 @@ Use RESTful naming and consistent validation.
         manager = SkillManager()
         manager.load_builtin_strategies()
 
-        # Verify dragon_head exists as builtin
-        original = manager.get("dragon_head")
+        # Verify box_oscillation exists as builtin
+        original = manager.get("box_oscillation")
         self.assertIsNotNone(original)
         self.assertEqual(original.source, "builtin")
 
         # Create a custom directory with an overriding strategy
         tmpdir = tempfile.mkdtemp()
         try:
-            with open(os.path.join(tmpdir, "dragon_head.yaml"), 'w', encoding='utf-8') as f:
+            with open(os.path.join(tmpdir, "box_oscillation.yaml"), 'w', encoding='utf-8') as f:
                 f.write("""
-name: dragon_head
-display_name: 自定义龙头策略
-description: 我自己的龙头策略
-instructions: 按照我的规则分析龙头股
+name: box_oscillation
+display_name: 自定义箱体策略
+description: 我自己的箱体策略
+instructions: 按照我的规则分析箱体震荡
 """)
             manager.load_custom_strategies(tmpdir)
 
-            overridden = manager.get("dragon_head")
-            self.assertEqual(overridden.display_name, "自定义龙头策略")
+            overridden = manager.get("box_oscillation")
+            self.assertEqual(overridden.display_name, "自定义箱体策略")
             self.assertIn(tmpdir, overridden.source)
         finally:
             import shutil
@@ -936,3 +936,34 @@ class TestSkillAgent(unittest.TestCase):
             agent = SkillAgent(skill_id="bundle_skill", tool_registry=MagicMock(), llm_adapter=MagicMock())
 
         self.assertEqual(agent.tool_names, ["analyze_trend"])
+
+
+class TestAShareToolsRemoved(unittest.TestCase):
+    """remove-a-share-market: the LLM tool list carries no A-share-only tools."""
+
+    def test_tool_list_has_no_a_share_tools_and_index_regions_exclude_cn(self):
+        from src.agent.factory import _build_tool_registry
+
+        registry = _build_tool_registry({})
+        openai_tools = registry.to_openai_tools()
+        names = {tool["function"]["name"] for tool in openai_tools}
+
+        for removed in ("get_chip_distribution", "get_capital_flow", "get_sector_rankings"):
+            self.assertNotIn(removed, names)
+        indices_tool = next(t for t in openai_tools if t["function"]["name"] == "get_market_indices")
+        region = indices_tool["function"]["parameters"]["properties"]["region"]
+        self.assertEqual(region["enum"], ["hk", "us", "jp", "kr", "tw"])
+
+    def test_market_indices_tool_defaults_to_us_and_rejects_cn(self):
+        from src.agent.tools import market_tools
+
+        manager = MagicMock()
+        manager.get_main_indices.return_value = [{"code": "SPX", "name": "S&P 500"}]
+        with patch.object(market_tools, "_get_fetcher_manager", return_value=manager):
+            default_result = market_tools._handle_get_market_indices()
+            cn_result = market_tools._handle_get_market_indices(region="cn")
+
+        self.assertEqual(default_result["region"], "us")
+        manager.get_main_indices.assert_called_once_with(region="us")
+        self.assertIn("error", cn_result)
+        self.assertIn("cn", cn_result["error"])

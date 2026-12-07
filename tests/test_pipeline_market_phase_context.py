@@ -200,7 +200,6 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
         enhanced_context = {"realtime": {"price": 1888.0}, "stock_name": "贵州茅台"}
         realtime_quote = {"price": 1888.0, "source": "test"}
         trend_result = {"ma_trend": "up"}
-        chip_data = {"concentration": "medium"}
         fundamental_context = {"market": "cn", "pe": 28}
         news_context = "news summary"
 
@@ -213,7 +212,6 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
             enhanced_context=enhanced_context,
             realtime_quote=realtime_quote,
             trend_result=trend_result,
-            chip_data=chip_data,
             fundamental_context=fundamental_context,
             news_context=news_context,
             news_result_count=3,
@@ -228,7 +226,7 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
         self.assertIs(artifacts.enhanced_context, enhanced_context)
         self.assertIs(artifacts.realtime_quote, realtime_quote)
         self.assertIs(artifacts.trend_result, trend_result)
-        self.assertIs(artifacts.chip_data, chip_data)
+        self.assertFalse(hasattr(artifacts, "chip_data"))
         self.assertIs(artifacts.fundamental_context, fundamental_context)
         self.assertEqual(artifacts.news_context, news_context)
         self.assertEqual(artifacts.news_result_count, 3)
@@ -253,7 +251,6 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
             },
             news_content=None,
             realtime_quote=None,
-            chip_data=None,
         )
 
         self.assertNotIn("market_phase_context", snapshot["enhanced_context"])
@@ -267,12 +264,10 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
         phase = _phase_payload()
         realtime_quote = {"price": 1888.0, "source": "test"}
         trend_result = {"ma_trend": "up"}
-        chip_distribution = {"concentration": "medium"}
         fundamental_context = {"market": "cn", "pe": 28}
         initial_context = {
             "realtime_quote": realtime_quote,
             "trend_result": trend_result,
-            "chip_distribution": chip_distribution,
             "news_context": "prefetched news",
         }
 
@@ -304,7 +299,7 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
         self.assertEqual(artifacts.enhanced_context, {})
         self.assertIs(artifacts.realtime_quote, realtime_quote)
         self.assertIs(artifacts.trend_result, trend_result)
-        self.assertIs(artifacts.chip_data, chip_distribution)
+        self.assertFalse(hasattr(artifacts, "chip_data"))
         self.assertIs(artifacts.fundamental_context, fundamental_context)
         self.assertEqual(artifacts.news_context, "prefetched news")
         self.assertIsNone(artifacts.news_result_count)
@@ -332,17 +327,6 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
         self.assertEqual(artifacts_with_daily.base_context["today"]["close"], 1888.0)
         self.assertEqual(artifacts_with_daily.base_context["yesterday"]["close"], 1860.0)
         self.assertNotIn("data_missing", artifacts_with_daily.base_context)
-
-        artifacts_without_chip = pipeline._build_agent_analysis_artifacts(
-            code="600519",
-            stock_name="贵州茅台",
-            market="cn",
-            phase=phase,
-            initial_context={},
-            fundamental_context=fundamental_context,
-            query_id="q-agent-no-chip",
-        )
-        self.assertIsNone(artifacts_without_chip.chip_data)
 
     def test_legacy_pipeline_passes_market_phase_context_to_analyzer_only(self):
         pipeline = _make_pipeline(agent_mode=False, save_context_snapshot=True)
@@ -467,7 +451,6 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
                 query_id="q-agent",
                 stock_name="贵州茅台",
                 realtime_quote=None,
-                chip_data=None,
                 fundamental_context={"market": "cn"},
                 trend_result=None,
                 market_phase_context=phase_payload,
@@ -536,7 +519,6 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
                 query_id="q-agent-news",
                 stock_name="Apple",
                 realtime_quote=None,
-                chip_data=None,
                 fundamental_context={"market": "us"},
                 trend_result=None,
                 market_phase_context=_phase_payload(),
@@ -592,7 +574,6 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
                 query_id="q-agent-daily",
                 stock_name="贵州茅台",
                 realtime_quote=None,
-                chip_data=None,
                 fundamental_context={"market": "cn"},
                 trend_result=None,
                 market_phase_context=_phase_payload(),
@@ -652,7 +633,6 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
                 query_id="q-agent",
                 stock_name="贵州茅台",
                 realtime_quote=None,
-                chip_data=None,
                 fundamental_context={"market": "cn"},
                 trend_result=None,
                 market_phase_context=phase_payload,
@@ -705,7 +685,6 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
                     query_id="q-agent",
                     stock_name="贵州茅台",
                     realtime_quote=None,
-                    chip_data=None,
                     fundamental_context={"market": "cn"},
                     trend_result=None,
                     market_phase_context=phase_payload,
@@ -764,7 +743,6 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
                     query_id="q-agent",
                     stock_name="贵州茅台",
                     realtime_quote=None,
-                    chip_data=None,
                 )
 
             self.assertIsNotNone(result)
@@ -986,7 +964,6 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
                 query_id="q-agent-signal",
                 stock_name="贵州茅台",
                 realtime_quote=None,
-                chip_data=None,
                 fundamental_context={"market": "cn"},
                 trend_result=None,
                 market_phase_context=phase_payload,
@@ -1006,7 +983,7 @@ class ChipDistributionMarketSupportTestCase(unittest.TestCase):
     """Chip distribution was A-share-only and is removed: every market is marked
     not supported and no market fetches it."""
 
-    def _legacy_artifacts(self, pipeline, *, market, chip_data=None, code="PLTR"):
+    def _legacy_artifacts(self, pipeline, *, market, code="PLTR"):
         return pipeline._build_legacy_analysis_artifacts(
             code=code,
             stock_name=code,
@@ -1016,17 +993,14 @@ class ChipDistributionMarketSupportTestCase(unittest.TestCase):
             enhanced_context={},
             realtime_quote=None,
             trend_result=None,
-            chip_data=chip_data,
             fundamental_context=None,
             news_context=None,
             news_result_count=None,
             query_id="q-chip",
         )
 
-    def _agent_artifacts(self, pipeline, *, market, chip_distribution=None, code="PLTR"):
+    def _agent_artifacts(self, pipeline, *, market, code="PLTR"):
         initial_context = {}
-        if chip_distribution is not None:
-            initial_context["chip_distribution"] = chip_distribution
         return pipeline._build_agent_analysis_artifacts(
             code=code,
             stock_name=code,
@@ -1037,37 +1011,27 @@ class ChipDistributionMarketSupportTestCase(unittest.TestCase):
             query_id="q-chip",
         )
 
-    def test_legacy_artifacts_mark_chip_not_supported_for_us(self):
+    def test_legacy_artifacts_carry_no_chip_payload(self):
         pipeline = _make_pipeline()
-        artifacts = self._legacy_artifacts(pipeline, market="us")
-        self.assertEqual(
-            artifacts.metadata,
-            {"query_id": "q-chip", "trigger_source": "system", "chip_not_supported": True},
-        )
-        for market in ("hk", "tw", "jp", "kr", None):
+        for market in ("us", "hk", "tw", "jp", "kr", None):
             with self.subTest(market=market):
-                self.assertTrue(
-                    self._legacy_artifacts(pipeline, market=market).metadata["chip_not_supported"]
-                )
-        # Chip data present (legacy agent tool payload): no marker.
-        self.assertNotIn(
-            "chip_not_supported",
-            self._legacy_artifacts(pipeline, market="us", chip_data={"avg_cost": 1.0}).metadata,
-        )
-
-    def test_agent_artifacts_mark_chip_not_supported_for_us(self):
-        pipeline = _make_pipeline(agent_mode=True)
-        artifacts = self._agent_artifacts(pipeline, market="us")
-        self.assertEqual(
-            artifacts.metadata,
-            {"query_id": "q-chip", "trigger_source": "system", "chip_not_supported": True},
-        )
-        for market in ("hk", None):
-            with self.subTest(market=market):
+                artifacts = self._legacy_artifacts(pipeline, market=market)
                 self.assertEqual(
-                    self._agent_artifacts(pipeline, market=market, code="HK00700").metadata,
-                    {"query_id": "q-chip", "trigger_source": "system", "chip_not_supported": True},
+                    artifacts.metadata,
+                    {"query_id": "q-chip", "trigger_source": "system"},
                 )
+                self.assertFalse(hasattr(artifacts, "chip_data"))
+
+    def test_agent_artifacts_carry_no_chip_payload(self):
+        pipeline = _make_pipeline(agent_mode=True)
+        for market, code in (("us", "PLTR"), ("hk", "HK00700"), (None, "HK00700")):
+            with self.subTest(market=market):
+                artifacts = self._agent_artifacts(pipeline, market=market, code=code)
+                self.assertEqual(
+                    artifacts.metadata,
+                    {"query_id": "q-chip", "trigger_source": "system"},
+                )
+                self.assertFalse(hasattr(artifacts, "chip_data"))
 
     _MARKET_CASES = (
         # (code, patched market or "real", expect_fetch, expected chip status)
@@ -1156,7 +1120,6 @@ class ChipDistributionMarketSupportTestCase(unittest.TestCase):
             enhanced_context={},
             realtime_quote=quote,
             trend_result=None,
-            chip_data=None,
             fundamental_context=None,
             news_context=None,
             news_result_count=None,

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ===================================
-A股自选股智能分析系统 - 搜索服务模块
+自选股智能分析系统 - 搜索服务模块
 ===================================
 
 职责：
@@ -2253,7 +2253,7 @@ class SearchService:
     5. 港股/美股自动使用英文搜索关键词
     """
     
-    # 增强搜索关键词模板（A股 中文）
+    # 增强搜索关键词模板（中文）
     ENHANCED_SEARCH_KEYWORDS = [
         "{name} 股票 今日 股价",
         "{name} {code} 最新 行情 走势",
@@ -2584,20 +2584,17 @@ class SearchService:
         stock_name: str,
         focus_keywords: Optional[List[str]] = None,
     ) -> bool:
-        """A 股或中文名称/关键词场景下优先中文资讯。
+        """中文名称/关键词场景下优先中文资讯。
 
         Only returns True when there is a positive Chinese signal:
-        Chinese characters in keywords/stock_name, or a 6-digit A-stock code.
+        Chinese characters in keywords/stock_name. Bare codes never imply a
+        Chinese-language market (mainland A-share codes are no longer supported).
         Avoids false positives for non-foreign but English contexts like
         ``stock_code="market", stock_name="US market"``.
         """
         if any(cls._contains_chinese_text(keyword) for keyword in (focus_keywords or [])):
             return True
-        if cls._contains_chinese_text(stock_name):
-            return True
-        # Positive A-stock identification: 6-digit numeric codes (e.g. 600519)
-        code = (stock_code or "").strip()
-        return code.isdigit() and len(code) == 6
+        return cls._contains_chinese_text(stock_name)
 
     @classmethod
     def _is_chinese_news_result(cls, item: SearchResult) -> bool:
@@ -3883,7 +3880,7 @@ class SearchService:
         search_days = self._effective_news_window_days()
         provider_max_results = self._provider_request_size(max_results)
         query_terms = [str(item).strip() for item in (focus_keywords or []) if str(item).strip()]
-        query = " ".join(query_terms) if query_terms else f'"{topic_text}" A股 最新消息 催化'
+        query = " ".join(query_terms) if query_terms else f'"{topic_text}" 最新消息 催化'
         prefer_chinese = self._contains_chinese_text(query)
         cache_key = self._cache_key(f"topic_news:{topic_text}:{query}", max_results, search_days)
         cached, cache_owner, cache_event, _waited = self._get_cached_or_wait_for_reservation(cache_key)
@@ -3990,7 +3987,7 @@ class SearchService:
         deadline = time.monotonic() + wait_seconds
         search_days = self._effective_news_window_days()
         query_terms = [str(item).strip() for item in (focus_keywords or []) if str(item).strip()]
-        query = " ".join(query_terms) if query_terms else f'"{topic_text}" A股 最新消息 催化'
+        query = " ".join(query_terms) if query_terms else f'"{topic_text}" 最新消息 催化'
         cache_key = self._cache_key(f"topic_news:{topic_text}:{query}", max_results, search_days)
         cached, cache_owner, cache_event, _waited = self._get_cached_or_wait_for_reservation(
             cache_key,
@@ -4392,8 +4389,12 @@ class SearchService:
         
         搜索维度：
         1. 最新消息 - 近期新闻动态
-        2. 风险排查 - 减持、处罚、利空
-        3. 业绩预期 - 年报预告、业绩快报
+        2. 机构分析 - 研报、评级、目标价
+        3. 风险排查 - 减持、处罚、利空
+        4. 业绩预期 - 年报预告、业绩快报
+        5. 行业分析 - 行业前景与竞争格局
+
+        港股/美股使用英文名查询；日股/韩股/台股沿用中文查询，不再包含面向陆股交易所公告站点的维度。
         
         Args:
             stock_code: 股票代码
@@ -4489,16 +4490,6 @@ class SearchService:
                     'desc': '风险排查',
                     'tavily_topic': None if is_index_etf else 'news',
                     'strict_freshness': not is_index_etf,
-                },
-                {
-                    'name': 'announcements',
-                    'query': (
-                        f"{stock_name} {stock_code} 公告 指数调整 成分变化"
-                        if is_index_etf else f"{stock_name} {stock_code} 公司公告 重要公告 上交所 深交所 cninfo"
-                    ),
-                    'desc': '公司公告',
-                    'tavily_topic': 'news',
-                    'strict_freshness': True,
                 },
                 {
                     'name': 'earnings',
@@ -4649,11 +4640,10 @@ class SearchService:
         lines = [f"【{stock_name} 情报搜索结果】"]
         
         # 维度展示顺序
-        display_order = ['latest_news', 'announcements', 'market_analysis', 'risk_check', 'earnings', 'industry']
+        display_order = ['latest_news', 'market_analysis', 'risk_check', 'earnings', 'industry']
 
         dim_labels = {
             'latest_news': '最新消息',
-            'announcements': '公司公告',
             'market_analysis': '机构分析',
             'risk_check': '风险排查',
             'earnings': '业绩预期',

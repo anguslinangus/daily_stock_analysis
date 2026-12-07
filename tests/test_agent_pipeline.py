@@ -1591,12 +1591,12 @@ class TestPipelineRouting(unittest.TestCase):
 
             pipeline._analyze_with_agent.assert_called_once()
             call_args = pipeline._analyze_with_agent.call_args
-            # Positional args: code, report_type, query_id, stock_name, realtime_quote, chip_data, fundamental_context, trend_result
+            # Positional args: code, report_type, query_id, stock_name, realtime_quote, fundamental_context, trend_result
             self.assertEqual(call_args[0][0], "600519")
             self.assertEqual(call_args[0][1], ReportType.SIMPLE)
             self.assertEqual(call_args[0][2], "q1")
-            # trend_result (8th arg) should be present (may be a TrendAnalysisResult or None)
-            self.assertEqual(len(call_args[0]), 8)
+            # trend_result (7th arg) should be present (may be a TrendAnalysisResult or None)
+            self.assertEqual(len(call_args[0]), 7)
 
     def test_legacy_mode_does_not_call_agent(self):
         """When agent_mode=False, analyze_stock should NOT call _analyze_with_agent."""
@@ -1764,7 +1764,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
                 query_id="q-review-hold-to-buy",
                 stock_name="Apple",
                 realtime_quote=None,
-                chip_data=None,
             )
 
             self.assertIsNotNone(result)
@@ -1876,7 +1875,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
                 query_id="q-review-ambiguous-action",
                 stock_name="贵州茅台",
                 realtime_quote=None,
-                chip_data=None,
             )
 
             self.assertIsNotNone(result)
@@ -1968,7 +1966,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
                 query_id="q-news",
                 stock_name="股票588200",
                 realtime_quote=None,
-                chip_data=None
             )
 
             self.assertIsNotNone(result)
@@ -2083,7 +2080,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
                 query_id="q-agent-stability",
                 stock_name="Apple",
                 realtime_quote={"price": 30.4, "change_pct": -2.1},
-                chip_data=None,
                 fundamental_context=fundamental_context,
                 trend_result=trend_result,
             )
@@ -2219,7 +2215,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
                 query_id="q-agent-phase-integrity",
                 stock_name="贵州茅台",
                 realtime_quote=None,
-                chip_data=None,
                 market_phase_context=phase_context,
                 market_phase_summary=phase_summary,
             )
@@ -2328,7 +2323,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
                 query_id="q-agent-daily-final",
                 stock_name="Apple",
                 realtime_quote=None,
-                chip_data=None,
                 daily_market_context=DailyMarketContext(
                     region="us",
                     trade_date=date(2026, 7, 19),
@@ -2442,7 +2436,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
                 query_id="q-agent-chip",
                 stock_name="Apple",
                 realtime_quote=None,
-                chip_data=None,
             )
 
             self.assertIsNotNone(result)
@@ -2529,7 +2522,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
                     query_id="q-1391",
                     stock_name="科创芯片ETF",
                     realtime_quote=None,
-                    chip_data=None,
                 )
 
             self.assertIsNotNone(result)

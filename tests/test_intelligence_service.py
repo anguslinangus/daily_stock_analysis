@@ -358,7 +358,7 @@ class IntelligenceServiceTestCase(unittest.TestCase):
         self.assertGreaterEqual(first["created_count"], 5)
         self.assertEqual(second["created_count"], 0)
         self.assertEqual(first["total"], second["total"])
-        sources = self.service.list_sources(source_type="newsnow", market="cn")
+        sources = self.service.list_sources(source_type="newsnow", market="us")
         self.assertGreaterEqual(sources["total"], 3)
         self.assertTrue(all(not item["source"]["enabled"] for item in first["items"]))
 

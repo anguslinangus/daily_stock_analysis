@@ -5,7 +5,8 @@ Data tools — wraps DataFetcherManager methods as agent-callable tools.
 Tools:
 - get_realtime_quote: real-time stock quote
 - get_daily_history: historical OHLCV data
-- get_chip_distribution: chip distribution analysis
+- get_stock_info: fundamentals, valuation, and board membership
+- get_portfolio_snapshot: portfolio holdings snapshot
 - get_analysis_context: historical analysis context from DB
 """
 
@@ -317,7 +318,7 @@ get_realtime_quote_tool = ToolDefinition(
         ToolParameter(
             name="stock_code",
             type="string",
-            description="Stock code, e.g., '600519' (A-share), 'AAPL' (US), 'hk00700' (HK)",
+            description="Stock code, e.g., 'AAPL' (US), 'hk00700' (HK), '2330.TW' (Taiwan)",
         ),
     ],
     handler=_handle_get_realtime_quote,
@@ -392,7 +393,7 @@ get_daily_history_tool = ToolDefinition(
         ToolParameter(
             name="stock_code",
             type="string",
-            description="Stock code, e.g., '600519' (A-share), 'AAPL' (US)",
+            description="Stock code, e.g., 'AAPL' (US), 'hk00700' (HK)",
         ),
         ToolParameter(
             name="days",
@@ -405,36 +406,6 @@ get_daily_history_tool = ToolDefinition(
     handler=_handle_get_daily_history,
     category="data",
     policy=_MARKET_DATA_CACHE_POLICY,
-)
-
-
-# ============================================================
-# get_chip_distribution
-# ============================================================
-
-def _handle_get_chip_distribution(stock_code: str) -> dict:
-    """Chip distribution was an A-share-only source and is no longer available."""
-    return {
-        "error": f"Chip distribution is not supported for {stock_code}: "
-        "mainland A-share data sources were removed",
-    }
-
-
-get_chip_distribution_tool = ToolDefinition(
-    name="get_chip_distribution",
-    description="Get chip distribution analysis for a stock. Returns profit ratio, "
-                "average cost, chip concentration at 90% and 70% levels. "
-                "Useful for judging support/resistance and holding structure.",
-    parameters=[
-        ToolParameter(
-            name="stock_code",
-            type="string",
-            description="A-share stock code, e.g., '600519'",
-        ),
-    ],
-    handler=_handle_get_chip_distribution,
-    category="data",
-    policy=_MARKET_DATA_STOCK_POLICY,
 )
 
 
@@ -500,7 +471,10 @@ def _handle_get_stock_info(stock_code: str) -> dict:
     compact_context = _compact_fundamental_context(fundamental_context)
     valuation = compact_context.get("valuation", {}).get("data", {})
     sector_rankings = compact_context.get("boards", {}).get("data", {})
-    belong_boards = manager.get_belong_boards(stock_code)
+    raw_belong_boards = (
+        fundamental_context.get("belong_boards") if isinstance(fundamental_context, dict) else None
+    )
+    belong_boards = list(raw_belong_boards) if isinstance(raw_belong_boards, list) else []
 
     stock_name = stock_code.upper()
     try:
@@ -533,7 +507,7 @@ get_stock_info_tool = ToolDefinition(
         ToolParameter(
             name="stock_code",
             type="string",
-            description="Stock code: A-share '600519', US 'AAPL', HK '00700'",
+            description="Stock code: US 'AAPL', HK '00700', Taiwan '2330.TW'",
         ),
     ],
     handler=_handle_get_stock_info,
@@ -657,76 +631,7 @@ get_portfolio_snapshot_tool = ToolDefinition(
 ALL_DATA_TOOLS = [
     get_realtime_quote_tool,
     get_daily_history_tool,
-    get_chip_distribution_tool,
     get_analysis_context_tool,
     get_stock_info_tool,
     get_portfolio_snapshot_tool,
 ]
-
-
-# ============================================================
-# get_capital_flow
-# ============================================================
-
-def _handle_get_capital_flow(stock_code: str) -> dict:
-    """Get main-force capital flow data for a stock."""
-    manager = _get_fetcher_manager()
-    try:
-        ctx = manager.get_capital_flow_context(stock_code)
-    except Exception as exc:
-        logger.warning("get_capital_flow failed for %s: %s", stock_code, exc)
-        return {
-            "stock_code": stock_code,
-            "status": "error",
-            "error": f"capital flow fetch failed: {exc}",
-        }
-
-    status = ctx.get("status", "not_supported")
-    if status == "not_supported":
-        return {
-            "stock_code": stock_code,
-            "status": "not_supported",
-            "note": "Capital flow data is only available for A-share stocks (not ETFs/indices).",
-        }
-
-    data = ctx.get("data", {})
-    stock_flow = data.get("stock_flow") or {}
-    sector_rankings = data.get("sector_rankings") or {}
-    errors = ctx.get("errors") or []
-
-    return {
-        "stock_code": stock_code,
-        "status": status,
-        "main_net_inflow": stock_flow.get("main_net_inflow"),
-        "inflow_5d": stock_flow.get("inflow_5d"),
-        "inflow_10d": stock_flow.get("inflow_10d"),
-        "sector_rankings": {
-            "top_inflow_sectors": sector_rankings.get("top", [])[:3],
-            "top_outflow_sectors": sector_rankings.get("bottom", [])[:3],
-        },
-        "errors": errors,
-    }
-
-
-get_capital_flow_tool = ToolDefinition(
-    name="get_capital_flow",
-    description=(
-        "Get main-force (主力) capital flow data for an A-share stock. "
-        "Returns today's net inflow, 5-day and 10-day cumulative inflows, "
-        "and top sector-level capital flow rankings. "
-        "Only supported for A-share individual stocks (not ETFs, indices, HK, or US stocks)."
-    ),
-    parameters=[
-        ToolParameter(
-            name="stock_code",
-            type="string",
-            description="A-share stock code, e.g., '600519'",
-        ),
-    ],
-    handler=_handle_get_capital_flow,
-    category="data",
-    policy=_MARKET_DATA_STOCK_POLICY,
-)
-
-
-ALL_DATA_TOOLS.append(get_capital_flow_tool)

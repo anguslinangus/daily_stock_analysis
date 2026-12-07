@@ -749,18 +749,30 @@ class AlertApiTestCase(unittest.TestCase):
         created = self._create_rule({
             "name": "Market red/yellow",
             "target_scope": "market",
-            "target": " CN ",
+            "target": " US ",
             "alert_type": "market_light_status",
             "parameters": {"statuses": ["red", "yellow"]},
         })
-        self.assertEqual(created["target"], "cn")
+        self.assertEqual(created["target"], "us")
         self.assertEqual(created["parameters"], {"statuses": ["red", "yellow"]})
+
+        retired_cn_rule = self.client.post(
+            "/api/v1/alerts/rules",
+            json={
+                "target_scope": "market",
+                "target": "cn",
+                "alert_type": "market_light_status",
+                "parameters": {"statuses": ["red"]},
+            },
+        )
+        self.assertEqual(retired_cn_rule.status_code, 400, retired_cn_rule.text)
+        self.assertEqual(retired_cn_rule.json()["error"], "validation_error")
 
         invalid_symbol_rule = self.client.post(
             "/api/v1/alerts/rules",
             json={
                 "target_scope": "market",
-                "target": "cn",
+                "target": "us",
                 "alert_type": "price_cross",
                 "parameters": {"direction": "above", "price": 10},
             },
@@ -805,18 +817,18 @@ class AlertApiTestCase(unittest.TestCase):
                 )
                 self.assertEqual(unsupported_market.status_code, 400, unsupported_market.text)
                 self.assertEqual(unsupported_market.json()["error"], "validation_error")
-                self.assertIn("cn, hk, us", unsupported_market.json()["message"])
+                self.assertIn("hk, us", unsupported_market.json()["message"])
 
     def test_dry_run_market_light_rule_uses_snapshot_and_does_not_write_history(self) -> None:
         rule = self._create_rule({
             "name": "Market risk-off",
             "target_scope": "market",
-            "target": "cn",
+            "target": "us",
             "alert_type": "market_light_status",
             "parameters": {"statuses": ["red", "yellow"]},
         })
         snapshot = {
-            "region": "cn",
+            "region": "us",
             "trade_date": "2026-03-07",
             "status": "red",
             "score": 35,
@@ -835,7 +847,7 @@ class AlertApiTestCase(unittest.TestCase):
         async def _run_inline(func, *args, **kwargs):
             return func(*args, **kwargs)
 
-        with patch("src.services.market_light_alerts.get_open_markets_today", return_value={"cn"}), patch(
+        with patch("src.services.market_light_alerts.get_open_markets_today", return_value={"us"}), patch(
             "src.services.market_light_alerts.build_current_snapshot", return_value=snapshot
         ) as build_snapshot, patch("src.services.alert_service.asyncio.to_thread", new=_run_inline):
             resp = self.client.post(f"/api/v1/alerts/rules/{rule['id']}/test")
@@ -848,10 +860,10 @@ class AlertApiTestCase(unittest.TestCase):
         self.assertEqual(payload["observed_value"], 35.0)
         self.assertEqual(payload["evaluated_count"], 1)
         self.assertEqual(payload["triggered_count"], 1)
-        self.assertEqual(payload["target_results"][0]["target"], "cn")
-        self.assertEqual(payload["target_results"][0]["display_target"], "A股大盘")
+        self.assertEqual(payload["target_results"][0]["target"], "us")
+        self.assertEqual(payload["target_results"][0]["display_target"], "美股大盘")
         self.assertEqual(payload["target_results"][0]["observed_value"], 35.0)
-        build_snapshot.assert_called_once_with("cn")
+        build_snapshot.assert_called_once_with("us")
 
         self.assertEqual(self.client.get("/api/v1/alerts/triggers").json()["total"], 0)
         self.assertEqual(self.client.get("/api/v1/alerts/notifications").json()["total"], 0)

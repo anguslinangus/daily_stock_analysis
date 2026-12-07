@@ -25,7 +25,6 @@ from src.storage import ChatSessionStateConflict
 TOOL_DISPLAY_NAMES: Dict[str, str] = {
     "get_realtime_quote":         "获取实时行情",
     "get_daily_history":          "获取历史K线",
-    "get_chip_distribution":      "分析筹码分布",
     "get_analysis_context":       "获取分析上下文",
     "get_stock_info":             "获取股票基本面",
     "search_stock_news":          "搜索股票新闻",
@@ -35,7 +34,6 @@ TOOL_DISPLAY_NAMES: Dict[str, str] = {
     "get_volume_analysis":        "分析量能变化",
     "analyze_pattern":            "识别K线形态",
     "get_market_indices":         "获取市场指数",
-    "get_sector_rankings":        "分析行业板块",
     "get_skill_backtest_summary": "获取技能回测概览",
     "get_strategy_backtest_summary": "获取策略回测概览",
     "get_stock_backtest_summary": "获取个股回测数据",
