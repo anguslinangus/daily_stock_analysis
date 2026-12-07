@@ -157,6 +157,102 @@ class PortfolioApiTestCase(unittest.TestCase):
         delete_resp = self.client.delete(f"/api/v1/portfolio/accounts/{account_id}")
         self.assertEqual(delete_resp.status_code, 200, delete_resp.text)
 
+    def test_legacy_cn_account_rejects_all_new_writes_even_with_explicit_market(self) -> None:
+        legacy = PortfolioService().create_account(
+            name="Legacy CN", broker="Demo", market="cn", base_currency="CNY"
+        )
+        account_id = int(legacy["id"])
+
+        writes = [
+            (
+                "/api/v1/portfolio/trades",
+                {
+                    "account_id": account_id,
+                    "symbol": "AAPL",
+                    "trade_date": "2026-01-02",
+                    "side": "buy",
+                    "quantity": 1,
+                    "price": 100,
+                    "market": "us",
+                    "currency": "USD",
+                },
+            ),
+            (
+                "/api/v1/portfolio/cash-ledger",
+                {
+                    "account_id": account_id,
+                    "event_date": "2026-01-02",
+                    "direction": "in",
+                    "amount": 100,
+                    "currency": "USD",
+                },
+            ),
+            (
+                "/api/v1/portfolio/corporate-actions",
+                {
+                    "account_id": account_id,
+                    "symbol": "AAPL",
+                    "effective_date": "2026-01-02",
+                    "action_type": "cash_dividend",
+                    "market": "us",
+                    "currency": "USD",
+                    "cash_dividend_per_share": 1.0,
+                },
+            ),
+        ]
+        for path, payload in writes:
+            with self.subTest(path=path):
+                resp = self.client.post(path, json=payload)
+                self.assertEqual(resp.status_code, 400, resp.text)
+                body = resp.json()
+                self.assertEqual(body["error_code"], "unsupported_market_cn")
+                # The message names the retired account, not the (valid) US symbol.
+                self.assertIn("陆股账户已停用", body["message"])
+                self.assertNotIn("代码：AAPL", body["message"])
+
+        update_resp = self.client.put(
+            f"/api/v1/portfolio/accounts/{account_id}", json={"market": "us", "base_currency": "USD"}
+        )
+        self.assertEqual(update_resp.status_code, 400, update_resp.text)
+        self.assertEqual(update_resp.json()["error_code"], "unsupported_market_cn")
+
+        trades_resp = self.client.get("/api/v1/portfolio/trades", params={"account_id": account_id})
+        self.assertEqual(trades_resp.json()["total"], 0)
+        self.assertEqual(PortfolioService().repo.get_account(account_id).market, "cn")
+
+    def test_legacy_cn_account_events_stay_deletable(self) -> None:
+        legacy = PortfolioService().create_account(
+            name="Legacy CN", broker="Demo", market="cn", base_currency="CNY"
+        )
+        account_id = int(legacy["id"])
+        repo = PortfolioService().repo
+        # Stored legacy rows written straight to the repository (no write path accepts them now).
+        trade = repo.add_trade(
+            account_id=account_id, trade_uid=None, symbol="600519", market="cn", currency="CNY",
+            trade_date=date(2025, 1, 2), side="buy", quantity=1.0, price=10.0, fee=0.0, tax=0.0,
+        )
+        cash = repo.add_cash_ledger(
+            account_id=account_id, event_date=date(2025, 1, 2), direction="in", amount=100.0, currency="CNY",
+        )
+        action = repo.add_corporate_action(
+            account_id=account_id, symbol="600519", market="cn", currency="CNY",
+            effective_date=date(2025, 1, 3), action_type="cash_dividend", cash_dividend_per_share=1.0,
+        )
+
+        trades_resp = self.client.get("/api/v1/portfolio/trades", params={"account_id": account_id})
+        self.assertEqual(trades_resp.status_code, 200, trades_resp.text)
+        self.assertEqual(trades_resp.json()["total"], 1)
+
+        for path in (
+            f"/api/v1/portfolio/trades/{trade.id}",
+            f"/api/v1/portfolio/cash-ledger/{cash.id}",
+            f"/api/v1/portfolio/corporate-actions/{action.id}",
+            f"/api/v1/portfolio/accounts/{account_id}",
+        ):
+            with self.subTest(path=path):
+                resp = self.client.delete(path)
+                self.assertEqual(resp.status_code, 200, resp.text)
+
     def test_create_cn_account_is_rejected_with_422(self) -> None:
         resp = self.client.post(
             "/api/v1/portfolio/accounts",

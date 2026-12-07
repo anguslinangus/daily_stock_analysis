@@ -137,6 +137,8 @@ def update_account(account_id: int, request: PortfolioAccountUpdateRequest) -> P
         return PortfolioAccountItem(**updated)
     except HTTPException:
         raise
+    except UnsupportedMarketError as exc:
+        raise unsupported_market_error(exc.code, exc.message)
     except ValueError as exc:
         raise _bad_request(exc)
     except Exception as exc:
@@ -193,7 +195,7 @@ def create_trade(request: PortfolioTradeCreateRequest) -> PortfolioEventCreatedR
     except PortfolioConflictError as exc:
         raise _conflict_error(error="conflict", message=str(exc))
     except UnsupportedMarketError as exc:
-        raise unsupported_market_error(exc.code)
+        raise unsupported_market_error(exc.code, exc.message)
     except ValueError as exc:
         raise _bad_request(exc)
     except Exception as exc:
@@ -274,6 +276,8 @@ def create_cash_ledger(request: PortfolioCashLedgerCreateRequest) -> PortfolioEv
         return PortfolioEventCreatedResponse(**data)
     except PortfolioBusyError as exc:
         raise _conflict_error(error="portfolio_busy", message=str(exc))
+    except UnsupportedMarketError as exc:
+        raise unsupported_market_error(exc.code, exc.message)
     except ValueError as exc:
         raise _bad_request(exc)
     except Exception as exc:
@@ -355,6 +359,8 @@ def create_corporate_action(request: PortfolioCorporateActionCreateRequest) -> P
         return PortfolioEventCreatedResponse(**data)
     except PortfolioBusyError as exc:
         raise _conflict_error(error="portfolio_busy", message=str(exc))
+    except UnsupportedMarketError as exc:
+        raise unsupported_market_error(exc.code, exc.message)
     except ValueError as exc:
         raise _bad_request(exc)
     except Exception as exc:

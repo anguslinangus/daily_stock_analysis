@@ -239,3 +239,24 @@ def test_watchlist_clear_takes_effect_despite_container_override(tmp_path):
             assert get_watchlist(service=service).stock_codes == []
         finally:
             Config.reset_instance()
+
+
+def test_watchlist_writes_drop_legacy_a_share_entries(tmp_path) -> None:
+    """STOCK_LIST writes reject A-share codes, so add/remove must not be blocked
+    by a legacy entry already in the list: the write drops it instead."""
+    env_path = tmp_path / ".env"
+    env_path.write_text("STOCK_LIST=600519,NVDA\nGEMINI_API_KEY=test\n", encoding="utf-8")
+    with patch.dict(os.environ, {"ENV_FILE": str(env_path)}, clear=True):
+        Config.reset_instance()
+        try:
+            setup_env()
+            service = SystemConfigService(manager=ConfigManager(env_path=env_path))
+
+            added = add_to_watchlist(WatchlistRequest(stock_code="AAPL"), service=service)
+            assert added.stock_codes == ["NVDA", "AAPL"]
+            assert "STOCK_LIST=NVDA,AAPL" in env_path.read_text(encoding="utf-8")
+
+            removed = remove_from_watchlist(WatchlistRequest(stock_code="NVDA"), service=service)
+            assert removed.stock_codes == ["AAPL"]
+        finally:
+            Config.reset_instance()

@@ -8,7 +8,7 @@
 
 端点先把输入统一为 canonical code。实时行情、历史和报告链使用 canonical code；对可能由旧入口按别名持久化的 intelligence 与 monitor 记录，读取时会展开仓库既有等价代码集合并按 ID 去重：
 
-- 陆股（沪深京）：市场已停用。档案端点只用于读取旧 `cn` 记录，不会为陆股代码写入新数据；分析、自选、告警等写入入口会以 `unsupported_market_cn` 拒绝陆股代码。
+- 陆股（沪深京）：市场已停用。档案端点对陆股代码直接返回 HTTP 400 `unsupported_market_cn`（不查询下游）；已存的陆股报告请通过历史记录端点（`GET /api/v1/history/{id}`）读取。分析、自选、告警等写入入口同样以 `unsupported_market_cn` 拒绝陆股代码。
 - 日股：`7203.T` 保留 Yahoo canonical suffix，并返回 `market=jp`。
 - 韩股：`005930.KS`、`247540.KQ` 保留 Yahoo canonical suffix，并返回 `market=kr`；股票索引唯一识别出的旧裸代码也沿用解析后的韩国市场身份。缓存持仓中的旧裸六位韩股在 market 已明确为 `kr` 时按解析身份与档案 suffix 的数字主体比较，不会被当作陆股代码拒绝。
 - 台股：profile 入口接受 4–6 位 `.TW` / `.TWO` Yahoo suffix（包括六位 ETF），并返回 `market=tw`。市场限定的资讯查询兼容旧裸数字 scope，但 `global` 查询继续排除该歧义别名；缓存持仓已明确 `market=tw` 时，旧裸代码按同市场数字主体与档案匹配。

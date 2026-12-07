@@ -3525,6 +3525,37 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         self.assertIn("930956.CSI", ctx.exception.detail["message"])
         queue.submit_tasks_batch.assert_not_called()
 
+    def test_trigger_analysis_batch_all_rejected_returns_400(self) -> None:
+        """A batch whose every item is rejected must 400, never 202 with nothing queued."""
+        if trigger_analysis is None:
+            self.skipTest("fastapi is not installed in this test environment")
+
+        for async_mode in (True, False):
+            with self.subTest(async_mode=async_mode):
+                queue = MagicMock()
+                with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
+                    with self.assertRaises(Exception) as ctx:
+                        trigger_analysis(
+                            request=SimpleNamespace(
+                                stock_code=None,
+                                stock_codes=["600519", "000001.SZ", "SH601318"],
+                                stock_name=None,
+                                original_query=None,
+                                selection_source="manual",
+                                report_type="detailed",
+                                force_refresh=False,
+                                async_mode=async_mode,
+                                notify=True,
+                                analysis_phase="auto",
+                            ),
+                            config=SimpleNamespace(),
+                        )
+
+                self.assertEqual(ctx.exception.status_code, 400)
+                self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+                self.assertIn("600519", ctx.exception.detail["message"])
+                queue.submit_tasks_batch.assert_not_called()
+
     def test_trigger_analysis_accepts_camel_case_report_language_alias(self) -> None:
         if trigger_analysis is None or analysis_endpoint_module is None:
             self.skipTest("analysis endpoint helpers unavailable in this environment")

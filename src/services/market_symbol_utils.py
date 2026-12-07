@@ -8,8 +8,13 @@ without introducing import cycles.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
-from typing import Optional
+from typing import List, Optional, Sequence, Tuple, TypeVar
+
+logger = logging.getLogger(__name__)
+
+_T = TypeVar("_T")
 
 
 @dataclass(frozen=True)
@@ -192,11 +197,12 @@ class DataFetchError(Exception):
 class UnsupportedMarketError(DataFetchError):
     """Raised when a code belongs to a market this system no longer supports."""
 
-    def __init__(self, code: str, market_hint: str = "cn"):
+    def __init__(self, code: str, market_hint: str = "cn", *, message: Optional[str] = None):
         self.code = (code or "").strip()
         self.market_hint = market_hint
         self.error_code = UNSUPPORTED_MARKET_CN_ERROR_CODE
-        super().__init__(mainland_a_share_rejection_message(self.code))
+        self.message = message or mainland_a_share_rejection_message(self.code)
+        super().__init__(self.message)
 
 
 def is_mainland_a_share_code(stock_code: Optional[str]) -> bool:
@@ -242,7 +248,71 @@ def mainland_a_share_rejection_message(code: str) -> str:
     )
 
 
+_RETIRED_ACCOUNT_ACTIONS = {
+    "trade": ("不能新增交易", "accept no new trades"),
+    "cash": ("不能新增资金流水", "accept no new cash ledger entries"),
+    "corporate_action": ("不能新增公司行动", "accept no new corporate actions"),
+    "update": ("不能修改账户", "cannot be edited"),
+}
+
+
+def mainland_account_rejection_message(account_id: object, action: str) -> str:
+    """Bilingual rejection for writes on a stored ``market=cn`` portfolio account.
+
+    Retired accounts stay readable and deletable; only new writes are refused.
+    """
+    zh, en = _RETIRED_ACCOUNT_ACTIONS[action]
+    return (
+        f"陆股账户已停用，{zh}（账户 {account_id}），仅可查看或删除。"
+        f" Mainland China A-share (cn) accounts are retired and {en}"
+        f" (account {account_id}); they can only be viewed or deleted."
+    )
+
+
+def mainland_account_error(account_id: object, action: str) -> UnsupportedMarketError:
+    """Build the :class:`UnsupportedMarketError` raised for a retired cn account."""
+    return UnsupportedMarketError(
+        str(account_id), message=mainland_account_rejection_message(account_id, action)
+    )
+
+
 def ensure_not_mainland_a_share(stock_code: Optional[str]) -> None:
     """Raise :class:`UnsupportedMarketError` for mainland A-share codes."""
     if is_mainland_a_share_code(stock_code):
         raise UnsupportedMarketError(stock_code or "")
+
+
+def drop_mainland_a_share_codes(
+    codes: Sequence[str],
+    analysis_targets: Optional[Sequence[_T]] = None,
+    *,
+    log: Optional[logging.Logger] = None,
+) -> Tuple[List[str], Optional[List[_T]]]:
+    """Skip mainland A-share codes from a watchlist (STOCK_LIST / broker holdings).
+
+    Legacy watchlists may still list SH/SZ/BJ codes; they are dropped with one
+    ``skipped_a_share_codes=`` warning per call instead of failing the run.
+    ``analysis_targets`` (when given) stays aligned with ``codes``. Shared by the
+    CLI entry (``main``) and ``StockAnalysisPipeline.run`` so every caller
+    (CLI, scheduler, bot ``/batch``) filters the same way. ``log`` lets the
+    caller keep the warning under its own logger name.
+    """
+    targets = list(analysis_targets) if analysis_targets is not None else None
+    if targets is not None and len(targets) != len(codes):
+        raise ValueError("analysis_targets must align with stock_codes")
+    kept_codes: List[str] = []
+    kept_targets: List[_T] = []
+    skipped: List[str] = []
+    for index, code in enumerate(codes):
+        if is_mainland_a_share_code(code):
+            skipped.append(str(code).strip())
+            continue
+        kept_codes.append(code)
+        if targets is not None:
+            kept_targets.append(targets[index])
+    if skipped:
+        (log or logger).warning(
+            "陆股（沪深京）已不再支持，本轮跳过: skipped_a_share_codes=%s",
+            ",".join(skipped),
+        )
+    return kept_codes, (kept_targets if targets is not None else None)

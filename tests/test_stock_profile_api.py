@@ -691,6 +691,32 @@ def test_profile_endpoint_validates_code_and_exposes_contract() -> None:
             _reset_auth_globals()
 
 
+def test_profile_endpoint_rejects_mainland_a_share_codes() -> None:
+    _reset_auth_globals()
+    with tempfile.TemporaryDirectory() as temp_dir:
+        try:
+            os.environ["DATABASE_PATH"] = str(Path(temp_dir) / "profile.db")
+            os.environ["ADMIN_AUTH_ENABLED"] = "false"
+            Config.reset_instance()
+            DatabaseManager.reset_instance()
+            client = TestClient(create_app(static_dir=Path(temp_dir) / "empty-static"))
+            with patch("api.v1.endpoints.stocks.StockProfileService.get_profile") as get_profile:
+                responses = [
+                    client.get(f"/api/v1/stocks/{code}/profile")
+                    for code in ("600519", "SH600519", "000001.SZ", "SZ000660")
+                ]
+
+            assert [item.status_code for item in responses] == [400, 400, 400, 400]
+            assert {item.json()["error_code"] for item in responses} == {"unsupported_market_cn"}
+            get_profile.assert_not_called()
+        finally:
+            DatabaseManager.reset_instance()
+            Config.reset_instance()
+            os.environ.pop("DATABASE_PATH", None)
+            os.environ.pop("ADMIN_AUTH_ENABLED", None)
+            _reset_auth_globals()
+
+
 def test_static_openapi_matches_stock_profile_runtime_contract() -> None:
     static_spec = json.loads(
         (Path(__file__).resolve().parents[1] / "docs" / "architecture" / "api_spec.json").read_text(

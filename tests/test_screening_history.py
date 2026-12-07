@@ -605,6 +605,14 @@ class ScreeningHistoryTestCase(unittest.TestCase):
         source_history = service.source_history(limit=10)
         self.assertEqual(source_history["fallback_runs"], 1)
 
+    def test_save_without_market_defaults_to_us(self) -> None:
+        payload = {"run_id": "screen-run-no-market", "strategy": "dual_low", "candidates": []}
+        self.assertEqual(self.db.save_screening_run(payload), 1)
+
+        stored = self.db.get_screening_run("screen-run-no-market")
+        assert stored is not None
+        self.assertEqual(stored["market"], "us")
+
     def test_save_is_idempotent_and_source_history_aggregates_failures(self) -> None:
         payload = {
             "run_id": "screen-run-2",

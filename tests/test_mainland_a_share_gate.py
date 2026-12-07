@@ -375,3 +375,122 @@ class TestMarketDetectionWithoutCn:
         assert get_market_role("600519", "zh") == "美股"
         assert "US stock" in get_market_guidelines(None, "en")
         assert "A 股**" not in get_market_guidelines("600519", "zh")
+
+
+class TestPipelineGate:
+    """StockAnalysisPipeline drops legacy A-share codes before any fetch/LLM work."""
+
+    @staticmethod
+    def _build_pipeline(stock_list=None):
+        from src.core.pipeline import StockAnalysisPipeline
+
+        pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
+        pipeline.max_workers = 1
+        pipeline.fetcher_manager = MagicMock()
+        pipeline.db = MagicMock()
+        pipeline.process_single_stock = MagicMock(
+            side_effect=lambda code, **_: SimpleNamespace(code=code, success=True)
+        )
+        pipeline._save_local_report = MagicMock()
+        pipeline._send_notifications = MagicMock()
+        pipeline.config = SimpleNamespace(
+            stock_list=list(stock_list or []),
+            refresh_stock_list=lambda: None,
+            single_stock_notify=False,
+            report_type="simple",
+            analysis_delay=0,
+        )
+        return pipeline
+
+    def test_run_drops_a_share_codes_with_one_warning(self, caplog):
+        pipeline = self._build_pipeline()
+
+        with caplog.at_level("WARNING"):
+            results = pipeline.run(stock_codes=["600519", "AAPL"], send_notification=False)
+
+        assert [r.code for r in results] == ["AAPL"]
+        assert [c.args[0] for c in pipeline.process_single_stock.call_args_list] == ["AAPL"]
+        pipeline.fetcher_manager.prefetch_stock_names.assert_called_once_with(["AAPL"], use_bulk=False)
+        assert any("skipped_a_share_codes=600519" in r.getMessage() for r in caplog.records)
+
+    def test_run_filters_config_stock_list(self):
+        pipeline = self._build_pipeline(stock_list=["SH600519", "NVDA"])
+
+        results = pipeline.run(send_notification=False)
+
+        assert [r.code for r in results] == ["NVDA"]
+
+    def test_run_with_only_a_share_codes_does_nothing(self):
+        pipeline = self._build_pipeline()
+
+        assert pipeline.run(stock_codes=["600519", "000001.SZ"], send_notification=True) == []
+        pipeline.process_single_stock.assert_not_called()
+        pipeline._send_notifications.assert_not_called()
+
+    @staticmethod
+    def _build_single_stock_pipeline():
+        from src.core.pipeline import StockAnalysisPipeline
+
+        pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
+        pipeline.fetcher_manager = MagicMock()
+        pipeline.db = MagicMock()
+        pipeline.db.has_today_data.return_value = False
+        pipeline._resolve_resume_target_date = MagicMock(return_value=None)
+        pipeline._emit_progress = MagicMock()
+        pipeline.analyze_stock = MagicMock()
+        return pipeline
+
+    def test_process_single_stock_rejects_a_share_without_llm(self):
+        pipeline = self._build_single_stock_pipeline()
+
+        assert pipeline.process_single_stock("600519") is None
+        pipeline.analyze_stock.assert_not_called()
+        pipeline.fetcher_manager.get_daily_data.assert_not_called()
+
+    def test_process_single_stock_stops_on_unsupported_market_from_fetch(self):
+        from datetime import date as _date
+
+        pipeline = self._build_single_stock_pipeline()
+        pipeline._resolve_resume_target_date = MagicMock(return_value=_date(2026, 1, 2))
+        pipeline.fetcher_manager.get_daily_data.side_effect = UnsupportedMarketError("XYZ")
+
+        assert pipeline.process_single_stock("XYZ") is None
+        pipeline.analyze_stock.assert_not_called()
+
+
+class TestBotBatchGate:
+    def test_batch_with_legacy_stock_list_analyses_only_supported_codes(self):
+        import main
+        from bot.commands.batch import BatchCommand
+        from bot.models import BotMessage
+
+        built = []
+
+        def _factory(**_kwargs):
+            pipeline = TestPipelineGate._build_pipeline()
+            built.append(pipeline)
+            return pipeline
+
+        class _SyncThread:
+            def __init__(self, target, args=(), daemon=None):
+                self._target, self._args = target, args
+
+            def start(self):
+                self._target(*self._args)
+
+        config = SimpleNamespace(
+            stock_list=["600519", "AAPL"],
+            refresh_stock_list=lambda: None,
+        )
+        message = MagicMock(spec=BotMessage)
+        with patch("src.config.get_config", return_value=config), \
+                patch("bot.commands.batch.threading", SimpleNamespace(Thread=_SyncThread)), \
+                patch.object(main, "StockAnalysisPipeline", _factory, create=True):
+            response = BatchCommand().execute(message, [])
+
+        assert len(built) == 1
+        pipeline = built[0]
+        assert [c.args[0] for c in pipeline.process_single_stock.call_args_list] == ["AAPL"]
+        sent_results = pipeline._send_notifications.call_args.args[0]
+        assert [r.code for r in sent_results] == ["AAPL"]
+        assert "600519" not in response.text

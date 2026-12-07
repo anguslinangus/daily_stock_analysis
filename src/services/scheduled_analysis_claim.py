@@ -40,7 +40,7 @@ def claim_scheduled_analysis(config: Any, args: Any, scheduled_for: datetime) ->
             for key in ("no_notify", "no_market_review", "dry_run", "force_run", "single_notify")
         },
         "market_review_enabled": bool(getattr(config, "market_review_enabled", False)),
-        "market_review_region": getattr(config, "market_review_region", "cn"),
+        "market_review_region": getattr(config, "market_review_region", "us"),
         "report_language": getattr(config, "report_language", "zh"),
         "report_type": getattr(config, "report_type", "simple"),
     }

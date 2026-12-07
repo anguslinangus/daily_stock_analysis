@@ -94,6 +94,7 @@ from src.services.stock_list_parser import (
 from src.services.stock_code_utils import resolve_index_stock_code_for_analysis
 from src.services.market_symbol_utils import (
     UNSUPPORTED_MARKET_CN_ERROR_CODE,
+    drop_mainland_a_share_codes,
     is_mainland_a_share_code,
     mainland_a_share_rejection_message,
 )
@@ -541,31 +542,8 @@ def _drop_mainland_a_share_codes(
     codes: List[str],
     analysis_targets: Optional[List[AnalysisTarget]] = None,
 ) -> Tuple[List[str], Optional[List[AnalysisTarget]]]:
-    """Skip mainland A-share codes from STOCK_LIST / broker holdings.
-
-    Legacy watchlists may still list SH/SZ/BJ codes; they are dropped with one
-    ``skipped_a_share_codes=`` warning per call instead of failing the run.
-    ``analysis_targets`` (when given) stays aligned with ``codes``.
-    """
-    targets = list(analysis_targets) if analysis_targets is not None else None
-    if targets is not None and len(targets) != len(codes):
-        raise ValueError("analysis_targets must align with stock_codes")
-    kept_codes: List[str] = []
-    kept_targets: List[AnalysisTarget] = []
-    skipped: List[str] = []
-    for index, code in enumerate(codes):
-        if is_mainland_a_share_code(code):
-            skipped.append(str(code).strip())
-            continue
-        kept_codes.append(code)
-        if targets is not None:
-            kept_targets.append(targets[index])
-    if skipped:
-        logger.warning(
-            "陆股（沪深京）已不再支持，本轮跳过: skipped_a_share_codes=%s",
-            ",".join(skipped),
-        )
-    return kept_codes, (kept_targets if targets is not None else None)
+    """Skip legacy A-share codes (see ``market_symbol_utils.drop_mainland_a_share_codes``)."""
+    return drop_mainland_a_share_codes(codes, analysis_targets, log=logger)
 
 
 def _reject_mainland_a_share_tokens(tokens: List[str], *, entry_label: str) -> bool:

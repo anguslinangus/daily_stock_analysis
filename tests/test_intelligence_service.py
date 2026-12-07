@@ -157,6 +157,27 @@ class IntelligenceServiceTestCase(unittest.TestCase):
         self.assertEqual(items["items"][0]["scope_type"], "market")
         self.assertTrue(items["items"][0]["url"].startswith("https://news.example.com/"))
 
+    def test_upsert_without_market_dedupes_against_default_us_row(self) -> None:
+        now = datetime.now()
+        item = {
+            "source_name": "no-market-feed",
+            "source_type": "rss",
+            "title": "Market-less item",
+            "summary": "first",
+            "url": "https://news.example.com/no-market",
+            "source": "no-market-feed",
+            "published_at": now,
+            "fetched_at": now,
+            "scope_type": "market",
+            "scope_value": None,
+        }
+        self.assertEqual(self.service.repo.upsert_items([dict(item)]), 1)
+        self.assertEqual(self.service.repo.upsert_items([dict(item, summary="refreshed")]), 0)
+
+        rows, total = self.service.repo.list_items(market="us")
+        self.assertEqual(total, 1)
+        self.assertEqual(rows[0].summary, "refreshed")
+
     def test_symbol_scope_filter_is_case_insensitive_for_legacy_items(self) -> None:
         now = datetime.now()
         saved = self.service.repo.upsert_items([

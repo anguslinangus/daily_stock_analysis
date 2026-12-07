@@ -2837,7 +2837,7 @@ class DatabaseManager(metaclass=_DatabaseManagerMeta):
 
         values = {
             "strategy": str(normalized_payload.get("strategy") or "").strip() or "unknown",
-            "market": str(normalized_payload.get("market") or "").strip() or "cn",
+            "market": str(normalized_payload.get("market") or "").strip() or "us",
             "snapshot_source": str(normalized_payload.get("snapshot_source") or "").strip() or None,
             "snapshot_count": self._optional_int(normalized_payload.get("snapshot_count")),
             "after_filter_count": self._optional_int(normalized_payload.get("after_filter_count")),

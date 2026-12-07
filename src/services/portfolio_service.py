@@ -18,7 +18,7 @@ from data_provider.base import canonical_stock_code, normalize_stock_code
 from src.config import get_config
 from src.services import fx_service as fx_service_module
 from src.services.fx_service import FxService
-from src.services.market_symbol_utils import UnsupportedMarketError, ensure_not_mainland_a_share
+from src.services.market_symbol_utils import ensure_not_mainland_a_share, mainland_account_error
 from src.utils.currency import currency_for_market, resolve_base_currency
 from src.repositories.portfolio_repo import (
     DuplicateTradeDedupHashError,
@@ -192,6 +192,12 @@ class PortfolioService:
             fields["is_active"] = bool(is_active)
         if not fields:
             raise ValueError("No fields provided for update")
+        # Retired cn accounts stay readable and deletable (including toggling
+        # is_active) but take no other edits.
+        if set(fields) - {"is_active"}:
+            existing = self.repo.get_account(account_id, include_inactive=True)
+            if existing is not None:
+                self._ensure_account_accepts_writes(existing, action="update")
 
         row = self.repo.update_account(account_id, fields)
         if row is None:
@@ -325,11 +331,10 @@ class PortfolioService:
         dedup_hash_norm = (dedup_hash or "").strip() or None
         try:
             account = self._require_active_account_in_session(session=session, account_id=account_id)
-            market_norm = self._normalize_market(market or account.market)
             # Mainland A-share accounts and codes stay readable but take no new trades.
+            self._ensure_account_accepts_writes(account, action="trade")
             ensure_not_mainland_a_share(symbol)
-            if market_norm == LEGACY_CN_MARKET:
-                raise UnsupportedMarketError(symbol)
+            market_norm = self._normalize_market(market or account.market)
             self._validate_trade_identity(
                 account_id=account_id,
                 trade_uid=trade_uid_norm,
@@ -403,6 +408,7 @@ class PortfolioService:
         try:
             with self.repo.portfolio_write_session() as session:
                 account = self._require_active_account_in_session(session=session, account_id=account_id)
+                self._ensure_account_accepts_writes(account, action="cash")
                 if source_uid_norm and self.repo.has_cash_source_uid_in_session(
                     session=session, account_id=account_id, source_uid=source_uid_norm
                 ):
@@ -461,6 +467,8 @@ class PortfolioService:
                 raise ValueError("split_ratio must be > 0 for split_adjustment")
         with self.repo.portfolio_write_session() as session:
             account = self._require_active_account_in_session(session=session, account_id=account_id)
+            self._ensure_account_accepts_writes(account, action="corporate_action")
+            ensure_not_mainland_a_share(symbol)
             market_norm = self._normalize_market(market or account.market)
             symbol_norm = self._normalize_symbol_for_storage(symbol)
             if not symbol_norm:
@@ -1945,6 +1953,12 @@ class PortfolioService:
             to_currency=to_currency,
             as_of_date=as_of_date,
         )
+
+    @staticmethod
+    def _ensure_account_accepts_writes(account: Any, *, action: str) -> None:
+        """Refuse new writes on a stored ``market=cn`` account (read/delete stay allowed)."""
+        if (getattr(account, "market", "") or "").strip().lower() == LEGACY_CN_MARKET:
+            raise mainland_account_error(getattr(account, "id", ""), action)
 
     def _require_active_account(self, account_id: int) -> Any:
         account = self.repo.get_account(account_id, include_inactive=False)

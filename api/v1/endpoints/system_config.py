@@ -43,7 +43,26 @@ from src.services.system_config_service import (
 )
 from src.services.runtime_scheduler import RuntimeSchedulerService
 
+from src.services.market_symbol_utils import UNSUPPORTED_MARKET_CN_ERROR_CODE
+
 logger = logging.getLogger(__name__)
+
+
+def _config_write_validation_error(exc: ConfigValidationError) -> HTTPException:
+    """400 for a rejected `.env` write (PUT /config and import).
+
+    Keeps the ``validation_failed`` envelope the Settings page renders per field
+    and adds ``error_code`` ``unsupported_market_cn`` when STOCK_LIST carries
+    mainland A-share codes, so clients can branch on it.
+    """
+    detail = {
+        "error": "validation_failed",
+        "message": "System configuration validation failed",
+        "issues": exc.issues,
+    }
+    if any(issue.get("code") == UNSUPPORTED_MARKET_CN_ERROR_CODE for issue in exc.issues):
+        detail["error_code"] = UNSUPPORTED_MARKET_CN_ERROR_CODE
+    return HTTPException(status_code=400, detail=detail)
 
 router = APIRouter()
 
@@ -387,14 +406,7 @@ def update_system_config(
         )
         return UpdateSystemConfigResponse.model_validate(payload)
     except ConfigValidationError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "error": "validation_failed",
-                "message": "System configuration validation failed",
-                "issues": exc.issues,
-            },
-        )
+        raise _config_write_validation_error(exc)
     except ConfigConflictError as exc:
         raise HTTPException(
             status_code=409,
@@ -506,14 +518,7 @@ def import_system_config(
             },
         )
     except ConfigValidationError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "error": "validation_failed",
-                "message": "System configuration validation failed",
-                "issues": exc.issues,
-            },
-        )
+        raise _config_write_validation_error(exc)
     except ConfigConflictError as exc:
         raise HTTPException(
             status_code=409,

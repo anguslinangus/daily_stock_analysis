@@ -43,6 +43,7 @@ from src.services.import_parser import (
 from src.services.stock_service import StockService
 from src.services.stock_profile_service import InvalidStockProfileCode, StockProfileService
 from src.services.run_diagnostics import sanitize_diagnostic_text
+from src.services.market_symbol_utils import drop_mainland_a_share_codes
 from src.services.stock_list_parser import split_stock_list
 from src.services.system_config_service import SystemConfigService
 from data_provider.base import normalize_stock_code
@@ -66,8 +67,14 @@ def _read_watchlist_codes(service: SystemConfigService) -> list:
     return split_stock_list(stock_list_str)
 
 
-def _write_watchlist_codes(service: SystemConfigService, codes: list) -> None:
-    """Persist stock codes to STOCK_LIST as-is (no normalization)."""
+def _write_watchlist_codes(service: SystemConfigService, codes: list) -> list:
+    """Persist stock codes to STOCK_LIST as-is (no normalization).
+
+    STOCK_LIST writes reject mainland A-share codes, so legacy entries still in
+    the list are dropped here instead of blocking every add/remove. Returns the
+    codes actually written.
+    """
+    codes, _ = drop_mainland_a_share_codes(codes)
     config_data = service.get_config(include_schema=False)
     config_version = config_data.get("config_version", "")
     service.update(
@@ -76,6 +83,7 @@ def _write_watchlist_codes(service: SystemConfigService, codes: list) -> None:
         mask_token="******",
         reload_now=True,
     )
+    return codes
 
 
 # Stock code validation patterns (aligned with frontend validateStockCode)
@@ -366,7 +374,7 @@ def add_to_watchlist(
         existing_keys = [_watchlist_match_key(c) for c in codes]
         if _watchlist_match_key(validated) not in existing_keys:
             codes.append(request.stock_code.strip())
-            _write_watchlist_codes(service, codes)
+            codes = _write_watchlist_codes(service, codes)
         return WatchlistResponse(stock_codes=codes, message=f"已加入 {request.stock_code.strip()}")
     except HTTPException:
         raise
@@ -401,7 +409,7 @@ def remove_from_watchlist(
         if requested_key in existing_keys:
             idx = existing_keys.index(requested_key)
             codes.pop(idx)
-            _write_watchlist_codes(service, codes)
+            codes = _write_watchlist_codes(service, codes)
         return WatchlistResponse(stock_codes=codes, message=f"已移除 {request.stock_code.strip()}")
     except HTTPException:
         raise
@@ -429,6 +437,16 @@ def get_stock_profile(
 ) -> StockProfileResponse:
     """Return partial profile data without failing on one optional block."""
     _validate_and_normalize_stock_code(stock_code)
+    try:
+        canonical_code = StockProfileService.canonicalize_code(stock_code)
+    except InvalidStockProfileCode:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "invalid_stock_code", "message": "股票代码与交易所不匹配"},
+        )
+    # Mainland A-share profiles are retired (no Web caller reads them; stored
+    # A-share reports stay readable through the history endpoints).
+    reject_mainland_a_share(stock_code, canonical_code)
     try:
         return StockProfileResponse(
             **StockProfileService().get_profile(stock_code, history_days=history_days)

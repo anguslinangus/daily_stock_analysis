@@ -393,7 +393,7 @@ def reassess_signal(request: DecisionSignalReassessRequest) -> DecisionSignalRea
     except DecisionSignalReassessGuardrailBlockedError as exc:
         raise _guardrail_blocked(exc)
     except UnsupportedMarketError as exc:
-        raise unsupported_market_error(exc.code)
+        raise unsupported_market_error(exc.code, exc.message)
     except Exception as exc:
         raise _internal_error("Reassess decision signal failed", exc)
 

@@ -427,6 +427,35 @@ class SystemConfigApiTestCase(unittest.TestCase):
         }
         self.assertEqual(item_map["CUSTOM_WEBHOOK_BODY_TEMPLATE"]["value"], template)
 
+    def test_put_config_rejects_stock_list_with_a_share_codes(self) -> None:
+        before = self.env_path.read_text(encoding="utf-8")
+        current = system_config.get_system_config(include_schema=False, service=self.service).model_dump()
+        with self.assertRaises(HTTPException) as context:
+            system_config.update_system_config(
+                request=UpdateSystemConfigRequest(
+                    config_version=current["config_version"],
+                    reload_now=False,
+                    items=[{"key": "STOCK_LIST", "value": "600519,AAPL,SZ000001"}],
+                ),
+                service=self.service,
+            )
+
+        self.assertEqual(context.exception.status_code, 400)
+        detail = context.exception.detail
+        self.assertEqual(detail["error"], "validation_failed")
+        self.assertEqual(detail["error_code"], "unsupported_market_cn")
+        issue = next(i for i in detail["issues"] if i["key"] == "STOCK_LIST")
+        self.assertEqual(issue["code"], "unsupported_market_cn")
+        self.assertEqual(issue["severity"], "error")
+        self.assertIn("600519", issue["message"])
+        self.assertIn("SZ000001", issue["message"])
+        self.assertNotIn("AAPL", issue["message"])
+        self.assertEqual(self.env_path.read_text(encoding="utf-8"), before)
+
+        # The validate endpoint the Settings page calls first reports the same issue.
+        validate_issues = self.service.validate(items=[{"key": "STOCK_LIST", "value": "600519,AAPL"}])["issues"]
+        self.assertIn("unsupported_market_cn", {i["code"] for i in validate_issues})
+
     def test_put_config_returns_conflict_when_version_is_stale(self) -> None:
         with self.assertRaises(HTTPException) as context:
             system_config.update_system_config(

@@ -14,6 +14,7 @@ from typing import List
 
 from bot.commands.base import BotCommand
 from bot.models import BotMessage, BotResponse
+from src.services.market_symbol_utils import drop_mainland_a_share_codes
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,8 @@ class BatchCommand(BotCommand):
         config = get_config()
         config.refresh_stock_list()
         
-        stock_list = config.stock_list
+        # Legacy A-share codes are skipped (the pipeline also drops them).
+        stock_list, _ = drop_mainland_a_share_codes(list(config.stock_list or []))
         
         if not stock_list:
             return BotResponse.error_response(

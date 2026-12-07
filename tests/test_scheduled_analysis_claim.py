@@ -158,6 +158,12 @@ class ScheduledAnalysisClaimTests(unittest.TestCase):
         reordered = _config(self.database, ["aapl", "NVDA", "AAPL"])
         self.assertFalse(claim_scheduled_analysis(reordered, self.args, DUE))
 
+    def test_missing_market_review_region_defaults_to_us_workload(self):
+        # Config objects without the attribute must hash like the runtime default (us).
+        self.assertTrue(claim_scheduled_analysis(self.config, self.args, DUE))
+        explicit_us = SimpleNamespace(**vars(self.config), market_review_region="us")
+        self.assertFalse(claim_scheduled_analysis(explicit_us, self.args, DUE))
+
     def test_startup_and_manual_callbacks_bypass_claims(self):
         calls = []
         scheduler = _scheduler(self.config, lambda: calls.append("run"))

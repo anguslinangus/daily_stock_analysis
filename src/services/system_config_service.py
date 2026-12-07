@@ -91,6 +91,11 @@ from src.notification_noise import validate_notification_timezone
 from src.notification_sender.gotify_sender import resolve_gotify_message_endpoint
 from src.notification_sender.ntfy_sender import resolve_ntfy_endpoint
 from src.services.stock_list_parser import split_stock_list
+from src.services.market_symbol_utils import (
+    UNSUPPORTED_MARKET_CN_ERROR_CODE,
+    is_mainland_a_share_code,
+    mainland_a_share_rejection_message,
+)
 from src.services.generation_backend_status_service import GenerationBackendStatusService
 from src.services.agent_backend_status_service import AgentBackendStatusService
 
@@ -2667,6 +2672,20 @@ class SystemConfigService:
         # Empty values are valid for non-required fields (skip type validation)
         if not value.strip() and not is_required:
             return issues
+
+        if key == "STOCK_LIST":
+            a_share_codes = [
+                code for code in split_stock_list(value) if is_mainland_a_share_code(code)
+            ]
+            if a_share_codes:
+                return [{
+                    "key": key,
+                    "code": UNSUPPORTED_MARKET_CN_ERROR_CODE,
+                    "message": mainland_a_share_rejection_message(", ".join(a_share_codes)),
+                    "severity": "error",
+                    "expected": "HK/US/JP/KR/TW codes only",
+                    "actual": ",".join(a_share_codes),
+                }]
 
         if ("\n" in value or "\r" in value) and data_type != "json":
             issues.append(

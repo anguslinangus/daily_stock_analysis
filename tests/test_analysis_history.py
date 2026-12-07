@@ -1499,6 +1499,42 @@ class AnalysisHistoryTestCase(unittest.TestCase):
         self.assertEqual(payload["meta"]["current_price"], 300.0)
         self.assertIsNone(payload["meta"]["change_pct"])
 
+    @patch("src.auth.is_auth_enabled", return_value=False)
+    def test_history_detail_opens_stored_a_share_report(self, mock_auth) -> None:
+        """A stored 600519 report stays readable over HTTP after the A-share removal."""
+        if TestClient is None or create_app is None:
+            self.skipTest("fastapi is not installed in this test environment")
+
+        result = AnalysisResult(
+            code="600519",
+            name="贵州茅台",
+            sentiment_score=66,
+            trend_prediction="震荡",
+            operation_advice="观望",
+            analysis_summary="历史陆股报告",
+        )
+        record_id = self.db.save_analysis_history(
+            result=result,
+            query_id="query_legacy_a_share",
+            report_type="simple",
+            news_content="新闻摘要",
+            context_snapshot=None,
+            save_snapshot=False,
+        )
+        self.assertGreater(record_id, 0)
+
+        static_dir = Path(self._temp_dir.name) / "empty-static"
+        static_dir.mkdir(exist_ok=True)
+        client = TestClient(create_app(static_dir=static_dir))
+
+        response = client.get(f"/api/v1/history/{record_id}")
+
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["meta"]["stock_code"], "600519")
+        self.assertEqual(payload["meta"]["stock_name"], "贵州茅台")
+        self.assertEqual(payload["summary"]["analysis_summary"], "历史陆股报告")
+
     def test_history_detail_accepts_dict_raw_result(self) -> None:
         """_record_to_detail_dict should handle dict raw_result without json.loads errors."""
         result = self._build_result()

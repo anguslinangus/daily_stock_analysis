@@ -121,7 +121,8 @@ class PortfolioServiceTestCase(unittest.TestCase):
     def test_snapshot_aggregates_in_usd_base_currency(self) -> None:
         self._use_base_currency("USD")
         account = self.service.create_account(name="CN", broker="Demo", market="cn", base_currency="CNY")
-        self.service.record_cash_ledger(
+        # Stored legacy cash row: cn accounts take no new service writes.
+        self.service.repo.add_cash_ledger(
             account_id=account["id"], event_date=date(2026, 1, 1), direction="in", amount=7200.0, currency="CNY"
         )
         self.service.repo.save_fx_rate(
@@ -158,7 +159,8 @@ class PortfolioServiceTestCase(unittest.TestCase):
     def test_snapshot_reports_stale_status_from_stale_rate(self) -> None:
         self._use_base_currency("USD")
         account = self.service.create_account(name="CN", broker="Demo", market="cn", base_currency="CNY")
-        self.service.record_cash_ledger(
+        # Stored legacy cash row: cn accounts take no new service writes.
+        self.service.repo.add_cash_ledger(
             account_id=account["id"], event_date=date(2026, 1, 1), direction="in", amount=7200.0, currency="CNY"
         )
         self.service.repo.save_fx_rate(

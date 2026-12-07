@@ -27,6 +27,11 @@ import pandas as pd
 
 from src.config import FUNDAMENTAL_STAGE_TIMEOUT_SECONDS_DEFAULT, get_config, Config
 from src.storage import get_db
+from src.services.market_symbol_utils import (
+    UnsupportedMarketError,
+    drop_mainland_a_share_codes,
+    ensure_not_mainland_a_share,
+)
 from data_provider import DataFetcherManager
 from data_provider.base import (
     is_bse_code,
@@ -423,6 +428,9 @@ class StockAnalysisPipeline:
 
             return True, None
 
+        except UnsupportedMarketError:
+            # Retired market: the caller must stop instead of analysing stale data.
+            raise
         except Exception as e:
             error_msg = f"获取/保存数据失败: {str(e)}"
             logger.error(f"{stock_name}({code}) {error_msg}")
@@ -655,7 +663,7 @@ class StockAnalysisPipeline:
             persisted_intelligence_context = self._load_persisted_intelligence_context(
                 code=code,
                 stock_name=stock_name,
-                market=market or "cn",
+                market=market or "us",
             )
             news_result_count: Optional[int] = None
             self._emit_progress(46, f"{stock_name}：正在检索新闻与舆情")
@@ -1359,7 +1367,7 @@ class StockAnalysisPipeline:
             persisted_intelligence_context = self._load_persisted_intelligence_context(
                 code=code,
                 stock_name=stock_name,
-                market=("cn" if is_index else get_market_for_stock(normalize_stock_code(code)) or "cn"),
+                market=("cn" if is_index else get_market_for_stock(normalize_stock_code(code)) or "us"),
             )
             if persisted_intelligence_context:
                 existing = initial_context.get("news_context")
@@ -3220,6 +3228,11 @@ class StockAnalysisPipeline:
             AnalysisResult 或 None
         """
         logger.info(f"========== 开始处理 {code} ==========")
+        try:
+            ensure_not_mainland_a_share(code)
+        except UnsupportedMarketError as exc:
+            logger.warning(f"[{code}] 已跳过：{exc}")
+            return None
 
         from src.services.history_loader import set_frozen_target_date, reset_frozen_target_date
         frozen_td = self._resolve_resume_target_date(
@@ -3280,7 +3293,11 @@ class StockAnalysisPipeline:
                 )
             
             return result
-            
+
+        except UnsupportedMarketError as exc:
+            # No LLM call and no empty-data report for a retired market.
+            logger.warning(f"[{code}] 已跳过：{exc}")
+            return None
         except Exception as e:
             # 捕获所有异常，确保单股失败不影响整体
             logger.exception(f"[{code}] 处理过程发生未知异常: {e}")
@@ -3328,7 +3345,16 @@ class StockAnalysisPipeline:
         if not stock_codes:
             logger.error("未配置自选股列表，请在 .env 文件中设置 STOCK_LIST")
             return []
-        
+
+        # Legacy STOCK_LIST entries may still carry A-share codes; drop them here
+        # so every entry (CLI, scheduler, bot /batch, API) skips them the same way.
+        stock_codes, analysis_targets = drop_mainland_a_share_codes(
+            list(stock_codes), analysis_targets
+        )
+        if not stock_codes:
+            logger.warning("批次中只有已停用的陆股代码，无任务可执行")
+            return []
+
         # 过滤 unsupported 目标并按 canonical identity 去重，均发生在
         # prefetch/provider 调用前；无结构化 target 的旧入口保持原行为。
         if analysis_targets is not None:

@@ -84,6 +84,9 @@ class StockProfileService:
         suffix_market = get_suffix_market(canonical_code)
         if suffix_market:
             return suffix_market
+        # Legacy-read mapping only: GET /stocks/{code}/profile rejects A-share
+        # codes before reaching here, but stored ``cn`` positions/monitors still
+        # resolve their aliases through this market hint.
         if canonical_code.isdigit() and len(canonical_code) == 6:
             return "cn"
         return "us"
