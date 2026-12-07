@@ -39,10 +39,9 @@ class IndexRealtimeRoutingTestCase(unittest.TestCase):
     def _manager(self, fetchers):
         return DataFetcherManager(fetchers=fetchers)
 
-    def _config(self, priority="tencent,akshare_sina,efinance,akshare_em"):
+    def _config(self):
         return SimpleNamespace(
             enable_realtime_quote=True,
-            realtime_source_priority=priority,
             realtime_cache_ttl=600,
         )
 

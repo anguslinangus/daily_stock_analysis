@@ -45,7 +45,9 @@ class _FutuApi:
 
 
 _SUPPORTED_ACCOUNT_ROLES = frozenset({"NORMAL", "MASTER"})
-_SUPPORTED_ANALYSIS_MARKETS = frozenset({"US", "HK", "SH", "SZ"})
+_SUPPORTED_ANALYSIS_MARKETS = frozenset({"US", "HK"})
+# Mainland A-share (and B-share) holdings are skipped: the market was removed.
+_MAINLAND_MARKET_PREFIXES = frozenset({"SH", "SZ"})
 _UNKNOWN_SECURITY_TYPES = frozenset({"", "N/A", "NONE", "UNKNOWN", "NAN"})
 _STATIC_INFO_BATCH_SIZE = 100
 
@@ -323,17 +325,6 @@ def _market_prefix(code: str) -> str:
     return code.split(".", 1)[0] if "." in code else ""
 
 
-def _is_cn_b_share_code(code: str) -> bool:
-    """Return whether a qualified Futu code is a Shanghai/Shenzhen B-share."""
-
-    prefix, separator, symbol = code.partition(".")
-    if not separator or not (symbol.isdigit() and len(symbol) == 6):
-        return False
-    return (prefix == "SH" and symbol.startswith("900")) or (
-        prefix == "SZ" and symbol.startswith("200")
-    )
-
-
 def _to_analysis_code(futu_code: str) -> Optional[str]:
     """Convert a supported Futu code into the analysis pipeline format."""
 
@@ -350,9 +341,6 @@ def _to_analysis_code(futu_code: str) -> Optional[str]:
     if prefix == "HK":
         normalized = normalize_code(f"HK.{symbol}")
         return f"HK{normalized}" if normalized is not None else None
-    if prefix in {"SH", "SZ"}:
-        normalized = normalize_code(f"{prefix}.{symbol}")
-        return normalized if normalized == symbol else None
     return None
 
 
@@ -362,19 +350,30 @@ def _filter_stock_codes(
     port: int,
     position_codes: List[str],
 ) -> List[str]:
-    """Keep A/HK/US stocks and report unsupported Futu market codes."""
+    """Keep HK/US stocks, skip mainland holdings and report other markets."""
 
     if not position_codes:
         return []
 
     grouped: dict[str, List[str]] = {}
     unsupported_codes: List[str] = []
+    mainland_codes: List[str] = []
     for code in position_codes:
         prefix = _market_prefix(code)
-        if prefix not in _SUPPORTED_ANALYSIS_MARKETS or _is_cn_b_share_code(code):
+        if prefix in _MAINLAND_MARKET_PREFIXES:
+            mainland_codes.append(code)
+            continue
+        if prefix not in _SUPPORTED_ANALYSIS_MARKETS:
             unsupported_codes.append(code)
             continue
         grouped.setdefault(prefix, []).append(code)
+
+    if mainland_codes:
+        logger.info(
+            "已略过 %d 个陆股持仓（陆股市场已移除）: %s",
+            len(mainland_codes),
+            ", ".join(mainland_codes),
+        )
 
     if not grouped:
         logger.warning(
@@ -467,7 +466,8 @@ def load_futu_stock_codes() -> List[str]:
     account role, while read-only describes this integration's query-only API
     calls. Firm discovery uses the SDK's ``SecurityFirm.NONE`` auto-detection
     unless ``FUTU_SECURITY_FIRM`` is explicitly set. Position data is always
-    refreshed. Symbol conversion is limited to A/HK/US stocks; holdings from
+    refreshed. Symbol conversion is limited to HK/US stocks; mainland
+    ``SH.``/``SZ.`` holdings are skipped with one info log, and holdings from
     other Futu markets are logged with their codes and skipped.
     """
     api = _load_futu_api()

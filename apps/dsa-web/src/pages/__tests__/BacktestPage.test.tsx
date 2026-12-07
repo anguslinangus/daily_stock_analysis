@@ -589,7 +589,7 @@ describe('BacktestPage', () => {
     const items = Array.from({ length: 5 }, (_, index) => ({
       ...baseResultItem,
       analysisHistoryId: 300 + index,
-      code: `60000${index}`,
+      code: `0000${index + 1}.HK`,
       stockName: `股票${index}`,
       analysisDate: `2026-03-2${index}`,
       marketPhase: 'intraday',
@@ -599,7 +599,7 @@ describe('BacktestPage', () => {
     mockGetResults.mockResolvedValue({ total: 5, page: 1, limit: 20, items });
     render(<BacktestPage />);
 
-    await screen.findByText('600000');
+    await screen.findByText('00001.HK');
     expect(document.querySelector('table')).toBeNull();
     const list = document.querySelector('ul[data-layout="list"]') as HTMLElement;
     const rows = within(list).getAllByRole('listitem');
@@ -609,7 +609,7 @@ describe('BacktestPage', () => {
       expect(lines).toHaveLength(2);
       const first = within(lines[0] as HTMLElement);
       const second = within(lines[1] as HTMLElement);
-      expect(first.getByText(`60000${index}`)).toBeInTheDocument();
+      expect(first.getByText(`0000${index + 1}.HK`)).toBeInTheDocument();
       expect(first.getByText(`股票${index}`)).toBeInTheDocument();
       expect(first.getByText(index === 1 ? '亏损' : '盈利')).toBeInTheDocument();
       expect(second.getByText(`2026-03-2${index}`)).toBeInTheDocument();

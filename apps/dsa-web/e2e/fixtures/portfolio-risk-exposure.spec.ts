@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 const position = (symbol: string, market: string, currency: string, value: number) => ({
   symbol, market, currency, quantity: 10, avgCost: value / 10, totalCost: value,
   lastPrice: value / 10, marketValueBase: value, unrealizedPnlBase: 0,
-  unrealizedPnlPct: 0, valuationCurrency: 'CNY', priceSource: 'history_close',
+  unrealizedPnlPct: 0, valuationCurrency: 'USD', priceSource: 'history_close',
   priceDate: '2026-10-01', priceStale: false, priceAvailable: true,
 });
 
@@ -19,13 +19,13 @@ for (const state of ['complete', 'missing-price', 'snapshot-error', 'invalid-top
       Object.assign(positions[1], { lastPrice: 0, marketValueBase: 0, priceSource: 'missing', priceAvailable: false });
     }
     const snapshot = {
-      asOf: '2026-10-01', costMethod: 'fifo', currency: 'CNY', accountCount: 1,
+      asOf: '2026-10-01', costMethod: 'fifo', currency: 'USD', accountCount: 1,
       totalCash: 1000, totalMarketValue: 10000, totalEquity: 11000, fxStale: false,
       dataQuality: 'ok', limitations: [],
-      accounts: [{ accountId: 1, accountName: 'Demo', baseCurrency: 'CNY', fxStale: false, positions }],
+      accounts: [{ accountId: 1, accountName: 'Demo', baseCurrency: 'USD', fxStale: false, positions }],
     };
     const risk = {
-      asOf: snapshot.asOf, currency: 'CNY', accountId: null, costMethod: 'fifo', thresholds: {},
+      asOf: snapshot.asOf, currency: 'USD', accountId: null, costMethod: 'fifo', thresholds: {},
       concentration: { totalMarketValue: 10000, topWeightPct: 60, alert: true, topPositions: [
         { symbol: state === 'invalid-top' ? '' : 'NVDA', marketValueBase: 6000, weightPct: 60, isAlert: true },
         { symbol: 'AAPL', marketValueBase: 4000, weightPct: 40, isAlert: false },
@@ -33,7 +33,7 @@ for (const state of ['complete', 'missing-price', 'snapshot-error', 'invalid-top
       sectorConcentration: state === 'invalid-sector' ? {
         totalMarketValue: 10000, topWeightPct: 80, alert: true,
         topSectors: [
-          { sector: '白酒', marketValueBase: 2000, weightPct: 20, symbolCount: 1, isAlert: false },
+          { sector: '半导体', marketValueBase: 2000, weightPct: 20, symbolCount: 1, isAlert: false },
           { sector: '科技', marketValueBase: 8000, weightPct: 80, symbolCount: 1, isAlert: true },
         ], coverage: { classifiedCount: 2, unclassifiedCount: 0, failedCount: 0 }, errors: [],
       } : {},
@@ -50,7 +50,7 @@ for (const state of ['complete', 'missing-price', 'snapshot-error', 'invalid-top
       risk.concentration.topPositions[1] = { symbol: 'AAPL', marketValueBase: 1, weightPct: 0, isAlert: false };
       risk.sectorConcentration = { totalMarketValue: 10000001, topWeightPct: 100, alert: true,
         topSectors: [
-          { sector: '白酒', marketValueBase: 10000000, weightPct: 100, symbolCount: 1, isAlert: true },
+          { sector: '半导体', marketValueBase: 10000000, weightPct: 100, symbolCount: 1, isAlert: true },
           { sector: '科技', marketValueBase: 1, weightPct: 0, symbolCount: 1, isAlert: false },
         ], coverage: { classifiedCount: 2, unclassifiedCount: 0, failedCount: 0 }, errors: [],
       };
@@ -64,7 +64,7 @@ for (const state of ['complete', 'missing-price', 'snapshot-error', 'invalid-top
       if (!path.startsWith('/api/')) return route.continue();
       let json: unknown = { items: [], total: 0, page: 1, pageSize: 20 };
       if (path.endsWith('/auth/status')) json = { authEnabled: false, loggedIn: true, setupState: 'no_password' };
-      else if (path.endsWith('/portfolio/accounts')) json = { accounts: [{ id: 1, name: 'Demo', market: 'cn', baseCurrency: 'CNY', isActive: true }] };
+      else if (path.endsWith('/portfolio/accounts')) json = { accounts: [{ id: 1, name: 'Demo', market: 'us', baseCurrency: 'USD', isActive: true }] };
       else if (path.endsWith('/portfolio/snapshot')) {
         if (state === 'snapshot-error') return route.fulfill({ status: 503, json: { detail: 'Snapshot unavailable' } });
         json = snapshot;
@@ -85,14 +85,14 @@ for (const state of ['complete', 'missing-price', 'snapshot-error', 'invalid-top
       await expect(page.getByText('持仓快照不可用', { exact: true })).toBeVisible();
     }
     if (state === 'empty') {
-      await expect(dashboard.getByText('总市值: CNY 0.00')).toBeVisible();
+      await expect(dashboard.getByText('总市值: USD 0.00')).toBeVisible();
       await expect(dashboard.getByText('持仓: 0')).toBeVisible();
       await expect(dashboard.getByText('暂无暴露数据')).toHaveCount(2);
       await expect(page.getByText('当前无持仓数据', { exact: true })).toBeVisible();
     }
     if (state === 'rounded-tail') {
       await expect(dashboard.getByText('Top1: NVDA')).toBeVisible();
-      await expect(dashboard.getByText('Top1: 白酒')).toBeVisible();
+      await expect(dashboard.getByText('Top1: 半导体')).toBeVisible();
       await expect(dashboard.getByText('100.00%')).toHaveCount(4);
       await expect(page.locator('.recharts-pie-sector')).toHaveCount(1);
       await expect(page.getByText('暂无集中度数据', { exact: true })).toHaveCount(0);
@@ -106,7 +106,7 @@ for (const state of ['complete', 'missing-price', 'snapshot-error', 'invalid-top
       await expect(page.getByText('暂无集中度数据', { exact: true })).toBeVisible();
     }
     if (state === 'invalid-sector') {
-      await expect(dashboard.getByText('Top1: 白酒')).toHaveCount(0);
+      await expect(dashboard.getByText('Top1: 半导体')).toHaveCount(0);
       await expect(dashboard.getByText('Top1: NVDA')).toBeVisible();
       await expect(page.getByText('行业数据暂不可用，当前展示个股集中度', { exact: true })).toBeVisible();
     }

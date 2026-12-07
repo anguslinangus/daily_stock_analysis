@@ -29,8 +29,6 @@ def test_main_regenerates_from_csv_without_fetch_by_default():
             [
                 sys.executable,
                 "scripts/generate_index_from_csv.py",
-                "--source",
-                "tushare",
             ]
         )
     ]

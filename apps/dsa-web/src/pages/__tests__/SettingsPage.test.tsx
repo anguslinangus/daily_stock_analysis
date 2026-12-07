@@ -423,7 +423,7 @@ function buildSystemConfigState(overrides: ConfigOverride = {}) {
       base: [
         {
           key: 'STOCK_LIST',
-          value: 'SH600000',
+          value: 'HK00700',
           rawValueExists: true,
           isMasked: false,
           schema: {
@@ -1100,11 +1100,11 @@ describe('SettingsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '简短试跑' }));
 
     await waitFor(() => expect(analyzeAsync).toHaveBeenCalledWith({
-      stockCode: 'SH600000',
+      stockCode: 'HK00700',
       reportType: 'brief',
       asyncMode: true,
       notify: false,
-      originalQuery: 'SH600000',
+      originalQuery: 'HK00700',
       selectionSource: 'manual',
     }));
     expect(await screen.findByText(/task-setup-smoke/)).toBeInTheDocument();
@@ -1156,11 +1156,11 @@ describe('SettingsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '简短试跑' }));
 
     await waitFor(() => expect(analyzeAsync).toHaveBeenCalledWith({
-      stockCode: 'SH600000',
+      stockCode: 'HK00700',
       reportType: 'brief',
       asyncMode: true,
       notify: false,
-      originalQuery: 'SH600000',
+      originalQuery: 'HK00700',
       selectionSource: 'manual',
     }));
   });

@@ -71,7 +71,7 @@ class BotMessage:
             prefix: 命令前缀，默认 "/"
             
         Returns:
-            (command, args) 元组，如 ("analyze", ["600519"])
+            (command, args) 元组，如 ("analyze", ["AAPL"])
             如果不是命令，返回 (None, [])
         """
         text = self.content.strip()

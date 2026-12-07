@@ -45,7 +45,7 @@ describe('screeningApi', () => {
     post.mockResolvedValueOnce({ data: result });
     get.mockResolvedValueOnce({ data: { task_id: 'task', run_id: 'run', result } });
     const mapped = entry === 'screen'
-      ? await screeningApi.screen({ market: 'cn', strategy: 'dual_low', maxResults: 1 })
+      ? await screeningApi.screen({ market: 'us', strategy: 'dual_low', maxResults: 1 })
       : entry === 'task' ? (await screeningApi.getScreenTask('task')).result!
         : (await screeningApi.getRun('run')).result;
     expect(mapped.candidates[0].whySelected).toEqual(items);
@@ -159,11 +159,11 @@ describe('screeningApi', () => {
       },
     });
 
-    await screeningApi.screen({ market: 'cn', strategy: 'dual_low', maxResults: 3 });
+    await screeningApi.screen({ market: 'us', strategy: 'dual_low', maxResults: 3 });
 
     expect(post).toHaveBeenCalledWith(
       '/api/v1/screening/screen',
-      { market: 'cn', strategy: 'dual_low', max_results: 3, variant_seed: 'browser-seed' },
+      { market: 'us', strategy: 'dual_low', max_results: 3, variant_seed: 'browser-seed' },
       { timeout: 180000 }
     );
   });
@@ -176,16 +176,16 @@ describe('screeningApi', () => {
         status: 'pending',
         message: 'Screening 选股任务已提交',
         strategy: 'dual_low',
-        market: 'cn',
+        market: 'us',
         max_results: 3,
       },
     });
 
-    const result = await screeningApi.startScreen({ market: 'cn', strategy: 'dual_low', maxResults: 3 });
+    const result = await screeningApi.startScreen({ market: 'us', strategy: 'dual_low', maxResults: 3 });
 
     expect(post).toHaveBeenCalledWith(
       '/api/v1/screening/screen/tasks',
-      { market: 'cn', strategy: 'dual_low', max_results: 3, variant_seed: 'browser-seed' }
+      { market: 'us', strategy: 'dual_low', max_results: 3, variant_seed: 'browser-seed' }
     );
     expect(result.taskId).toBe('screen-task-1');
     expect(result.maxResults).toBe(3);
@@ -223,7 +223,7 @@ describe('screeningApi', () => {
           status: 'pending',
           message: '选股任务已提交',
           strategy: 'dual_low',
-          market: 'cn',
+          market: 'us',
           max_results: 3,
         },
       });
@@ -234,8 +234,8 @@ describe('screeningApi', () => {
       expect(first).not.toBe('');
       expect(second).toBe(first);
 
-      await isolatedScreening.screeningApi.screen({ market: 'cn', strategy: 'dual_low', maxResults: 3 });
-      await isolatedScreening.screeningApi.startScreen({ market: 'cn', strategy: 'dual_low', maxResults: 3 });
+      await isolatedScreening.screeningApi.screen({ market: 'us', strategy: 'dual_low', maxResults: 3 });
+      await isolatedScreening.screeningApi.startScreen({ market: 'us', strategy: 'dual_low', maxResults: 3 });
 
       expect(post.mock.calls[0]?.[1]).toMatchObject({ variant_seed: first });
       expect(post.mock.calls[1]?.[1]).toMatchObject({ variant_seed: first });

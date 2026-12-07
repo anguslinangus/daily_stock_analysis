@@ -69,20 +69,44 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
 
     @patch("src.config.setup_env")
     @patch.object(Config, "_parse_litellm_yaml", return_value=[])
-    def test_load_from_env_reads_tickflow_api_key(
+    def test_load_from_env_ignores_removed_a_share_keys(
         self, _mock_parse_litellm_yaml, _mock_setup_env
     ):
-        with patch.dict(
-            os.environ,
-            {
-                "STOCK_LIST": "NVDA",
-                "TICKFLOW_API_KEY": "tf-secret",
-            },
-            clear=True,
-        ):
+        legacy_env = {
+            "TUSHARE_TOKEN": "legacy-token",
+            "TICKFLOW_API_KEY": "tf-secret",
+            "TICKFLOW_KLINE_ADJUST": "bogus",
+            "TICKPLUS_API_KEY": "tp-secret",
+            "MX_APIKEY": "mx-secret",
+            "PYTDX_HOST": "127.0.0.1",
+            "EFINANCE_PRIORITY": "0",
+            "AKSHARE_PRIORITY": "1",
+            "BAOSTOCK_PRIORITY": "3",
+            "TENCENT_PRIORITY": "5",
+            "ENABLE_CHIP_DISTRIBUTION": "true",
+            "ENABLE_EASTMONEY_PATCH": "true",
+            "REALTIME_SOURCE_PRIORITY": "tencent,akshare_sina",
+            "SNAPSHOT_SOURCE_PRIORITY": "tushare,sina",
+            "PREFETCH_REALTIME_QUOTES": "true",
+            "STOCK_INDEX_REMOTE_UPDATE_ENABLED": "true",
+        }
+        with patch.dict(os.environ, {"STOCK_LIST": "NVDA", **legacy_env}, clear=True):
             config = Config._load_from_env()
 
-        self.assertEqual(config.tickflow_api_key, "tf-secret")
+        self.assertEqual(config.stock_list, ["NVDA"])
+        for attr in (
+            "tushare_token",
+            "tickflow_api_key",
+            "tickflow_kline_adjust",
+            "tickplus_api_key",
+            "mx_apikey",
+            "enable_chip_distribution",
+            "enable_eastmoney_patch",
+            "realtime_source_priority",
+            "prefetch_realtime_quotes",
+            "stock_index_remote_update_enabled",
+        ):
+            self.assertFalse(hasattr(config, attr), attr)
 
     @patch("src.config.setup_env")
     @patch.object(Config, "_parse_litellm_yaml", return_value=[])
@@ -169,26 +193,6 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
             config = Config._load_from_env()
 
         self.assertEqual(config.market_review_region, "us")
-
-    @patch("src.config.setup_env")
-    @patch.object(Config, "_parse_litellm_yaml", return_value=[])
-    def test_load_from_env_keeps_default_behavior_without_tickflow_api_key(
-        self, _mock_parse_litellm_yaml, _mock_setup_env
-    ):
-        with patch.dict(
-            os.environ,
-            {
-                "STOCK_LIST": "NVDA",
-            },
-            clear=True,
-        ):
-            config = Config._load_from_env()
-
-        self.assertIsNone(config.tickflow_api_key)
-        self.assertEqual(
-            config.realtime_source_priority,
-            "tencent,akshare_sina,efinance,akshare_em",
-        )
 
     @patch("src.config.setup_env")
     @patch.object(Config, "_parse_litellm_yaml", return_value=[])

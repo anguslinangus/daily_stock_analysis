@@ -103,9 +103,9 @@ class AgentMemory:
 
         memory = AgentMemory()
         # Get past analyses for context
-        past = memory.get_stock_history("600519", limit=5)
+        past = memory.get_stock_history("AAPL", limit=5)
         # Calibrate confidence
-        cal = memory.get_calibration("technical", stock_code="600519")
+        cal = memory.get_calibration("technical", stock_code="AAPL")
     """
 
     def __init__(self, enabled: bool = False, min_samples: int = _MIN_CALIBRATION_SAMPLES):

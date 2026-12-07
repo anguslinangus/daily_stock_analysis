@@ -3162,8 +3162,8 @@ if __name__ == "__main__":
     # 模拟分析结果
     test_results = [
         AnalysisResult(
-            code='600519',
-            name='贵州茅台',
+            code='AAPL',
+            name='Apple',
             sentiment_score=75,
             trend_prediction='看多',
             analysis_summary='技术面强势，消息面利好',

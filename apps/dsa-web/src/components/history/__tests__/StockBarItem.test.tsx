@@ -20,7 +20,7 @@ const issue1600Item: StockBarItem = {
   analysisCount: 2,
   lastAnalysisTime: '2026-05-31T04:52:00Z',
   marketPhaseSummary: {
-    market: 'CN',
+    market: 'US',
     phase: 'non_trading',
     warnings: [],
   },
@@ -61,9 +61,9 @@ describe('StockBarItemComponent', () => {
     expect(deleteButton).toHaveClass('opacity-0', 'group-hover:opacity-100', 'focus-visible:opacity-100');
     expect(deleteButton.parentElement).toHaveClass('home-history-item', 'group');
     expect(within(actions).queryByRole('button')).toBeNull();
-    expect(within(actions).queryByText('CN · 非交易日')).not.toBeInTheDocument();
-    expect(within(meta).queryByText('CN · 非交易日')).not.toBeInTheDocument();
-    expect(within(facts).getByText('CN · 非交易日')).toBeVisible();
+    expect(within(actions).queryByText('US · 非交易日')).not.toBeInTheDocument();
+    expect(within(meta).queryByText('US · 非交易日')).not.toBeInTheDocument();
+    expect(within(facts).getByText('US · 非交易日')).toBeVisible();
 
     // Full name; CSS truncates it.
     const name = screen.getByText('苹果股票股份有限公司');
@@ -77,7 +77,7 @@ describe('StockBarItemComponent', () => {
     expect(name).toHaveClass('min-w-0', 'truncate');
     expect(screen.queryByText('苹果股票股份.')).not.toBeInTheDocument();
     // Count and phase are plain 12px --secondary-text text joined by 「・」, not badges or dots.
-    expect(facts).toHaveTextContent(/^2次・CN · 非交易日$/);
+    expect(facts).toHaveTextContent(/^2次・US · 非交易日$/);
     expect(facts).toHaveClass('text-xs', 'text-secondary-text');
     expect(facts.querySelector('.rounded-full, [data-variant]')).toBeNull();
     // Night desk: the score and analysis time are tabular mono figures.

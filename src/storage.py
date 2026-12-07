@@ -112,7 +112,7 @@ class StockDaily(Base):
     # 主键
     id = Column(Integer, primary_key=True, autoincrement=True)
     
-    # 股票代码（如 600519, 000001）
+    # 股票代码（如 AAPL, HK00700；旧陆股列可能是 600519 等 6 位码）
     code = Column(String(10), nullable=False, index=True)
     
     # 交易日期
@@ -2103,7 +2103,8 @@ class DatabaseManager(metaclass=_DatabaseManagerMeta):
         suffix rows are never modified. The repair uses a monotonic ``id``
         cursor and a conditional UPDATE (guarded by the current value) so it is
         idempotent and safe under concurrent writers. When the registry is
-        empty the repair is a no-op and logs a WARNING.
+        empty (the normal state since the mainland CN/CSI index rows were
+        removed from the bundled index) the repair is a silent no-op.
         """
         if not self._is_sqlite_engine:
             return
@@ -2122,7 +2123,7 @@ class DatabaseManager(metaclass=_DatabaseManagerMeta):
 
         active_rows = _load_active_index_rows()
         if not active_rows:
-            logger.warning("[StockDaily] canonical_id repair skipped: index registry is empty")
+            logger.debug("[StockDaily] canonical_id repair skipped: index registry is empty")
             return
 
         # Build the set of active index canonical_ids to detect mis-bucketed rows.
@@ -4897,8 +4898,8 @@ if __name__ == "__main__":
     print(f"数据库初始化成功")
     
     # 测试检查今日数据
-    has_data = db.has_today_data('600519')
-    print(f"茅台今日是否有数据: {has_data}")
+    has_data = db.has_today_data('AAPL')
+    print(f"AAPL 今日是否有数据: {has_data}")
     
     # 测试保存数据
     test_df = pd.DataFrame({
@@ -4916,9 +4917,9 @@ if __name__ == "__main__":
         'volume_ratio': [1.2],
     })
     
-    saved = db.save_daily_data(test_df, '600519', 'TestSource')
+    saved = db.save_daily_data(test_df, 'AAPL', 'TestSource')
     print(f"保存测试数据: {saved} 条")
     
     # 测试获取上下文
-    context = db.get_analysis_context('600519')
+    context = db.get_analysis_context('AAPL')
     print(f"分析上下文: {context}")

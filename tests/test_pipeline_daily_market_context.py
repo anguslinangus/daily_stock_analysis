@@ -31,8 +31,6 @@ def _pipeline_config(*, daily_market_context_enabled: bool) -> SimpleNamespace:
         news_max_age_days=3,
         news_strategy_profile="short",
         enable_realtime_quote=False,
-        realtime_source_priority=[],
-        enable_chip_distribution=False,
         social_sentiment_api_key="",
         social_sentiment_api_url="https://example.invalid/social",
         daily_market_context_enabled=daily_market_context_enabled,
@@ -265,7 +263,6 @@ def test_pipeline_uses_market_phase_effective_date_for_daily_market_context() ->
     )
     pipeline.config = SimpleNamespace(
         enable_realtime_quote=False,
-        enable_chip_distribution=False,
         market_review_enabled=True,
         report_language="zh",
         agent_mode=False,

@@ -857,8 +857,8 @@ describe('StockScreeningPage', () => {
           candidates: [
             {
               rank: 1,
-              code: '600000',
-              name: '浦发银行',
+              code: 'JPM',
+              name: 'JPMorgan Chase',
               score: 88,
               reason: '低估值',
               amount: 1042000000,
@@ -879,7 +879,7 @@ describe('StockScreeningPage', () => {
     // 自动恢复 run-a 还在挂起时，用户手动点开历史里的 run-b（策略 dual_low → 显示 Dual Low）
     fireEvent.click(await screen.findByText(/返回 1 只/));
     expect(await screen.findByText(/Dual Low · 美股/)).toBeInTheDocument();
-    expect(screen.getByText('浦发银行')).toBeInTheDocument();
+    expect(screen.getByText('JPMorgan Chase')).toBeInTheDocument();
 
     // run-a 较晚返回：不得覆盖用户手动选择的 run-b
     await act(async () => {
@@ -911,7 +911,7 @@ describe('StockScreeningPage', () => {
       });
     });
     expect(screen.getByText(/Dual Low · 美股/)).toBeInTheDocument();
-    expect(screen.getByText('浦发银行')).toBeInTheDocument();
+    expect(screen.getByText('JPMorgan Chase')).toBeInTheDocument();
     expect(screen.queryByText(/自定义策略 \(capital_heat\)/)).not.toBeInTheDocument();
     expect(screen.queryByText('腾讯控股')).not.toBeInTheDocument();
   });
@@ -948,7 +948,7 @@ describe('StockScreeningPage', () => {
       candidates: [
         {
           rank: 1,
-          code: '600000',
+          code: 'JPM',
           name: '任务候选',
           score: 80,
           reason: '任务原因',
@@ -1479,8 +1479,8 @@ describe('StockScreeningPage', () => {
         candidates: [
           {
             rank: 1,
-            code: '600000',
-            name: '浦发银行',
+            code: 'JPM',
+            name: 'JPMorgan Chase',
             score: 88,
             reason: '低估值',
             raw: {},
@@ -1525,7 +1525,7 @@ describe('StockScreeningPage', () => {
           candidates: [
             {
               rank: 1,
-              code: '600000',
+              code: 'JPM',
               name: '历史候选',
               score: 80,
               reason: '历史',

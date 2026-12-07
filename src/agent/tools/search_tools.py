@@ -164,12 +164,12 @@ search_stock_news_tool = ToolDefinition(
         ToolParameter(
             name="stock_code",
             type="string",
-            description="Stock code, e.g., '600519'",
+            description="Stock code, e.g., 'AAPL' or 'hk00700'",
         ),
         ToolParameter(
             name="stock_name",
             type="string",
-            description="Stock name in Chinese, e.g., '贵州茅台'",
+            description="Stock name in Chinese, e.g., '腾讯控股'",
         ),
     ],
     handler=_handle_search_stock_news,
@@ -248,12 +248,12 @@ search_comprehensive_intel_tool = ToolDefinition(
         ToolParameter(
             name="stock_code",
             type="string",
-            description="Stock code, e.g., '600519'",
+            description="Stock code, e.g., 'AAPL' or 'hk00700'",
         ),
         ToolParameter(
             name="stock_name",
             type="string",
-            description="Stock name in Chinese, e.g., '贵州茅台'",
+            description="Stock name in Chinese, e.g., '腾讯控股'",
         ),
     ],
     handler=_handle_search_comprehensive_intel,

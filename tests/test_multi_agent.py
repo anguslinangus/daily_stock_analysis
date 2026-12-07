@@ -109,11 +109,11 @@ class TestExtractStockCode(unittest.TestCase):
     def test_lowercase_us_ticker_bare(self):
         self.assertEqual(_extract_stock_code("tsla"), "TSLA")
 
-    def test_bse_code_with_8_prefix(self):
-        self.assertEqual(_extract_stock_code("分析830799"), "830799")
-
-    def test_bse_code_with_92_prefix(self):
-        self.assertEqual(_extract_stock_code("看看920748"), "920748")
+    def test_mainland_a_share_codes_are_not_extracted(self):
+        """Removed market: bare A-share / BSE digits never become a stock code."""
+        for text in ("分析830799", "看看920748", "分析600519", "000001 怎么样"):
+            with self.subTest(text=text):
+                self.assertEqual(_extract_stock_code(text), "")
 
     # --- Common word filtering ---
 

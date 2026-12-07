@@ -332,163 +332,6 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "通道模式下優先維護各通道自己的 LLM_<NAME>_BASE_URL。"
       ]
     },
-    "settings.data_source.TUSHARE_TOKEN": {
-      "title": "Tushare Token",
-      "summary": "用於存取 Tushare Pro 資料介面。",
-      "usage": "在 Tushare 帳戶中取得 token 後填入。",
-      "valueNotes": [
-        "不同 Tushare 權限會影響可用介面和資料完整度。"
-      ],
-      "impact": [
-        "影響部分 A 股基礎資料、股票列表和相關增強資料取得。"
-      ],
-      "notes": [
-        "不要把 token 提交到倉庫或公開日誌。"
-      ]
-    },
-    "settings.data_source.TICKPLUS_API_KEY": {
-      "title": "TickPlus API Key（推薦）",
-      "summary": "首選推薦 A 股 / ETF 日 K、即時指標、名稱查詢；ETF 輪動使用前復權實例。",
-      "usage": "在 TickPlus 控制台取得自己的 Key；未設定即時優先順序時自動首選 tickplus。",
-      "valueNotes": [
-        "可選增強項，未設定時繼續使用其他行情源。",
-        "套餐額度、頻率和 Key 有效期以平台確認為準。"
-      ],
-      "impact": [
-        "影響普通 A 股 / ETF 日 K、即時指標及 ETF 輪動，不改變已登記指數和海外市場路由。"
-      ],
-      "notes": [
-        "失敗自動回退；不要公開測試 Key。已登記指數與海外市場保持原路由。"
-      ]
-    },
-    "settings.data_source.TICKPLUS_PRIORITY": {
-      "title": "TickPlus 日 K 優先順序",
-      "summary": "數字越小越優先，預設 0，同值先於內建源。",
-      "usage": "僅影響普通 A 股 / ETF 日 K；即時行情由 REALTIME_SOURCE_PRIORITY 控制。",
-      "valueNotes": [
-        "填寫非負整數；未設定 Key 時不啟用 TickPlus。"
-      ],
-      "impact": [
-        "調整普通日 K 資料來源的嘗試順序。"
-      ],
-      "notes": [
-        "顯式設定的即時行情順序會保留。"
-      ]
-    },
-    "settings.data_source.TICKFLOW_API_KEY": {
-      "title": "TickFlow API Key",
-      "summary": "用於啟用 TickFlow A 股日 K、即時行情、股票列表/名稱與大盤復盤增強資料。",
-      "usage": "在 TickFlow 取得 API Key 後填入；未設定時系統會繼續使用其他可用資料來源和降級路徑。",
-      "valueNotes": [
-        "該 Key 是可選增強項，不是執行主分析流程的必填項。",
-        "不同 TickFlow 套餐的批次日 K、即時行情、除權因子和深度權限可能不同。"
-      ],
-      "impact": [
-        "影響 A 股日線回退鏈、即時行情、股票名稱/列表與大盤復盤資料覆蓋度。"
-      ],
-      "notes": [
-        "不要在 issue、日誌或截圖中暴露真實 Key。"
-      ]
-    },
-    "settings.data_source.MX_APIKEY": {
-      "title": "妙想（MX_API）API Key",
-      "summary": "用於啟用妙想補充資料來源：東財公開介面失敗或被限流時，兜底取得籌碼分佈與個股資金流。",
-      "usage": "在妙想 Skills 頁面取得 API Key 後填入；未設定時系統行為完全不變。",
-      "valueNotes": [
-        "該 Key 是可選補充項，不參與日 K 主流程。"
-      ],
-      "impact": [
-        "影響籌碼分佈與個股資金流在東財介面異常時的可用性。"
-      ],
-      "notes": [
-        "不要在 issue、日誌或截圖中暴露真實 Key。"
-      ]
-    },
-    "settings.data_source.MX_PRIORITY": {
-      "title": "妙想資料來源優先順序",
-      "summary": "控制妙想補充資料來源在資料來源回退鏈中的位置。",
-      "usage": "填寫整數；數字越小越早嘗試，預設 6。未設定 MX_APIKEY 時該優先順序不會生效。",
-      "valueNotes": [
-        "該資料來源不提供日 K 行情，優先順序僅影響籌碼分佈/資金流的兜底順序。"
-      ],
-      "impact": [
-        "影響補充資料塊的兜底順序。"
-      ],
-      "notes": [
-        "一般無需調整預設值。"
-      ]
-    },
-    "settings.data_source.TICKFLOW_PRIORITY": {
-      "title": "TickFlow 日 K 優先順序",
-      "summary": "控制 TickFlow 在普通 A 股日 K 資料來源回退鏈中的位置。",
-      "usage": "填寫整數；數字越小越早嘗試，預設 2。未設定 TICKFLOW_API_KEY 時該優先順序不會生效；已登記指數固定按 Tencent → AkShare → TickFlow → YFinance 降級，不讀取本設定。",
-      "valueNotes": [
-        "該設定只影響普通 A 股日 K 等通用資料來源回退鏈，不控制已登記指數或即時行情源順序。"
-      ],
-      "impact": [
-        "影響普通 A 股日 K 取得的資料來源嘗試順序；已登記指數和即時行情均使用各自獨立順序。"
-      ],
-      "notes": [
-        "如果希望優先使用 TickFlow 日 K，可以適當調低該值；如果希望即時行情優先使用 TickFlow，請在 REALTIME_SOURCE_PRIORITY 中顯式加入 tickflow。"
-      ]
-    },
-    "settings.data_source.TICKFLOW_KLINE_ADJUST": {
-      "title": "TickFlow 日 K 復權模式",
-      "summary": "控制 TickFlow 日 K 線的復權口徑。",
-      "usage": "可選 none、forward、backward、forward_additive 或 backward_additive。預設 none。",
-      "valueNotes": [
-        "none 保持與現有未復權技術指標口徑一致。"
-      ],
-      "impact": [
-        "影響基於 TickFlow 日 K 計算的均線、漲跌幅和其他技術指標口徑。"
-      ],
-      "notes": [
-        "在沒有統一全部資料來源復權口徑前，建議保持預設 none。"
-      ]
-    },
-    "settings.data_source.TICKFLOW_BATCH_DAILY_ENABLED": {
-      "title": "TickFlow 批次日 K 預取",
-      "summary": "控制批次分析時是否先用 TickFlow 批次介面預熱日 K 快取。",
-      "usage": "預設開啟。如果目前套餐沒有批次日 K 權限，系統會短期記住失敗狀態並繼續回退。",
-      "valueNotes": [
-        "該開關不改變 get_daily_data 的對外呼叫方式，只是提前填充程式內快取。"
-      ],
-      "impact": [
-        "有批次權限時可減少多檔 A 股分析的重複日 K 請求。"
-      ],
-      "notes": [
-        "權限不足時會 fail-open，不會阻斷原有資料來源流程。"
-      ]
-    },
-    "settings.data_source.TICKFLOW_BATCH_SIZE": {
-      "title": "TickFlow 批次大小",
-      "summary": "控制 TickFlow 日 K 和即時行情批次請求的單批最大標的數。",
-      "usage": "填寫正整數，預設 100。標的數超過該值時系統會拆分多批請求。",
-      "valueNotes": [
-        "過大的批次可能受套餐或伺服器限制影響，通常保持預設值即可。"
-      ],
-      "impact": [
-        "影響 TickFlow 批次預取的請求次數和單次請求壓力。"
-      ],
-      "notes": [
-        "該設定僅影響 TickFlow 批次路徑。"
-      ]
-    },
-    "settings.data_source.stock_index_remote": {
-      "title": "股票索引遠端更新",
-      "summary": "從 GitHub main 分支取得最新股票自動補全索引，並快取到本地。",
-      "usage": "預設開啟；如執行環境無法連線 GitHub raw，可關閉開關。遠端 URL、檢查頻率和逾時時間均為系統內建值。",
-      "valueNotes": [
-        "系統預設 48 小時檢查一次更新，避免頻繁連線 GitHub。",
-        "遠端檢查失敗不會阻斷 WebUI 或分析流程。"
-      ],
-      "impact": [
-        "影響 Web 自動補全和後端股票名稱解析使用的股票簡稱新鮮度。"
-      ],
-      "notes": [
-        "遠端下載失敗時會繼續使用已有快取或隨應用打包的內建索引。"
-      ]
-    },
     "settings.base.BASE_CURRENCY": {
       "title": "基準幣別",
       "summary": "決定持股總額、風險與各處約當值使用的幣別。",
@@ -518,24 +361,10 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "關閉時不影響原有分析、報告和通知流程。"
       ]
     },
-    "settings.data_source.REALTIME_SOURCE_PRIORITY": {
-      "title": "即時行情源優先順序",
-      "summary": "設定多個即時行情源的嘗試順序。",
-      "usage": "優先順序使用英文逗號分隔；系統會按順序嘗試可用資料來源。",
-      "valueNotes": [
-        "前面的資料來源優先使用，失敗後再降級到後續資料來源。"
-      ],
-      "impact": [
-        "影響現價、盤中分析和依賴即時價格的報告欄位。"
-      ],
-      "notes": [
-        "單一資料來源失敗應降級到後續資料來源，不應拖垮主流程。"
-      ]
-    },
     "settings.data_source.realtime_quotes": {
       "title": "即時行情設定",
       "summary": "控制即時行情和盤中技術指標是否啟用。",
-      "usage": "開關欄位使用 true/false；行情源順序由 REALTIME_SOURCE_PRIORITY 單獨設定。",
+      "usage": "開關欄位使用 true/false。",
       "valueNotes": [
         "關閉即時行情後，分析會更依賴歷史收盤價。",
         "即時技術指標會把盤中價格納入均線和趨勢判斷。"
@@ -577,13 +406,13 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     },
     "settings.data_source.FUTU_HK_REALTIME_SOURCE_PRIORITY": {
       "title": "Futu 港股即時資料來源優先順序",
-      "summary": "設定港股即時行情的 Futu/Longbridge/AkShare/Yfinance 嘗試順序。",
-      "usage": "使用英文逗號分隔，可選 futu、longbridge、akshare、yfinance。",
+      "summary": "設定港股即時行情的 Futu/Longbridge/Yfinance 嘗試順序。",
+      "usage": "使用英文逗號分隔，可選 futu、longbridge、yfinance；舊值中的 akshare 會被忽略並警告一次。",
       "valueNotes": [
         "前面的資料來源優先嚐試；失敗後自動回退。"
       ],
       "impact": [
-        "只影響港股即時行情，不改變 A 股即時資料來源優先順序。"
+        "只影響港股即時行情。"
       ],
       "notes": [
         "未設定 Futu OpenD 時會自動跳過 futu。"
@@ -617,20 +446,6 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "公共實例穩定性不可控，生產環境建議使用自建或可信實例。"
       ]
     },
-    "settings.data_source.ENABLE_CHIP_DISTRIBUTION": {
-      "title": "籌碼分佈分析",
-      "summary": "控制是否啟用籌碼分佈相關分析。",
-      "usage": "雲部署或資料來源不穩定時可設為 false。",
-      "valueNotes": [
-        "關閉後會減少相關資料請求和失敗噪音。"
-      ],
-      "impact": [
-        "影響報告中的籌碼分佈、成本區間等相關判斷。"
-      ],
-      "notes": [
-        "該能力依賴外部資料來源穩定性。"
-      ]
-    },
     "settings.data_source.BIAS_THRESHOLD": {
       "title": "乖離率閾值",
       "summary": "設定股價偏離 MA5 的風險提示閾值。",
@@ -643,20 +458,6 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       ],
       "notes": [
         "閾值過低會增加風險提示噪聲，過高可能弱化追高提醒。"
-      ]
-    },
-    "settings.data_source.pytdx": {
-      "title": "Pytdx 通達信伺服器",
-      "summary": "設定通達信行情伺服器地址，覆蓋內建預設伺服器。",
-      "usage": "可分別填寫 PYTDX_HOST/PYTDX_PORT，也可使用 PYTDX_SERVERS 填寫多個 ip:port；PYTDX_SERVERS 優先順序更高。",
-      "valueNotes": [
-        "多個伺服器使用英文逗號分隔，系統會按既有資料來源邏輯嘗試連線。"
-      ],
-      "impact": [
-        "影響使用 Pytdx 資料來源時的行情連線目標和可用性。"
-      ],
-      "notes": [
-        "伺服器不可達時應依賴資料來源 fallback，不建議只設定單個不穩定地址。"
       ]
     },
     "settings.data_source.news_window": {
@@ -1053,7 +854,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
       "summary": "控制非交易日是否跳過分析。",
       "usage": "預設 true；需要強制執行可設為 false 或使用 --force-run。",
       "valueNotes": [
-        "會結合市場日曆判斷 A 股、港股、美股等市場是否開市。"
+        "會結合市場日曆判斷港股、美股、日股、韓股、台股等市場是否開市。"
       ],
       "impact": [
         "影響定時任務、CLI 和 GitHub Actions 手動執行是否在休市日執行；Web/API 大盤復盤按鈕會直接提交任務。"

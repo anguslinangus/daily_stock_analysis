@@ -99,7 +99,7 @@ analyze_trend_tool = ToolDefinition(
         ToolParameter(
             name="stock_code",
             type="string",
-            description="Stock code to analyze, e.g., '600519'",
+            description="Stock code to analyze, e.g., 'AAPL' or 'hk00700'",
         ),
     ],
     handler=_handle_analyze_trend,
@@ -176,7 +176,7 @@ calculate_ma_tool = ToolDefinition(
         ToolParameter(
             name="stock_code",
             type="string",
-            description="Stock code, e.g., '600519'",
+            description="Stock code, e.g., 'AAPL' or 'hk00700'",
         ),
         ToolParameter(
             name="periods",
@@ -301,7 +301,7 @@ get_volume_analysis_tool = ToolDefinition(
         ToolParameter(
             name="stock_code",
             type="string",
-            description="Stock code, e.g., '600519'",
+            description="Stock code, e.g., 'AAPL' or 'hk00700'",
         ),
         ToolParameter(
             name="days",
@@ -508,7 +508,7 @@ analyze_pattern_tool = ToolDefinition(
         ToolParameter(
             name="stock_code",
             type="string",
-            description="Stock code, e.g., '600519'",
+            description="Stock code, e.g., 'AAPL' or 'hk00700'",
         ),
         ToolParameter(
             name="days",

@@ -55,8 +55,6 @@ def _make_pipeline(*, agent_mode: bool = False, save_context_snapshot: bool = Tr
     pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
     pipeline.config = SimpleNamespace(
         enable_realtime_quote=False,
-        enable_chip_distribution=False,
-        realtime_source_priority=[],
         agent_mode=agent_mode,
         agent_skills=[],
         save_context_snapshot=save_context_snapshot,
@@ -1074,7 +1072,7 @@ class ChipDistributionMarketSupportTestCase(unittest.TestCase):
         with patch(
             "src.config.get_config",
             return_value=SimpleNamespace(
-                enable_realtime_quote=True, realtime_source_priority="efinance,akshare_em"
+                enable_realtime_quote=True
             ),
         ):
             quote = DataFetcherManager(fetchers=[_YFinance()]).get_realtime_quote("PLTR")

@@ -290,7 +290,7 @@ class TestCliGate:
             "main._setup_runtime_logging"
         ), patch("main._startup_config_warnings", return_value=[]), patch(
             "main._skips_stock_entry", return_value=False
-        ), patch("main._refresh_stock_index_cache_for_analysis"), patch(
+        ), patch(
             "main._classify_stock_list_tokens"
         ) as classify, patch("main.run_full_analysis") as run_full_analysis:
             with caplog.at_level("ERROR"):

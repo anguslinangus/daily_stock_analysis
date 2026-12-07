@@ -84,8 +84,8 @@ const CONFIG = {
   maskToken: '******',
   llmModelProviders: [],
   items: [
-    textItem('TUSHARE_TOKEN_LABEL', 'data_source', 'alpha', 1),
-    textItem('REALTIME_SOURCE_PRIORITY', 'data_source', 'tencent,akshare', 2),
+    textItem('FINNHUB_KEY_LABEL', 'data_source', 'alpha', 1),
+    textItem('FUTU_HK_REALTIME_SOURCE_PRIORITY', 'data_source', 'futu,yfinance', 2),
     textItem('LITELLM_CONFIG', 'ai_model', '', 1),
   ],
 };
@@ -122,7 +122,7 @@ describe('SettingsPage save contract (real useSystemConfig)', () => {
       appliedCount: 1,
       skippedMaskedCount: 0,
       reloadTriggered: true,
-      updatedKeys: ['REALTIME_SOURCE_PRIORITY'],
+      updatedKeys: ['FUTU_HK_REALTIME_SOURCE_PRIORITY'],
       warnings: [],
     });
     api.getSetupStatus.mockResolvedValue({
@@ -151,7 +151,7 @@ describe('SettingsPage save contract (real useSystemConfig)', () => {
     configVersion: 'v7',
     maskToken: '******',
     reloadNow: true,
-    items: [{ key: 'REALTIME_SOURCE_PRIORITY', value: 'akshare,tencent' }],
+    items: [{ key: 'FUTU_HK_REALTIME_SOURCE_PRIORITY', value: 'yfinance,futu' }],
   };
 
   it('shows 已保存 in the bar after a successful save, then removes the bar after 3 seconds', async () => {
@@ -160,7 +160,7 @@ describe('SettingsPage save contract (real useSystemConfig)', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderPage();
     await openCategory(/^数据源/);
-    await editField('REALTIME_SOURCE_PRIORITY', 'akshare,tencent');
+    await editField('FUTU_HK_REALTIME_SOURCE_PRIORITY', 'yfinance,futu');
     fireEvent.click(screen.getByRole('button', { name: /保存配置/ }));
 
     await waitFor(() => {
@@ -188,7 +188,7 @@ describe('SettingsPage save contract (real useSystemConfig)', () => {
     api.update.mockRejectedValueOnce(new Error('network down'));
     renderPage();
     await openCategory(/^数据源/);
-    await editField('REALTIME_SOURCE_PRIORITY', 'akshare,tencent');
+    await editField('FUTU_HK_REALTIME_SOURCE_PRIORITY', 'yfinance,futu');
     fireEvent.click(screen.getByRole('button', { name: /保存配置/ }));
 
     await waitFor(() => {
@@ -210,20 +210,20 @@ describe('SettingsPage save contract (real useSystemConfig)', () => {
   it('sends exactly the edited item with the loaded version and mask token', async () => {
     renderPage();
     await openCategory(/^数据源/);
-    await editField('REALTIME_SOURCE_PRIORITY', 'akshare,tencent');
+    await editField('FUTU_HK_REALTIME_SOURCE_PRIORITY', 'yfinance,futu');
 
     fireEvent.click(screen.getByRole('button', { name: /保存配置/ }));
 
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
     expect(api.validate).toHaveBeenCalledWith({
-      items: [{ key: 'REALTIME_SOURCE_PRIORITY', value: 'akshare,tencent' }],
+      items: [{ key: 'FUTU_HK_REALTIME_SOURCE_PRIORITY', value: 'yfinance,futu' }],
     });
     expect(api.update.mock.calls[0]).toStrictEqual([
       {
         configVersion: 'v7',
         maskToken: '******',
         reloadNow: true,
-        items: [{ key: 'REALTIME_SOURCE_PRIORITY', value: 'akshare,tencent' }],
+        items: [{ key: 'FUTU_HK_REALTIME_SOURCE_PRIORITY', value: 'yfinance,futu' }],
       },
     ]);
   });
@@ -231,8 +231,8 @@ describe('SettingsPage save contract (real useSystemConfig)', () => {
   it('sends every edited item in the same single request', async () => {
     renderPage();
     await openCategory(/^数据源/);
-    await editField('TUSHARE_TOKEN_LABEL', 'beta');
-    await editField('REALTIME_SOURCE_PRIORITY', 'akshare');
+    await editField('FINNHUB_KEY_LABEL', 'beta');
+    await editField('FUTU_HK_REALTIME_SOURCE_PRIORITY', 'yfinance');
 
     fireEvent.click(screen.getByRole('button', { name: /保存配置/ }));
 
@@ -243,8 +243,8 @@ describe('SettingsPage save contract (real useSystemConfig)', () => {
         maskToken: '******',
         reloadNow: true,
         items: [
-          { key: 'TUSHARE_TOKEN_LABEL', value: 'beta' },
-          { key: 'REALTIME_SOURCE_PRIORITY', value: 'akshare' },
+          { key: 'FINNHUB_KEY_LABEL', value: 'beta' },
+          { key: 'FUTU_HK_REALTIME_SOURCE_PRIORITY', value: 'yfinance' },
         ],
       },
     ]);
@@ -253,12 +253,12 @@ describe('SettingsPage save contract (real useSystemConfig)', () => {
   it('reset restores the loaded values without calling any save API', async () => {
     renderPage();
     await openCategory(/^数据源/);
-    await editField('REALTIME_SOURCE_PRIORITY', 'akshare');
+    await editField('FUTU_HK_REALTIME_SOURCE_PRIORITY', 'yfinance');
 
     fireEvent.click(screen.getByRole('button', { name: '重置' }));
 
     await waitFor(() => {
-      expect((document.getElementById('setting-REALTIME_SOURCE_PRIORITY') as HTMLInputElement).value).toBe('tencent,akshare');
+      expect((document.getElementById('setting-FUTU_HK_REALTIME_SOURCE_PRIORITY') as HTMLInputElement).value).toBe('futu,yfinance');
     });
     expect(api.validate).not.toHaveBeenCalled();
     expect(api.update).not.toHaveBeenCalled();

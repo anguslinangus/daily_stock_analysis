@@ -743,7 +743,6 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "fundamental_pipeline_disabled": "基本面管線已關閉",
     "agent_event_monitor_disabled": "Agent 事件監控已關閉",
     "agent_event_monitor_not_running": "Agent 事件監控未執行",
-    "tickflow_configured_but_not_in_realtime_priority": "TickFlow 已設定但未加入即時行情優先順序",
     "source_status": "{source} 狀態：{status}"
   },
   "CHAT_QUICK_QUESTION_TEXT": {
@@ -925,7 +924,6 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "LiteLLM model_list（官方）": "LiteLLM model_list（官方）",
     "LiteLLM proxy config（官方）": "LiteLLM proxy config（官方）",
     "OpenAI 请求与鉴权（官方）": "OpenAI 請求與驗證（官方）",
-    "Tushare 股票列表指南": "Tushare 股票列表指南",
     "云服务器访问 WebUI": "雲伺服器存取 WebUI",
     "告警中心文档": "警示中心文件",
     "完整指南：AI 模型配置": "完整指南：AI 模型設定",

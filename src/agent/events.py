@@ -19,7 +19,7 @@ Usage::
 
     from src.agent.events import EventMonitor, PriceAlert
     monitor = EventMonitor()
-    monitor.add_alert(PriceAlert(stock_code="600519", direction="above", price=1800.0))
+    monitor.add_alert(PriceAlert(stock_code="AAPL", direction="above", price=250.0))
     triggered = await monitor.check_all()
 """
 

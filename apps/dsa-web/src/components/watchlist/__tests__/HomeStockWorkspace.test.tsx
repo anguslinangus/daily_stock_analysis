@@ -657,14 +657,14 @@ describe('HomeStockWorkspace', () => {
             analysisCount: 1,
           },
         },
-        { code: '600000', analyzedToday: false },
+        { code: 'NVDA', analyzedToday: false },
       ],
     });
 
     const name = screen.getByText('鴻海精密工業股份有限公司');
     expect(name).toHaveClass('min-w-0', 'truncate');
     // Empty name: the code is the name.
-    expect(within(screen.getByTestId('watchlist-row-600000')).getAllByText('600000').length).toBeGreaterThanOrEqual(2);
+    expect(within(screen.getByTestId('watchlist-row-NVDA')).getAllByText('NVDA').length).toBeGreaterThanOrEqual(2);
 
     const rowButton = screen.getByRole('button', { name: '打开 2317 最新分析详情' });
     expect(rowButton).not.toHaveAttribute('title');

@@ -197,7 +197,7 @@ class FutuPortfolioServiceTest(unittest.TestCase):
         ):
             service._load_futu_api()
 
-    def test_load_futu_stock_codes_keeps_only_supported_a_hk_us_stocks(self):
+    def test_load_futu_stock_codes_keeps_hk_us_stocks_and_skips_a_shares(self):
         trade_contexts = []
         quote_contexts = []
         api = _fake_api(trade_contexts, quote_contexts)
@@ -206,10 +206,17 @@ class FutuPortfolioServiceTest(unittest.TestCase):
             "os.environ",
             {},
             clear=True,
-        ), patch.object(service, "_load_futu_api", return_value=api):
+        ), patch.object(service, "_load_futu_api", return_value=api), self.assertLogs(
+            service.logger, level="INFO"
+        ) as captured:
             result = service.load_futu_stock_codes()
 
-        self.assertEqual(result, ["AAPL", "HK00700", "000001"])
+        self.assertEqual(result, ["AAPL", "HK00700"])
+        skip_logs = [line for line in captured.output if "陆股持仓" in line]
+        self.assertEqual(len(skip_logs), 1)
+        self.assertIn("SZ.000001", skip_logs[0])
+        self.assertTrue(skip_logs[0].startswith("INFO:"))
+        self.assertFalse(any(line.startswith("WARNING:") for line in captured.output))
         position_contexts = [ctx for ctx in trade_contexts if ctx.position_queries]
         self.assertEqual(len(position_contexts), 1)
         self.assertEqual(
@@ -308,7 +315,7 @@ class FutuPortfolioServiceTest(unittest.TestCase):
         ):
             service.load_futu_stock_codes()
 
-    def test_load_futu_stock_codes_reports_unsupported_b_shares(self):
+    def test_load_futu_stock_codes_skips_mainland_b_shares(self):
         trade_contexts = []
         quote_contexts = []
         api = _fake_api(
@@ -339,14 +346,15 @@ class FutuPortfolioServiceTest(unittest.TestCase):
             return_value=api,
         ), self.assertLogs(
             service.logger,
-            level="WARNING",
+            level="INFO",
         ) as captured:
             result = service.load_futu_stock_codes()
 
         self.assertEqual(result, ["AAPL"])
-        warning_text = "\n".join(captured.output)
-        self.assertIn("SH.900901", warning_text)
-        self.assertIn("SZ.200012", warning_text)
+        skip_logs = [line for line in captured.output if "陆股持仓" in line]
+        self.assertEqual(len(skip_logs), 1)
+        self.assertIn("SH.900901", skip_logs[0])
+        self.assertIn("SZ.200012", skip_logs[0])
 
     def test_load_futu_stock_codes_rejects_partial_static_info_response(self):
         trade_contexts = []
@@ -938,8 +946,8 @@ class FutuPortfolioServiceTest(unittest.TestCase):
             ("US.BRK.B", "BRK.B"),
             ("HK.01810", "HK01810"),
             ("HK.700", "HK00700"),
-            ("SZ.000001", "000001"),
-            ("SH.600519", "600519"),
+            ("SZ.000001", None),
+            ("SH.600519", None),
             ("HK.123456", None),
             ("HK.BAD", None),
             ("SH.1", None),

@@ -667,23 +667,6 @@ def _is_multi_market_region(region: str) -> bool:
     return len(parts) > 1
 
 
-def _refresh_stock_index_cache_for_analysis(config: Config) -> None:
-    """Best-effort stock-index refresh for CLI/scheduled analysis paths."""
-    try:
-        from src.services.stock_index_remote_service import (
-            refresh_remote_stock_index_cache,
-            settings_from_config,
-        )
-
-        result = refresh_remote_stock_index_cache(settings_from_config(config))
-        if result.refreshed:
-            logger.info("[stock-index] 分析前已刷新股票索引缓存: %s", result.cache_path)
-        elif result.error:
-            logger.debug("[stock-index] 分析前刷新未完成，继续使用本地索引: %s", result.error)
-    except Exception as exc:  # noqa: BLE001 - stock index freshness must not block analysis.
-        logger.warning("[stock-index] 分析前刷新股票索引失败，继续执行分析: %s", exc)
-
-
 def _resolve_portfolio_stock_codes(args: argparse.Namespace) -> Optional[List[str]]:
     """Resolve an optional broker portfolio into the analysis stock list."""
     portfolio = str(getattr(args, "portfolio", "") or "").strip().lower()
@@ -1029,7 +1012,6 @@ def run_full_analysis(
         return result
 
     try:
-        _refresh_stock_index_cache_for_analysis(config)
         if portfolio_stock_codes is not None:
             stock_codes = portfolio_stock_codes
             analysis_targets = None
@@ -1829,10 +1811,6 @@ def main() -> int:
     stock_codes = None
     analysis_targets = None
     if args.stocks and not _skip_stock_entry:
-        # 在解析 --stocks 前先 best-effort 刷新股票索引注册表，保证首次运行能吃到
-        # 刷新后的 alias/身份；失败/超时/禁用不阻断分析。仅 --stocks 入口需要，
-        # 其他模式由 run_full_analysis 内的既有刷新覆盖。
-        _refresh_stock_index_cache_for_analysis(config)
         tokens = [c for c in split_stock_list(args.stocks) if (c or "").strip()]
         if _reject_mainland_a_share_tokens(tokens, entry_label="--stocks"):
             return 1
@@ -1848,7 +1826,7 @@ def main() -> int:
         # 每日工作流（GITHUB_ACTIONS=true）无参数运行 `python main.py`（full 或
         # stocks-only 模式）：把 STOCK_LIST token 分类为与一次性 --stocks 等价的
         # 结构化 target，显式指数 token 进入指数路径、个股 token 保持既有路径。
-        # 不消费个股列表的模式由 _skips_stock_entry 整体跳过（不刷新不分类），
+        # 不消费个股列表的模式由 _skips_stock_entry 整体跳过（不分类），
         # 本地默认路径不在本入口构造 target。
         raw_value = config.stock_list or []
         raw_tokens = (
@@ -1865,7 +1843,6 @@ def main() -> int:
             # empty_stock_list contract.
             raw_tokens = []
         if raw_tokens:
-            _refresh_stock_index_cache_for_analysis(config)
             resolved = _classify_stock_list_tokens(
                 raw_tokens, entry_label="GitHub Actions STOCK_LIST"
             )

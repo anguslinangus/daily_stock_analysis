@@ -7,28 +7,6 @@ import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 import { SettingsField } from '../SettingsField';
 
 describe('SettingsField', () => {
-  it.each(['zh', 'en'] as const)('shows the TickPlus recommendation and project registration link (%s)', (language) => {
-    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
-    const title = language === 'zh' ? 'TickPlus API Key（推荐）' : 'TickPlus API Key (Recommended)';
-    const registration = 'http://www.tickplus.org/register?reg=5433cf922395';
-    render(<UiLanguageProvider><SettingsField item={{
-      key: 'TICKPLUS_API_KEY', value: '', rawValueExists: false, isMasked: false,
-      schema: { key: 'TICKPLUS_API_KEY', title: 'TickPlus API Key (Recommended)',
-        category: 'data_source', dataType: 'string', uiControl: 'password',
-        isSensitive: true, isRequired: false, isEditable: true, displayOrder: 15,
-        options: [], validation: {},
-        helpKey: 'settings.data_source.TICKPLUS_API_KEY',
-        examples: ['TICKPLUS_API_KEY=your_tickplus_key'],
-        docs: [{ label: 'TickPlus (Recommended) — Register', href: registration }],
-      },
-    }} value="" onChange={vi.fn()} /></UiLanguageProvider>);
-    expect(screen.getByLabelText(title)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /TickPlus/ }));
-    expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: language === 'zh' ? /TickPlus（推荐）— 注册/ : /TickPlus.*Register/ })).toHaveAttribute('href', registration);
-    window.localStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
-  });
-
   it.each(['zh', 'en'] as const)('shows the retired value explicitly and lets the user correct it (%s)', (language) => {
     window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
     const onChange = vi.fn();
@@ -79,72 +57,72 @@ describe('SettingsField', () => {
     expect(screen.queryByLabelText('Stock List')).not.toBeInTheDocument();
   });
 
-  it('localizes TickFlow field descriptions instead of falling back to backend English schema', () => {
+  it('localizes data-source field descriptions instead of falling back to backend English schema', () => {
     render(
       <SettingsField
         item={{
-          key: 'TICKFLOW_PRIORITY',
-          value: '2',
+          key: 'FUTU_HK_REALTIME_SOURCE_PRIORITY',
+          value: 'futu,longbridge,yfinance',
           rawValueExists: false,
           isMasked: false,
           schema: {
-            key: 'TICKFLOW_PRIORITY',
-            title: 'TickFlow Priority',
-            description: 'Priority for TickFlow daily K-line fetcher. Lower numbers are tried earlier.',
+            key: 'FUTU_HK_REALTIME_SOURCE_PRIORITY',
+            title: 'Futu HK Realtime Source Priority',
+            description: 'HK realtime quote provider order: futu, longbridge, or yfinance.',
             category: 'data_source',
-            dataType: 'integer',
-            uiControl: 'number',
+            dataType: 'string',
+            uiControl: 'text',
             isSensitive: false,
             isRequired: false,
             isEditable: true,
             options: [],
-            validation: { min: 0, max: 99 },
+            validation: {},
             displayOrder: 16,
-            helpKey: 'settings.data_source.TICKFLOW_PRIORITY',
+            helpKey: 'settings.data_source.FUTU_HK_REALTIME_SOURCE_PRIORITY',
           },
         }}
-        value="2"
+        value="futu,longbridge,yfinance"
         onChange={vi.fn()}
       />
     );
 
-    expect(screen.getByLabelText('TickFlow 日 K 优先级')).toBeInTheDocument();
-    expect(screen.getByText(/控制 TickFlow 在普通 A 股日 K 回退链中的尝试顺序/)).toBeInTheDocument();
-    expect(screen.queryByText(/Priority for TickFlow daily K-line fetcher/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Futu 港股实时数据源优先级')).toBeInTheDocument();
+    expect(screen.getByText(/港股实时行情的数据源尝试顺序/)).toBeInTheDocument();
+    expect(screen.queryByText(/HK realtime quote provider order/)).not.toBeInTheDocument();
   });
-  it('uses schema key for TickFlow localization when the runtime item key differs', () => {
+  it('uses schema key for data-source localization when the runtime item key differs', () => {
     render(
       <SettingsField
         item={{
-          key: 'runtime.tickflow.priority',
-          value: '2',
+          key: 'runtime.futu.hk_realtime_priority',
+          value: 'futu,longbridge,yfinance',
           rawValueExists: false,
           isMasked: false,
           schema: {
-            key: 'TICKFLOW_PRIORITY',
-            title: 'TickFlow Priority',
-            description: 'Priority for TickFlow daily K-line fetcher. Lower numbers are tried earlier.',
+            key: 'FUTU_HK_REALTIME_SOURCE_PRIORITY',
+            title: 'Futu HK Realtime Source Priority',
+            description: 'HK realtime quote provider order: futu, longbridge, or yfinance.',
             category: 'data_source',
-            dataType: 'integer',
-            uiControl: 'number',
+            dataType: 'string',
+            uiControl: 'text',
             isSensitive: false,
             isRequired: false,
             isEditable: true,
             options: [],
-            validation: { min: 0, max: 99 },
+            validation: {},
             displayOrder: 16,
-            helpKey: 'settings.data_source.TICKFLOW_PRIORITY',
+            helpKey: 'settings.data_source.FUTU_HK_REALTIME_SOURCE_PRIORITY',
           },
         }}
-        value="2"
+        value="futu,longbridge,yfinance"
         onChange={vi.fn()}
       />
     );
 
-    expect(screen.getByLabelText(getFieldTitleZh('TICKFLOW_PRIORITY', ''))).toBeInTheDocument();
-    expect(screen.getByText(getFieldDescriptionZh('TICKFLOW_PRIORITY', ''))).toBeInTheDocument();
-    expect(screen.queryByLabelText('TickFlow Priority')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Priority for TickFlow daily K-line fetcher/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(getFieldTitleZh('FUTU_HK_REALTIME_SOURCE_PRIORITY', ''))).toBeInTheDocument();
+    expect(screen.getByText(getFieldDescriptionZh('FUTU_HK_REALTIME_SOURCE_PRIORITY', ''))).toBeInTheDocument();
+    expect(screen.queryByLabelText('Futu HK Realtime Source Priority')).not.toBeInTheDocument();
+    expect(screen.queryByText(/HK realtime quote provider order/)).not.toBeInTheDocument();
   });
   it('renders sensitive field metadata and validation errors', () => {
     const onChange = vi.fn();

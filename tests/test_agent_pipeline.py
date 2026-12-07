@@ -591,8 +591,6 @@ class TestAgentResultConversion(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_config.return_value = mock_cfg
 
@@ -1575,8 +1573,6 @@ class TestPipelineRouting(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_config.return_value = mock_cfg
 
@@ -1621,8 +1617,6 @@ class TestPipelineRouting(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_config.return_value = mock_cfg
 
@@ -1668,8 +1662,6 @@ class TestPipelineRouting(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_config.return_value = mock_cfg
 
@@ -1713,8 +1705,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_cfg.report_language = "zh"
             mock_config.return_value = mock_cfg
@@ -1824,8 +1814,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_cfg.report_language = "zh"
             mock_config.return_value = mock_cfg
@@ -1926,8 +1914,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_config.return_value = mock_cfg
 
@@ -2002,8 +1988,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_cfg.report_language = "zh"
             mock_cfg.agent_orchestrator_timeout_s = 600
@@ -2149,8 +2133,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_cfg.report_language = "zh"
             mock_cfg.report_integrity_enabled = True
@@ -2254,8 +2236,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_cfg.report_language = "en"
             mock_cfg.report_integrity_enabled = False
@@ -2391,8 +2371,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_cfg.report_language = "zh"
             mock_cfg.report_integrity_enabled = False
@@ -2469,8 +2447,6 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = True
             mock_cfg.report_language = "zh"
             mock_cfg.report_integrity_enabled = False
@@ -3265,8 +3241,6 @@ class TestSafeInt(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_config.return_value = mock_cfg
 
@@ -3408,8 +3382,6 @@ class TestSkillActivation(unittest.TestCase):
             mock_cfg.searxng_public_instances_enabled = False
             mock_cfg.news_max_age_days = 7
             mock_cfg.enable_realtime_quote = True
-            mock_cfg.enable_chip_distribution = True
-            mock_cfg.realtime_source_priority = []
             mock_cfg.save_context_snapshot = False
             mock_config.return_value = mock_cfg
 

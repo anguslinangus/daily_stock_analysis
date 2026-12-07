@@ -2234,13 +2234,13 @@ def _is_denied_ticker_candidate(candidate: str) -> bool:
 
 
 def _extract_stock_code(text: str) -> str:
-    """Best-effort stock code extraction from free text."""
-    # A-share 6-digit — use lookarounds instead of \b because Python's \b
-    # does not fire at Chinese-character / digit boundaries.
-    m = re.search(r'(?<!\d)((?:[03648]\d{5}|92\d{4}))(?!\d)', text)
-    if m:
-        return m.group(1)
-    # HK — same lookaround approach
+    """Best-effort stock code extraction from free text.
+
+    Mainland A-share 6-digit codes are no longer extracted (the market was
+    removed); bare digits never become a stock code here.
+    """
+    # HK — use lookarounds instead of \b because Python's \b does not fire
+    # at Chinese-character / digit boundaries.
     m = re.search(r'(?<![a-zA-Z])(hk\d{5})(?!\d)', text, re.IGNORECASE)
     if m:
         return m.group(1).upper()

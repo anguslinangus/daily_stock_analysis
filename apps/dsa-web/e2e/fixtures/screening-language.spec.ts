@@ -28,7 +28,7 @@ test('switches language during a screening run and on its completed results', as
       polls++;
       json = finishRun ? {
         task_id: 'language-test', status: 'completed', progress: 100, result: {
-          enabled: true, strategy: 'quality', market: 'cn', run_id: 'example-run', candidate_count: 1,
+          enabled: true, strategy: 'quality', market: 'us', run_id: 'example-run', candidate_count: 1,
           candidates: [{
             rank: 1, code: 'AAPL', name: '苹果', reason: '数据源提供的摘要',
             amount: 100_000_000, score: 85, risk_level: 'medium', factor_scores: { value: 86 }, raw: {},

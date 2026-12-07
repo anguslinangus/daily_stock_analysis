@@ -3,10 +3,10 @@
 Ask command - analyze one or more stocks using Agent skills.
 
 Usage:
-    /ask 600519                        -> Analyze with default skill
-    /ask 600519 用缠论分析              -> Parse skill from message
-    /ask 600519 chan_theory             -> Specify skill id directly
-    /ask 600519,000858 波浪理论         -> Multi-stock comparison with skill overlay
+    /ask AAPL                          -> Analyze with default skill
+    /ask AAPL 用缠论分析                -> Parse skill from message
+    /ask AAPL chan_theory               -> Specify skill id directly
+    /ask AAPL,HK00700 波浪理论          -> Multi-stock comparison with skill overlay
 """
 
 import logging

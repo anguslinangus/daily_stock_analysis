@@ -121,7 +121,7 @@ describe('HomeReportCenter', () => {
 
   it('keeps the partial daily bar caveat in the quote header', () => {
     renderCenter({
-      data: { ...report, meta: { ...report.meta, marketPhaseSummary: { market: 'cn', phase: 'intraday', isPartialBar: true, warnings: [] } } },
+      data: { ...report, meta: { ...report.meta, marketPhaseSummary: { market: 'us', phase: 'intraday', isPartialBar: true, warnings: [] } } },
     });
     expect(screen.getByTestId('report-quote-caveat')).toHaveTextContent('日線未完成');
   });

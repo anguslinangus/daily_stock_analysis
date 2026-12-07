@@ -50,7 +50,7 @@ class ChatCommand(BotCommand):
     Chat command handler.
     
     Usage: /chat <message>
-    Example: /chat 帮我分析一下茅台最近的走势
+    Example: /chat 帮我分析一下苹果最近的走势
     """
     
     @property
@@ -86,7 +86,7 @@ class ChatCommand(BotCommand):
             
         if not args:
             return BotResponse.text_response(
-                "请提供要询问的问题。\n用法: `/chat <问题>`\n示例: `/chat 帮我分析一下茅台最近的走势`"
+                "请提供要询问的问题。\n用法: `/chat <问题>`\n示例: `/chat 帮我分析一下苹果最近的走势`"
             )
             
         user_message = " ".join(args)

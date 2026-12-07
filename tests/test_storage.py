@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import logging
 import unittest
 import sys
 import os
@@ -2104,8 +2105,9 @@ class TestStorage(unittest.TestCase):
 
 
     def test_canonical_id_repair_skips_when_registry_empty(self):
-        """When the index registry is empty the repair is a no-op and
-        logs a WARNING; no rows are modified."""
+        """When the index registry is empty (the normal state after the CN
+        index rows were removed) the repair is a silent no-op: it logs at
+        DEBUG only and no rows are modified."""
         DatabaseManager.reset_instance()
         db_dir, db_path = self._make_temp_db_path()
 
@@ -2121,7 +2123,7 @@ class TestStorage(unittest.TestCase):
             with patch(
                 "src.data.stock_index_loader._load_active_index_rows",
                 return_value=[],
-            ), self.assertLogs("src.storage", level="WARNING") as logs:
+            ), self.assertLogs("src.storage", level="DEBUG") as logs:
                 DatabaseManager(db_url=f"sqlite:///{db_path}")
 
             with sqlite3.connect(db_path) as conn:
@@ -2129,8 +2131,12 @@ class TestStorage(unittest.TestCase):
                     "SELECT canonical_id FROM stock_daily WHERE code='000016'"
                 ).fetchone()[0]
             self.assertEqual(canonical_id, "sh000016")
+            empty_registry_records = [
+                record for record in logs.records if "registry is empty" in record.getMessage()
+            ]
+            self.assertTrue(empty_registry_records)
             self.assertTrue(
-                any("registry is empty" in record.getMessage() for record in logs.records)
+                all(record.levelno == logging.DEBUG for record in empty_registry_records)
             )
         finally:
             DatabaseManager.reset_instance()

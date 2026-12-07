@@ -56,10 +56,13 @@ _STOCK_INDEX_CACHE_LOCK = RLock()
 
 
 def get_stock_index_candidate_paths() -> tuple[Path, ...]:
-    """Return the supported locations for the generated stock index."""
+    """Return the supported locations for the generated stock index.
+
+    The index is frozen to the bundled file (plus the legacy ``static`` copy);
+    the remote-update cache under ``data/cache`` is no longer a candidate.
+    """
     repo_root = Path(__file__).resolve().parents[2]
     return (
-        get_remote_stock_index_cache_path(),
         repo_root / "apps" / "dsa-web" / "public" / _STOCK_INDEX_FILENAME,
         repo_root / "static" / _STOCK_INDEX_FILENAME,
     )

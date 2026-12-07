@@ -44,7 +44,7 @@ for (const state of ['complete', 'local-only', 'inferred', 'awaiting-evidence'] 
     };
     const result = {
       enabled: true, candidates: [candidate], candidate_count: 1, run_id: `fixture-${state}`,
-      strategy: 'quality_value', market: 'cn', snapshot_count: 100, after_filter_count: 10,
+      strategy: 'quality_value', market: 'us', snapshot_count: 100, after_filter_count: 10,
       llm_ranked: state === 'complete' || state === 'inferred',
       ranking_mode: state === 'complete' || state === 'inferred' ? 'llm' : 'factor',
       warnings: [], source_errors: [],
@@ -65,7 +65,7 @@ for (const state of ['complete', 'local-only', 'inferred', 'awaiting-evidence'] 
       else if (path.endsWith('/screening/history')) json = { runs: [] };
       else if (path.endsWith('/screening/screen/tasks')) json = {
         task_id: `fixture-${state}`, status: 'pending', message: 'Fixture task accepted',
-        strategy: 'quality_value', market: 'cn', max_results: 10,
+        strategy: 'quality_value', market: 'us', max_results: 10,
       };
       else if (path.endsWith(`/screening/screen/tasks/fixture-${state}`)) json = {
         task_id: `fixture-${state}`, status: 'completed', progress: 100, result,
@@ -115,10 +115,10 @@ for (const state of ['complete', 'local-only', 'inferred', 'awaiting-evidence'] 
 
 test('legacy history restores a summary without inventing provenance', async ({ page }, testInfo) => {
   let taskRequests = 0;
-  const summary = { run_id: 'legacy-run', strategy: 'quality_value', market: 'cn', candidate_count: 1 };
+  const summary = { run_id: 'legacy-run', strategy: 'quality_value', market: 'us', candidate_count: 1 };
   await page.addInitScript(() => {
     sessionStorage.setItem('dsa.screening.activeScreenTask.v1', JSON.stringify({
-      taskId: 'legacy-task', runId: 'legacy-run', strategy: 'quality_value', market: 'cn', maxResults: 3,
+      taskId: 'legacy-task', runId: 'legacy-run', strategy: 'quality_value', market: 'us', maxResults: 3,
     }));
   });
   await page.route('**/api/**', async (route) => {

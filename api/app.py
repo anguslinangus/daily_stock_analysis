@@ -15,7 +15,6 @@ FastAPI 应用工厂模块
     app = create_app()
 """
 
-import asyncio
 import json
 import logging
 import mimetypes
@@ -32,7 +31,7 @@ if sys.platform == "win32" and not mimetypes.inited:
         mimetypes.init()
 import os
 import re
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import unquote
@@ -42,7 +41,6 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from starlette.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
 
@@ -179,11 +177,6 @@ from src.services.runtime_scheduler import (
     RUNTIME_SCHEDULER_SUPPRESS_START_ENV,
     RuntimeSchedulerService,
 )
-from src.services.stock_index_remote_service import (
-    get_remote_stock_index_cache_path,
-    refresh_remote_stock_index_cache,
-    settings_from_config,
-)
 
 
 _STOCK_INDEX_FILENAME = "stocks.index.json"
@@ -194,30 +187,6 @@ _STOCK_INDEX_HEADERS = {
 
 def _bundled_stock_index_path() -> Path:
     return Path(__file__).parent.parent / "apps" / "dsa-web" / "public" / _STOCK_INDEX_FILENAME
-
-
-async def _refresh_stock_index_cache_in_background(reason: str) -> None:
-    try:
-        from src.config import get_config
-
-        settings = settings_from_config(get_config())
-        result = await run_in_threadpool(refresh_remote_stock_index_cache, settings)
-        if result.refreshed:
-            logger.info("[stock-index] background refresh completed (%s): %s", reason, result.cache_path)
-    except asyncio.CancelledError:
-        raise
-    except Exception as exc:  # noqa: BLE001 - index refresh must stay best-effort.
-        logger.warning("[stock-index] background refresh failed (%s): %s", reason, exc)
-
-
-def _schedule_stock_index_background_refresh(app: FastAPI, reason: str) -> None:
-    task = getattr(app.state, "stock_index_refresh_task", None)
-    if task is not None and not task.done():
-        return
-
-    app.state.stock_index_refresh_task = asyncio.create_task(
-        _refresh_stock_index_cache_in_background(reason)
-    )
 
 
 def _load_runtime_scheduler_args() -> dict:
@@ -289,15 +258,9 @@ async def app_lifespan(app: FastAPI):
     app.state.system_config_service = SystemConfigService(
         runtime_scheduler=app.state.runtime_scheduler_service,
     )
-    _schedule_stock_index_background_refresh(app, "startup")
     try:
         yield
     finally:
-        refresh_task = getattr(app.state, "stock_index_refresh_task", None)
-        if refresh_task is not None and not refresh_task.done():
-            refresh_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await refresh_task
         if hasattr(app.state, "system_config_service"):
             delattr(app.state, "system_config_service")
         runtime_scheduler = getattr(app.state, "runtime_scheduler_service", None)
@@ -465,19 +428,10 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
             _bundled_stock_index_path(),
         )
         local_path = next((path for path in local_candidates if path.is_file()), None)
-        if local_path is None:
-            return (get_remote_stock_index_cache_path(),)
-        return (
-            get_remote_stock_index_cache_path(),
-            local_path,
-        )
+        return (local_path,) if local_path is not None else ()
 
     def _find_existing_stock_index_path() -> Optional[Path]:
-        remote_cache_path = get_remote_stock_index_cache_path()
-        return find_existing_stock_index_path(
-            _stock_index_candidate_paths(),
-            remote_cache_path=remote_cache_path,
-        )
+        return find_existing_stock_index_path(_stock_index_candidate_paths())
 
     @app.api_route(
         f"/{_STOCK_INDEX_FILENAME}",
@@ -485,9 +439,7 @@ def create_app(static_dir: Optional[Path] = None) -> FastAPI:
         include_in_schema=False,
     )
     async def serve_stock_index():
-        """Serve the freshest available stock autocomplete index."""
-        _schedule_stock_index_background_refresh(app, "serve-stock-index")
-
+        """Serve the bundled (frozen) stock autocomplete index."""
         index_path = _find_existing_stock_index_path()
         if index_path is None:
             return Response(

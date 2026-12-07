@@ -1240,9 +1240,6 @@ class RealRunClosureMarkerTestCase(unittest.TestCase):
             stack.enter_context(
                 patch("src.core.pipeline.StockAnalysisPipeline", fake_cls)
             )
-            stack.enter_context(
-                patch("main._refresh_stock_index_cache_for_analysis")
-            )
             stack.enter_context(patch("main._run_auto_backtest"))
             stack.enter_context(
                 patch(
@@ -1473,9 +1470,6 @@ class SerialStartupDedupRegressionTestCase(unittest.TestCase):
         with ExitStack() as stack:
             stack.enter_context(
                 patch("src.core.pipeline.StockAnalysisPipeline", fake_cls)
-            )
-            stack.enter_context(
-                patch("main._refresh_stock_index_cache_for_analysis")
             )
             stack.enter_context(patch("main._run_auto_backtest"))
             stack.enter_context(

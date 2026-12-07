@@ -81,7 +81,7 @@ const longChineseNameItem: HistoryItem = {
   operationAdvice: '持有',
   createdAt: '2026-03-16T08:00:00Z',
   marketPhaseSummary: {
-    market: 'CN',
+    market: 'US',
     phase: 'non_trading',
     warnings: [],
   },
@@ -357,9 +357,9 @@ describe('HistoryList', () => {
     const actions = screen.getByTestId('history-card-actions');
     const meta = screen.getByTestId('history-card-meta');
     const facts = screen.getByTestId('history-card-facts');
-    expect(within(actions).queryByText('CN · 非交易日')).not.toBeInTheDocument();
-    expect(within(meta).queryByText('CN · 非交易日')).not.toBeInTheDocument();
-    expect(within(facts).getByText('CN · 非交易日')).toBeVisible();
+    expect(within(actions).queryByText('US · 非交易日')).not.toBeInTheDocument();
+    expect(within(meta).queryByText('US · 非交易日')).not.toBeInTheDocument();
+    expect(within(facts).getByText('US · 非交易日')).toBeVisible();
     expect(facts).toHaveClass('text-xs', 'text-secondary-text');
   });
 

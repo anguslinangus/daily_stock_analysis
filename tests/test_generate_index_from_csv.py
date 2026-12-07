@@ -27,8 +27,7 @@ from generate_index_from_csv import (
     main,
     compress_index,
     build_stock_index,
-    load_tushare_data,
-    load_akshare_data,
+    load_market_csv_data,
 )
 
 
@@ -57,37 +56,37 @@ class TestExtractSymbol:
 
     def test_empty_ts_code(self):
         """测试空 ts_code"""
-        result = extract_symbol_from_ts_code("", "CN")
+        result = extract_symbol_from_ts_code("", "HK")
         assert result is None
 
     def test_none_ts_code(self):
         """测试 None ts_code"""
-        result = extract_symbol_from_ts_code(None, "CN")
+        result = extract_symbol_from_ts_code(None, "HK")
         assert result is None
 
 
 class TestDetermineMarket:
     """测试市场判断函数"""
 
-    def test_a_stock_sz(self):
-        """测试 A股深圳"""
+    def test_a_stock_sz_is_unsupported(self):
+        """陆股深圳代码不再被识别为任何索引市场"""
         result = determine_market("000001.SZ")
-        assert result == "CN"
+        assert result is None
 
-    def test_a_stock_sh(self):
-        """测试 A股上海"""
+    def test_a_stock_sh_is_unsupported(self):
+        """陆股上海代码不再被识别为任何索引市场"""
         result = determine_market("600519.SH")
-        assert result == "CN"
+        assert result is None
 
     def test_hk_stock(self):
         """测试港股"""
         result = determine_market("00700.HK")
         assert result == "HK"
 
-    def test_bse_stock(self):
-        """测试北交所"""
+    def test_bse_stock_is_unsupported(self):
+        """北交所代码不再被识别为任何索引市场"""
         result = determine_market("832566.BJ")
-        assert result == "BSE"
+        assert result is None
 
     def test_us_stock(self):
         """测试美股"""
@@ -148,21 +147,8 @@ class TestGetStockName:
     def test_empty_name(self):
         """测试空名称"""
         row = {'name': '', 'enname': ''}
-        result = get_stock_name(row, 'CN')
+        result = get_stock_name(row, 'HK')
         assert result is None
-
-    def test_cn_stock_name_strips_ex_rights_prefix(self):
-        """测试 A股除权除息短期前缀不会写入长期索引名称"""
-        row = {'name': 'XD西藏药', 'enname': ''}
-        result = get_stock_name(row, 'CN')
-        assert result == '西藏药'
-
-    def test_cn_stock_name_preserves_new_stock_prefix(self):
-        """测试 A股新股前缀保留，等待后续数据包刷新自然消失"""
-        row = {'name': 'N惠康', 'enname': ''}
-        result = get_stock_name(row, 'CN')
-        assert result == 'N惠康'
-
 
 class TestDataCleaning:
     """测试数据清洗逻辑"""
@@ -301,19 +287,11 @@ class TestDataCleaning:
 class TestNormalizeStockNameForIndex:
     """测试索引名称归一化"""
 
-    def test_strips_a_share_ex_rights_prefixes(self):
-        assert normalize_stock_name_for_index('XD西藏药', 'CN') == '西藏药'
-        assert normalize_stock_name_for_index('XR示例股', 'CN') == '示例股'
-        assert normalize_stock_name_for_index('DR罗曼股', 'CN') == '罗曼股'
-        assert normalize_stock_name_for_index('XD朱老六', 'BSE') == '朱老六'
+    def test_normalizes_full_width_and_whitespace(self):
+        assert normalize_stock_name_for_index('  腾讯控股\u3000', 'HK') == '腾讯控股'
+        assert normalize_stock_name_for_index('ＡＰＰＬＥ', 'US') == 'APPLE'
 
-    def test_preserves_a_share_new_stock_and_st_prefixes(self):
-        assert normalize_stock_name_for_index('N惠康', 'CN') == 'N惠康'
-        assert normalize_stock_name_for_index('C天海', 'CN') == 'C天海'
-        assert normalize_stock_name_for_index('ST海王', 'CN') == 'ST海王'
-        assert normalize_stock_name_for_index('*ST美丽', 'CN') == '*ST美丽'
-
-    def test_does_not_strip_other_markets(self):
+    def test_does_not_strip_prefixes(self):
         assert normalize_stock_name_for_index('DRAGONFLY ENERGY', 'US') == 'DRAGONFLY ENERGY'
         assert normalize_stock_name_for_index('XD港股示例', 'HK') == 'XD港股示例'
 
@@ -333,7 +311,7 @@ class TestAliases:
 
     def test_no_aliases(self):
         """测试无别名的情况"""
-        result = generate_aliases('未知股票', 'CN')
+        result = generate_aliases('未知股票', 'HK')
         assert result == []
 
 
@@ -419,7 +397,7 @@ class TestOutputFormat:
 class TestIntegration:
     """集成测试"""
 
-    def test_full_workflow_tushare(self, tmp_path):
+    def test_full_workflow_market_csv(self, tmp_path):
         """测试完整的 Tushare 工作流"""
         # 创建测试 CSV 文件
         a_csv = tmp_path / 'stock_list_a.csv'
@@ -475,7 +453,7 @@ class TestIntegration:
             })
 
         # 加载数据（stock_list_a.csv 不再读取：陆股已移出索引）
-        stocks = load_tushare_data(tmp_path)
+        stocks = load_market_csv_data(tmp_path)
 
         # 验证数据
         assert len(stocks) == 4
@@ -512,7 +490,10 @@ class TestIntegration:
             writer.writerow({'ts_code': '832566.BJ', 'symbol': '832566', 'name': '梓撞科技'})
 
         # The A-share CSV is no longer read at all.
-        assert load_tushare_data(tmp_path) == []
+        assert load_market_csv_data(tmp_path) == []
+
+        # Mainland rows are rejected even when they appear in a supported market file.
+        assert parse_stock_row({'ts_code': '600519.SH', 'name': '贵州茅台'}) is None
 
         # Rows that still arrive from another CSV source are dropped.
         stocks = [
@@ -575,7 +556,7 @@ class TestIntegration:
                 'delist_date': 'NaT',
             })
 
-        stocks = load_tushare_data(tmp_path)
+        stocks = load_market_csv_data(tmp_path)
 
         assert len(stocks) == 3
         assert {stock['ts_code'] for stock in stocks} == {'B', 'DOC', 'SPWR'}
@@ -588,14 +569,9 @@ class TestPinyin:
     """测试拼音生成"""
 
     def test_normalize_name(self):
-        """测试名称标准化"""
-        # 测试 ST 前缀去除
-        result = normalize_name_for_pinyin('*ST平安')
-        assert 'ST' not in result
-
-        # 测试 N 前缀去除
-        result = normalize_name_for_pinyin('N腾讯控股')
-        assert 'N' not in result
+        """测试名称标准化：只做 NFKC 与去空白，不再剥除陆股 ST/N 前缀"""
+        assert normalize_name_for_pinyin('　腾讯控股 ') == '腾讯控股'
+        assert normalize_name_for_pinyin('ＮＶＩＤＩＡ') == 'NVIDIA'
 
     def test_generate_pinyin(self):
         """测试拼音生成"""
@@ -611,6 +587,14 @@ class TestPinyin:
 
         with pytest.raises(RuntimeError, match='pypinyin is required'):
             generate_index_from_csv.generate_pinyin('腾讯控股')
+
+    def test_main_rejects_retired_source_option(self, monkeypatch):
+        """测试已退役的 --source 选项（含 akshare）被拒绝"""
+        monkeypatch.setattr(sys, 'argv', ['generate_index_from_csv.py', '--source', 'akshare'])
+
+        with pytest.raises(SystemExit) as exc_info:
+            main()
+        assert exc_info.value.code == 2
 
     def test_main_fails_without_pypinyin(self, monkeypatch):
         """测试正式生成索引前必须具备 pypinyin"""

@@ -17,17 +17,17 @@ const overview = {
   asOf: '2026-08-29T09:30:00+08:00',
   providers: [
     {
-      name: 'akshare',
-      label: 'AkShare',
+      name: 'futu',
+      label: 'Futu',
       enabled: true,
       configured: true,
       status: 'partial',
       priority: 0,
-      markets: ['CN'],
+      markets: ['HK'],
       datasets: ['quote.snapshot', 'financial.snapshot'],
       datasetMarkets: {
-        'quote.snapshot': ['CN'],
-        'financial.snapshot': ['CN'],
+        'quote.snapshot': ['HK'],
+        'financial.snapshot': ['HK'],
       },
       warnings: ['runtime_probe_unknown'],
       lastError: null,
@@ -38,7 +38,7 @@ const overview = {
     {
       dataset: 'screening.snapshot',
       status: 'unknown',
-      source: 'em_datacenter',
+      source: 'yfinance',
       stale: null,
       lastSuccess: null,
       lastError: null,
@@ -49,7 +49,7 @@ const overview = {
     {
       dataset: 'quote.snapshot',
       status: 'ok',
-      source: 'akshare',
+      source: 'futu',
       stale: false,
       lastSuccess: '2026-08-29T09:29:00+08:00',
       lastError: null,
@@ -67,7 +67,7 @@ const overview = {
       fallbackFrom: [],
       coverage: {
         markets: {
-          cn: { status: 'ok', source: 'tencent', fallback_from: [], warnings: [] },
+          hk: { status: 'ok', source: 'longbridge', fallback_from: [], warnings: [] },
           us: { status: 'ok', source: 'yfinance', fallback_from: [], warnings: [] },
         },
       },
@@ -76,14 +76,14 @@ const overview = {
     {
       dataset: 'daily.quality',
       status: 'partial',
-      source: 'efinance',
+      source: 'yfinance',
       stale: null,
       lastSuccess: null,
       lastError: null,
       fallbackFrom: [],
       coverage: {
         markets: {
-          cn: { status: 'ok', source: 'efinance', fallback_from: [], warnings: [] },
+          jp: { status: 'ok', source: 'yfinance', fallback_from: [], warnings: [] },
           hk: { status: 'unavailable', source: null, fallback_from: [], warnings: [] },
           us: { status: 'unavailable', source: null, fallback_from: [], warnings: [] },
         },
@@ -92,7 +92,7 @@ const overview = {
     },
   ],
   priorities: [
-    { scenario: 'cn.quote', providers: ['tencent', 'akshare'], source: 'runtime', warnings: [] },
+    { scenario: 'hk.quote', providers: ['longbridge', 'futu'], source: 'runtime', warnings: [] },
   ],
   warnings: ['screening_health_unknown'],
 };
@@ -152,12 +152,12 @@ describe('DataCenterPage', () => {
 
     expect(await screen.findByRole('heading', { name: '数据中心' })).toBeInTheDocument();
     expect(getOverview).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('AkShare')).toBeInTheDocument();
+    expect(screen.getByText('Futu')).toBeInTheDocument();
     expect(screen.getByText('screening.snapshot')).toBeInTheDocument();
-    expect(screen.getByText('cn: tencent / us: yfinance')).toBeInTheDocument();
-    expect(screen.getByText('cn: efinance')).toBeInTheDocument();
+    expect(screen.getByText('hk: longbridge / us: yfinance')).toBeInTheDocument();
+    expect(screen.getByText('jp: yfinance')).toBeInTheDocument();
     expect(screen.getAllByText('screening_health_unknown', { exact: false })).toHaveLength(2);
-    expect(screen.getByText('tencent → akshare')).toBeInTheDocument();
+    expect(screen.getByText('longbridge → futu')).toBeInTheDocument();
     expect(screen.queryByText(/API[_ ]?KEY/i)).not.toBeInTheDocument();
   });
 
@@ -203,17 +203,17 @@ describe('DataCenterPage', () => {
     await waitFor(() => expect(getOverview).toHaveBeenCalledTimes(2));
 
     second.resolve(overview);
-    expect(await screen.findByText('AkShare')).toBeInTheDocument();
+    expect(await screen.findByText('Futu')).toBeInTheDocument();
     first.reject(new Error('stale failure'));
 
     await waitFor(() => expect(screen.queryByText('Failed to load data overview')).not.toBeInTheDocument());
-    expect(screen.getByText('AkShare')).toBeInTheDocument();
+    expect(screen.getByText('Futu')).toBeInTheDocument();
   });
 
   it('renders one sr-only h1, no page header, and 重新整理 in the top bar slot', async () => {
     renderWithSlot();
 
-    await screen.findByText('AkShare');
+    await screen.findByText('Futu');
     const headings = document.querySelectorAll('h1');
     expect(headings).toHaveLength(1);
     expect(headings[0]).toHaveClass('sr-only');
@@ -253,10 +253,10 @@ describe('DataCenterPage', () => {
   it('lists providers and priorities as panel rows and the overview as a figure strip', async () => {
     renderWithSlot();
 
-    const provider = (await screen.findByText('AkShare')).closest('li');
+    const provider = (await screen.findByText('Futu')).closest('li');
     expect(provider).toHaveTextContent('部分可用');
     expect(document.querySelectorAll('[data-figure-strip]')).toHaveLength(1);
-    expect(screen.getByText('tencent → akshare').closest('li')).toHaveTextContent('cn.quote');
+    expect(screen.getByText('longbridge → futu').closest('li')).toHaveTextContent('hk.quote');
     const table = document.querySelector('table');
     expect(table?.className ?? '').not.toMatch(/min-w-\[/);
     expect(document.querySelector('.overflow-x-auto')).toBeNull();
@@ -270,7 +270,7 @@ describe('DataCenterPage', () => {
     const item = (await screen.findByText('quote.snapshot')).closest('li');
     expect(document.querySelector('table')).toBeNull();
     expect(item).toHaveTextContent('正常');
-    expect(item).toHaveTextContent('akshare');
+    expect(item).toHaveTextContent('futu');
     expect(item?.querySelector('[data-figure]')).not.toBeNull();
     expect(within(screen.getByText('screening.snapshot').closest('li') as HTMLElement).getByText('screening_health_unknown')).toBeInTheDocument();
   });
@@ -303,7 +303,7 @@ describe('DataCenterPage', () => {
       </UiLanguageProvider>,
     );
 
-    const provider = (await screen.findByText('AkShare')).closest('li') as HTMLElement;
+    const provider = (await screen.findByText('Futu')).closest('li') as HTMLElement;
     expect(provider).toHaveTextContent('未設定');
     expect(provider).toHaveTextContent('尚未探測執行狀態');
     expect(provider).not.toHaveTextContent('unconfigured');
@@ -330,7 +330,7 @@ describe('DataCenterPage', () => {
 
   it('labels scoped and source-status warning codes, keeping unknown codes as is', () => {
     expect(dataCenterWarningLabel('en', 'hk:source_status:longbridge:unconfigured')).toBe('hk: longbridge status: Not configured');
-    expect(dataCenterWarningLabel('zh-TW', 'cn:runtime_probe_not_performed')).toBe('cn: 尚未探測執行狀態');
+    expect(dataCenterWarningLabel('zh-TW', 'hk:runtime_probe_not_performed')).toBe('hk: 尚未探測執行狀態');
     expect(dataCenterWarningLabel('en', 'screening_health_unknown')).toBe('screening_health_unknown');
   });
 });

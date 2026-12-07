@@ -20,7 +20,7 @@ describe('dataCapabilityApi', () => {
           configured: true,
           status: 'ok',
           priority: 2,
-          markets: ['CN', 'HK', 'US'],
+          markets: ['HK', 'US', 'JP'],
           datasets: ['financial.snapshot'],
           dataset_markets: { 'financial.snapshot': ['HK', 'US'] },
           warnings: [],

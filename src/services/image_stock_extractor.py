@@ -40,19 +40,18 @@ EXTRACT_PROMPT = """请分析这张股票市场截图或图片，提取其中所
 
 输出格式：仅返回有效的 JSON 数组，不要 markdown、不要解释。
 每个元素为对象：{"code":"股票代码","name":"股票名称","confidence":"high|medium|low"}
-- code: 必填，股票代码（A股6位、港股5位、美股1-5字母、ETF 如 159887/512880）
-- name: 若图中有名称则必填（如 贵州茅台、银行ETF、证券ETF），与代码一一对应；仅当图中确实无名称时可省略
+- code: 必填，股票代码（港股5位数字如 00700、美股1-5字母如 AAPL、ETF 如 SPY/02800）
+- name: 若图中有名称则必填（如 腾讯控股、苹果、盈富基金），与代码一一对应；仅当图中确实无名称时可省略
 - confidence: 必填，识别置信度，high=确定、medium=较确定、low=不确定
 
 示例（图中同时有名称和代码时）：
-- 个股：600519 贵州茅台、300750 宁德时代
 - 港股：00700 腾讯控股、09988 阿里巴巴
 - 美股：AAPL 苹果、TSLA 特斯拉
-- ETF：159887 银行ETF、512880 证券ETF、512000 券商ETF、512480 半导体ETF、515030 新能源车ETF
+- ETF：SPY 标普500ETF、QQQ 纳指100ETF、02800 盈富基金
 
-输出示例：[{"code":"600519","name":"贵州茅台","confidence":"high"},{"code":"159887","name":"银行ETF","confidence":"high"}]
+输出示例：[{"code":"AAPL","name":"苹果","confidence":"high"},{"code":"00700","name":"腾讯控股","confidence":"high"}]
 
-禁止只返回代码数组如 ["159887","512880"]，必须使用对象格式。若未找到任何股票代码，返回：[]"""
+禁止只返回代码数组如 ["AAPL","00700"]，必须使用对象格式。若未找到任何股票代码，返回：[]"""
 
 # Valid confidence values; invalid ones normalized to medium
 _VALID_CONFIDENCE = frozenset({"high", "medium", "low"})
@@ -90,11 +89,13 @@ def _verify_image_magic_bytes(image_bytes: bytes, mime_type: str) -> None:
 
 
 def _normalize_code(raw: str) -> Optional[str]:
-    """Normalize and validate a single stock code. A-shares & HK: 5-6 digits; US: 1-5 letters."""
+    """Normalize and validate a single stock code. HK: 5 digits (6-digit codes pass through and
+    mainland A-share codes are rejected downstream by the market gate); US: 1-5 letters."""
     s = raw.strip().upper()
     if not s:
         return None
-    # A-shares & HK: 5-6 digit codes (600519, 00700, 09988)
+    # HK 5-digit codes (00700, 09988); 6-digit codes are kept so the downstream
+    # market gate can reject mainland A-share codes explicitly.
     if s.isdigit() and len(s) in (5, 6):
         return s
     # US stocks: 1-5 letters, optionally with . (e.g. BRK.B)

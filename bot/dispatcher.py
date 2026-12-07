@@ -387,13 +387,14 @@ Return a JSON object (and NOTHING else) with these fields:
   * "chat" → the user is asking a general question related to finance
   * "none" → the message is irrelevant or you are unsure
 - "codes": a list of stock codes mentioned (may be empty).
-  Format: A-share 6-digit ("600519"), HK with prefix ("hk00700"), US ticker uppercase ("AAPL").
+  Format: HK with prefix ("hk00700"), US ticker uppercase ("AAPL"), Taiwan with suffix ("2330.TW");
+  copy any other numeric code verbatim.
 - "strategy": strategy/technique name if the user specified one, else null.
   e.g. "缠论", "MACD", "趋势跟踪", "chan_theory", etc.
 
 Examples:
-User: "帮我分析一下600519和000858"
-{"intent":"analysis","codes":["600519","000858"],"strategy":null}
+User: "帮我分析一下AAPL和hk00700"
+{"intent":"analysis","codes":["AAPL","hk00700"],"strategy":null}
 
 User: "用缠论看看AAPL"
 {"intent":"analysis","codes":["AAPL"],"strategy":"缠论"}
@@ -404,10 +405,10 @@ User: "今天大盘怎么样"
 User: "明天天气如何"
 {"intent":"none","codes":[],"strategy":null}
 
-User: "600519"
-{"intent":"analysis","codes":["600519"],"strategy":null}
+User: "hk00700"
+{"intent":"analysis","codes":["hk00700"],"strategy":null}
 
-User: "帮我分析茅台"
+User: "帮我分析苹果"
 {"intent":"analysis","codes":[],"strategy":null}
 
 User: "analyze TSLA and NVDA using trend strategy"
@@ -416,7 +417,8 @@ User: "analyze TSLA and NVDA using trend strategy"
 
     # Cheap pre-filter: only invoke LLM when the message plausibly contains
     # stock-related content.  This regex checks for:
-    #   - 6-digit A-share / BSE codes (0/3/6 and 43/83/87/88/92 prefixes)
+    #   - 6-digit mainland A-share / BSE shapes (kept so the analyze command can
+    #     answer with the explicit unsupported-market rejection)
     #   - HK codes like hk00700
     #   - 2-5 uppercase ASCII letters (US tickers)
     #   - Common finance/analysis keywords (Chinese and English)

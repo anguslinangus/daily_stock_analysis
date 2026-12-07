@@ -445,7 +445,7 @@ get_analysis_context_tool = ToolDefinition(
         ToolParameter(
             name="stock_code",
             type="string",
-            description="Stock code, e.g., '600519'",
+            description="Stock code, e.g., 'AAPL' or 'hk00700'",
         ),
     ],
     handler=_handle_get_analysis_context,

@@ -13,13 +13,13 @@ const makeSummary = (overrides: Partial<MarketPhaseSummary>): MarketPhaseSummary
   ...overrides,
 });
 
-const summary = makeSummary({ market: 'cn' });
+const summary = makeSummary({ market: 'us' });
 
 describe('marketPhase labels', () => {
   it('keeps zh / en / ko output unchanged', () => {
-    expect(getMarketPhaseSummaryLabel(summary, 'zh')).toBe('市场阶段: CN · 盘中');
-    expect(getMarketPhaseSummaryLabel(summary, 'en')).toBe('Market phase: CN · Intraday');
-    expect(getMarketPhaseSummaryLabel(summary, 'ko')).toBe('시장 단계: CN · 장중');
+    expect(getMarketPhaseSummaryLabel(summary, 'zh')).toBe('市场阶段: US · 盘中');
+    expect(getMarketPhaseSummaryLabel(summary, 'en')).toBe('Market phase: US · Intraday');
+    expect(getMarketPhaseSummaryLabel(summary, 'ko')).toBe('시장 단계: US · 장중');
     expect(getRequestedPhaseLabel('auto', 'zh')).toBe('请求阶段: 自动阶段');
     expect(getRequestedPhaseLabel('auto', 'en')).toBe('Requested phase: Auto');
     expect(getPartialBarLabel('zh')).toBe('日线未完成');
@@ -27,14 +27,14 @@ describe('marketPhase labels', () => {
   });
 
   it('returns Traditional Chinese labels for zh-TW', () => {
-    expect(getMarketPhaseSummaryLabel(summary, 'zh-TW')).toBe('市場階段: CN · 盤中');
+    expect(getMarketPhaseSummaryLabel(summary, 'zh-TW')).toBe('市場階段: US · 盤中');
     expect(getMarketPhaseSummaryValue(makeSummary({ market: 'hk', phase: 'closing_auction' }), 'zh-TW')).toBe('HK · 臨近收盤');
     expect(getRequestedPhaseLabel('postmarket', 'zh-TW')).toBe('請求階段: 盤後');
     expect(getPartialBarLabel('zh-TW')).toBe('日線未完成');
   });
 
   it('returns the phase value without the prefix', () => {
-    expect(getMarketPhaseSummaryValue(summary, 'zh')).toBe('CN · 盘中');
+    expect(getMarketPhaseSummaryValue(summary, 'zh')).toBe('US · 盘中');
     expect(getMarketPhaseSummaryValue(makeSummary({ phase: 'non_trading' }), 'en')).toBe('Non-trading');
     expect(getMarketPhaseSummaryValue(null, 'zh-TW')).toBeNull();
   });

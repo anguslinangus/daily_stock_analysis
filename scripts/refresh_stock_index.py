@@ -53,7 +53,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         print("[refresh_stock_index] using existing CSV files")
-        _run([sys.executable, "scripts/generate_index_from_csv.py", "--source", "tushare"])
+        _run([sys.executable, "scripts/generate_index_from_csv.py"])
         _sync_static_index()
 
     except subprocess.CalledProcessError as exc:

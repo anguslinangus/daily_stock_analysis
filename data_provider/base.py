@@ -304,7 +304,7 @@ class BaseFetcher(ABC):
         从数据源获取原始数据（子类必须实现）
         
         Args:
-            stock_code: 股票代码，如 '600519', '000001'
+            stock_code: 股票代码，如 'AAPL', 'HK00700'
             start_date: 开始日期，格式 'YYYY-MM-DD'
             end_date: 结束日期，格式 'YYYY-MM-DD'
             

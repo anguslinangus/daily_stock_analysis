@@ -65,7 +65,8 @@ class TestStockIndexLoader(unittest.TestCase):
                 self.assertEqual(stock_index_loader.get_index_stock_name("700.HK"), "腾讯控股")
                 self.assertEqual(stock_index_loader.get_index_stock_name("aapl"), "苹果")
 
-    def test_default_candidate_paths_prefer_remote_cache(self):
+    def test_default_candidate_paths_exclude_remote_cache(self):
+        """The index is frozen: the legacy remote-update cache is never a default candidate."""
         with tempfile.TemporaryDirectory() as temp_dir:
             remote_cache = Path(temp_dir) / "data" / "cache" / "stocks.index.json"
             with patch.object(
@@ -75,9 +76,10 @@ class TestStockIndexLoader(unittest.TestCase):
             ):
                 paths = stock_index_loader.get_stock_index_candidate_paths()
 
-            self.assertEqual(paths[0], remote_cache)
-            self.assertTrue(paths[1].as_posix().endswith("apps/dsa-web/public/stocks.index.json"))
-            self.assertTrue(paths[2].as_posix().endswith("static/stocks.index.json"))
+            self.assertNotIn(remote_cache, paths)
+            self.assertEqual(len(paths), 2)
+            self.assertTrue(paths[0].as_posix().endswith("apps/dsa-web/public/stocks.index.json"))
+            self.assertTrue(paths[1].as_posix().endswith("static/stocks.index.json"))
 
     def test_get_stock_name_index_map_is_cached_after_first_load(self):
         with tempfile.TemporaryDirectory() as temp_dir:

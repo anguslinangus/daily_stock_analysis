@@ -60,10 +60,7 @@ class MainPortfolioTest(unittest.TestCase):
 
     def test_run_full_analysis_propagates_ibkr_portfolio_load_failure(self):
         args = SimpleNamespace(portfolio="ibkr")
-        with patch.object(
-            main,
-            "_refresh_stock_index_cache_for_analysis",
-        ), patch(
+        with patch(
             "src.brokers.ibkr.portfolio.load_ibkr_stock_codes",
             side_effect=IbkrPortfolioError("IBKR Flex 错误 1015: Token is invalid."),
         ), self.assertRaisesRegex(BrokerPortfolioError, "1015"):
@@ -103,10 +100,7 @@ class MainPortfolioTest(unittest.TestCase):
         args = SimpleNamespace(portfolio="futu")
         error = FutuPortfolioError("OpenD unavailable")
 
-        with patch.object(
-            main,
-            "_refresh_stock_index_cache_for_analysis",
-        ), patch(
+        with patch(
             "src.brokers.futu.portfolio.load_futu_stock_codes",
             side_effect=error,
         ), self.assertRaisesRegex(FutuPortfolioError, "OpenD unavailable"):
@@ -116,10 +110,7 @@ class MainPortfolioTest(unittest.TestCase):
         config = SimpleNamespace()
         args = SimpleNamespace(portfolio="futu")
 
-        with patch.object(
-            main,
-            "_refresh_stock_index_cache_for_analysis",
-        ), patch(
+        with patch(
             "src.brokers.futu.portfolio.load_futu_stock_codes",
             return_value=["AAPL"],
         ), patch.object(
@@ -155,7 +146,7 @@ class MainPortfolioTest(unittest.TestCase):
         pipeline = MagicMock()
         pipeline.run.return_value = []
 
-        with patch.object(main, "_refresh_stock_index_cache_for_analysis"), patch.object(
+        with patch.object(
             main,
             "_compute_trading_day_filter",
             return_value=(["NVDA"], "us", False),
@@ -201,7 +192,7 @@ class MainPortfolioTest(unittest.TestCase):
             backtest_enabled=False,
         )
 
-        with patch.object(main, "_refresh_stock_index_cache_for_analysis"), patch.object(
+        with patch.object(
             main,
             "_compute_trading_day_filter",
             side_effect=AssertionError("empty STOCK_LIST must fail before trading-day filter"),
@@ -256,7 +247,7 @@ class MainPortfolioTest(unittest.TestCase):
         pipeline._last_local_report_path = None
         pipeline._last_local_report_error = "permission denied"
 
-        with patch.object(main, "_refresh_stock_index_cache_for_analysis"), patch.object(
+        with patch.object(
             main,
             "_compute_trading_day_filter",
             return_value=(["NVDA"], "us", False),
@@ -318,7 +309,7 @@ class MainPortfolioTest(unittest.TestCase):
             generate_aggregate_report=MagicMock(return_value="dashboard")
         )
 
-        with patch.object(main, "_refresh_stock_index_cache_for_analysis"), patch.object(
+        with patch.object(
             main,
             "_compute_trading_day_filter",
             return_value=(["NVDA"], "us", False),
@@ -393,7 +384,7 @@ class MainPortfolioTest(unittest.TestCase):
             send=MagicMock(return_value=True),
         )
 
-        with patch.object(main, "_refresh_stock_index_cache_for_analysis"), patch.object(
+        with patch.object(
             main,
             "_compute_trading_day_filter",
             return_value=(["NVDA"], "us", False),
@@ -447,7 +438,7 @@ class MainPortfolioTest(unittest.TestCase):
         pipeline = MagicMock()
         pipeline.run.return_value = []
 
-        with patch.object(main, "_refresh_stock_index_cache_for_analysis"), patch.object(
+        with patch.object(
             main,
             "_compute_trading_day_filter",
             return_value=([], "cn", False),
@@ -502,7 +493,7 @@ class MainPortfolioTest(unittest.TestCase):
             return_value=(["AAPL", "HK00700"], "us,hk", False)
         )
 
-        with patch.object(main, "_refresh_stock_index_cache_for_analysis"), patch.object(
+        with patch.object(
             main,
             "_compute_trading_day_filter",
             trading_day_filter,
@@ -573,9 +564,6 @@ class MainPortfolioTest(unittest.TestCase):
 
         with patch.object(
             main,
-            "_refresh_stock_index_cache_for_analysis",
-        ) as refresh_stock_index, patch.object(
-            main,
             "_compute_trading_day_filter",
             return_value=([], None, False),
         ) as trading_day_filter, patch(
@@ -590,7 +578,6 @@ class MainPortfolioTest(unittest.TestCase):
 
         self.assertTrue(result)
         config.refresh_stock_list.assert_not_called()
-        refresh_stock_index.assert_not_called()
         trading_day_filter.assert_not_called()
         log_text = "\n".join(captured.output)
         self.assertIn("无符合条件的 Futu 持仓", log_text)
@@ -610,9 +597,6 @@ class MainPortfolioTest(unittest.TestCase):
 
         with patch.object(
             main,
-            "_refresh_stock_index_cache_for_analysis",
-        ) as refresh_stock_index, patch.object(
-            main,
             "_compute_trading_day_filter",
         ) as trading_day_filter, patch(
             "src.brokers.futu.portfolio.load_futu_stock_codes",
@@ -622,7 +606,6 @@ class MainPortfolioTest(unittest.TestCase):
 
         self.assertTrue(result)
         config.refresh_stock_list.assert_not_called()
-        refresh_stock_index.assert_not_called()
         trading_day_filter.assert_not_called()
         self.assertIn("无符合条件的 Futu 持仓", "\n".join(captured.output))
 
@@ -678,7 +661,7 @@ class MainPortfolioTest(unittest.TestCase):
         args = SimpleNamespace(portfolio="futu")
         config = SimpleNamespace(refresh_stock_list=MagicMock())
 
-        with patch.object(main, "_refresh_stock_index_cache_for_analysis"), patch.object(
+        with patch.object(
             main,
             "_compute_trading_day_filter",
             return_value=([], "", True),
@@ -725,9 +708,6 @@ class MainPortfolioTest(unittest.TestCase):
                 run_market_review = MagicMock()
 
                 with patch.object(
-                    main,
-                    "_refresh_stock_index_cache_for_analysis",
-                ), patch.object(
                     main,
                     "_compute_trading_day_filter",
                     return_value=([], "cn", False),

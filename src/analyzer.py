@@ -4886,7 +4886,7 @@ If the stock name shown above is "Stock {code}" or incorrect, **state the correc
         else:
             prompt += f"""
 ### 重要：输出正确的股票名称格式
-正确的股票名称格式为“股票名称（股票代码）”，例如“贵州茅台（600519）”。
+正确的股票名称格式为“股票名称（股票代码）”，例如“腾讯控股（HK00700）”。
 如果上方显示的股票名称为"股票{code}"或不正确，请在分析开头**明确输出该股票的正确中文全称**。
 """
         if english and use_legacy_default_prompt:
@@ -4946,7 +4946,7 @@ Output the complete Decision Dashboard in JSON format."""
             prompt += f"""
 
 ### 决策仪表盘要求：
-- **股票名称**：必须输出正确的中文全称（如"贵州茅台"而非"股票600519"）
+- **股票名称**：必须输出正确的中文全称（如"腾讯控股"而非"股票HK00700"）
 - **核心结论**：一句话说清该买/该卖/该等
 - **持仓分类建议**：空仓者怎么做 vs 持仓者怎么做
 - **具体狙击点位**：买入价、止损价、目标价（精确到分）
@@ -5630,7 +5630,7 @@ if __name__ == "__main__":
     
     # 模拟上下文数据
     test_context = {
-        'code': '600519',
+        'code': 'AAPL',
         'date': '2026-01-09',
         'today': {
             'open': 1800.0,

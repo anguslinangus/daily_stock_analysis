@@ -55,9 +55,6 @@ class _RuntimeScheduler:
 
 def _config(**overrides):
     values = {
-        "tushare_token": None,
-        "tickflow_api_key": None,
-        "tickflow_priority": 2,
         "futu_opend_host": None,
         "longbridge_app_key": None,
         "longbridge_app_secret": None,
@@ -67,7 +64,6 @@ def _config(**overrides):
         "alphavantage_api_key": None,
         "enable_realtime_quote": True,
         "enable_fundamental_pipeline": True,
-        "realtime_source_priority": "tencent,akshare_sina,efinance,akshare_em",
         "futu_hk_realtime_source_priority": "futu,longbridge,yfinance",
         "screening_enabled": False,
         "agent_event_monitor_enabled": False,
@@ -294,7 +290,6 @@ def test_us_index_realtime_does_not_fallback_to_longbridge() -> None:
 def test_hk_realtime_rejects_configured_provider_without_runtime_handler() -> None:
     service = DataCapabilityService(
         config=_config(
-            tushare_token="token",
             futu_hk_realtime_source_priority="tushare,yfinance",
         ),
         fetcher_manager=_FetcherManager([

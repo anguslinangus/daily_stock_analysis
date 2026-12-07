@@ -622,7 +622,7 @@ class AgentExecutor:
     Usage::
 
         executor = AgentExecutor(tool_registry, llm_adapter)
-        result = executor.run("Analyze stock 600519")
+        result = executor.run("Analyze stock AAPL")
     """
 
     def __init__(
@@ -648,7 +648,7 @@ class AgentExecutor:
 
         Args:
             task: The user task / analysis request.
-            context: Optional context dict (e.g., {"stock_code": "600519"}).
+            context: Optional context dict (e.g., {"stock_code": "AAPL"}).
 
         Returns:
             AgentResult with parsed dashboard or error.

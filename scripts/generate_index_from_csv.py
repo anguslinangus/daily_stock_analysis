@@ -3,19 +3,18 @@
 """
 Generate Stock Index from CSV File
 
-Input:
-  - Tushare format: data/stock_list_{hk,us}.csv
+Input (``ts_code``/``name``/``enname`` column layout):
+  - data/stock_list_{hk,us}.csv
   - Seed format: scripts/stock_index_seeds/stock_list_{jp,kr}.csv
-  - AkShare format: logs/stock_basic_*.csv
 
 Output: apps/dsa-web/public/stocks.index.json
 
 Mainland A-share (CN) and Beijing (BSE) rows are no longer generated; the
-bundled index is frozen to HK/US/JP/KR rows.
+bundled index is frozen to HK/US/JP/KR rows. The former ``--source`` option
+(``tushare``/``akshare``) is retired: the CSV files above are the only input.
 
 Usage:
-    python scripts/generate_index_from_csv.py              # 默认使用 Tushare
-    python scripts/generate_index_from_csv.py --source akshare
+    python scripts/generate_index_from_csv.py
     python scripts/generate_index_from_csv.py --test       # 测试模式
 """
 
@@ -32,7 +31,10 @@ from typing import List, Dict, Any, Optional
 # Add the project root to sys.path.
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.services.stock_index_remote_service import validate_stock_index_payload
+from src.services.stock_index_remote_service import (
+    SUPPORTED_STOCK_INDEX_MARKETS,
+    validate_stock_index_payload,
+)
 
 try:
     from pypinyin import lazy_pinyin, Style
@@ -89,9 +91,9 @@ def load_csv_data(csv_path: Path) -> List[Dict[str, Any]]:
     return stocks
 
 
-def load_tushare_data(data_dir: Path) -> List[Dict[str, Any]]:
+def load_market_csv_data(data_dir: Path) -> List[Dict[str, Any]]:
     """
-    从 Tushare CSV 文件加载多市场股票数据
+    从 CSV 文件加载 HK/US/JP/KR 股票数据（ts_code/name/enname 列格式）
 
     Args:
         data_dir: 数据目录路径
@@ -137,7 +139,7 @@ def load_tushare_data(data_dir: Path) -> List[Dict[str, Any]]:
                         continue
 
                     if market_name == 'US':
-                        # Tushare us_basic may include historical rows for a reused ticker.
+                        # The US list may include historical rows for a reused ticker.
                         # Keep one deterministic row per ts_code before generating the index.
                         delist_priority = get_us_delist_priority(row)
                         existing = selected_us_stocks.get(parsed['ts_code'])
@@ -165,7 +167,7 @@ def get_us_delist_priority(row: Dict[str, str]) -> int:
     """
     为复用 ticker 的美股记录生成去重优先级。
 
-    Tushare us_basic 导出的 delist_date 对当前记录并不总是稳定：
+    美股列表 CSV 的 delist_date 对当前记录并不总是稳定：
     - 空字符串通常表示当前仍在使用的 ticker
     - ``NaT`` 多见于历史记录或日期占位值
     - 实际日期表示明确退市
@@ -183,57 +185,6 @@ def get_us_delist_priority(row: Dict[str, str]) -> int:
     if delist_date.upper() == 'NAT':
         return 1
     return 0
-
-
-def load_akshare_data(logs_dir: Path) -> List[Dict[str, Any]]:
-    """
-    从 AkShare CSV 文件加载股票数据
-
-    Args:
-        logs_dir: 日志目录路径
-
-    Returns:
-        股票列表
-
-    说明：
-        AkShare 这条输入路径保留其原始 name 字段，不额外套用
-        Tushare A 股那套 XD / XR / DR 状态前缀修正逻辑。这里的目标是
-        复用 AkShare 已输出的展示名，而不是对其做二次归一化。
-    """
-    csv_files = list(logs_dir.glob("stock_basic_*.csv"))
-
-    if not csv_files:
-        print("[Error] 未找到 CSV 文件：logs/stock_basic_*.csv")
-        return []
-
-    # 使用最新的 CSV 文件
-    csv_file = sorted(csv_files)[-1]
-    print(f"  正在读取 AkShare 数据：{csv_file.name}")
-
-    stocks = []
-    with open(csv_file, 'r', encoding='utf-8-sig') as f:
-        reader = csv.DictReader(f)
-
-        for row in reader:
-            ts_code = row['ts_code'].strip()
-            symbol = row['symbol'].strip()
-            name = row['name'].strip()
-
-            # Skip invalid rows.
-            if not ts_code or not symbol or not name:
-                continue
-
-            stocks.append({
-                'ts_code': ts_code,
-                'symbol': symbol,
-                'name': name,
-                'area': row.get('area', ''),
-                'industry': row.get('industry', ''),
-                'list_date': row.get('list_date', ''),
-            })
-
-    print(f"    共读取 {len(stocks)} 只股票")
-    return stocks
 
 
 def generate_pinyin(name: str) -> tuple:
@@ -268,7 +219,7 @@ def generate_pinyin(name: str) -> tuple:
 
 def normalize_name_for_pinyin(name: str) -> str:
     """
-    Normalize stock name to avoid special prefixes and full-width characters polluting pinyin index
+    Normalize stock name so full-width characters do not pollute the pinyin index
 
     Args:
         name: Original stock name
@@ -276,36 +227,21 @@ def normalize_name_for_pinyin(name: str) -> str:
     Returns:
         Normalized name for pinyin generation
     """
-    normalized = unicodedata.normalize('NFKC', name).strip()
-
-    # Strip common A-share prefixes while preserving the core name.
-    normalized = re.sub(r'^(?:\*?ST|N)+', '', normalized, flags=re.IGNORECASE)
-
-    return normalized.strip() or unicodedata.normalize('NFKC', name).strip()
+    return unicodedata.normalize('NFKC', name).strip()
 
 
 def normalize_stock_name_for_index(name: str, market: str) -> str:
     """
-    Normalize stock names before writing the long-lived autocomplete index.
-
-    For A-shares (including BSE), ``XD``/``XR``/``DR`` are
-    ex-dividend/ex-rights trading-day prefixes. They should not be stored in
-    the official static index because they can become stale almost immediately.
-    New-stock prefixes such as ``N``/``C`` and risk-warning prefixes such as
-    ``ST``/``*ST`` are preserved; they should be refreshed by the next
-    stock-list update.
+    Normalize stock names (NFKC + trim) before writing the long-lived
+    autocomplete index. ``market`` is kept for call-site compatibility.
     """
-    normalized = unicodedata.normalize('NFKC', str(name or '')).strip()
-    if market in {'CN', 'BSE'}:
-        normalized = re.sub(r'^(?:XD|XR|DR)\s*', '', normalized, flags=re.IGNORECASE)
-    return normalized.strip()
+    return unicodedata.normalize('NFKC', str(name or '')).strip()
 
 
 def extract_symbol_from_ts_code(ts_code: str, market: str) -> Optional[str]:
     """
     从 ts_code 提取 displayCode
 
-    - A股：000001.SZ → 000001
     - 港股：00700.HK → 00700
     - 美股：AAPL → AAPL
     - 日股/韩股：7203.T / 005930.KS → 保留后缀，避免与其他市场裸代码冲突
@@ -325,7 +261,7 @@ def extract_symbol_from_ts_code(ts_code: str, market: str) -> Optional[str]:
         return ts_code
 
     if '.' in ts_code:
-        # A股和港股：去除后缀
+        # 港股：去除后缀
         return ts_code.split('.')[0]
 
     return ts_code
@@ -335,7 +271,7 @@ def get_stock_name(row: Dict[str, str], market: str) -> Optional[str]:
     """
     获取股票名称
 
-    - A股/港股/日股/韩股：使用 name 字段
+    - 港股/日股/韩股：使用 name 字段
     - 美股：使用 enname 字段（英文名称）
 
     Args:
@@ -350,7 +286,7 @@ def get_stock_name(row: Dict[str, str], market: str) -> Optional[str]:
         name = row.get('enname', '').strip()
         return name if name else None
     else:
-        # A股和港股使用中文名称
+        # 港股/日股/韩股使用 name 字段
         name = row.get('name', '').strip()
         name = normalize_stock_name_for_index(name, market)
         return name if name else None
@@ -399,6 +335,10 @@ def parse_stock_row(row: Dict[str, str], preferred_market: Optional[str] = None)
     if '.' not in ts_code and preferred_market:
         market = preferred_market
 
+    # 不支持的市场（含已移除的陆股 .SH/.SZ/.BJ）不进入索引
+    if market not in SUPPORTED_STOCK_INDEX_MARKETS:
+        return None
+
     # 美股特殊处理：严格过滤 DUMMY 记录
     if market == 'US':
         enname = row.get('enname', '').strip()
@@ -424,43 +364,34 @@ def parse_stock_row(row: Dict[str, str], preferred_market: Optional[str] = None)
     }
 
 
-def determine_market(ts_code: str) -> str:
+def determine_market(ts_code: str) -> Optional[str]:
     """
     Determine market based on code
 
     Args:
-        ts_code: Trading code (e.g., 000001.SZ, AAPL, BRK.B, 7203.T, 005930.KS)
+        ts_code: Trading code (e.g., 00700.HK, AAPL, BRK.B, 7203.T, 005930.KS)
 
     Returns:
-        Market code (CN, HK, US, BSE, JP, KR)
+        Market code (HK, US, JP, KR), or None for unsupported codes such as
+        the removed mainland A-share ``.SH``/``.SZ``/``.BJ`` suffixes.
     """
     if '.' in ts_code:
-        # 有后缀的情况
-        suffix = ts_code.split('.')[1]
-        # 检查是否为中国市场后缀
-        if suffix in ['SH', 'SZ']:
-            return 'CN'
-        elif suffix == 'HK':
+        prefix, suffix = ts_code.split('.', 1)
+        if suffix == 'HK':
             return 'HK'
-        elif suffix == 'BJ':
-            return 'BSE'
-        elif suffix == 'T':
+        if suffix == 'T':
             return 'JP'
-        elif suffix in ['KS', 'KQ']:
+        if suffix in ('KS', 'KQ'):
             return 'KR'
-        # 有后缀但不是中国市场后缀，检查是否为美股
         # 美股可能有点号后缀（如 BRK.B, GOOG.A, AAPL.U）
-        prefix = ts_code.split('.')[0]
         if prefix.isalpha():
             return 'US'
-    else:
-        # 无后缀的情况
-        # 纯字母代码为美股
-        if ts_code.isalpha():
-            return 'US'
+        return None
 
-    # 默认为 A股
-    return 'CN'
+    # 无后缀：纯字母代码为美股
+    if ts_code.isalpha():
+        return 'US'
+    return None
 
 
 def generate_aliases(name: str, market: str) -> List[str]:
@@ -475,33 +406,6 @@ def generate_aliases(name: str, market: str) -> List[str]:
         List of aliases
     """
     aliases = []
-
-    # A股常见别名
-    cn_alias_map = {
-        '贵州茅台': ['茅台'],
-        '中国平安': ['平安'],
-        '平安银行': ['平银'],
-        '招商银行': ['招行'],
-        '五粮液': ['五粮'],
-        '宁德时代': ['宁德'],
-        '比亚迪': ['比亚'],
-        '工商银行': ['工行'],
-        '建设银行': ['建行'],
-        '农业银行': ['农行'],
-        '中国银行': ['中行'],
-        '交通银行': ['交行'],
-        '兴业银行': ['兴业'],
-        '浦发银行': ['浦发'],
-        '民生银行': ['民生'],
-        '中信证券': ['中信'],
-        '东方财富': ['东财'],
-        '海康威视': ['海康'],
-        '隆基绿能': ['隆基'],
-        '中国神华': ['神华'],
-        '长江电力': ['长电'],
-        '中国石化': ['石化'],
-        '中国石油': ['石油'],
-    }
 
     # 港股常见别名
     hk_alias_map = {
@@ -532,9 +436,7 @@ def generate_aliases(name: str, market: str) -> List[str]:
     }
 
     # 根据市场选择映射表
-    if market == 'CN':
-        alias_map = cn_alias_map
-    elif market == 'HK':
+    if market == 'HK':
         alias_map = hk_alias_map
     elif market == 'US':
         alias_map = us_alias_map
@@ -545,10 +447,6 @@ def generate_aliases(name: str, market: str) -> List[str]:
         aliases.extend(alias_map[name])
 
     return aliases
-
-
-# Markets dropped from the generated index (mainland A-share support removed).
-_EXCLUDED_INDEX_MARKETS = frozenset({'CN', 'BSE'})
 
 
 def build_stock_index(stocks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -567,13 +465,10 @@ def build_stock_index(stocks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         ts_code = stock['ts_code']
         symbol = stock['symbol']
         name = stock['name']
-        market = stock.get('market', 'CN')  # 优先使用已解析的市场，否则从 ts_code 判断
-
-        # 如果没有 market 字段，从 ts_code 判断
-        if market == 'CN' and '.' not in ts_code:
-            market = determine_market(ts_code)
-        # Mainland A-share / Beijing rows are no longer part of the index.
-        if market in _EXCLUDED_INDEX_MARKETS:
+        # 优先使用已解析的市场，否则从 ts_code 判断
+        market = stock.get('market') or determine_market(ts_code)
+        # Unsupported rows (including legacy mainland CN/BSE rows) are dropped.
+        if market not in SUPPORTED_STOCK_INDEX_MARKETS:
             continue
 
         # Generate pinyin fields.
@@ -586,8 +481,8 @@ def build_stock_index(stocks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                 aliases.append(alias)
 
         index.append({
-            "canonicalCode": ts_code,    # Example: 000001.SZ, AAPL
-            "displayCode": symbol,       # Example: 000001, AAPL
+            "canonicalCode": ts_code,    # Example: 00700.HK, AAPL
+            "displayCode": symbol,       # Example: 00700, AAPL
             "nameZh": name,
             "pinyinFull": pinyin_full,
             "pinyinAbbr": pinyin_abbr,
@@ -654,12 +549,6 @@ def main():
     """主函数"""
     parser = argparse.ArgumentParser(description='从 CSV 生成股票自动补全索引')
     parser.add_argument(
-        '--source',
-        choices=['tushare', 'akshare'],
-        default='tushare',
-        help='数据源选择（默认: tushare）'
-    )
-    parser.add_argument(
         '--test', '-t',
         action='store_true',
         help='测试模式：只验证不写入文件'
@@ -679,19 +568,10 @@ def main():
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    print(f"数据源：{args.source}")
-
     # 加载数据
     print("\n[1/5] 读取 CSV 数据...")
-    if args.source == 'tushare':
-        data_dir = Path(__file__).parent.parent / 'data'
-        stocks = load_tushare_data(data_dir)
-    elif args.source == 'akshare':
-        logs_dir = Path(__file__).parent.parent / 'logs'
-        stocks = load_akshare_data(logs_dir)
-    else:
-        print(f"[Error] 不支持的数据源：{args.source}")
-        return 1
+    data_dir = Path(__file__).parent.parent / 'data'
+    stocks = load_market_csv_data(data_dir)
 
     if not stocks:
         print("[Error] 未加载到任何股票数据")

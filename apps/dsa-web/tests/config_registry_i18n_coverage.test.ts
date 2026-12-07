@@ -43,7 +43,7 @@ const snapshot = JSON.parse(
 
 const HAN = /[㐀-鿿]/;
 /** Han-free raw config tokens shown verbatim (the description names them, e.g. "默认 none"). */
-const RAW_TOKEN_OPTION_FIELDS = new Set(['TICKFLOW_KLINE_ADJUST']);
+const RAW_TOKEN_OPTION_FIELDS = new Set<string>();
 /** Sentinel returned when a table has no entry, so a backend-label fallback is detectable. */
 const MISSING = '\u0000missing';
 

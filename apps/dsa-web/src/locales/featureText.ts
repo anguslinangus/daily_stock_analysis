@@ -372,7 +372,6 @@ export const DATA_CENTER_WARNING_LABELS: Record<UiLanguage, Record<string, strin
     fundamental_pipeline_disabled: '基本面管线已关闭',
     agent_event_monitor_disabled: 'Agent 事件监控已关闭',
     agent_event_monitor_not_running: 'Agent 事件监控未运行',
-    tickflow_configured_but_not_in_realtime_priority: 'TickFlow 已配置但未加入实时行情优先级',
     source_status: '{source} 状态：{status}',
   },
   en: {
@@ -384,7 +383,6 @@ export const DATA_CENTER_WARNING_LABELS: Record<UiLanguage, Record<string, strin
     fundamental_pipeline_disabled: 'Fundamental pipeline disabled',
     agent_event_monitor_disabled: 'Agent event monitor disabled',
     agent_event_monitor_not_running: 'Agent event monitor not running',
-    tickflow_configured_but_not_in_realtime_priority: 'TickFlow configured but not in realtime priority',
     source_status: '{source} status: {status}',
   },
 });
@@ -592,7 +590,6 @@ export const SETTINGS_DOC_LINK_LABELS: Record<UiLanguage, Record<string, string>
     'LiteLLM model_list（官方）': 'LiteLLM model_list（官方）',
     'LiteLLM proxy config（官方）': 'LiteLLM proxy config（官方）',
     'OpenAI 请求与鉴权（官方）': 'OpenAI 请求与鉴权（官方）',
-    'Tushare 股票列表指南': 'Tushare 股票列表指南',
     '云服务器访问 WebUI': '云服务器访问 WebUI',
     '告警中心文档': '告警中心文档',
     '完整指南：AI 模型配置': '完整指南：AI 模型配置',
@@ -629,7 +626,6 @@ export const SETTINGS_DOC_LINK_LABELS: Record<UiLanguage, Record<string, string>
     'LiteLLM model_list（官方）': 'LiteLLM model_list (official)',
     'LiteLLM proxy config（官方）': 'LiteLLM proxy config (official)',
     'OpenAI 请求与鉴权（官方）': 'OpenAI requests and authentication (official)',
-    'Tushare 股票列表指南': 'Tushare stock list guide',
     '云服务器访问 WebUI': 'Accessing the WebUI on a cloud server',
     '告警中心文档': 'Alert center docs',
     '完整指南：AI 模型配置': 'Full guide: AI model configuration',

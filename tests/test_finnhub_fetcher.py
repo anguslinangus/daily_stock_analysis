@@ -224,11 +224,9 @@ class TestFinnhubFetcherRegistration(unittest.TestCase):
         mock_config.return_value = Config(
             finnhub_api_key='sk-test',
             alphavantage_api_key=None,
-            tushare_token=None,
             longbridge_app_key=None,
             longbridge_app_secret=None,
             longbridge_access_token=None,
-            tickflow_api_key=None,
         )
         from data_provider.base import DataFetcherManager
         mgr = DataFetcherManager()
@@ -241,11 +239,9 @@ class TestFinnhubFetcherRegistration(unittest.TestCase):
         mock_config.return_value = Config(
             finnhub_api_key=None,
             alphavantage_api_key=None,
-            tushare_token=None,
             longbridge_app_key=None,
             longbridge_app_secret=None,
             longbridge_access_token=None,
-            tickflow_api_key=None,
         )
         from data_provider.base import DataFetcherManager
         mgr = DataFetcherManager()
@@ -263,11 +259,9 @@ class TestUSDailyRoutingFallback(unittest.TestCase):
         mock_config.return_value = Config(
             finnhub_api_key='sk-test',
             alphavantage_api_key='av-test',
-            tushare_token=None,
             longbridge_app_key=None,
             longbridge_app_secret=None,
             longbridge_access_token=None,
-            tickflow_api_key=None,
         )
         from data_provider.base import DataFetcherManager
         mgr = DataFetcherManager()

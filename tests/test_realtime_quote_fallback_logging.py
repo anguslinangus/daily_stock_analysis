@@ -60,7 +60,6 @@ def _make_pipeline(enable_realtime_quote: bool, realtime_quote=None) -> StockAna
     pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
     pipeline.config = SimpleNamespace(
         enable_realtime_quote=enable_realtime_quote,
-        enable_chip_distribution=True,
         agent_mode=False,
         agent_skills=[],
         fundamental_stage_timeout_seconds=1.5,
@@ -132,7 +131,6 @@ def test_pipeline_logs_disabled_realtime_once_without_fetching_quote(caplog):
 def test_us_yfinance_primary_marks_primary_for_market(mock_get_config):
     mock_get_config.return_value = SimpleNamespace(
         enable_realtime_quote=True,
-        realtime_source_priority="efinance,akshare_em",
     )
     yf_quote = _make_quote(code="PLTR", name="Palantir", source=RealtimeSource.FALLBACK)
     manager = DataFetcherManager(
@@ -156,7 +154,6 @@ def test_us_yfinance_primary_marks_primary_for_market(mock_get_config):
 def test_us_longbridge_failure_marks_fallback_role(mock_get_config):
     mock_get_config.return_value = SimpleNamespace(
         enable_realtime_quote=True,
-        realtime_source_priority="efinance,akshare_em",
     )
     yf_quote = _make_quote(code="PLTR", name="Palantir", source=RealtimeSource.FALLBACK)
     manager = DataFetcherManager(
@@ -179,7 +176,6 @@ def test_us_longbridge_failure_marks_fallback_role(mock_get_config):
 def test_supplement_does_not_overwrite_source_provider(mock_get_config):
     mock_get_config.return_value = SimpleNamespace(
         enable_realtime_quote=True,
-        realtime_source_priority="efinance,akshare_em",
     )
     yf_quote = _make_quote(code="PLTR", name="Palantir", source=RealtimeSource.FALLBACK)
     lb_quote = _make_quote(
