@@ -4,6 +4,8 @@
 import os
 import tempfile
 import unittest
+
+import pytest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -90,14 +92,14 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
-                "MARKET_REVIEW_REGION": "cn,us,jp",
+                "STOCK_LIST": "AAPL",
+                "MARKET_REVIEW_REGION": "hk,us,jp",
             },
             clear=True,
         ):
             config = Config._load_from_env()
 
-        self.assertEqual(config.market_review_region, "cn,us,jp")
+        self.assertEqual(config.market_review_region, "hk,us,jp")
 
     @patch("src.config.setup_env")
     @patch.object(Config, "_parse_litellm_yaml", return_value=[])
@@ -107,37 +109,37 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
-                "MARKET_REVIEW_REGION": "cn,eu,us,kr,xx",
+                "STOCK_LIST": "AAPL",
+                "MARKET_REVIEW_REGION": "hk,eu,us,kr,xx",
             },
             clear=True,
         ):
             config = Config._load_from_env()
 
-        self.assertEqual(config.market_review_region, "cn,us,kr")
+        self.assertEqual(config.market_review_region, "hk,us,kr")
 
     def test_market_review_region_keeps_legacy_mixed_both_and_empty_token_compatibility(self) -> None:
-        self.assertEqual(Config._parse_market_review_region("both,us"), "cn,hk,us,jp,kr,tw")
-        self.assertEqual(Config._parse_market_review_region("cn,,us"), "cn,us")
+        self.assertEqual(Config._parse_market_review_region("both,us"), "hk,us,jp,kr,tw")
+        self.assertEqual(Config._parse_market_review_region("hk,,us"), "hk,us")
         self.assertEqual(Config._parse_market_review_region("TW"), "tw")
-        self.assertEqual(Config._parse_market_review_region("tw,cn,invalid"), "cn,tw")
+        self.assertEqual(Config._parse_market_review_region("tw,hk,invalid"), "hk,tw")
 
     @patch("src.config.setup_env")
     @patch.object(Config, "_parse_litellm_yaml", return_value=[])
-    def test_market_review_region_falls_back_to_cn_when_no_supported_tokens(
+    def test_market_review_region_falls_back_to_us_when_no_supported_tokens(
         self, _mock_parse_litellm_yaml, _mock_setup_env
     ):
         with patch.dict(
             os.environ,
             {
-                "STOCK_LIST": "600519",
+                "STOCK_LIST": "AAPL",
                 "MARKET_REVIEW_REGION": "eu,apac",
             },
             clear=True,
         ):
             config = Config._load_from_env()
 
-        self.assertEqual(config.market_review_region, "cn")
+        self.assertEqual(config.market_review_region, "us")
 
     @patch("src.config.setup_env")
     @patch.object(Config, "_parse_litellm_yaml", return_value=[])
@@ -388,8 +390,8 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
         _mock_setup_env,
     ) -> None:
         base_env = {
-            "STOCK_LIST": "600519",
-            "MARKET_REVIEW_REGION": "cn",
+            "STOCK_LIST": "AAPL",
+            "MARKET_REVIEW_REGION": "us",
             "LITELLM_MODEL": "openai/gpt-4.1",
             "OPENAI_MODEL": "gpt-4.1",
             "OPENAI_BASE_URL": "https://openai.example.com/v1",
@@ -1051,12 +1053,12 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
             "us,jp,kr",
         )
         self.assertEqual(
-            Config._parse_market_review_region("cn,eu,us"),
-            "cn,us",
+            Config._parse_market_review_region("hk,eu,us"),
+            "hk,us",
         )
         self.assertEqual(
             Config._parse_market_review_region("both"),
-            "cn,hk,us,jp,kr,tw",
+            "hk,us,jp,kr,tw",
         )
 
     @patch("src.config.setup_env")
@@ -1133,3 +1135,30 @@ class ConfigEnvCompatibilityTestCase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@pytest.mark.parametrize(
+    "raw_value,expected_regions,warning_logged",
+    [
+        (None, ["us"], False),
+        ("cn", ["us"], True),
+        ("cn,hk", ["hk"], True),
+        ("both", ["hk", "us", "jp", "kr", "tw"], False),
+        ("us,tw", ["us", "tw"], False),
+        ("xx", ["us"], True),
+    ],
+)
+def test_market_review_region_resolution_without_cn(raw_value, expected_regions, warning_logged, caplog):
+    """Spec example table: region resolution without cn (daily-analysis-run)."""
+    from src.core.market_review import _resolve_market_review_regions
+
+    env = {} if raw_value is None else {"MARKET_REVIEW_REGION": raw_value}
+    with patch("src.config.setup_env"), patch.object(Config, "_parse_litellm_yaml", return_value=[]), patch.dict(
+        os.environ, env, clear=True
+    ), caplog.at_level("WARNING", logger="src.config"):
+        config = Config._load_from_env()
+
+    assert _resolve_market_review_regions(config.market_review_region) == expected_regions
+    region_warnings = [r for r in caplog.records if "MARKET_REVIEW_REGION" in r.getMessage()]
+    assert len(region_warnings) == (1 if warning_logged else 0)
+

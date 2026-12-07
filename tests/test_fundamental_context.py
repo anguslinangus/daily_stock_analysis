@@ -237,47 +237,6 @@ class TestFundamentalContext(unittest.TestCase):
             {"name": "Consumer Electronics", "type": "概念"},
         ])
 
-    def test_etf_market_downgrades_to_partial_or_not_supported(self) -> None:
-        manager = DataFetcherManager(fetchers=[])
-        cfg = SimpleNamespace(
-            enable_fundamental_pipeline=True,
-            fundamental_cache_ttl_seconds=120,
-            fundamental_stage_timeout_seconds=1.5,
-            fundamental_fetch_timeout_seconds=0.8,
-            fundamental_retry_max=1,
-        )
-        quote = SimpleNamespace(
-            pe_ratio=None,
-            pb_ratio=None,
-            total_mv=5.0e10,
-            circ_mv=4.0e10,
-            source=SimpleNamespace(value="tencent"),
-        )
-        # Mock get_fundamental_bundle so growth/earnings/institution are not_supported (no network).
-        bundle = {
-            "status": "not_supported",
-            "growth": {},
-            "earnings": {},
-            "institution": {},
-            "source_chain": [],
-            "errors": [],
-        }
-        with patch("src.config.get_config", return_value=cfg), \
-                patch.object(manager, "get_realtime_quote", return_value=quote), \
-                patch(
-                    "data_provider.fundamental_adapter.AkshareFundamentalAdapter.get_fundamental_bundle",
-                    return_value=bundle,
-                ):
-            ctx = manager.get_fundamental_context("159915")
-        self.assertEqual(ctx["market"], "cn")
-        self.assertIn(ctx["status"], ("partial", "not_supported"))
-        self.assertEqual(ctx["coverage"].get("valuation"), "ok")
-        self.assertEqual(ctx["coverage"].get("growth"), "not_supported")
-        self.assertEqual(ctx["coverage"].get("earnings"), "not_supported")
-        self.assertEqual(ctx["coverage"].get("institution"), "not_supported")
-        self.assertEqual(ctx["coverage"].get("capital_flow"), "not_supported")
-        self.assertEqual(ctx["coverage"].get("dragon_tiger"), "not_supported")
-        self.assertEqual(ctx["coverage"].get("boards"), "not_supported")
 
     def test_sector_rankings_use_ordered_fallback(self) -> None:
         akshare = _DummyFetcher("AkshareFetcher", priority=5, rankings=None)
@@ -296,40 +255,6 @@ class TestFundamentalContext(unittest.TestCase):
         self.assertEqual(top[0]["name"], "地产")
         self.assertEqual(bottom[0]["name"], "煤炭")
 
-    def test_fundamental_context_aggregates_blocks(self) -> None:
-        manager = DataFetcherManager(fetchers=[])
-        cfg = SimpleNamespace(
-            enable_fundamental_pipeline=True,
-            fundamental_cache_ttl_seconds=120,
-            fundamental_stage_timeout_seconds=1.5,
-            fundamental_fetch_timeout_seconds=0.8,
-            fundamental_retry_max=1,
-        )
-        quote = SimpleNamespace(
-            pe_ratio=12.3,
-            pb_ratio=2.1,
-            total_mv=1.0e11,
-            circ_mv=7.0e10,
-            source=SimpleNamespace(value="tencent"),
-        )
-        with patch("src.config.get_config", return_value=cfg), \
-                patch.object(manager, "get_realtime_quote", return_value=quote), \
-                patch("data_provider.fundamental_adapter.AkshareFundamentalAdapter.get_fundamental_bundle", return_value={
-                    "growth": {"revenue_yoy": 10.1, "net_profit_yoy": 8.5},
-                    "earnings": {"forecast_summary": "预增"},
-                    "institution": {"institution_holding_change": 1.2},
-                    "source_chain": ["growth:akshare"],
-                    "errors": [],
-                }), \
-                patch.object(manager, "get_capital_flow_context", return_value={"status": "partial", "source_chain": []}), \
-                patch.object(manager, "get_dragon_tiger_context", return_value={"status": "partial", "source_chain": []}), \
-                patch.object(manager, "get_board_context", return_value={"status": "partial", "source_chain": []}):
-            ctx = manager.get_fundamental_context("600519", budget_seconds=1.5)
-        self.assertEqual(ctx["market"], "cn")
-        self.assertIn("valuation", ctx)
-        self.assertIn("growth", ctx)
-        self.assertIn("capital_flow", ctx)
-        self.assertIn("dragon_tiger", ctx)
 
     def test_fundamental_context_derives_ttm_dividend_yield_from_quote_price(self) -> None:
         manager = DataFetcherManager(fetchers=[])
@@ -598,20 +523,6 @@ class TestFundamentalContext(unittest.TestCase):
         self.assertNotEqual(key_low, key_high)
         self.assertIn("budget=", key_low)
 
-    def test_board_context_empty_rankings_mark_failed(self) -> None:
-        manager = DataFetcherManager(fetchers=[])
-        cfg = SimpleNamespace(
-            enable_fundamental_pipeline=True,
-            fundamental_cache_ttl_seconds=120,
-            fundamental_stage_timeout_seconds=1.5,
-            fundamental_fetch_timeout_seconds=0.8,
-            fundamental_retry_max=1,
-        )
-        with patch("src.config.get_config", return_value=cfg), \
-                patch.object(manager, "_get_sector_rankings_with_meta", return_value=([], [], [], "all failed")):
-            ctx = manager.get_board_context("600519", budget_seconds=0.5)
-        self.assertEqual(ctx["status"], "failed")
-        self.assertEqual(ctx["data"], {})
 
     def test_capital_flow_not_supported_status(self) -> None:
         manager = DataFetcherManager(fetchers=[])
@@ -636,61 +547,6 @@ class TestFundamentalContext(unittest.TestCase):
             ctx = manager.get_capital_flow_context("600519", budget_seconds=0.5)
         self.assertEqual(ctx["status"], "not_supported")
 
-    def test_get_belong_boards_from_capability_probe(self) -> None:
-        fetcher = _DummyBoardFetcher(
-            "EfinanceFetcher",
-            priority=0,
-            boards=[{"name": "白酒"}, {"board_name": "消费"}],
-        )
-        manager = DataFetcherManager(fetchers=[fetcher])
-        boards = manager.get_belong_boards("600519")
-        self.assertEqual(len(boards), 2)
-        self.assertEqual(boards[0]["name"], "白酒")
-        self.assertEqual(boards[1]["name"], "消费")
-
-    def test_get_belong_boards_preserves_cn_code_and_type_fields(self) -> None:
-        fetcher = _DummyBoardFetcher(
-            "EfinanceFetcher",
-            priority=0,
-            boards=[
-                {"板块名称": "白酒", "板块代码": "BK0815", "板块类型": "行业"},
-                {"板块": "消费", "代码": "BK0475", "类别": "概念"},
-            ],
-        )
-        manager = DataFetcherManager(fetchers=[fetcher])
-        boards = manager.get_belong_boards("600519")
-        self.assertEqual(len(boards), 2)
-        self.assertEqual(
-            boards[0],
-            {"name": "白酒", "code": "BK0815", "type": "行业"},
-        )
-        self.assertEqual(
-            boards[1],
-            {"name": "消费", "code": "BK0475", "type": "概念"},
-        )
-
-    def test_get_belong_boards_supports_extended_name_aliases_in_dict_payload(self) -> None:
-        fetcher = _DummyBoardFetcher(
-            "EfinanceFetcher",
-            priority=0,
-            boards=[
-                {"所属板块": "新能源"},
-                {"板块名": "半导体"},
-                {"industry": "医药"},
-                {"行业": "算力"},
-            ],
-        )
-        manager = DataFetcherManager(fetchers=[fetcher])
-        boards = manager.get_belong_boards("600519")
-        self.assertEqual(
-            boards,
-            [
-                {"name": "新能源"},
-                {"name": "半导体"},
-                {"name": "医药"},
-                {"name": "算力"},
-            ],
-        )
 
     def test_missing_value_helpers_keep_common_null_compatibility(self) -> None:
         for value in (None, np.nan, "", "  ", "null", "NaN", " n/a "):

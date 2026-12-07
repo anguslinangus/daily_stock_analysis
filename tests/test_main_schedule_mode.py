@@ -472,7 +472,7 @@ class MainScheduleModeTestCase(unittest.TestCase):
         )
 
     def test_standalone_run_resolves_stocks_before_run_full_analysis(self) -> None:
-        args = self._make_args(stocks="005930")
+        args = self._make_args(stocks="005930.KS")
         config = self._make_config(run_immediately=True)
 
         with patch("main.parse_arguments", return_value=args), \
@@ -490,7 +490,9 @@ class MainScheduleModeTestCase(unittest.TestCase):
         self.assertEqual(len(analysis_targets), 1)
         self.assertEqual(analysis_targets[0].asset_type, "stock")
 
-    def test_standalone_run_builds_structured_index_targets(self) -> None:
+    def test_standalone_run_rejects_cn_index_stocks_tokens(self) -> None:
+        """CN index tokens (sh/sz prefix, .CSI alias) and bare six-digit codes are
+        mainland A-share forms: ``--stocks`` rejects the whole run (exit 1)."""
         args = self._make_args(
             stocks="sh000016,000300.CSI,930955.CSI,000016"
         )
@@ -503,27 +505,14 @@ class MainScheduleModeTestCase(unittest.TestCase):
              patch("main.run_full_analysis") as run_full_analysis:
             exit_code = main.main()
 
-        self.assertEqual(exit_code, 0)
-        _, _, stock_codes = run_full_analysis.call_args.args
-        analysis_targets = run_full_analysis.call_args.kwargs["analysis_targets"]
-        self.assertEqual(
-            stock_codes,
-            ["sh000016", "sh000300", "csi930955", "000016"],
-        )
-        self.assertEqual(
-            [target.asset_type for target in analysis_targets],
-            ["index", "index", "index", "stock"],
-        )
-        self.assertEqual(
-            [target.canonical_id for target in analysis_targets],
-            ["sh000016", "sh000300", "csi930955", "sz000016"],
-        )
+        self.assertEqual(exit_code, 1)
+        run_full_analysis.assert_not_called()
 
     def test_standalone_run_refreshes_index_cache_before_parsing_stocks(self) -> None:
         """``main.main()`` must refresh the stock-index registry (best-effort)
         BEFORE parsing ``--stocks`` so a first run with a stale local registry
-        resolves a newly-registered alias to an index target in the same run."""
-        args = self._make_args(stocks="930955.CSI")
+        resolves newly-registered aliases in the same run."""
+        args = self._make_args(stocks="AAPL")
         config = self._make_config(run_immediately=True)
         calls = []
 
@@ -548,9 +537,8 @@ class MainScheduleModeTestCase(unittest.TestCase):
         # 刷新必须先于 --stocks 解析执行。
         self.assertEqual(calls[0][0], "refresh")
         self.assertEqual(calls[1][0], "parse")
-        self.assertEqual(calls[1][1], ["csi930955"])
-        self.assertEqual(calls[1][2][0].asset_type, ParseStatus.INDEX)
-        self.assertEqual(calls[1][2][0].canonical_id, "csi930955")
+        self.assertEqual(calls[1][1], ["AAPL"])
+        self.assertEqual(calls[1][2][0].asset_type, ParseStatus.STOCK)
 
     def test_standalone_run_rejects_unsupported_stocks_token(self) -> None:
         """`--stocks` 携带未登记 `.CSI` 目标时在入口明确报错并返回非零，
@@ -568,35 +556,32 @@ class MainScheduleModeTestCase(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         run_full_analysis.assert_not_called()
 
-    def test_standalone_run_actions_stock_list_builds_index_targets(self) -> None:
-        """`GITHUB_ACTIONS=true` 且无 `--stocks` 时，`main.main()` 把默认
-        `STOCK_LIST` 的显式指数 token 分类为 INDEX target、个股 token 保持
-        legacy 语义（与一次性 `--stocks` 构造等价）。"""
+    def test_standalone_run_actions_stock_list_skips_a_share_tokens(self) -> None:
+        """`GITHUB_ACTIONS=true` 且无 `--stocks` 时，STOCK_LIST 中的陆股代码
+        （含 CN 指数与 .CSI）被略过并只记一次 skipped_a_share_codes 警告，其余 token
+        仍分类为结构化 target。"""
         args = self._make_args()
         config = self._make_config(run_immediately=True)
-        config.stock_list = ["sh000016", "600519", "930955.CSI"]
+        config.stock_list = ["sh000016", "600519", "930955.CSI", "AAPL"]
 
         with patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}), \
              patch("main.parse_arguments", return_value=args), \
              patch("main.get_config", return_value=config), \
              patch("main.setup_logging"), \
              patch("main._refresh_stock_index_cache_for_analysis"), \
-             patch("main.run_full_analysis") as run_full_analysis:
+             patch("main.run_full_analysis") as run_full_analysis, \
+             self.assertLogs("main", level="WARNING") as captured:
             exit_code = main.main()
 
         self.assertEqual(exit_code, 0)
         run_full_analysis.assert_called_once()
         stock_codes = run_full_analysis.call_args.args[2]
         analysis_targets = run_full_analysis.call_args.kwargs["analysis_targets"]
-        self.assertEqual(stock_codes, ["sh000016", "600519", "csi930955"])
-        self.assertEqual(
-            [t.asset_type for t in analysis_targets],
-            ["index", "stock", "index"],
-        )
-        self.assertEqual(
-            [t.canonical_id for t in analysis_targets],
-            ["sh000016", "sh600519", "csi930955"],
-        )
+        self.assertEqual(stock_codes, ["AAPL"])
+        self.assertEqual([t.asset_type for t in analysis_targets], ["stock"])
+        skipped = [line for line in captured.output if "skipped_a_share_codes=" in line]
+        self.assertEqual(len(skipped), 1)
+        self.assertIn("skipped_a_share_codes=sh000016,600519,930955.CSI", skipped[0])
 
     def test_standalone_run_local_default_does_not_build_targets(self) -> None:
         """非 Actions 环境的无参数默认路径不构造结构化 targets（本地/
@@ -677,9 +662,9 @@ class MainScheduleModeTestCase(unittest.TestCase):
             eval_window_days=None,
         )
 
-    def test_actions_backtest_stock_list_classification_skipped_when_no_backtest(self) -> None:
-        """对照组：`GITHUB_ACTIONS=true` 无模式参数的坏 STOCK_LIST 仍整批拒绝
-        （分类契约未回归）。"""
+    def test_actions_all_a_share_stock_list_defers_to_run_full_analysis(self) -> None:
+        """`GITHUB_ACTIONS=true` 且 STOCK_LIST 只有陆股代码（含未登记 .CSI）时不在
+        入口整批拒绝：交给 run_full_analysis 略过并套用 empty_stock_list 契约。"""
         args = self._make_args()
         config = self._make_config(run_immediately=True)
         config.stock_list = ["930956.CSI"]
@@ -689,18 +674,13 @@ class MainScheduleModeTestCase(unittest.TestCase):
              patch("main.get_config", return_value=config), \
              patch("main.setup_logging"), \
              patch("main._refresh_stock_index_cache_for_analysis"), \
-             patch("main.run_full_analysis") as run_full_analysis, \
-             patch("main.logger.error") as error_log:
-            exit_code = main.main()
+             patch("main._classify_stock_list_tokens") as classify, \
+             patch("main.run_full_analysis") as run_full_analysis:
+            main.main()
 
-        self.assertEqual(exit_code, 1)
-        run_full_analysis.assert_not_called()
-        error_log.assert_any_call(
-            "%s 包含不支持的目标 %r：%s；本轮不执行任何分析。",
-            "GitHub Actions STOCK_LIST",
-            "930956.CSI",
-            unittest.mock.ANY,
-        )
+        classify.assert_not_called()
+        run_full_analysis.assert_called_once()
+        self.assertIsNone(run_full_analysis.call_args.args[2])
 
     def test_portfolio_futu_with_bad_stocks_token_reaches_run_full_analysis(self) -> None:
         """Review 反例：`--portfolio futu --stocks 930956.CSI` 同框时分类整体跳过，
@@ -887,23 +867,17 @@ class MainScheduleModeTestCase(unittest.TestCase):
         refresh.assert_not_called()
         classify.assert_not_called()
 
-    def test_standalone_run_actions_stock_list_rejects_unsupported(self) -> None:
-        """Actions STOCK_LIST 携带未登记 `.CSI` token 时与 `--stocks` 同样
-        在入口明确拒绝并返回非零，不会静默丢弃该 token 后继续运行。"""
-        args = self._make_args()
-        config = self._make_config(run_immediately=True)
-        config.stock_list = ["sh000016", "930956.CSI"]
+    def test_run_full_analysis_only_a_share_stock_list_fails_empty_stock_list(self) -> None:
+        """STOCK_LIST 只有陆股代码且未启用大盘复盘时，本轮以 empty_stock_list 失败。"""
+        config = self._make_config(stock_list=["sh000016", "930956.CSI"], market_review_enabled=False)
+        args = self._make_args(no_market_review=True)
 
-        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}), \
-             patch("main.parse_arguments", return_value=args), \
-             patch("main.get_config", return_value=config), \
-             patch("main.setup_logging"), \
-             patch("main._refresh_stock_index_cache_for_analysis"), \
-             patch("main.run_full_analysis") as run_full_analysis:
-            exit_code = main.main()
+        with patch("main._refresh_stock_index_cache_for_analysis"), \
+             patch("main._run_auto_backtest"):
+            result = main.run_full_analysis(config, args, refresh_watchlist=False)
 
-        self.assertEqual(exit_code, 1)
-        run_full_analysis.assert_not_called()
+        self.assertFalse(result)
+        self.assertEqual(main._LAST_ANALYSIS_FAILURE_REASON, "empty_stock_list")
 
     def test_standalone_run_actions_market_only_skips_token_classification(self) -> None:
         """Actions 的 market-only 模式（`--market-review`）不经个股列表分析，
@@ -1047,13 +1021,13 @@ class MainScheduleModeTestCase(unittest.TestCase):
         run_full_analysis.assert_called_once_with(runtime_config, args, None)
 
     def test_claimed_analysis_does_not_refresh_watchlist_again(self) -> None:
-        config = self._make_config(stock_list=["600519"], refresh_stock_list=MagicMock())
+        config = self._make_config(stock_list=["AAPL"], refresh_stock_list=MagicMock())
         args = self._make_args()
         with patch("main._refresh_stock_index_cache_for_analysis"), \
-             patch("main._compute_trading_day_filter", return_value=(["600519"], "", True)) as trading_filter:
+             patch("main._compute_trading_day_filter", return_value=(["AAPL"], "", True)) as trading_filter:
             self.assertTrue(main.run_full_analysis(config, args, refresh_watchlist=False))
         config.refresh_stock_list.assert_not_called()
-        self.assertEqual(trading_filter.call_args.args[2], ["600519"])
+        self.assertEqual(trading_filter.call_args.args[2], ["AAPL"])
 
     def test_cli_and_runtime_claim_same_final_workload_and_report_duplicate_as_skip(self) -> None:
         from src.services.runtime_scheduler import RuntimeSchedulerService
@@ -1738,7 +1712,7 @@ class MainScheduleModeTestCase(unittest.TestCase):
             self.assertEqual(provider(), "18:00")
 
     def test_single_run_keeps_cli_stock_override(self) -> None:
-        args = self._make_args(stocks="600519,000001")
+        args = self._make_args(stocks="AAPL,MSFT")
         config = self._make_config(run_immediately=True)
 
         with patch("main.parse_arguments", return_value=args), \
@@ -1752,7 +1726,7 @@ class MainScheduleModeTestCase(unittest.TestCase):
         run_full_analysis.assert_called_once()
         _, _, stock_codes = run_full_analysis.call_args.args
         analysis_targets = run_full_analysis.call_args.kwargs.get("analysis_targets")
-        self.assertEqual(stock_codes, ["600519", "000001"])
+        self.assertEqual(stock_codes, ["AAPL", "MSFT"])
         self.assertEqual(len(analysis_targets), 2)
         self.assertEqual(analysis_targets[0].asset_type, "stock")
         self.assertEqual(analysis_targets[1].asset_type, "stock")

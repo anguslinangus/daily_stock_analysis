@@ -87,7 +87,7 @@ class AlertApiTestCase(unittest.TestCase):
         body = {
             "name": "Moutai breakout",
             "target_scope": "single_symbol",
-            "target": "600519",
+            "target": "AAPL",
             "alert_type": "price_cross",
             "parameters": {"direction": "above", "price": 1800},
             "severity": "warning",
@@ -100,14 +100,14 @@ class AlertApiTestCase(unittest.TestCase):
         return resp.json()
 
     def test_legacy_source_counts_follow_worker_dedup_and_db_deletion(self) -> None:
-        legacy = {"stock_code": "000001", "alert_type": "price_cross", "direction": "above", "price": 10}
+        legacy = {"stock_code": "MSFT", "alert_type": "price_cross", "direction": "above", "price": 10}
         config = SimpleNamespace(agent_event_alert_rules_json=json.dumps([legacy]))
         with patch("api.v1.endpoints.alerts.get_config", return_value=config):
             initial = self.client.get("/api/v1/alerts/rules").json()
             self.assertEqual(initial["total"], 0)
             self.assertEqual(initial["rule_sources"], {"legacy_configured": 1, "legacy_effective": 1})
             created = self.client.post("/api/v1/alerts/rules", json={
-                "target": "000001", "alert_type": "price_cross",
+                "target": "MSFT", "alert_type": "price_cross",
                 "parameters": {"direction": "above", "price": 10},
             }).json()
             rule_id = created["id"]
@@ -149,14 +149,14 @@ class AlertApiTestCase(unittest.TestCase):
         portfolio.record_trade(
             account_id=account_id, symbol="MSFT", trade_date=date.today(), side="buy", quantity=1, price=20,
         )
-        self._create_rule({"target": "000001", "parameters": {"direction": "above", "price": 10}})
+        self._create_rule({"target": "MSFT", "parameters": {"direction": "above", "price": 10}})
         self._create_rule({"target_scope": "watchlist", "target": "default"})
         self._create_rule({"target_scope": "portfolio_holdings", "target": str(account_id)})
-        legacy = {"stock_code": "000001", "alert_type": "price_cross", "direction": "above", "price": 10}
+        legacy = {"stock_code": "MSFT", "alert_type": "price_cross", "direction": "above", "price": 10}
         config = SimpleNamespace(
             agent_event_monitor_enabled=False,
             agent_event_alert_rules_json=json.dumps([legacy, legacy]),
-            stock_list=["000001", "AAPL", "MSFT"],
+            stock_list=["MSFT", "AAPL", "MSFT"],
         )
 
         def stored_state():
@@ -217,9 +217,9 @@ class AlertApiTestCase(unittest.TestCase):
                 account_id=account_id, symbol=symbol, trade_date=date.today(),
                 side="buy", quantity=quantity, price=10,
             )
-        legacy = {"stock_code": "000001", "alert_type": "price_cross", "direction": "above", "price": 10}
+        legacy = {"stock_code": "MSFT", "alert_type": "price_cross", "direction": "above", "price": 10}
         config = SimpleNamespace(agent_event_alert_rules_json=json.dumps([legacy]))
-        self._create_rule({"target": "000001", "parameters": {"direction": "above", "price": 10}})
+        self._create_rule({"target": "MSFT", "parameters": {"direction": "above", "price": 10}})
         for target in (str(account_ids[0]), str(account_ids[1]), "all"):
             for price in (10, 11):
                 self._create_rule({
@@ -297,9 +297,9 @@ class AlertApiTestCase(unittest.TestCase):
             session.query(PortfolioTrade).filter_by(id=trade_id).update({"quantity": -1})
             session.commit()
 
-        legacy = {"stock_code": "000001", "alert_type": "price_cross", "direction": "above", "price": 10}
+        legacy = {"stock_code": "MSFT", "alert_type": "price_cross", "direction": "above", "price": 10}
         config = SimpleNamespace(agent_event_alert_rules_json=json.dumps([legacy]))
-        self._create_rule({"target": "000001", "parameters": {"direction": "above", "price": 10}})
+        self._create_rule({"target": "MSFT", "parameters": {"direction": "above", "price": 10}})
         holdings = [
             self._create_rule({
                 "target_scope": "portfolio_holdings", "target": str(account_id),
@@ -345,7 +345,7 @@ class AlertApiTestCase(unittest.TestCase):
     def test_rule_crud_enable_disable_and_delete(self) -> None:
         created = self._create_rule()
         rule_id = created["id"]
-        self.assertEqual(created["target"], "600519")
+        self.assertEqual(created["target"], "AAPL")
         self.assertEqual(created["alert_type"], "price_cross")
         self.assertEqual(created["parameters"]["price"], 1800.0)
         self.assertTrue(created["enabled"])
@@ -396,8 +396,8 @@ class AlertApiTestCase(unittest.TestCase):
         cooldown_until = now_dt + timedelta(minutes=5)
         repo.upsert_cooldown(
             rule_id=created["id"],
-            rule_key="single_symbol:600519:price_cross:{}",
-            target="600519",
+            rule_key="single_symbol:AAPL:price_cross:{}",
+            target="AAPL",
             severity="warning",
             last_triggered_at=now_dt,
             cooldown_until=cooldown_until,
@@ -414,8 +414,8 @@ class AlertApiTestCase(unittest.TestCase):
         expired_at = datetime.now() - timedelta(minutes=5)
         repo.upsert_cooldown(
             rule_id=created["id"],
-            rule_key="single_symbol:600519:price_cross:{}",
-            target="600519",
+            rule_key="single_symbol:AAPL:price_cross:{}",
+            target="AAPL",
             severity="warning",
             last_triggered_at=expired_at,
             cooldown_until=expired_at,
@@ -471,7 +471,7 @@ class AlertApiTestCase(unittest.TestCase):
         self._create_rule(
             {
                 "name": "CATL drop",
-                "target": "300750",
+                "target": "TSLA",
                 "alert_type": "price_change_percent",
                 "parameters": {"direction": "down", "change_pct": 3.5},
                 "enabled": False,
@@ -480,7 +480,7 @@ class AlertApiTestCase(unittest.TestCase):
         self._create_rule(
             {
                 "name": "Wuliangye volume",
-                "target": "000858",
+                "target": "NVDA",
                 "alert_type": "volume_spike",
                 "parameters": {"multiplier": 2.5},
             }
@@ -493,7 +493,7 @@ class AlertApiTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         payload = resp.json()
         self.assertEqual(payload["total"], 1)
-        self.assertEqual(payload["items"][0]["target"], "300750")
+        self.assertEqual(payload["items"][0]["target"], "TSLA")
         self.assertEqual(payload["items"][0]["parameters"]["change_pct"], 3.5)
 
     def test_single_symbol_filter_is_case_insensitive_for_legacy_targets(self) -> None:
@@ -566,7 +566,7 @@ class AlertApiTestCase(unittest.TestCase):
                 "/api/v1/alerts/rules",
                 json={
                     "target_scope": "single_symbol",
-                    "target": "600519",
+                    "target": "AAPL",
                     "alert_type": alert_type,
                     "parameters": parameters,
                 },
@@ -719,7 +719,7 @@ class AlertApiTestCase(unittest.TestCase):
             "/api/v1/alerts/rules",
             json={
                 "target_scope": "single_symbol",
-                "target": "600519",
+                "target": "AAPL",
                 "alert_type": "sentiment_shift",
                 "parameters": {},
             },
@@ -731,7 +731,7 @@ class AlertApiTestCase(unittest.TestCase):
             "/api/v1/alerts/rules",
             json={
                 "target_scope": "single_symbol",
-                "target": "600519",
+                "target": "AAPL",
                 "alert_type": "price_cross",
                 "parameters": {"direction": "sideways", "price": 0},
             },
@@ -772,7 +772,7 @@ class AlertApiTestCase(unittest.TestCase):
             "/api/v1/alerts/rules",
             json={
                 "target_scope": "single_symbol",
-                "target": "600519",
+                "target": "AAPL",
                 "alert_type": "market_light_status",
                 "parameters": {"statuses": ["red"]},
             },
@@ -870,7 +870,7 @@ class AlertApiTestCase(unittest.TestCase):
         self.assertTrue(payload["triggered"])
         self.assertEqual(payload["status"], "triggered")
         self.assertEqual(payload["observed_value"], 1800.0)
-        quote.assert_awaited_once_with("600519")
+        quote.assert_awaited_once_with("AAPL")
 
         self.assertEqual(self.client.get("/api/v1/alerts/triggers").json()["total"], 0)
         self.assertEqual(self.client.get("/api/v1/alerts/notifications").json()["total"], 0)
@@ -909,7 +909,7 @@ class AlertApiTestCase(unittest.TestCase):
     def test_dry_run_price_change_supports_quote_aliases(self) -> None:
         rule = self._create_rule(
             {
-                "target": "300750",
+                "target": "TSLA",
                 "alert_type": "price_change_percent",
                 "parameters": {"direction": "down", "change_pct": 3.25},
             }
@@ -929,7 +929,7 @@ class AlertApiTestCase(unittest.TestCase):
     def test_dry_run_volume_spike_uses_mocked_daily_data(self) -> None:
         rule = self._create_rule(
             {
-                "target": "000858",
+                "target": "NVDA",
                 "alert_type": "volume_spike",
                 "parameters": {"multiplier": 2.5},
             }
@@ -949,12 +949,12 @@ class AlertApiTestCase(unittest.TestCase):
         payload = resp.json()
         self.assertTrue(payload["triggered"])
         self.assertEqual(payload["status"], "triggered")
-        manager.get_daily_data.assert_called_once_with("000858", days=20)
+        manager.get_daily_data.assert_called_once_with("NVDA", days=20)
 
     def test_dry_run_volume_exception_returns_evaluation_error(self) -> None:
         rule = self._create_rule(
             {
-                "target": "000858",
+                "target": "NVDA",
                 "alert_type": "volume_spike",
                 "parameters": {"multiplier": 2.5},
             }
@@ -978,21 +978,21 @@ class AlertApiTestCase(unittest.TestCase):
     def test_dry_run_p5_technical_indicator_rules_use_mocked_daily_data(self) -> None:
         triggered_rule = self._create_rule(
             {
-                "target": "600519",
+                "target": "AAPL",
                 "alert_type": "ma_price_cross",
                 "parameters": {"window": 2, "direction": "above"},
             }
         )
         not_triggered_rule = self._create_rule(
             {
-                "target": "000001",
+                "target": "MSFT",
                 "alert_type": "ma_price_cross",
                 "parameters": {"window": 2, "direction": "above"},
             }
         )
         error_rule = self._create_rule(
             {
-                "target": "300750",
+                "target": "TSLA",
                 "alert_type": "ma_price_cross",
                 "parameters": {"window": 2, "direction": "above"},
             }
@@ -1061,7 +1061,7 @@ class AlertApiTestCase(unittest.TestCase):
         with self.db.get_session() as session:
             trigger = AlertTriggerRecord(
                 rule_id=rule["id"],
-                target="600519",
+                target="AAPL",
                 observed_value=1810.0,
                 threshold=1800.0,
                 reason="breakout",
@@ -1112,13 +1112,13 @@ class AlertApiTestCase(unittest.TestCase):
                 "source": "analysis_history_snapshot",
                 "market_phase_summary": {
                     "phase": "postmarket",
-                    "market": "cn",
+                    "market": "us",
                     "trigger_source": "alert",
                     "is_partial_bar": False,
                 },
                 "analysis_context_pack_overview": {
                     "pack_version": "1.0",
-                    "subject": {"code": "600519", "market": "cn"},
+                    "subject": {"code": "AAPL", "market": "us"},
                     "data_quality": {
                         "overall_score": 88,
                         "level": "good",
@@ -1135,7 +1135,7 @@ class AlertApiTestCase(unittest.TestCase):
             session.add(
                 AlertTriggerRecord(
                     rule_id=rule["id"],
-                    target="600519",
+                    target="AAPL",
                     observed_value=1810.0,
                     threshold=1800.0,
                     reason="breakout",

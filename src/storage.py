@@ -240,7 +240,7 @@ class IntelligenceSource(Base):
     enabled = Column(Boolean, nullable=False, default=True, index=True)
     scope_type = Column(String(32), nullable=False, default='market', index=True)
     scope_value = Column(String(64), index=True)
-    market = Column(String(32), nullable=False, default='cn', index=True)
+    market = Column(String(32), nullable=False, default='us', index=True)
     description = Column(Text)
     last_status = Column(String(32))
     last_error = Column(Text)
@@ -270,7 +270,7 @@ class IntelligenceItem(Base):
     fetched_at = Column(DateTime, default=datetime.now, index=True)
     scope_type = Column(String(32), nullable=False, default='market', index=True)
     scope_value = Column(String(64), nullable=False, default=INTELLIGENCE_ITEM_NULL_SCOPE_VALUE, index=True)
-    market = Column(String(32), nullable=False, default='cn', index=True)
+    market = Column(String(32), nullable=False, default='us', index=True)
     raw_payload = Column(Text)
 
     __table_args__ = (
@@ -534,7 +534,7 @@ class PortfolioAccount(Base):
     owner_id = Column(String(64), index=True)
     name = Column(String(64), nullable=False)
     broker = Column(String(64))
-    market = Column(String(8), nullable=False, default='cn', index=True)  # cn/hk/us
+    market = Column(String(8), nullable=False, default='us', index=True)  # hk/us/jp/kr/tw (legacy cn rows stay readable)
     base_currency = Column(String(8), nullable=False, default='CNY')
     is_active = Column(Boolean, nullable=False, default=True, index=True)
     created_at = Column(DateTime, default=datetime.now, index=True)
@@ -554,7 +554,7 @@ class PortfolioTrade(Base):
     account_id = Column(Integer, ForeignKey('portfolio_accounts.id'), nullable=False, index=True)
     trade_uid = Column(String(128))
     symbol = Column(String(16), nullable=False, index=True)
-    market = Column(String(8), nullable=False, default='cn')
+    market = Column(String(8), nullable=False, default='us')
     currency = Column(String(8), nullable=False, default='CNY')
     trade_date = Column(Date, nullable=False, index=True)
     side = Column(String(8), nullable=False)  # buy/sell
@@ -608,7 +608,7 @@ class PortfolioCorporateAction(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     account_id = Column(Integer, ForeignKey('portfolio_accounts.id'), nullable=False, index=True)
     symbol = Column(String(16), nullable=False, index=True)
-    market = Column(String(8), nullable=False, default='cn')
+    market = Column(String(8), nullable=False, default='us')
     currency = Column(String(8), nullable=False, default='CNY')
     effective_date = Column(Date, nullable=False, index=True)
     action_type = Column(String(24), nullable=False)  # cash_dividend/split_adjustment
@@ -631,7 +631,7 @@ class PortfolioPosition(Base):
     account_id = Column(Integer, ForeignKey('portfolio_accounts.id'), nullable=False, index=True)
     cost_method = Column(String(8), nullable=False, default='fifo')
     symbol = Column(String(16), nullable=False, index=True)
-    market = Column(String(8), nullable=False, default='cn')
+    market = Column(String(8), nullable=False, default='us')
     currency = Column(String(8), nullable=False, default='CNY')
     quantity = Column(Float, nullable=False, default=0.0)
     avg_cost = Column(Float, nullable=False, default=0.0)
@@ -663,7 +663,7 @@ class PortfolioPositionLot(Base):
     account_id = Column(Integer, ForeignKey('portfolio_accounts.id'), nullable=False, index=True)
     cost_method = Column(String(8), nullable=False, default='fifo')
     symbol = Column(String(16), nullable=False, index=True)
-    market = Column(String(8), nullable=False, default='cn')
+    market = Column(String(8), nullable=False, default='us')
     currency = Column(String(8), nullable=False, default='CNY')
     open_date = Column(Date, nullable=False, index=True)
     remaining_quantity = Column(Float, nullable=False, default=0.0)

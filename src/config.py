@@ -74,7 +74,11 @@ from src.llm.hermes import (
     route_has_hermes,
 )
 from src.scheduler import normalize_schedule_times
-from src.utils.market_review_region import normalize_market_review_region_lenient
+from src.utils.market_review_region import (
+    LEGACY_MARKET_REVIEW_REGION_CN,
+    MARKET_REVIEW_REGION_DEFAULT,
+    normalize_market_review_region_lenient,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1242,7 +1246,7 @@ class Config:
     report_type: str = "simple"
     report_language: str = "zh"
     # 基准币别：持仓汇总/风险与报告、选股、大盘复盘的约当值币别（USD/CNY/HKD/TWD/JPY/KRW）
-    base_currency: str = "CNY"
+    base_currency: str = "USD"
     # 报告输出变体：zh-TW 时 report_language 仍为 zh，仅输出转为台湾繁体
     report_locale: str = "zh"
 
@@ -1337,8 +1341,8 @@ class Config:
     run_immediately: bool = True              # 启动时是否立即执行一次（非定时模式）
     market_review_enabled: bool = True        # 是否启用大盘复盘
     daily_market_context_enabled: bool = True   # 是否将大盘环境摘要用于个股分析 Prompt 与保守护栏
-    # 大盘复盘市场区域：cn(A股)、hk(港股)、us(美股)、jp(日股)、kr(韩股)、tw(台股)、both(全部市场)
-    market_review_region: str = "cn"
+    # 大盘复盘市场区域：hk(港股)、us(美股)、jp(日股)、kr(韩股)、tw(台股)、both(hk,us,jp,kr,tw)；默认 us
+    market_review_region: str = "us"
     market_review_color_scheme: str = "green_up"
     # 交易日检查：默认启用，非交易日跳过执行；设为 false 或 --force-run 可强制执行（Issue #373）
     trading_day_check_enabled: bool = True
@@ -2354,7 +2358,7 @@ class Config:
             market_review_enabled=os.getenv('MARKET_REVIEW_ENABLED', 'true').lower() == 'true',
             daily_market_context_enabled=os.getenv('DAILY_MARKET_CONTEXT_ENABLED', 'true').lower() == 'true',
             market_review_region=cls._parse_market_review_region(
-                os.getenv('MARKET_REVIEW_REGION', 'cn')
+                os.getenv('MARKET_REVIEW_REGION', 'us')
             ),
             market_review_color_scheme=cls._parse_market_review_color_scheme(
                 os.getenv('MARKET_REVIEW_COLOR_SCHEME', 'green_up')
@@ -3066,19 +3070,20 @@ class Config:
 
     @classmethod
     def _parse_base_currency(cls, value: Optional[str]) -> str:
-        """Parse BASE_CURRENCY, fallback to CNY for invalid values."""
-        from src.utils.currency import SUPPORTED_CURRENCIES
+        """Parse BASE_CURRENCY; unset or invalid values fall back to USD."""
+        from src.utils.currency import DEFAULT_BASE_CURRENCY, SUPPORTED_CURRENCIES
 
         raw = (value or "").strip().upper()
         if not raw:
-            return "CNY"
+            return DEFAULT_BASE_CURRENCY
         if raw not in SUPPORTED_CURRENCIES:
             logging.getLogger(__name__).warning(
-                "BASE_CURRENCY '%s' invalid, fallback to 'CNY' (valid: %s)",
+                "BASE_CURRENCY '%s' invalid, fallback to '%s' (valid: %s)",
                 value,
+                DEFAULT_BASE_CURRENCY,
                 "/".join(SUPPORTED_CURRENCIES),
             )
-            return "CNY"
+            return DEFAULT_BASE_CURRENCY
         return raw
 
     @classmethod
@@ -3127,15 +3132,22 @@ class Config:
 
     @classmethod
     def _parse_market_review_region(cls, value: str) -> str:
-        """解析大盘复盘市场区域，非法值记录警告后回退为 cn"""
+        """解析大盘复盘市场区域：未设置为 us；旧值 cn 被略过并警告一次；非法值警告后回退为 us"""
+        tokens = {token.strip() for token in str(value or "").lower().split(",") if token.strip()}
         normalized = normalize_market_review_region_lenient(value)
         if normalized is not None:
+            if LEGACY_MARKET_REVIEW_REGION_CN in tokens:
+                logging.getLogger(__name__).warning(
+                    "MARKET_REVIEW_REGION 中的 'cn' 已不再支持（陆股已移除），已忽略；实际区域：%s",
+                    normalized,
+                )
             return normalized
 
         logging.getLogger(__name__).warning(
-            f"MARKET_REVIEW_REGION 配置值 '{value}' 无效，已回退为默认值 'cn'（合法值：cn / hk / us / jp / kr / tw / both；支持逗号分隔有效值）"
+            f"MARKET_REVIEW_REGION 配置值 '{value}' 无效，已回退为默认值 '{MARKET_REVIEW_REGION_DEFAULT}'"
+            "（合法值：hk / us / jp / kr / tw / both；支持逗号分隔有效值；cn 已不再支持）"
         )
-        return 'cn'
+        return MARKET_REVIEW_REGION_DEFAULT
 
     @classmethod
     def _parse_market_review_color_scheme(cls, value: str) -> str:

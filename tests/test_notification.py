@@ -2858,9 +2858,12 @@ class TestNotificationBaseCurrencyEquivalents(unittest.TestCase):
         self.assertIn("HK$80.00（≈ $10.24）", out)
         self.assertEqual(set(seen), {"HKD"})
 
-    def test_default_base_leaves_a_share_output_unchanged(self):
+    def test_cny_base_leaves_legacy_a_share_output_unchanged(self):
+        # BASE_CURRENCY now defaults to USD; a legacy A-share report under an
+        # explicit CNY base must still render without FX equivalents.
         result = self._dashboard_result("600519", "贵州茅台", {"ideal_buy": "理想买入点：18.50元（在MA5附近）"})
-        config = _make_config(report_renderer_enabled=False)
+        self.assertEqual(_make_config(report_renderer_enabled=False).base_currency, "USD")
+        config = _make_config(report_renderer_enabled=False, base_currency="CNY")
         self.assertEqual(config.base_currency, "CNY")
         with mock.patch("src.notification.get_config", return_value=config), mock.patch(
             "src.services.report_currency.FxService", side_effect=AssertionError("no FX for same currency")

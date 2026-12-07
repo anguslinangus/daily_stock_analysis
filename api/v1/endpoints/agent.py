@@ -14,6 +14,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from api.deps import get_agent_chat_session_service
+from api.v1.errors import reject_mainland_a_share
 from api.v1.schemas.system_config import AgentBackendStatusResponse
 from src.config import get_config
 from src.services.agent_chat_session_service import AgentChatSessionService
@@ -63,6 +64,12 @@ class ChatRequest(BaseModel):
     def effective_skills(self) -> Optional[List[str]]:
         """Return skill ids from the unified request shape."""
         return self.skills
+
+
+def _reject_a_share_chat_context(request: ChatRequest) -> None:
+    """Reject a chat turn whose explicit stock context is a mainland A-share code."""
+    context = request.context or {}
+    reject_mainland_a_share(context.get("stock_code"))
 
 
 def _build_agent_chat_context(request: ChatRequest, config, skills: Optional[List[str]]) -> Dict[str, Any]:
@@ -263,6 +270,7 @@ async def agent_chat(
     session_service: AgentChatSessionService = Depends(get_agent_chat_session_service),
 ):
     """Chat with the AI Agent without progress events."""
+    _reject_a_share_chat_context(request)
     config = get_config()
     backend_id = _select_agent_chat_backend(config)
 
@@ -462,6 +470,7 @@ async def agent_research(request: ResearchRequest):
 
     Similar to the ``/research`` bot command but exposed as a REST endpoint.
     """
+    reject_mainland_a_share(request.stock_code)
     config = get_config()
     if not config.is_agent_available():
         raise HTTPException(status_code=400, detail="Agent mode is not enabled")
@@ -538,6 +547,7 @@ async def agent_chat_stream(
       - done: analysis complete, contains 'content' and 'success'
       - error: error occurred, contains 'message'
     """
+    _reject_a_share_chat_context(request)
     config = get_config()
     backend_id = _select_agent_chat_backend(config)
 

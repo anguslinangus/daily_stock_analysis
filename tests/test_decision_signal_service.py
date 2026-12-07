@@ -83,8 +83,8 @@ def _history_result(**overrides):
     from src.analyzer import AnalysisResult
 
     result = AnalysisResult(
-        code="600519",
-        name="贵州茅台",
+        code="AAPL",
+        name="Apple",
         sentiment_score=68,
         trend_prediction="震荡偏强",
         operation_advice="持有观察",
@@ -408,56 +408,12 @@ def test_list_signals_profile_filter_controls_lazy_backfill(isolated_db) -> None
     assert balanced["items"][0]["decision_profile"] == "balanced"
     with isolated_db.get_session() as session:
         assert session.query(DecisionSignalRecord).count() == 1
-def test_list_signals_backfill_uses_raw_result_market_structure_without_snapshot(isolated_db) -> None:
-    market_structure = {
-        "schema_version": "market-structure-v1",
-        "status": "partial",
-        "market": "cn",
-        "market_theme_context": {
-            "schema_version": "market-theme-v1",
-            "status": "partial",
-            "market": "cn",
-        },
-        "stock_market_position": {
-            "schema_version": "stock-market-position-v1",
-            "status": "partial",
-            "stock_code": "300024",
-            "market": "cn",
-            "primary_theme": {"name": "机器人概念"},
-            "theme_phase": "accelerating",
-            "stock_role": "follower",
-            "risk_tags": [{"code": "theme_data_partial"}],
-        },
-    }
-    record_id = isolated_db.save_analysis_history(
-        result=_history_result(code="300024", name="机器人", market_structure_context=market_structure),
-        query_id="query-lazy-signal-market-structure",
-        report_type="simple",
-        news_content="新闻摘要",
-        context_snapshot={"market_structure_context": {"ignored": True}},
-        save_snapshot=False,
-    )
-    service = DecisionSignalService(db_manager=isolated_db)
-
-    listed = service.list_signals(source_type="analysis", source_report_id=record_id)
-
-    assert listed["total"] == 1
-    metadata = listed["items"][0]["metadata"]
-    assert metadata["market_structure_version"] == "market-structure-v1"
-    assert metadata["market_theme_version"] == "market-theme-v1"
-    assert metadata["stock_market_position_version"] == "stock-market-position-v1"
-    assert metadata["market_structure_status"] == "partial"
-    assert metadata["primary_theme"] == "机器人概念"
-    assert metadata["theme_phase"] == "accelerating"
-    assert metadata["stock_role"] == "follower"
-    assert metadata["market_structure_risk_tags"] == ["theme_data_partial"]
-
-
 @pytest.mark.parametrize(
     ("market_phase_summary", "created_offset", "expected_ttl"),
     (
         ({"phase": "intraday", "minutes_to_close": 5}, timedelta(minutes=10), timedelta(minutes=5)),
-        ({"phase": "premarket", "minutes_to_open": 10}, timedelta(hours=5), timedelta(hours=4, minutes=10)),
+        # us intraday fallback is 6.5h (DEFAULT_INTRADAY_TTL_HOURS): 10 min + 6h30m.
+        ({"phase": "premarket", "minutes_to_open": 10}, timedelta(hours=7), timedelta(hours=6, minutes=40)),
     ),
 )
 def test_list_signals_backfill_uses_saved_intraday_ttl_metadata(
@@ -527,6 +483,9 @@ def test_list_signals_backfill_converts_naive_history_created_at_for_invalidatio
 
     newer_sell = service.create_signal(
         _payload(
+            stock_code="AAPL",
+            stock_name="Apple",
+            market="us",
             source_report_id=record_id + 1000,
             trace_id="trace-local-tz-opposing-sell",
             action="sell",
@@ -568,6 +527,9 @@ def test_list_signals_invalidates_stale_backfill_when_newer_opposing_signal_exis
     service = DecisionSignalService(db_manager=isolated_db)
     newer_sell = service.create_signal(
         _payload(
+            stock_code="AAPL",
+            stock_name="Apple",
+            market="us",
             source_report_id=record_id + 1000,
             trace_id="trace-newer-opposing-sell",
             action="sell",
@@ -586,7 +548,7 @@ def test_list_signals_invalidates_stale_backfill_when_newer_opposing_signal_exis
     assert backfilled["metadata"]["invalidated_reason"] == "opposite_active_signal:buy->sell"
     assert service.get_signal(newer_sell["id"])["status"] == "active"
 
-    latest = service.get_latest_active(stock_code="600519", limit=5)
+    latest = service.get_latest_active(stock_code="AAPL", limit=5)
     assert [item["id"] for item in latest["items"]] == [newer_sell["id"]]
 
 

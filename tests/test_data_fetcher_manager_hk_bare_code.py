@@ -17,6 +17,7 @@ daily fetchers (``YfinanceFetcher`` / ``AkshareFetcher`` /
 ``TushareFetcher`` / ``LongbridgeFetcher``), never to CN-only fetchers.
 """
 
+import pytest
 from unittest.mock import patch
 
 import pandas as pd
@@ -188,35 +189,26 @@ class TestManagerRoutesFiveDigitBareHkUnchanged:
         assert baostock.calls == []
 
 
-class TestManagerStillRoutesSixDigitToCn:
-    """6-digit numeric codes must continue routing to the A-share chain."""
+class TestManagerRejectsSixDigitAShareCodes:
+    """6-digit numeric codes are mainland A-share forms and are rejected
+    before any fetcher (CN-only or YFinance) is called."""
 
-    @patch("data_provider.base.record_provider_run_started")
-    @patch("data_provider.base.record_provider_run")
-    def test_six_digit_a_share_goes_to_cn_only_fetchers(
-        self, _record_run, _record_started
-    ) -> None:
-        # For a 6-digit A-share code, CN-only fetchers MUST be reached (not
-        # Yfinance). We invert the assertion: Yfinance must NOT be called
-        # because Efinance/Tencent/Baostock should succeed first.
+    def test_six_digit_a_share_is_rejected_before_any_fetcher(self) -> None:
+        from src.services.market_symbol_utils import UnsupportedMarketError
+
         efinance = _FakeFetcher("EfinanceFetcher")
         tencent = _FakeFetcher("TencentFetcher")
         baostock = _FakeFetcher("BaostockFetcher")
-        yfinance = _FakeFetcher("YfinanceFetcher", should_fail=True)
+        yfinance = _FakeFetcher("YfinanceFetcher")
 
         manager = DataFetcherManager(
             fetchers=[efinance, tencent, baostock, yfinance]
         )
 
-        df, source = manager.get_daily_data("600519")
+        with pytest.raises(UnsupportedMarketError):
+            manager.get_daily_data("600519")
 
-        assert not df.empty
-        # 6-digit A-share goes to a CN-only fetcher, never Yfinance
-        assert source in {"EfinanceFetcher", "TencentFetcher", "BaostockFetcher"}
-        assert yfinance.calls == []
-        # The CN-only fetcher that won the route was actually called
-        cn_capable_calls = efinance.calls + tencent.calls + baostock.calls
-        assert cn_capable_calls == ["600519"]
+        assert efinance.calls == tencent.calls == baostock.calls == yfinance.calls == []
 
 
 class TestAkshareFetcherIsHkCodeContract:

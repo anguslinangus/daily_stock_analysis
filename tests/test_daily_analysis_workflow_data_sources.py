@@ -42,27 +42,3 @@ def test_daily_actions_respects_key_selection_and_explicit_priority(monkeypatch,
         assert resolved == explicit
 
 
-def test_actions_key_only_reaches_tickplus_realtime_and_batch_prefetch(monkeypatch):
-    priority = _apply_actions_env(monkeypatch, tickplus='test-key')
-    config = Config(tickplus_api_key='test-key', realtime_source_priority=priority)
-    fetcher = TickPlusFetcher('test-key')
-    manager = DataFetcherManager(fetchers=[fetcher])
-    codes = ['000001', '600519', '300750', '510300', '159915']
-
-    def response(url, **kwargs):
-        assert url.endswith('/fullfactor')
-        result = Mock()
-        result.json.return_value = [dict(
-            code=code, name='fixture', zxj=10, zrspj=9, cjl=100, cje=100000,
-            tradeDate='2026-11-12 15:00:00', lb=1.2, hsl=2,
-        ) for code in kwargs['params']['code'].split(',')]
-        return result
-
-    with patch('src.config.get_config', return_value=config), patch(
-        'data_provider.tickplus_fetcher.requests.get', side_effect=response
-    ) as get:
-        assert manager.prefetch_realtime_quotes(codes) == 5
-        quote = manager.get_realtime_quote('000001')
-        assert quote.source.value == 'tickplus'
-        assert quote.price == 10 and quote.volume_ratio == 1.2
-        assert get.call_count == 2  # One stock group and one ETF group; quote hits cache.

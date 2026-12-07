@@ -94,10 +94,10 @@ class PortfolioApiTestCase(unittest.TestCase):
         self,
         *,
         name: str = "Main",
-        symbol: str = "600519",
+        symbol: str = "AAPL",
         quantity: float = 10.0,
-        market: str = "cn",
-        currency: str = "CNY",
+        market: str = "us",
+        currency: str = "USD",
     ) -> int:
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
@@ -124,10 +124,51 @@ class PortfolioApiTestCase(unittest.TestCase):
         self._save_close(symbol, date(2026, 1, 3), 110.0)
         return account_id
 
+    def test_legacy_cn_account_is_readable_but_rejects_new_trades(self) -> None:
+        # Stored legacy row: created through the service (the API no longer accepts cn).
+        legacy = PortfolioService().create_account(
+            name="Legacy CN", broker="Demo", market="cn", base_currency="CNY"
+        )
+        account_id = int(legacy["id"])
+
+        list_resp = self.client.get("/api/v1/portfolio/accounts")
+        self.assertEqual(list_resp.status_code, 200, list_resp.text)
+        markets = {item["id"]: item["market"] for item in list_resp.json()["accounts"]}
+        self.assertEqual(markets[account_id], "cn")
+        snapshot_resp = self.client.get(
+            "/api/v1/portfolio/snapshot", params={"account_id": account_id, "include_realtime": False}
+        )
+        self.assertEqual(snapshot_resp.status_code, 200, snapshot_resp.text)
+
+        trade_resp = self.client.post(
+            "/api/v1/portfolio/trades",
+            json={
+                "account_id": account_id,
+                "symbol": "AAPL",
+                "trade_date": "2026-01-02",
+                "side": "buy",
+                "quantity": 1,
+                "price": 100,
+            },
+        )
+        self.assertEqual(trade_resp.status_code, 400, trade_resp.text)
+        self.assertEqual(trade_resp.json()["error_code"], "unsupported_market_cn")
+
+        delete_resp = self.client.delete(f"/api/v1/portfolio/accounts/{account_id}")
+        self.assertEqual(delete_resp.status_code, 200, delete_resp.text)
+
+    def test_create_cn_account_is_rejected_with_422(self) -> None:
+        resp = self.client.post(
+            "/api/v1/portfolio/accounts",
+            json={"name": "New CN", "broker": "Demo", "market": "cn"},
+        )
+        self.assertEqual(resp.status_code, 422, resp.text)
+        self.assertEqual(self.client.get("/api/v1/portfolio/accounts").json()["accounts"], [])
+
     def test_account_event_snapshot_flow(self) -> None:
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Main", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Main", "broker": "Demo", "market": "us", "base_currency": "USD"},
         )
         self.assertEqual(create_resp.status_code, 200)
         account_id = create_resp.json()["id"]
@@ -143,7 +184,7 @@ class PortfolioApiTestCase(unittest.TestCase):
                 "event_date": "2026-01-01",
                 "direction": "in",
                 "amount": 10000,
-                "currency": "CNY",
+                "currency": "USD",
             },
         )
         self.assertEqual(cash_resp.status_code, 200)
@@ -152,19 +193,19 @@ class PortfolioApiTestCase(unittest.TestCase):
             "/api/v1/portfolio/trades",
             json={
                 "account_id": account_id,
-                "symbol": "600519",
+                "symbol": "AAPL",
                 "trade_date": "2026-01-02",
                 "side": "buy",
                 "quantity": 100,
                 "price": 100,
                 "fee": 0,
                 "tax": 0,
-                "market": "cn",
-                "currency": "CNY",
+                "market": "us",
+                "currency": "USD",
             },
         )
         self.assertEqual(trade_resp.status_code, 200)
-        self._save_close("600519", date(2026, 1, 3), 110.0)
+        self._save_close("AAPL", date(2026, 1, 3), 110.0)
 
         snapshot_resp = self.client.get(
             "/api/v1/portfolio/snapshot",
@@ -188,15 +229,15 @@ class PortfolioApiTestCase(unittest.TestCase):
 
     def test_snapshot_and_risk_expose_base_currency_fx_fields(self) -> None:
         self._use_base_currency("USD")
-        cn = self.client.post(
+        tw = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "CN", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "TW", "broker": "Demo", "market": "tw", "base_currency": "TWD"},
         ).json()
         hk = self.client.post(
             "/api/v1/portfolio/accounts",
             json={"name": "HK", "broker": "Demo", "market": "hk", "base_currency": "HKD"},
         ).json()
-        for account_id, amount, currency in ((cn["id"], 7200, "CNY"), (hk["id"], 10000, "HKD")):
+        for account_id, amount, currency in ((tw["id"], 7200, "TWD"), (hk["id"], 10000, "HKD")):
             resp = self.client.post(
                 "/api/v1/portfolio/cash-ledger",
                 json={
@@ -209,7 +250,7 @@ class PortfolioApiTestCase(unittest.TestCase):
             )
             self.assertEqual(resp.status_code, 200, resp.text)
         PortfolioService().repo.save_fx_rate(
-            from_currency="CNY", to_currency="USD", rate_date=date(2026, 1, 2), rate=0.1389, source="manual"
+            from_currency="TWD", to_currency="USD", rate_date=date(2026, 1, 2), rate=0.1389, source="manual"
         )
 
         snapshot_resp = self.client.get(
@@ -223,8 +264,8 @@ class PortfolioApiTestCase(unittest.TestCase):
         self.assertEqual(snapshot["fx_missing_pairs"], ["HKD/USD"])
         self.assertTrue(snapshot["fx_stale"])
         accounts = {item["account_id"]: item for item in snapshot["accounts"]}
-        self.assertEqual(accounts[cn["id"]]["fx_status"], "fresh")
-        self.assertEqual(accounts[cn["id"]]["fx_missing_pairs"], [])
+        self.assertEqual(accounts[tw["id"]]["fx_status"], "fresh")
+        self.assertEqual(accounts[tw["id"]]["fx_missing_pairs"], [])
         self.assertEqual(accounts[hk["id"]]["fx_status"], "missing")
         self.assertEqual(accounts[hk["id"]]["fx_missing_pairs"], ["HKD/USD"])
 
@@ -242,7 +283,7 @@ class PortfolioApiTestCase(unittest.TestCase):
         self._use_base_currency("USD")
         resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Main", "broker": "Demo", "market": "cn"},
+            json={"name": "Main", "broker": "Demo", "market": "us"},
         )
         self.assertEqual(resp.status_code, 200, resp.text)
         self.assertEqual(resp.json()["base_currency"], "USD")
@@ -274,17 +315,18 @@ class PortfolioApiTestCase(unittest.TestCase):
                 self.assertEqual([row.currency for row in trades], [currency])
 
     def test_snapshot_exposes_per_account_values_in_aggregate_currency(self) -> None:
-        cn_id = self._create_position(name="CNY Account", quantity=1)
+        # Aggregate currency is the default BASE_CURRENCY (USD); the HKD account converts.
+        hk_id = self._create_position(name="HKD Account", symbol="HK00700", quantity=1, market="hk", currency="HKD")
         us_id = self._create_position(name="USD Account", symbol="AAPL", quantity=1, market="us", currency="USD")
-        self._save_close("600519", date(2026, 1, 3), 70)
+        self._save_close("HK00700", date(2026, 1, 3), 70)
         self._save_close("AAPL", date(2026, 1, 3), 100)
         service = PortfolioService()
 
         for stale in (False, True):
             with self.subTest(fx_stale=stale):
                 service.repo.save_fx_rate(
-                    from_currency="USD", to_currency="CNY", rate_date=date(2026, 1, 3),
-                    rate=7, source="manual", is_stale=stale,
+                    from_currency="HKD", to_currency="USD", rate_date=date(2026, 1, 3),
+                    rate=0.5, source="manual", is_stale=stale,
                 )
                 response = self.client.get(
                     "/api/v1/portfolio/snapshot",
@@ -293,28 +335,28 @@ class PortfolioApiTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, response.text)
                 snapshot = response.json()
                 accounts = {item["account_id"]: item for item in snapshot["accounts"]}
-                self.assertEqual(snapshot["currency"], "CNY")
-                self.assertEqual(snapshot["total_market_value"], 770)
+                self.assertEqual(snapshot["currency"], "USD")
+                self.assertEqual(snapshot["total_market_value"], 135)
                 self.assertEqual(snapshot["fx_stale"], stale)
-                self.assertEqual(accounts[cn_id]["total_market_value_aggregate"], 70)
-                self.assertEqual(accounts[us_id]["total_market_value_aggregate"], 700)
-                self.assertEqual(accounts[us_id]["total_market_value"], 100)
-                self.assertEqual(accounts[us_id]["positions"][0]["market_value_base"], 100)
+                self.assertEqual(accounts[us_id]["total_market_value_aggregate"], 100)
+                self.assertEqual(accounts[hk_id]["total_market_value_aggregate"], 35)
+                self.assertEqual(accounts[hk_id]["total_market_value"], 70)
+                self.assertEqual(accounts[hk_id]["positions"][0]["market_value_base"], 70)
 
                 response = self.client.get(
                     "/api/v1/portfolio/snapshot",
-                    params={"account_id": us_id, "as_of": "2026-01-03", "include_realtime": False},
+                    params={"account_id": hk_id, "as_of": "2026-01-03", "include_realtime": False},
                 )
                 self.assertEqual(response.status_code, 200, response.text)
                 selected = response.json()
-                self.assertEqual(selected["total_market_value"], 700)
-                self.assertEqual(selected["accounts"][0]["total_market_value_aggregate"], 700)
+                self.assertEqual(selected["total_market_value"], 35)
+                self.assertEqual(selected["accounts"][0]["total_market_value_aggregate"], 35)
 
     def test_snapshot_include_realtime_false_skips_realtime_quote(self) -> None:
         today = date.today()
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Fast", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Fast", "broker": "Demo", "market": "us", "base_currency": "USD"},
         )
         self.assertEqual(create_resp.status_code, 200)
         account_id = create_resp.json()["id"]
@@ -323,19 +365,19 @@ class PortfolioApiTestCase(unittest.TestCase):
             "/api/v1/portfolio/trades",
             json={
                 "account_id": account_id,
-                "symbol": "600519",
+                "symbol": "AAPL",
                 "trade_date": today.isoformat(),
                 "side": "buy",
                 "quantity": 10,
                 "price": 100,
                 "fee": 0,
                 "tax": 0,
-                "market": "cn",
-                "currency": "CNY",
+                "market": "us",
+                "currency": "USD",
             },
         )
         self.assertEqual(trade_resp.status_code, 200, trade_resp.text)
-        self._save_close("600519", today, 118.0)
+        self._save_close("AAPL", today, 118.0)
 
         with patch(
             "src.services.portfolio_service.PortfolioService._fetch_realtime_position_price",
@@ -358,7 +400,7 @@ class PortfolioApiTestCase(unittest.TestCase):
     def test_snapshot_exposes_partial_quality_fields_for_mixed_position_markets(self) -> None:
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Mixed", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Mixed", "broker": "Demo", "market": "us", "base_currency": "USD"},
         )
         self.assertEqual(create_resp.status_code, 200)
         account_id = create_resp.json()["id"]
@@ -392,7 +434,7 @@ class PortfolioApiTestCase(unittest.TestCase):
         account_snapshot = payload["accounts"][0]
         position = account_snapshot["positions"][0]
 
-        self.assertEqual(account_snapshot["market"], "cn")
+        self.assertEqual(account_snapshot["market"], "us")
         self.assertEqual(account_snapshot["data_quality"], "partial")
         self.assertIn("fx_and_cost_basis_partial", account_snapshot["limitations"])
         self.assertEqual(position["market"], "jp")
@@ -402,7 +444,7 @@ class PortfolioApiTestCase(unittest.TestCase):
     def test_delete_account_deactivates_without_hard_deleting(self) -> None:
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Mistyped", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Mistyped", "broker": "Demo", "market": "us", "base_currency": "USD"},
         )
         self.assertEqual(create_resp.status_code, 200)
         account_id = create_resp.json()["id"]
@@ -435,7 +477,7 @@ class PortfolioApiTestCase(unittest.TestCase):
     def test_event_lists_hide_archived_account_rows_by_default(self) -> None:
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Archived", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Archived", "broker": "Demo", "market": "us", "base_currency": "USD"},
         )
         self.assertEqual(create_resp.status_code, 200)
         account_id = create_resp.json()["id"]
@@ -447,33 +489,33 @@ class PortfolioApiTestCase(unittest.TestCase):
                 "event_date": "2026-01-01",
                 "direction": "in",
                 "amount": 10000,
-                "currency": "CNY",
+                "currency": "USD",
             },
         )
         trade_resp = self.client.post(
             "/api/v1/portfolio/trades",
             json={
                 "account_id": account_id,
-                "symbol": "600519",
+                "symbol": "AAPL",
                 "trade_date": "2026-01-02",
                 "side": "buy",
                 "quantity": 10,
                 "price": 100,
                 "fee": 0,
                 "tax": 0,
-                "market": "cn",
-                "currency": "CNY",
+                "market": "us",
+                "currency": "USD",
             },
         )
         corp_resp = self.client.post(
             "/api/v1/portfolio/corporate-actions",
             json={
                 "account_id": account_id,
-                "symbol": "600519",
+                "symbol": "AAPL",
                 "effective_date": "2026-01-03",
                 "action_type": "cash_dividend",
-                "market": "cn",
-                "currency": "CNY",
+                "market": "us",
+                "currency": "USD",
                 "cash_dividend_per_share": 1.0,
             },
         )
@@ -498,7 +540,7 @@ class PortfolioApiTestCase(unittest.TestCase):
     def test_default_risk_hides_archived_account_snapshot_drawdown(self) -> None:
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Archived Risk", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Archived Risk", "broker": "Demo", "market": "us", "base_currency": "USD"},
         )
         self.assertEqual(create_resp.status_code, 200)
         account_id = create_resp.json()["id"]
@@ -510,28 +552,28 @@ class PortfolioApiTestCase(unittest.TestCase):
                 "event_date": "2026-01-01",
                 "direction": "in",
                 "amount": 20000,
-                "currency": "CNY",
+                "currency": "USD",
             },
         )
         trade_resp = self.client.post(
             "/api/v1/portfolio/trades",
             json={
                 "account_id": account_id,
-                "symbol": "600519",
+                "symbol": "AAPL",
                 "trade_date": "2026-01-01",
                 "side": "buy",
                 "quantity": 100,
                 "price": 100,
                 "fee": 0,
                 "tax": 0,
-                "market": "cn",
-                "currency": "CNY",
+                "market": "us",
+                "currency": "USD",
             },
         )
         self.assertEqual(cash_resp.status_code, 200)
         self.assertEqual(trade_resp.status_code, 200)
-        self._save_close("600519", date(2026, 1, 1), 100.0)
-        self._save_close("600519", date(2026, 1, 2), 70.0)
+        self._save_close("AAPL", date(2026, 1, 1), 100.0)
+        self._save_close("AAPL", date(2026, 1, 2), 70.0)
 
         before_archive = self.client.get(
             "/api/v1/portfolio/risk",
@@ -563,7 +605,7 @@ class PortfolioApiTestCase(unittest.TestCase):
         accepted_task = SimpleNamespace(
             task_id="task-portfolio-1",
             trace_id="trace-portfolio-1",
-            stock_code="600519",
+            stock_code="AAPL",
             analysis_phase="intraday",
         )
         queue = MagicMock()
@@ -574,7 +616,7 @@ class PortfolioApiTestCase(unittest.TestCase):
             return_value=(None, None),
         ), patch("api.v1.endpoints.portfolio.get_task_queue", return_value=queue):
             resp = self.client.post(
-                "/api/v1/portfolio/positions/600519/analysis",
+                "/api/v1/portfolio/positions/AAPL/analysis",
                 json={"account_id": account_id, "analysis_phase": "intraday", "force": True},
             )
 
@@ -585,7 +627,7 @@ class PortfolioApiTestCase(unittest.TestCase):
         self.assertNotIn("portfolio_context", str(payload))
 
         args, kwargs = queue.submit_tasks_batch.call_args
-        self.assertEqual(args[0], ["600519"])
+        self.assertEqual(args[0], ["AAPL"])
         self.assertEqual(kwargs["selection_source"], "manual")
         self.assertEqual(kwargs["query_source"], "portfolio")
         self.assertEqual(kwargs["analysis_phase"], "intraday")
@@ -594,30 +636,16 @@ class PortfolioApiTestCase(unittest.TestCase):
         self.assertEqual(kwargs["portfolio_context"]["quantity"], 10.0)
         self.assertEqual(kwargs["portfolio_context"]["cost_method"], "fifo")
 
-    def test_position_analysis_matches_exchange_suffix_position_symbol(self) -> None:
-        account_id = self._create_position(symbol="600519.SH", quantity=10)
-        accepted_task = SimpleNamespace(
-            task_id="task-portfolio-sh",
-            trace_id="trace-portfolio-sh",
-            stock_code="SH600519",
-            analysis_phase="auto",
-        )
+    def test_position_analysis_rejects_a_share_exchange_suffix_symbol(self) -> None:
+        # Exchange-suffix matching is still covered by the HK case below; A-share
+        # suffix forms are rejected before any lookup or task submission.
         queue = MagicMock()
-        queue.submit_tasks_batch.return_value = ([accepted_task], [])
+        with patch("api.v1.endpoints.portfolio.get_task_queue", return_value=queue):
+            resp = self.client.post("/api/v1/portfolio/positions/600519.SH/analysis", json={})
 
-        with patch(
-            "src.services.portfolio_service.PortfolioService._fetch_realtime_position_price",
-            return_value=(None, None),
-        ), patch("api.v1.endpoints.portfolio.get_task_queue", return_value=queue):
-            resp = self.client.post(
-                "/api/v1/portfolio/positions/600519.SH/analysis",
-                json={"account_id": account_id},
-            )
-
-        self.assertEqual(resp.status_code, 202, resp.text)
-        args, kwargs = queue.submit_tasks_batch.call_args
-        self.assertEqual(args[0], ["SH600519"])
-        self.assertEqual(kwargs["portfolio_context"]["symbol"], "SH600519")
+        self.assertEqual(resp.status_code, 400, resp.text)
+        self.assertEqual(resp.json()["error_code"], "unsupported_market_cn")
+        queue.submit_tasks_batch.assert_not_called()
 
     def test_position_analysis_matches_hk_suffix_position_symbol(self) -> None:
         account_id = self._create_position(
@@ -652,7 +680,7 @@ class PortfolioApiTestCase(unittest.TestCase):
         self.assertEqual(kwargs["portfolio_context"]["currency"], "HKD")
 
     def test_position_analysis_returns_404_for_missing_holding(self) -> None:
-        resp = self.client.post("/api/v1/portfolio/positions/600519/analysis", json={})
+        resp = self.client.post("/api/v1/portfolio/positions/AAPL/analysis", json={})
 
         self.assertEqual(resp.status_code, 404)
         self.assertEqual(resp.json()["error"], "not_found")
@@ -665,14 +693,14 @@ class PortfolioApiTestCase(unittest.TestCase):
             "src.services.portfolio_service.PortfolioService._fetch_realtime_position_price",
             return_value=(None, None),
         ):
-            resp = self.client.post("/api/v1/portfolio/positions/600519/analysis", json={})
+            resp = self.client.post("/api/v1/portfolio/positions/AAPL/analysis", json={})
 
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()["error"], "ambiguous_position_account")
 
     def test_position_analysis_duplicate_task_returns_409(self) -> None:
         account_id = self._create_position(quantity=10)
-        duplicate = SimpleNamespace(stock_code="600519.SH", existing_task_id="existing-task-1")
+        duplicate = SimpleNamespace(stock_code="AAPL", existing_task_id="existing-task-1")
         queue = MagicMock()
         queue.submit_tasks_batch.return_value = ([], [duplicate])
 
@@ -681,7 +709,7 @@ class PortfolioApiTestCase(unittest.TestCase):
             return_value=(None, None),
         ), patch("api.v1.endpoints.portfolio.get_task_queue", return_value=queue):
             resp = self.client.post(
-                "/api/v1/portfolio/positions/600519/analysis",
+                "/api/v1/portfolio/positions/AAPL/analysis",
                 json={"account_id": account_id, "force": True},
             )
 
@@ -700,22 +728,22 @@ class PortfolioApiTestCase(unittest.TestCase):
     def test_duplicate_trade_uid_returns_409(self) -> None:
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Main", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Main", "broker": "Demo", "market": "us", "base_currency": "USD"},
         )
         self.assertEqual(create_resp.status_code, 200)
         account_id = create_resp.json()["id"]
 
         payload = {
             "account_id": account_id,
-            "symbol": "600519",
+            "symbol": "AAPL",
             "trade_date": "2026-01-02",
             "side": "buy",
             "quantity": 10,
             "price": 100,
             "fee": 0,
             "tax": 0,
-            "market": "cn",
-            "currency": "CNY",
+            "market": "us",
+            "currency": "USD",
             "trade_uid": "dup-uid-1",
         }
         first = self.client.post("/api/v1/portfolio/trades", json=payload)
@@ -729,7 +757,7 @@ class PortfolioApiTestCase(unittest.TestCase):
     def test_oversell_trade_returns_409_with_business_error(self) -> None:
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Main", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Main", "broker": "Demo", "market": "us", "base_currency": "USD"},
         )
         self.assertEqual(create_resp.status_code, 200)
         account_id = create_resp.json()["id"]
@@ -738,15 +766,15 @@ class PortfolioApiTestCase(unittest.TestCase):
             "/api/v1/portfolio/trades",
             json={
                 "account_id": account_id,
-                "symbol": "600519",
+                "symbol": "AAPL",
                 "trade_date": "2026-01-02",
                 "side": "buy",
                 "quantity": 10,
                 "price": 100,
                 "fee": 0,
                 "tax": 0,
-                "market": "cn",
-                "currency": "CNY",
+                "market": "us",
+                "currency": "USD",
             },
         )
         self.assertEqual(buy_resp.status_code, 200)
@@ -755,15 +783,15 @@ class PortfolioApiTestCase(unittest.TestCase):
             "/api/v1/portfolio/trades",
             json={
                 "account_id": account_id,
-                "symbol": "600519",
+                "symbol": "AAPL",
                 "trade_date": "2026-01-03",
                 "side": "sell",
                 "quantity": 20,
                 "price": 90,
                 "fee": 0,
                 "tax": 0,
-                "market": "cn",
-                "currency": "CNY",
+                "market": "us",
+                "currency": "USD",
             },
         )
         self.assertEqual(sell_resp.status_code, 409)
@@ -774,12 +802,12 @@ class PortfolioApiTestCase(unittest.TestCase):
     def test_backdated_sell_reports_future_conflict_without_persisting(self) -> None:
         account = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Main", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Main", "broker": "Demo", "market": "us", "base_currency": "USD"},
         )
         self.assertEqual(account.status_code, 200, account.text)
         account_id = account.json()["id"]
         trade_url = "/api/v1/portfolio/trades"
-        trade = {"account_id": account_id, "symbol": "600519", "price": 100}
+        trade = {"account_id": account_id, "symbol": "AAPL", "price": 100}
         for day, side in [("2026-01-02", "buy"), ("2026-01-10", "sell")]:
             response = self.client.post(trade_url, json={**trade, "trade_date": day, "side": side, "quantity": 10})
             self.assertEqual(response.status_code, 200, response.text)
@@ -947,7 +975,7 @@ class PortfolioApiTestCase(unittest.TestCase):
     def test_duplicate_full_close_sell_still_returns_conflict(self) -> None:
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Main", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Main", "broker": "Demo", "market": "us", "base_currency": "USD"},
         )
         self.assertEqual(create_resp.status_code, 200)
         account_id = create_resp.json()["id"]
@@ -956,30 +984,30 @@ class PortfolioApiTestCase(unittest.TestCase):
             "/api/v1/portfolio/trades",
             json={
                 "account_id": account_id,
-                "symbol": "600519",
+                "symbol": "AAPL",
                 "trade_date": "2026-01-01",
                 "side": "buy",
                 "quantity": 10,
                 "price": 100,
                 "fee": 0,
                 "tax": 0,
-                "market": "cn",
-                "currency": "CNY",
+                "market": "us",
+                "currency": "USD",
             },
         )
         self.assertEqual(buy_resp.status_code, 200)
 
         payload = {
             "account_id": account_id,
-            "symbol": "600519",
+            "symbol": "AAPL",
             "trade_date": "2026-01-02",
             "side": "sell",
             "quantity": 10,
             "price": 90,
             "fee": 0,
             "tax": 0,
-            "market": "cn",
-            "currency": "CNY",
+            "market": "us",
+            "currency": "USD",
             "trade_uid": "dup-full-close-sell-1",
         }
         first_sell = self.client.post("/api/v1/portfolio/trades", json=payload)
@@ -994,7 +1022,7 @@ class PortfolioApiTestCase(unittest.TestCase):
     def test_event_list_endpoints_and_filters(self) -> None:
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Main", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Main", "broker": "Demo", "market": "us", "base_currency": "USD"},
         )
         self.assertEqual(create_resp.status_code, 200)
         account_id = create_resp.json()["id"]
@@ -1006,21 +1034,21 @@ class PortfolioApiTestCase(unittest.TestCase):
                 "event_date": "2026-01-01",
                 "direction": "in",
                 "amount": 10000,
-                "currency": "CNY",
+                "currency": "USD",
             },
         )
         self.assertEqual(cash_resp.status_code, 200)
 
         trade_payload = {
             "account_id": account_id,
-            "symbol": "600519",
+            "symbol": "AAPL",
             "side": "buy",
             "quantity": 10,
             "price": 100,
             "fee": 1,
             "tax": 0,
-            "market": "cn",
-            "currency": "CNY",
+            "market": "us",
+            "currency": "USD",
         }
         self.assertEqual(
             self.client.post("/api/v1/portfolio/trades", json={**trade_payload, "trade_date": "2026-01-02"}).status_code,
@@ -1035,11 +1063,11 @@ class PortfolioApiTestCase(unittest.TestCase):
                 "/api/v1/portfolio/corporate-actions",
                 json={
                     "account_id": account_id,
-                    "symbol": "600519",
+                    "symbol": "AAPL",
                     "effective_date": "2026-01-04",
                     "action_type": "cash_dividend",
-                    "market": "cn",
-                    "currency": "CNY",
+                    "market": "us",
+                    "currency": "USD",
                     "cash_dividend_per_share": 0.5,
                 },
             ).status_code,
@@ -1077,7 +1105,7 @@ class PortfolioApiTestCase(unittest.TestCase):
     def test_delete_event_endpoints_remove_records_and_allow_snapshot_recovery(self) -> None:
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Main", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Main", "broker": "Demo", "market": "us", "base_currency": "USD"},
         )
         self.assertEqual(create_resp.status_code, 200)
         account_id = create_resp.json()["id"]
@@ -1089,33 +1117,33 @@ class PortfolioApiTestCase(unittest.TestCase):
                 "event_date": "2026-01-01",
                 "direction": "in",
                 "amount": 10000,
-                "currency": "CNY",
+                "currency": "USD",
             },
         )
         trade_resp = self.client.post(
             "/api/v1/portfolio/trades",
             json={
                 "account_id": account_id,
-                "symbol": "600519",
+                "symbol": "AAPL",
                 "trade_date": "2026-01-02",
                 "side": "buy",
                 "quantity": 10,
                 "price": 100,
                 "fee": 0,
                 "tax": 0,
-                "market": "cn",
-                "currency": "CNY",
+                "market": "us",
+                "currency": "USD",
             },
         )
         corp_resp = self.client.post(
             "/api/v1/portfolio/corporate-actions",
             json={
                 "account_id": account_id,
-                "symbol": "600519",
+                "symbol": "AAPL",
                 "effective_date": "2026-01-03",
                 "action_type": "cash_dividend",
-                "market": "cn",
-                "currency": "CNY",
+                "market": "us",
+                "currency": "USD",
                 "cash_dividend_per_share": 1.0,
             },
         )
@@ -1123,7 +1151,7 @@ class PortfolioApiTestCase(unittest.TestCase):
         self.assertEqual(trade_resp.status_code, 200)
         self.assertEqual(corp_resp.status_code, 200)
 
-        self._save_close("600519", date(2026, 1, 3), 100.0)
+        self._save_close("AAPL", date(2026, 1, 3), 100.0)
         snapshot_before = self.client.get(
             "/api/v1/portfolio/snapshot",
             params={"account_id": account_id, "as_of": "2026-01-03"},
@@ -1162,15 +1190,15 @@ class PortfolioApiTestCase(unittest.TestCase):
                 "/api/v1/portfolio/trades",
                 json={
                     "account_id": 1,
-                    "symbol": "600519",
+                    "symbol": "AAPL",
                     "trade_date": "2026-01-02",
                     "side": "buy",
                     "quantity": 10,
                     "price": 100,
                     "fee": 0,
                     "tax": 0,
-                    "market": "cn",
-                    "currency": "CNY",
+                    "market": "us",
+                    "currency": "USD",
                 },
             )
 
@@ -1229,11 +1257,11 @@ class PortfolioApiTestCase(unittest.TestCase):
                 "/api/v1/portfolio/corporate-actions",
                 json={
                     "account_id": 1,
-                    "symbol": "600519",
+                    "symbol": "AAPL",
                     "effective_date": "2026-01-02",
                     "action_type": "split_adjustment",
-                    "market": "cn",
-                    "currency": "CNY",
+                    "market": "us",
+                    "currency": "USD",
                     "split_ratio": 2.0,
                 },
             )

@@ -360,7 +360,7 @@ const settingsHelpZhCN: SettingsHelpMap = {
   'settings.base.BASE_CURRENCY': {
     title: '基准币别',
     summary: '决定持仓总额、风险与各处约当值使用的币别。',
-    usage: '默认 CNY，与上游行为一致；以美元为基准时选择 USD。修改后需重启服务。',
+    usage: '默认 USD；既有人民币帐户仍可选择 CNY。修改后需重启服务。',
     valueNotes: ['可选 USD、CNY、HKD、TWD、JPY、KRW。', '个股价格仍以市场原生币别显示，非基准币别时在旁附约当值。'],
     impact: ['影响持仓汇总与风险、报告与推送的约当值、选股门槛显示与大盘成交额约当值。'],
     notes: ['汇率来自 yfinance 并缓存；取不到汇率时会标示“汇率缺失”，不会按 1:1 假装换算。'],
@@ -1290,10 +1290,10 @@ const settingsHelpZhCN: SettingsHelpMap = {
   'settings.system.market_review': {
     title: '大盘分析',
     summary: '控制大盘分析功能的开关、支持的市场子集和配色方案。',
-    usage: 'MARKET_REVIEW_ENABLED 开启大盘分析；DAILY_MARKET_CONTEXT_ENABLED 默认开启，会把当日大盘摘要用于个股分析 Prompt 与保守护栏；MARKET_REVIEW_REGION 支持输入逗号分隔的市场子集（如 cn,us,jp 或 cn,us,jp,kr），不传可回退为 cn；MARKET_REVIEW_COLOR_SCHEME 选择配色。',
+    usage: 'MARKET_REVIEW_ENABLED 开启大盘分析；DAILY_MARKET_CONTEXT_ENABLED 默认开启，会把当日大盘摘要用于个股分析 Prompt 与保守护栏；MARKET_REVIEW_REGION 支持输入逗号分隔的市场子集（如 us,jp 或 hk,us,tw），不传默认为 us；MARKET_REVIEW_COLOR_SCHEME 选择配色。',
     valueNotes: [
-      'cn 覆盖 A 股，hk 覆盖港股，us 覆盖美股，jp 覆盖日股，kr 覆盖韩股，tw 覆盖台股，both 覆盖全部六市场（cn,hk,us,jp,kr,tw），会增加请求次数和耗时；保留旧范围请填 cn,hk,us,jp,kr。',
-      'MARKET_REVIEW_REGION 直接写入文本框，支持逗号分隔的子集；空值或非法值会回退到 cn。',
+      'hk 覆盖港股，us 覆盖美股，jp 覆盖日股，kr 覆盖韩股，tw 覆盖台股，both 覆盖全部五市场（hk,us,jp,kr,tw），会增加请求次数和耗时；陆股（cn）已移除，旧配置中的 cn 会被忽略并记录警告。',
+      'MARKET_REVIEW_REGION 直接写入文本框，支持逗号分隔的子集；空值或非法值会回退到 us。',
       '默认开启 DAILY_MARKET_CONTEXT_ENABLED；设为 false 后仍可生成大盘复盘报告，但个股分析不会读取大盘摘要或软化买入/加仓建议。',
       '配色方案影响大盘报告中指数涨跌的颜色显示：green_up 为绿涨红跌，red_up 为红涨绿跌。',
     ],
@@ -1644,7 +1644,7 @@ const settingsHelpEnUS: SettingsHelpMap = {
   'settings.base.BASE_CURRENCY': {
     title: 'Base Currency',
     summary: 'Sets the currency for portfolio totals, risk, and the equivalents shown across the app.',
-    usage: 'Defaults to CNY (upstream behavior). Choose USD for a US-dollar base. Restart the service after changing it.',
+    usage: 'Defaults to USD; CNY remains available for existing CNY accounts. Restart the service after changing it.',
     valueNotes: ['Options: USD, CNY, HKD, TWD, JPY, KRW.', 'Stock prices stay in their native currency, with a base currency equivalent next to them.'],
     impact: ['Affects portfolio totals and risk, report and notification equivalents, screening threshold display, and market review turnover equivalents.'],
     notes: ['Rates come from yfinance and are cached; a missing rate is flagged as FX missing instead of being treated as 1:1.'],
@@ -2531,10 +2531,10 @@ const settingsHelpEnUS: SettingsHelpMap = {
   'settings.system.market_review': {
     title: 'Market Review',
     summary: 'Controls the market review feature: on/off, market subset input, and color scheme.',
-    usage: 'MARKET_REVIEW_ENABLED toggles market review; DAILY_MARKET_CONTEXT_ENABLED is on by default and controls whether the daily market summary is injected into stock-analysis prompts and conservative guardrails; MARKET_REVIEW_REGION accepts a comma-separated region subset (for example cn,us,jp or cn,us,jp,kr), and `both` keeps all supported markets; invalid or empty values fall back to `cn`; MARKET_REVIEW_COLOR_SCHEME selects colors.',
+    usage: 'MARKET_REVIEW_ENABLED toggles market review; DAILY_MARKET_CONTEXT_ENABLED is on by default and controls whether the daily market summary is injected into stock-analysis prompts and conservative guardrails; MARKET_REVIEW_REGION accepts a comma-separated region subset (for example us,jp or hk,us,tw), and `both` keeps all supported markets; invalid or empty values fall back to `us`; MARKET_REVIEW_COLOR_SCHEME selects colors.',
     valueNotes: [
-      'cn covers A-shares, hk covers Hong Kong, us covers US stocks, jp covers Japan, kr covers Korea, tw covers Taiwan, and both covers all six (cn,hk,us,jp,kr,tw), adding requests and latency. Use cn,hk,us,jp,kr to retain the previous scope.',
-      'MARKET_REVIEW_REGION is free-text input; you can enter a comma-separated subset like cn,us or cn,us,jp,kr.',
+      'hk covers Hong Kong, us covers US stocks, jp covers Japan, kr covers Korea, tw covers Taiwan, and both covers all five (hk,us,jp,kr,tw), adding requests and latency. Mainland China (cn) was removed; a legacy cn entry is ignored with a logged warning.',
+      'MARKET_REVIEW_REGION is free-text input; you can enter a comma-separated subset like hk,us or us,jp,kr.',
       'DAILY_MARKET_CONTEXT_ENABLED is enabled by default; set it to false to keep market review reports running without injecting the summary into stock analysis or softening buy/add advice.',
       'Color scheme affects how index changes are displayed: green_up = green for gains/red for losses; red_up = red for gains/green for losses.',
     ],

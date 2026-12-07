@@ -95,45 +95,12 @@ def test_priority_respects_explicit_and_injects_configured_provider(monkeypatch)
     assert Config._resolve_realtime_source_priority() == 'tencent,tickplus'
 
 
-def test_daily_manager_falls_back_after_tickplus_failure():
-    class Backup(BaseFetcher):
-        name = 'Backup'
-        priority = 1
-
-        def _fetch_raw_data(self, *args):
-            return pd.DataFrame([dict(date='2026-11-12', open=10, high=12, low=9, close=11, volume=100, amount=1100, pct_chg=10)])
-
-        def _normalize_data(self, frame, code):
-            return frame
-
-    f = TickPlusFetcher('private-test')
-    manager = DataFetcherManager(fetchers=[f, Backup()])
-    with patch('data_provider.tickplus_fetcher.requests.get', side_effect=requests.Timeout('secret')):
-        frame, provider = manager.get_daily_data('600519', '2026-11-11', '2026-11-12')
-    assert provider == 'Backup'
-    assert frame.iloc[-1]['close'] == 11
-
-
 def test_registry_marks_key_sensitive_and_capabilities_are_scoped():
     from src.core.config_registry import _FIELD_DEFINITIONS
     from src.services.data_capability_service import _PROVIDER_DEFINITION_MAP
     assert _FIELD_DEFINITIONS['TICKPLUS_API_KEY']['is_sensitive']
     definition = _PROVIDER_DEFINITION_MAP['tickplus']
     assert definition.dataset_markets == {'quote.realtime': ('cn',), 'kline.daily': ('cn',)}
-
-
-
-def test_realtime_manager_routes_tickplus_without_changing_index_chain():
-    f = TickPlusFetcher('private-test')
-    manager = DataFetcherManager(fetchers=[f])
-    config = Config(realtime_source_priority='tickplus')
-    with patch('src.config.get_config', return_value=config), patch(
-        'data_provider.tickplus_fetcher.requests.get', return_value=response([ROW])
-    ):
-        quote = manager.get_realtime_quote('600519')
-    assert quote is not None and quote.source == RealtimeSource.TICKPLUS
-    assert quote.price == 110 and quote.volume == 1250
-    assert 'TickPlusFetcher' not in manager._CN_INDEX_DAILY_SOURCE_ORDER
 
 
 @pytest.mark.parametrize('code,expected', [
@@ -229,20 +196,6 @@ def test_empty_name_response_does_not_poison_list_cache():
         assert f.get_stock_name('000001') == 'bank'
 
 
-def test_rotation_uses_request_local_forward_adjustment(monkeypatch):
-    from datetime import date
-    from src.services.etf_rotation_service import load_closes
-    f = TickPlusFetcher('private-test')
-    manager = DataFetcherManager(fetchers=[f])
-    monkeypatch.setattr('src.core.trading_calendar.get_trading_dates', lambda *args: pd.DatetimeIndex(['2026-11-12']))
-    with patch('data_provider.tickplus_fetcher.requests.get', return_value=response([dict(ROW,code='510300')])) as get:
-        loaded = load_closes(manager, ['510300'], years=1, end=date(2026,11,12))
-    assert not loaded.failed
-    assert loaded.sources == {'510300':'TickPlusFetcher'}
-    assert get.call_args.kwargs['params']['dividend'] == '2'
-    assert f.kline_adjust == 'none' and manager._get_fetchers_snapshot()[0] is f
-
-
 @pytest.mark.parametrize('bad', [float('inf'),float('nan'),0,-1])
 def test_invalid_factor_prices_do_not_become_valid_quotes(bad):
     row = factor_row()
@@ -250,7 +203,6 @@ def test_invalid_factor_prices_do_not_become_valid_quotes(bad):
     with patch('data_provider.tickplus_fetcher.requests.get', return_value=response([row])):
         with pytest.raises(DataFetchError):
             TickPlusFetcher('private-test').get_realtime_quote('600519')
-
 
 
 def test_capability_overview_keeps_unvalidated_key_unknown_and_never_leaks_secret():
@@ -276,7 +228,6 @@ def test_recommendation_metadata_links_the_project_registration_and_masks_key():
     assert field['is_sensitive'] and field['ui_control']=='password'
     assert 'Recommended' in field['title']
     assert any(doc['href']=='http://www.tickplus.org/register?reg=5433cf922395' for doc in field['docs'])
-
 
 
 @pytest.mark.parametrize('api_key,priority', [(None, 0), ('', 0), ('   ', 0), ('private-test', 0), ('private-test', 3)])

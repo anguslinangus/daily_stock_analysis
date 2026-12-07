@@ -25,18 +25,6 @@ class _RecordingDailyFetcher:
         return pd.DataFrame({"date": ["2026-05-22"], "close": [10.0]})
 
 
-class TestDataFetcherManagerAShareCodes(unittest.TestCase):
-    def test_get_daily_data_keeps_user_contract_as_bare_stock_code(self) -> None:
-        fetcher = _RecordingDailyFetcher()
-        manager = DataFetcherManager(fetchers=[fetcher])
-
-        df, source = manager.get_daily_data("601888", days=1)
-
-        self.assertFalse(df.empty)
-        self.assertEqual(source, "RecordingDailyFetcher")
-        self.assertEqual(fetcher.calls, ["601888"])
-
-
 class TestBaostockAShareCodeConversion(unittest.TestCase):
     def test_convert_bare_stock_codes_to_baostock_format(self) -> None:
         fetcher = BaostockFetcher()

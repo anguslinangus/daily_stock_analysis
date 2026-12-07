@@ -2910,7 +2910,7 @@ describe('HomePage', () => {
       status: 'accepted',
       sendNotification: true,
       message: '大盘复盘任务已提交',
-      region: 'cn',
+      region: 'us',
       taskId: 'task-1',
     });
     vi.mocked(analysisApi.getStatus).mockResolvedValue({
@@ -2929,7 +2929,7 @@ describe('HomePage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '分析选项' }));
     const regionSelector = await screen.findByRole('button', { name: '选择大盘复盘市场' });
     expect(regionSelector).toHaveTextContent('服务器默认');
-    expect(regionSelector).not.toHaveTextContent('A 股');
+    expect(regionSelector).not.toHaveTextContent('美股');
     expect(systemConfigApi.getConfig).not.toHaveBeenCalled();
 
     fireEvent.click(within(screen.getByTestId('shell-top-bar-slot')).getByRole('button', { name: '大盘复盘' }));
@@ -2942,7 +2942,7 @@ describe('HomePage', () => {
     });
     // Success is a toast (role="status"), with the region as an interface label, never backend text.
     await waitFor(() => expect(toastMessages()).toContain('大盘复盘已完成'));
-    expect(toastMessages()).toContain('大盘复盘已提交：A 股');
+    expect(toastMessages()).toContain('大盘复盘已提交：美股');
     expect(toastMessages().join(' ')).not.toContain('大盘复盘任务已提交');
     expect(await screen.findByText('市场复盘报告示例文本')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -2960,14 +2960,14 @@ describe('HomePage', () => {
       status: 'accepted',
       sendNotification: true,
       message: '大盘复盘任务已提交',
-      region: 'cn,us',
+      region: 'hk,us',
       taskId: 'task-region',
     });
     vi.mocked(analysisApi.getStatus).mockResolvedValue({
       taskId: 'task-region',
       status: 'completed',
       marketReviewReport: '多市场复盘',
-      marketReviewPayload: { kind: 'market_review', region: 'cn,us', sections: [] },
+      marketReviewPayload: { kind: 'market_review', region: 'hk,us', sections: [] },
     });
 
     render(
@@ -2978,14 +2978,14 @@ describe('HomePage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '分析选项' }));
     fireEvent.click(await screen.findByRole('button', { name: '选择大盘复盘市场' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /A 股/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /港股/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /美股/ }));
     fireEvent.click(within(screen.getByTestId('shell-top-bar-slot')).getByRole('button', { name: '大盘复盘' }));
 
     await waitFor(() => {
       expect(analysisApi.triggerMarketReview).toHaveBeenCalledWith({
         sendNotification: true,
-        regions: ['cn', 'us'],
+        regions: ['hk', 'us'],
       }, 'zh');
     });
     expect(systemConfigApi.getConfig).not.toHaveBeenCalled();

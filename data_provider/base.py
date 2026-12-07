@@ -27,7 +27,12 @@ import pandas as pd
 import numpy as np
 from src.data.stock_index_loader import get_index_stock_name
 from src.data.stock_mapping import STOCK_NAME_MAP, is_meaningful_stock_name, lookup_static_stock_name
-from src.services.market_symbol_utils import is_suffix_market_symbol
+from src.services.market_symbol_utils import (
+    DataFetchError,
+    UnsupportedMarketError,
+    ensure_not_mainland_a_share,
+    is_suffix_market_symbol,
+)
 from src.services.run_diagnostics import record_provider_run, record_provider_run_started
 from src.services.stock_list_parser import AnalysisTarget, ParseStatus, parse_analysis_target
 from .fundamental_adapter import AkshareFundamentalAdapter
@@ -250,8 +255,8 @@ def _is_meaningful_chip_distribution(chip: Any) -> bool:
     )
 
 
-def _market_tag(code: str) -> str:
-    """返回市场标签: cn/us/hk/jp/kr/tw."""
+def _market_tag(code: str) -> Optional[str]:
+    """返回市场标签: us/hk/jp/kr/tw；无法识别（含陆股代码）返回 None，不再回落 cn。"""
     if _is_us_market(code):
         return "us"
     if _is_hk_market(code):
@@ -262,7 +267,7 @@ def _market_tag(code: str) -> str:
         return "kr"
     if _is_tw_market(code):
         return "tw"
-    return "cn"
+    return None
 
 
 # 筹码分布支持的市场集合（单一真源）。AkShare / Tushare / 妙想 的筹码接口
@@ -352,11 +357,6 @@ def canonical_stock_code(code: str) -> str:
         'hk00700' -> 'HK00700'
     """
     return (code or "").strip().upper()
-
-
-class DataFetchError(Exception):
-    """数据获取异常基类"""
-    pass
 
 
 class RateLimitError(DataFetchError):
@@ -1996,6 +1996,9 @@ class DataFetcherManager:
         from .us_index_mapping import is_us_index_code, is_us_stock_code
 
         raw_stock_code = (stock_code or "").strip()
+        # Mainland A-share codes are no longer supported: reject before any
+        # registry lookup or fetcher call.
+        ensure_not_mainland_a_share(raw_stock_code)
         # Strict Chat's history loader already validated this immutable target;
         # do not reclassify it through a registry that can change mid-call.
         if analysis_target is not None and analysis_target.raw_input != raw_stock_code:
@@ -2504,10 +2507,11 @@ class DataFetcherManager:
             UnifiedRealtimeQuote 对象，所有数据源都失败则返回 None
         """
         raw_stock_code = (stock_code or "").strip()
+        ensure_not_mainland_a_share(raw_stock_code)
         # Normalize code (strip SH/SZ prefix etc.)
         stock_code = normalize_stock_code(stock_code)
 
-        from .akshare_fetcher import _is_us_code
+        from src.services.market_symbol_utils import _is_us_code
         from .us_index_mapping import is_us_index_code
         from src.config import get_config
 

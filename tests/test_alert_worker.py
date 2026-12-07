@@ -317,12 +317,12 @@ class AlertWorkerTestCase(unittest.TestCase):
         return notifier
 
     def test_p6_triggered_stock_alert_links_latest_active_decision_signal(self) -> None:
-        self._create_rule(target="600519")
+        self._create_rule(target="AAPL")
         signal_service = DecisionSignalService()
         signal_service.create_signal({
-            "stock_code": "600519",
-            "stock_name": "贵州茅台",
-            "market": "cn",
+            "stock_code": "AAPL",
+            "stock_name": "Apple",
+            "market": "us",
             "source_type": "analysis",
             "source_report_id": 1390,
             "trace_id": "analysis-1390",
@@ -347,7 +347,7 @@ class AlertWorkerTestCase(unittest.TestCase):
             stats = worker.run_once()
 
         self.assertEqual(stats["triggered"], 1)
-        all_signals = signal_service.list_signals(stock_code="600519", market="cn", page_size=10)["items"]
+        all_signals = signal_service.list_signals(stock_code="AAPL", market="us", page_size=10)["items"]
         self.assertEqual(len(all_signals), 1)
         self.assertEqual(all_signals[0]["source_type"], "analysis")
         trigger = self._triggers(status="triggered")[0]
@@ -360,7 +360,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertIn("观察能否收回均线", alert_text)
 
     def test_p6_triggered_stock_alert_creates_alert_signal_when_no_active_signal(self) -> None:
-        self._create_rule(target="600519")
+        self._create_rule(target="AAPL")
         signal_service = DecisionSignalService()
         notifier = self._notifier()
         worker = AlertWorker(
@@ -377,7 +377,7 @@ class AlertWorkerTestCase(unittest.TestCase):
             stats = worker.run_once()
 
         self.assertEqual(stats["triggered"], 1)
-        signals = signal_service.list_signals(source_type="alert", stock_code="600519", market="cn", page_size=10)[
+        signals = signal_service.list_signals(source_type="alert", stock_code="AAPL", market="us", page_size=10)[
             "items"
         ]
         self.assertEqual(len(signals), 1)
@@ -392,7 +392,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(self._triggers(status="triggered")[0]["decision_signal_summary"]["id"], item["id"])
 
     def test_p6_alert_signal_trace_id_is_idempotent_for_same_rule(self) -> None:
-        self._create_rule(target="600519")
+        self._create_rule(target="AAPL")
         signal_service = DecisionSignalService()
         notifier = self._notifier(
             self._dispatch_result(False, dispatched=True),
@@ -412,7 +412,7 @@ class AlertWorkerTestCase(unittest.TestCase):
             worker.run_once()
             worker.run_once()
 
-        signals = signal_service.list_signals(source_type="alert", stock_code="600519", market="cn", page_size=10)[
+        signals = signal_service.list_signals(source_type="alert", stock_code="AAPL", market="us", page_size=10)[
             "items"
         ]
         self.assertEqual(len(signals), 1)
@@ -462,7 +462,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         signal_service.create_signal.assert_not_called()
 
     def test_p6_notification_failure_does_not_block_alert_signal_write(self) -> None:
-        self._create_rule(target="600519")
+        self._create_rule(target="AAPL")
         signal_service = DecisionSignalService()
 
         class FailingNotifier:
@@ -486,7 +486,7 @@ class AlertWorkerTestCase(unittest.TestCase):
         self.assertEqual(stats["recorded"], 1)
         self.assertEqual(stats["notified"], 0)
         self.assertEqual(len(self._triggers(status="triggered")), 1)
-        signals = signal_service.list_signals(source_type="alert", stock_code="600519", market="cn", page_size=10)[
+        signals = signal_service.list_signals(source_type="alert", stock_code="AAPL", market="us", page_size=10)[
             "items"
         ]
         self.assertEqual(len(signals), 1)

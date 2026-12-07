@@ -3,8 +3,8 @@
 Research command — deep research on a stock or market topic.
 
 Usage:
-    /research 600519                        -> Deep research on Kweichow Moutai
-    /research 600519 近期业绩风险            -> Focused research with specific question
+    /research AAPL                          -> Deep research on Apple
+    /research AAPL 近期业绩风险              -> Focused research with specific question
     /research 新能源板块前景分析              -> Topic-based research
 """
 
@@ -17,6 +17,7 @@ from bot.commands.base import BotCommand
 from bot.models import BotMessage, BotResponse
 from bot.report_text import to_plain_reply_text
 from src.config import get_config
+from src.services.market_symbol_utils import is_mainland_a_share_code, mainland_a_share_rejection_message
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +31,8 @@ class ResearchCommand(BotCommand):
     Research command handler — invoke the deep research agent.
 
     Usage:
-        /research 600519                    -> Deep research on a stock
-        /research 600519 业绩风险分析        -> Focused question
+        /research AAPL                      -> Deep research on a stock
+        /research AAPL 业绩风险分析          -> Focused question
         /research 新能源板块 发展前景         -> Sector research
     """
 
@@ -55,7 +56,7 @@ class ResearchCommand(BotCommand):
         if not args:
             return BotResponse.text_response(
                 f"Usage: {self.usage}\n"
-                "Example: /research 600519 近期有哪些风险\n"
+                "Example: /research AAPL 近期有哪些风险\n"
                 "Example: /research 新能源板块前景分析"
             )
 
@@ -72,6 +73,8 @@ class ResearchCommand(BotCommand):
 
         # Try to detect a stock code in the first argument
         first = query_parts[0].upper().replace("，", ",")
+        if is_mainland_a_share_code(first):
+            return BotResponse.error_response(mainland_a_share_rejection_message(first))
         if _RESEARCH_STOCK_CODE_RE.match(first):
             stock_code = first
             query_parts = query_parts[1:]

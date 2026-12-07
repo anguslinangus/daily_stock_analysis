@@ -8,8 +8,10 @@ from __future__ import annotations
 from typing import Any, Optional
 
 SUPPORTED_CURRENCIES = ("USD", "CNY", "HKD", "TWD", "JPY", "KRW")
+DEFAULT_BASE_CURRENCY = "USD"
 
 _MARKET_CURRENCY = {
+    # Legacy: kept only so stored cn accounts and reports keep converting.
     "cn": "CNY",
     "hk": "HKD",
     "us": "USD",
@@ -44,7 +46,7 @@ def normalize_currency(value: Optional[str]) -> Optional[str]:
     return code if code in SUPPORTED_CURRENCIES else None
 
 
-def resolve_base_currency(config: Any = None, *, default: Optional[str] = "CNY") -> Optional[str]:
+def resolve_base_currency(config: Any = None, *, default: Optional[str] = DEFAULT_BASE_CURRENCY) -> Optional[str]:
     """The configured BASE_CURRENCY, validated against ``SUPPORTED_CURRENCIES``.
 
     ``config`` defaults to ``get_config()``; a missing, non-string or unsupported value
@@ -63,8 +65,8 @@ def resolve_base_currency(config: Any = None, *, default: Optional[str] = "CNY")
 
 
 def currency_for_market(market: Optional[str]) -> str:
-    """Native currency of a market code (cn/hk/us/jp/kr/tw); unknown → CNY."""
-    return _MARKET_CURRENCY.get((market or "").strip().lower(), "CNY")
+    """Native currency of a market code (hk/us/jp/kr/tw, legacy cn → CNY); unknown → USD."""
+    return _MARKET_CURRENCY.get((market or "").strip().lower(), DEFAULT_BASE_CURRENCY)
 
 
 def currency_for_stock(code: Optional[str], quote_currency: Optional[str] = None) -> str:
@@ -73,7 +75,11 @@ def currency_for_stock(code: Optional[str], quote_currency: Optional[str] = None
     if normalized:
         return normalized
     from src.market_context import detect_market
+    from src.services.market_symbol_utils import is_mainland_a_share_code
 
+    if is_mainland_a_share_code(code):
+        # Legacy A-share records (stored reports) keep rendering in CNY.
+        return currency_for_market("cn")
     return currency_for_market(detect_market(code))
 
 

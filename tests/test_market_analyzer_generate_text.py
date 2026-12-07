@@ -187,7 +187,8 @@ class TestAnalyzerGenerateText:
 
         assert _legacy_market_group("") == "unknown"
         assert _legacy_market_group("unknown") == "unknown"
-        assert _legacy_market_group("600519") == "cn"
+        # Mainland A-share codes have no market any more (no cn fallback).
+        assert _legacy_market_group("600519") == "unknown"
         assert _legacy_market_group("hk00700") == "hk"
         assert _legacy_market_group("AAPL") == "us"
 
@@ -2857,7 +2858,7 @@ class TestAnalyzerGenerateText:
              patch.object(analyzer, "_parse_response", return_value=parsed_result), \
              patch.object(analyzer, "_build_market_snapshot", return_value={}), \
              patch("src.analyzer.persist_llm_usage") as mock_usage:
-            result = analyzer.analyze({"code": "600519", "stock_name": "贵州茅台"})
+            result = analyzer.analyze({"code": "AAPL", "stock_name": "Apple"})
 
         assert result.analysis_summary == "分析结果"
         mock_usage.assert_called_once()
@@ -2865,7 +2866,7 @@ class TestAnalyzerGenerateText:
         assert model_arg == "openai/gpt-4o-mini"
         _assert_usage_contains(usage_arg, {"prompt_tokens": 11, "completion_tokens": 2, "total_tokens": 13})
         assert usage_arg["language"] == "zh"
-        assert usage_arg["market_group"] == "cn"
+        assert usage_arg["market_group"] == "us"
         assert usage_arg["analysis_mode"] == "stock_analysis"
         assert usage_arg["legacy_prompt_mode"] == "skill_aware"
         assert usage_arg["skill_config_hmac"] and len(usage_arg["skill_config_hmac"]) == 64
@@ -2873,7 +2874,7 @@ class TestAnalyzerGenerateText:
         assert usage_arg["transport"] == "litellm"
         assert usage_arg["message_count"] == 2
         assert json.loads(usage_arg["known_dynamic_marker_positions"]) == []
-        assert mock_usage.call_args.kwargs == {"call_type": "analysis", "stock_code": "600519"}
+        assert mock_usage.call_args.kwargs == {"call_type": "analysis", "stock_code": "AAPL"}
 
     def test_analyze_records_marker_positions_from_real_prompt_format(self):
         analyzer = self._make_analyzer()
@@ -4712,7 +4713,6 @@ Index text.
     @pytest.mark.parametrize(
         ("region", "codes", "score"),
         [
-            ("cn", ("000001", "399001"), 61),
             ("hk", ("HSI", "HSTECH"), 51),
             ("jp", ("N225", "TOPX"), 51),
             ("kr", ("KS11", "KQ11"), 51),

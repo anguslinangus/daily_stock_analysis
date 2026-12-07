@@ -101,8 +101,8 @@ class MarketCommandRegionFilterTestCase(unittest.TestCase):
             notifier,
         )
 
-    def test_both_with_cn_us_open_passes_override_region_cn_us(self) -> None:
-        """MARKET_REVIEW_REGION=both + open markets {cn, us} -> override_region='cn,us'."""
+    def test_both_with_cn_us_open_passes_override_region_us_only(self) -> None:
+        """MARKET_REVIEW_REGION=both + open markets {cn, us} -> override_region='us' (cn never reviewed)."""
         message = _make_message()
         config, notifier, runtime_analyzer, runtime_search, market_review_module, runtime_module, _ = self._patch_dependencies(
             market_review_region="both",
@@ -121,18 +121,18 @@ class MarketCommandRegionFilterTestCase(unittest.TestCase):
             analyzer=runtime_analyzer,
             search_service=runtime_search,
             send_notification=True,
-            override_region="cn,us",
+            override_region="us",
             trigger_source="bot",
         )
         kwargs = market_review_module.run_market_review.call_args.kwargs
-        self.assertEqual(kwargs.get("override_region"), "cn,us")
+        self.assertEqual(kwargs.get("override_region"), "us")
 
-    def test_both_with_cn_hk_open_passes_override_region_cn_hk(self) -> None:
-        """MARKET_REVIEW_REGION=both + open markets {cn, hk} -> override_region='cn,hk'."""
+    def test_both_with_hk_tw_open_passes_override_region_hk_tw(self) -> None:
+        """MARKET_REVIEW_REGION=both + open markets {hk, tw} -> override_region='hk,tw'."""
         message = _make_message()
         config, notifier, runtime_analyzer, runtime_search, market_review_module, runtime_module, _ = self._patch_dependencies(
             market_review_region="both",
-            open_markets={"cn", "hk"},
+            open_markets={"hk", "tw"},
         )
 
         cmd = MarketCommand()
@@ -147,12 +147,12 @@ class MarketCommandRegionFilterTestCase(unittest.TestCase):
             analyzer=runtime_analyzer,
             search_service=runtime_search,
             send_notification=True,
-            override_region="cn,hk",
+            override_region="hk,tw",
             trigger_source="bot",
         )
         market_review_module.run_market_review.assert_called_once()
         kwargs = market_review_module.run_market_review.call_args.kwargs
-        self.assertEqual(kwargs.get("override_region"), "cn,hk")
+        self.assertEqual(kwargs.get("override_region"), "hk,tw")
 
     def test_all_relevant_markets_closed_skips_review(self) -> None:
         """If compute_effective_region returns '', skip review and notify."""

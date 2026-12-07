@@ -50,8 +50,9 @@ def test_trading_dates_do_not_invent_sessions_for_unknown_market():
         ("PLTR", "us"),
         ("BRK.B", "us"),
         ("SPX", "us"),
-        ("600519", "cn"),
-        ("159915", "cn"),
+        # Mainland A-share codes have no market (no 'cn' fallback).
+        ("600519", None),
+        ("159915", None),
         ("hk00700", "hk"),
         ("00700", "hk"),
         ("7203.T", "jp"),
@@ -969,44 +970,48 @@ class ComputeEffectiveRegionTestCase(unittest.TestCase):
             )
 
     def test_both_all_open_returns_comma_joined_supported_markets(self):
-        result = trading_calendar.compute_effective_region("both", {"cn", "hk", "us", "jp", "kr"})
-        self.assertEqual(result, "cn,hk,us,jp,kr")
+        result = trading_calendar.compute_effective_region("both", {"cn", "hk", "us", "jp", "kr", "tw"})
+        self.assertEqual(result, "hk,us,jp,kr,tw")
 
     def test_both_jp_kr_open_returns_comma_joined_two(self):
         result = trading_calendar.compute_effective_region("both", {"jp", "kr"})
         self.assertEqual(result, "jp,kr")
 
-    def test_both_cn_us_open_returns_comma_joined_two(self):
+    def test_both_never_includes_cn(self):
         result = trading_calendar.compute_effective_region("both", {"cn", "us"})
-        self.assertEqual(result, "cn,us")
+        self.assertEqual(result, "us")
 
     def test_comma_list_region_uses_supported_markets_open_today(self):
+        result = trading_calendar.compute_effective_region("hk,jp", {"hk", "jp", "kr"})
+        self.assertEqual(result, "hk,jp")
+
+    def test_comma_list_region_drops_legacy_cn(self):
         result = trading_calendar.compute_effective_region("cn,jp", {"cn", "jp", "kr"})
-        self.assertEqual(result, "cn,jp")
+        self.assertEqual(result, "jp")
 
     def test_comma_list_region_falls_back_to_single_market_when_only_one_open(self):
         result = trading_calendar.compute_effective_region("cn,jp", {"jp", "kr"})
         self.assertEqual(result, "jp")
 
     def test_comma_list_region_ignores_invalid_markets(self):
-        result = trading_calendar.compute_effective_region("cn,xx,kr", {"cn", "kr"})
-        self.assertEqual(result, "cn,kr")
+        result = trading_calendar.compute_effective_region("hk,xx,kr", {"hk", "kr"})
+        self.assertEqual(result, "hk,kr")
 
-    def test_both_cn_hk_open_returns_comma_joined_two(self):
-        result = trading_calendar.compute_effective_region("both", {"cn", "hk"})
-        self.assertEqual(result, "cn,hk")
+    def test_both_hk_tw_open_returns_comma_joined_two(self):
+        result = trading_calendar.compute_effective_region("both", {"hk", "tw"})
+        self.assertEqual(result, "hk,tw")
 
     def test_comma_subset_open_returns_commas_ordered_subset(self):
-        result = trading_calendar.compute_effective_region("cn,jp,us", {"cn", "us"})
-        self.assertEqual(result, "cn,us")
+        result = trading_calendar.compute_effective_region("hk,jp,us", {"hk", "us"})
+        self.assertEqual(result, "hk,us")
 
     def test_comma_subset_with_invalid_tokens_filters_invalid_and_orders_by_market_list(self):
-        result = trading_calendar.compute_effective_region("us,eu,cn,xx,jp", {"us", "cn"})
-        self.assertEqual(result, "cn,us")
+        result = trading_calendar.compute_effective_region("us,eu,hk,xx,jp", {"us", "hk"})
+        self.assertEqual(result, "hk,us")
 
-    def test_comma_subset_no_supported_tokens_falls_back_to_cn(self):
-        result = trading_calendar.compute_effective_region("eu,xx", {"cn", "hk"})
-        self.assertEqual(result, "cn")
+    def test_comma_subset_no_supported_tokens_falls_back_to_us(self):
+        result = trading_calendar.compute_effective_region("eu,xx", {"us", "hk"})
+        self.assertEqual(result, "us")
 
     def test_both_single_market_open_returns_single(self):
         result = trading_calendar.compute_effective_region("both", {"us"})
@@ -1024,9 +1029,13 @@ class ComputeEffectiveRegionTestCase(unittest.TestCase):
     def test_single_region_closed(self):
         self.assertEqual(trading_calendar.compute_effective_region("hk", {"cn", "us"}), "")
 
-    def test_invalid_region_defaults_to_cn(self):
-        result = trading_calendar.compute_effective_region("invalid", {"cn"})
-        self.assertEqual(result, "cn")
+    def test_invalid_region_defaults_to_us(self):
+        result = trading_calendar.compute_effective_region("invalid", {"us"})
+        self.assertEqual(result, "us")
+
+    def test_unset_or_legacy_cn_region_defaults_to_us(self):
+        self.assertEqual(trading_calendar.compute_effective_region("", {"cn", "us"}), "us")
+        self.assertEqual(trading_calendar.compute_effective_region("cn", {"cn", "us"}), "us")
 
 
 if __name__ == "__main__":

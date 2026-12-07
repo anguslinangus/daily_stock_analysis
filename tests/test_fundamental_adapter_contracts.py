@@ -142,64 +142,6 @@ def test_capital_flow_real_akshare_request_uses_shenzhen_security(monkeypatch):
     assert result["stock_flow"]["main_net_inflow"] == -20
 
 
-def test_capital_flow_real_akshare_missing_sector_amounts_reach_manager_and_agent(monkeypatch):
-    import akshare as ak
-    import requests
-
-    from data_provider.base import DataFetcherManager
-    from src.agent.tools.data_tools import _handle_get_capital_flow
-    from src.analyzer import _capital_flow_bias_with_status
-
-    calls = []
-
-    def get(url, params, **kwargs):
-        if "secid" in params:
-            calls.append(("stock", params["secid"]))
-            data = {"klines": ["2026-09-30,20,0,0,0,0,2,0,0,0,0,12,0,0,0"]}
-        else:
-            calls.append(("sector", params["fs"]))
-            # Eastmoney's sector response, including placeholder numeric fields.
-            row = {
-                "f2": 100, "f3": 1, "f12": "BK0001",
-                "f14": "行业A", "f62": "-", "f66": "-", "f69": "-",
-                "f72": "-", "f75": "-", "f78": "-", "f81": "-",
-                "f84": "-", "f87": "-", "f124": 0, "f184": "-",
-                "f204": "股票A", "f205": "600519", "f206": 1,
-            }
-            data = {"total": 1, "diff": [row]}
-        return SimpleNamespace(json=lambda: {"data": data})
-
-    # Keep both AkShare implementations and the adapter/manager execution real;
-    # replace only their HTTP boundary and runtime configuration.
-    monkeypatch.setattr(requests, "get", get)
-    sector_df = ak.stock_sector_fund_flow_rank()
-    assert sector_df["今日主力净流入-净额"].isna().all()
-    calls.clear()
-    cfg = SimpleNamespace(fundamental_fetch_timeout_seconds=2.0, fundamental_retry_max=1)
-    monkeypatch.setattr("src.config.get_config", lambda: cfg)
-    manager = DataFetcherManager(fetchers=[])
-    monkeypatch.setattr("src.agent.tools.data_tools._get_fetcher_manager", lambda: manager)
-
-    context = manager.get_capital_flow_context("600519")
-
-    assert context["status"] == "ok"
-    assert context["coverage"] == {"status": "ok"}
-    assert context["data"]["stock_flow"] == {"main_net_inflow": 20, "inflow_5d": None, "inflow_10d": None}
-    assert context["data"]["sector_rankings"] == {"top": [], "bottom": []}
-    assert context["errors"] == []
-    assert {entry["provider"] for entry in context["source_chain"]} == {
-        "capital_stock:stock_individual_fund_flow", "capital_sector:stock_sector_fund_flow_rank",
-    }
-    assert _capital_flow_bias_with_status({"capital_flow": context}) == ("inflow", "ok")
-
-    tool_result = _handle_get_capital_flow("600519")
-    assert tool_result["status"] == "ok"
-    assert tool_result["main_net_inflow"] == 20
-    assert tool_result["errors"] == []
-    assert [value for kind, value in calls if kind == "stock"] == ["1.600519", "1.600519"]
-    assert any(kind == "sector" for kind, _ in calls)
-
-
 @pytest.mark.parametrize("now, expected", [
     (datetime(2026, 1, 1), ["20251231", "20250930"]),
     (datetime(2024, 3, 31), ["20231231", "20230930"]),

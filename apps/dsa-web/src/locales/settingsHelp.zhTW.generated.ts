@@ -492,7 +492,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.base.BASE_CURRENCY": {
       "title": "基準幣別",
       "summary": "決定持股總額、風險與各處約當值使用的幣別。",
-      "usage": "預設 CNY，與上游行為一致；以美元為基準時選擇 USD。修改後需重啟服務。",
+      "usage": "預設 USD；既有人民幣帳戶仍可選擇 CNY。修改後需重啟服務。",
       "valueNotes": [
         "可選 USD、CNY、HKD、TWD、JPY、KRW。",
         "個股價格仍以市場原生幣別顯示，非基準幣別時在旁附約當值。"
@@ -1839,10 +1839,10 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
     "settings.system.market_review": {
       "title": "大盤分析",
       "summary": "控制大盤分析功能的開關、支援的市場子集和配色方案。",
-      "usage": "MARKET_REVIEW_ENABLED 開啟大盤分析；DAILY_MARKET_CONTEXT_ENABLED 預設開啟，會把當日大盤摘要用於個股分析 Prompt 與保守護欄；MARKET_REVIEW_REGION 支援輸入逗號分隔的市場子集（如 cn,us,jp 或 cn,us,jp,kr），不傳可回退為 cn；MARKET_REVIEW_COLOR_SCHEME 選擇配色。",
+      "usage": "MARKET_REVIEW_ENABLED 開啟大盤分析；DAILY_MARKET_CONTEXT_ENABLED 預設開啟，會把當日大盤摘要用於個股分析 Prompt 與保守護欄；MARKET_REVIEW_REGION 支援輸入逗號分隔的市場子集（如 us,jp 或 hk,us,tw），不傳預設為 us；MARKET_REVIEW_COLOR_SCHEME 選擇配色。",
       "valueNotes": [
-        "cn 覆蓋 A 股，hk 覆蓋港股，us 覆蓋美股，jp 覆蓋日股，kr 覆蓋韓股，tw 覆蓋台股，both 覆蓋全部六市場（cn,hk,us,jp,kr,tw），會增加請求次數和耗時；保留舊範圍請填 cn,hk,us,jp,kr。",
-        "MARKET_REVIEW_REGION 直接寫入文字方塊，支援逗號分隔的子集；空值或非法值會回退到 cn。",
+        "hk 覆蓋港股，us 覆蓋美股，jp 覆蓋日股，kr 覆蓋韓股，tw 覆蓋台股，both 覆蓋全部五市場（hk,us,jp,kr,tw），會增加請求次數和耗時；陸股（cn）已移除，舊設定中的 cn 會被忽略並記錄警告。",
+        "MARKET_REVIEW_REGION 直接寫入文字方塊，支援逗號分隔的子集；空值或非法值會回退到 us。",
         "預設開啟 DAILY_MARKET_CONTEXT_ENABLED；設為 false 後仍可生成大盤復盤報告，但個股分析不會讀取大盤摘要或軟化買入/加碼建議。",
         "配色方案影響大盤報告中指數漲跌的顏色顯示：green_up 為綠漲紅跌，red_up 為紅漲綠跌。"
       ],

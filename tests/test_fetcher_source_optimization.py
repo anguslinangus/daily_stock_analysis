@@ -155,44 +155,6 @@ class TestFetcherSourceOptimization(unittest.TestCase):
         mock_tushare.assert_not_called()
         mock_longbridge.assert_not_called()
 
-    @patch("src.config.get_config")
-    def test_daily_fallback_tries_akshare_before_tencent(self, mock_get_config):
-        mock_get_config.return_value = SimpleNamespace()
-        DataFetcherManager.reset_daily_source_health()
-        try:
-            efinance = MagicMock()
-            efinance.name = "EfinanceFetcher"
-            efinance.priority = 0
-            efinance.get_daily_data.side_effect = RuntimeError("temporary failure")
-
-            akshare = MagicMock()
-            akshare.name = "AkshareFetcher"
-            akshare.priority = 1
-            akshare.get_daily_data.return_value = _make_daily_df()
-
-            tencent = MagicMock()
-            tencent.name = "TencentFetcher"
-            tencent.priority = 5
-            tencent.get_daily_data.return_value = _make_daily_df()
-
-            manager = DataFetcherManager(fetchers=[tencent, akshare, efinance])
-            df, source = manager.get_daily_data(
-                "000001",
-                start_date="2026-05-01",
-                end_date="2026-05-08",
-            )
-
-            self.assertFalse(df.empty)
-            self.assertEqual(source, "AkshareFetcher")
-            self.assertEqual(
-                manager.available_fetchers,
-                ["EfinanceFetcher", "AkshareFetcher", "TencentFetcher"],
-            )
-            efinance.get_daily_data.assert_called_once()
-            akshare.get_daily_data.assert_called_once()
-            tencent.get_daily_data.assert_not_called()
-        finally:
-            DataFetcherManager.reset_daily_source_health()
 
     @patch("src.config.get_config")
     def test_manager_enables_longbridge_with_oauth_client_id(self, mock_get_config):
@@ -350,29 +312,29 @@ class TestFetcherSourceOptimization(unittest.TestCase):
         DataFetcherManager.reset_daily_source_health()
         try:
             flaky = MagicMock()
-            flaky.name = "EfinanceFetcher"
+            flaky.name = "FutuFetcher"
             flaky.priority = 0
             flaky.get_daily_data.side_effect = RuntimeError("timeout")
 
             backup = MagicMock()
-            backup.name = "TencentFetcher"
+            backup.name = "YfinanceFetcher"
             backup.priority = 1
             backup.get_daily_data.return_value = _make_daily_df()
 
             manager = DataFetcherManager(fetchers=[flaky, backup])
 
             for _ in range(3):
-                df, source = manager.get_daily_data("000001", start_date="2026-05-01", end_date="2026-05-08")
+                df, source = manager.get_daily_data("HK00700", start_date="2026-05-01", end_date="2026-05-08")
                 self.assertFalse(df.empty)
-                self.assertEqual(source, "TencentFetcher")
+                self.assertEqual(source, "YfinanceFetcher")
 
             flaky.get_daily_data.reset_mock(side_effect=True)
             flaky.get_daily_data.side_effect = RuntimeError("should be skipped")
 
-            df, source = manager.get_daily_data("000001", start_date="2026-05-01", end_date="2026-05-08")
+            df, source = manager.get_daily_data("HK00700", start_date="2026-05-01", end_date="2026-05-08")
 
             self.assertFalse(df.empty)
-            self.assertEqual(source, "TencentFetcher")
+            self.assertEqual(source, "YfinanceFetcher")
             flaky.get_daily_data.assert_not_called()
         finally:
             DataFetcherManager.reset_daily_source_health()
@@ -383,29 +345,29 @@ class TestFetcherSourceOptimization(unittest.TestCase):
         DataFetcherManager.reset_daily_source_health()
         try:
             primary = MagicMock()
-            primary.name = "EfinanceFetcher"
+            primary.name = "FutuFetcher"
             primary.priority = 0
             primary.get_daily_data.return_value = pd.DataFrame()
 
             backup = MagicMock()
-            backup.name = "TencentFetcher"
+            backup.name = "YfinanceFetcher"
             backup.priority = 1
             backup.get_daily_data.return_value = _make_daily_df()
 
             manager = DataFetcherManager(fetchers=[primary, backup])
 
             for _ in range(3):
-                df, source = manager.get_daily_data("000001", start_date="2026-05-01", end_date="2026-05-08")
+                df, source = manager.get_daily_data("HK00700", start_date="2026-05-01", end_date="2026-05-08")
                 self.assertFalse(df.empty)
-                self.assertEqual(source, "TencentFetcher")
+                self.assertEqual(source, "YfinanceFetcher")
 
             primary.get_daily_data.reset_mock()
             primary.get_daily_data.return_value = _make_daily_df()
 
-            df, source = manager.get_daily_data("000001", start_date="2026-05-01", end_date="2026-05-08")
+            df, source = manager.get_daily_data("HK00700", start_date="2026-05-01", end_date="2026-05-08")
 
             self.assertFalse(df.empty)
-            self.assertEqual(source, "EfinanceFetcher")
+            self.assertEqual(source, "FutuFetcher")
             primary.get_daily_data.assert_called_once()
         finally:
             DataFetcherManager.reset_daily_source_health()
@@ -416,12 +378,12 @@ class TestFetcherSourceOptimization(unittest.TestCase):
         DataFetcherManager.reset_daily_source_health()
         try:
             primary = MagicMock()
-            primary.name = "EfinanceFetcher"
+            primary.name = "FutuFetcher"
             primary.priority = 0
             primary.get_daily_data.return_value = _make_daily_df()
 
             backup = MagicMock()
-            backup.name = "TencentFetcher"
+            backup.name = "YfinanceFetcher"
             backup.priority = 1
             backup.get_daily_data.return_value = _make_daily_df()
 
@@ -433,19 +395,19 @@ class TestFetcherSourceOptimization(unittest.TestCase):
             with breaker._lock:
                 breaker._states[health_key]["last_failure_time"] -= breaker.cooldown_seconds + 1
 
-            df, source = manager.get_daily_data("000001", start_date="2026-05-01", end_date="2026-05-08")
+            df, source = manager.get_daily_data("HK00700", start_date="2026-05-01", end_date="2026-05-08")
 
             self.assertFalse(df.empty)
-            self.assertEqual(source, "EfinanceFetcher")
+            self.assertEqual(source, "FutuFetcher")
             backup.get_daily_data.assert_not_called()
 
             primary.get_daily_data.reset_mock()
             primary.get_daily_data.side_effect = RuntimeError("primary down")
 
-            df, source = manager.get_daily_data("000001", start_date="2026-05-01", end_date="2026-05-08")
+            df, source = manager.get_daily_data("HK00700", start_date="2026-05-01", end_date="2026-05-08")
 
             self.assertFalse(df.empty)
-            self.assertEqual(source, "TencentFetcher")
+            self.assertEqual(source, "YfinanceFetcher")
             backup.get_daily_data.assert_called_once()
         finally:
             DataFetcherManager.reset_daily_source_health()
@@ -456,17 +418,17 @@ class TestFetcherSourceOptimization(unittest.TestCase):
         DataFetcherManager.reset_daily_source_health()
         try:
             primary = MagicMock()
-            primary.name = "EfinanceFetcher"
+            primary.name = "FutuFetcher"
             primary.priority = 0
             primary.get_daily_data.side_effect = RuntimeError("primary down")
 
             half_open = MagicMock()
-            half_open.name = "TencentFetcher"
+            half_open.name = "YfinanceFetcher"
             half_open.priority = 1
             half_open.get_daily_data.return_value = pd.DataFrame()
 
             backup = MagicMock()
-            backup.name = "AkshareFetcher"
+            backup.name = "LongbridgeFetcher"
             backup.priority = 2
             backup.get_daily_data.return_value = _make_daily_df()
 
@@ -478,19 +440,19 @@ class TestFetcherSourceOptimization(unittest.TestCase):
             with breaker._lock:
                 breaker._states[health_key]["last_failure_time"] -= breaker.cooldown_seconds + 1
 
-            df, source = manager.get_daily_data("000001", start_date="2026-05-01", end_date="2026-05-08")
+            df, source = manager.get_daily_data("HK00700", start_date="2026-05-01", end_date="2026-05-08")
 
             self.assertFalse(df.empty)
-            self.assertEqual(source, "AkshareFetcher")
+            self.assertEqual(source, "LongbridgeFetcher")
             half_open.get_daily_data.assert_called_once()
 
             half_open.get_daily_data.reset_mock()
             half_open.get_daily_data.return_value = _make_daily_df()
 
-            df, source = manager.get_daily_data("000001", start_date="2026-05-01", end_date="2026-05-08")
+            df, source = manager.get_daily_data("HK00700", start_date="2026-05-01", end_date="2026-05-08")
 
             self.assertFalse(df.empty)
-            self.assertEqual(source, "TencentFetcher")
+            self.assertEqual(source, "YfinanceFetcher")
             half_open.get_daily_data.assert_called_once()
         finally:
             DataFetcherManager.reset_daily_source_health()

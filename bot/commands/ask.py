@@ -20,6 +20,7 @@ from bot.models import BotMessage, BotResponse
 from bot.report_text import to_plain_reply_text
 from data_provider.base import canonical_stock_code
 from src.config import get_config
+from src.services.market_symbol_utils import is_mainland_a_share_code, mainland_a_share_rejection_message
 from src.storage import get_db
 
 logger = logging.getLogger(__name__)
@@ -94,12 +95,13 @@ class AskCommand(BotCommand):
     def _validate_single_code(self, code: str) -> Optional[str]:
         """Validate a single stock code format."""
         normalized = code.upper()
-        is_a_stock = re.match(r"^\d{6}$", normalized)
+        if is_mainland_a_share_code(normalized):
+            return mainland_a_share_rejection_message(normalized)
         is_hk_stock = re.match(r"^HK\d{5}$", normalized)
         is_us_stock = re.match(r"^[A-Z]{1,5}(\.[A-Z]{1,2})?$", normalized)
 
-        if not (is_a_stock or is_hk_stock or is_us_stock):
-            return f"无效的股票代码: {normalized}（A股6位数字 / 港股HK+5位数字 / 美股1-5个字母）"
+        if not (is_hk_stock or is_us_stock):
+            return f"无效的股票代码: {normalized}（港股HK+5位数字 / 美股1-5个字母）"
         return None
 
     def validate_args(self, args: List[str]) -> Optional[str]:

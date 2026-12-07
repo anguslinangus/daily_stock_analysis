@@ -103,6 +103,11 @@ from src.services.stock_list_parser import (
     split_stock_list,
 )
 from src.services.stock_code_utils import resolve_index_stock_code_for_analysis
+from src.services.market_symbol_utils import (
+    UNSUPPORTED_MARKET_CN_ERROR_CODE,
+    is_mainland_a_share_code,
+    mainland_a_share_rejection_message,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -542,13 +547,59 @@ def _compute_trading_day_filter(
 
     if config.market_review_enabled and not getattr(args, 'no_market_review', False):
         effective_region = compute_effective_region(
-            getattr(config, 'market_review_region', 'cn') or 'cn', open_markets
+            getattr(config, 'market_review_region', 'us') or 'us', open_markets
         )
     else:
         effective_region = None
 
     should_skip_all = (not filtered_codes) and (effective_region or '') == ''
     return (filtered_codes, effective_region, should_skip_all)
+
+
+def _drop_mainland_a_share_codes(
+    codes: List[str],
+    analysis_targets: Optional[List[AnalysisTarget]] = None,
+) -> Tuple[List[str], Optional[List[AnalysisTarget]]]:
+    """Skip mainland A-share codes from STOCK_LIST / broker holdings.
+
+    Legacy watchlists may still list SH/SZ/BJ codes; they are dropped with one
+    ``skipped_a_share_codes=`` warning per call instead of failing the run.
+    ``analysis_targets`` (when given) stays aligned with ``codes``.
+    """
+    targets = list(analysis_targets) if analysis_targets is not None else None
+    if targets is not None and len(targets) != len(codes):
+        raise ValueError("analysis_targets must align with stock_codes")
+    kept_codes: List[str] = []
+    kept_targets: List[AnalysisTarget] = []
+    skipped: List[str] = []
+    for index, code in enumerate(codes):
+        if is_mainland_a_share_code(code):
+            skipped.append(str(code).strip())
+            continue
+        kept_codes.append(code)
+        if targets is not None:
+            kept_targets.append(targets[index])
+    if skipped:
+        logger.warning(
+            "陆股（沪深京）已不再支持，本轮跳过: skipped_a_share_codes=%s",
+            ",".join(skipped),
+        )
+    return kept_codes, (kept_targets if targets is not None else None)
+
+
+def _reject_mainland_a_share_tokens(tokens: List[str], *, entry_label: str) -> bool:
+    """Return True (after logging) when explicit tokens contain A-share codes."""
+    rejected = [str(token).strip() for token in tokens if is_mainland_a_share_code(token)]
+    if not rejected:
+        return False
+    logger.error(
+        "%s 包含不支持的陆股代码 %s（%s）：%s 本轮不执行任何分析。",
+        entry_label,
+        ",".join(rejected),
+        UNSUPPORTED_MARKET_CN_ERROR_CODE,
+        mainland_a_share_rejection_message(rejected[0]),
+    )
+    return True
 
 
 def _classify_stock_list_tokens(
@@ -817,8 +868,8 @@ def _resolve_daily_market_context_target_date(
     region: str,
     current_time: datetime,
 ) -> date:
-    normalized_region = str(region or "cn").strip().lower()
-    market = normalized_region if normalized_region in {"cn", "hk", "us", "jp", "kr", "tw"} else "cn"
+    normalized_region = str(region or "us").strip().lower()
+    market = normalized_region if normalized_region in {"hk", "us", "jp", "kr", "tw"} else "us"
 
     from src.core.trading_calendar import get_effective_trading_date
 
@@ -997,6 +1048,11 @@ def run_full_analysis(
 
         using_config_stock_list = stock_codes is None and portfolio_stock_codes is None
         effective_codes = stock_codes if stock_codes is not None else config.stock_list
+        # STOCK_LIST / broker holdings may still carry legacy A-share codes:
+        # skip them with one warning (explicit --stocks is rejected earlier).
+        effective_codes, analysis_targets = _drop_mainland_a_share_codes(
+            list(effective_codes or []), analysis_targets
+        )
         # Fail fast on an empty persisted watchlist before trading-day filtering.
         # Otherwise should_skip=True would mask the configuration error as success.
         if (
@@ -1068,7 +1124,7 @@ def run_full_analysis(
         market_review_region = (
             effective_region
             if effective_region is not None
-            else (getattr(config, 'market_review_region', 'cn') or 'cn')
+            else (getattr(config, 'market_review_region', 'us') or 'us')
         )
         should_run_market_review = (
             config.market_review_enabled
@@ -1787,6 +1843,8 @@ def main() -> int:
         # 其他模式由 run_full_analysis 内的既有刷新覆盖。
         _refresh_stock_index_cache_for_analysis(config)
         tokens = [c for c in split_stock_list(args.stocks) if (c or "").strip()]
+        if _reject_mainland_a_share_tokens(tokens, entry_label="--stocks"):
+            return 1
         resolved = _classify_stock_list_tokens(tokens, entry_label="--stocks")
         if resolved is None:
             return 1
@@ -1808,6 +1866,13 @@ def main() -> int:
             else [str(c).strip() for c in raw_value if str(c or "").strip()]
         )
         raw_tokens = [c for c in raw_tokens if (c or "").strip()]
+        if any(not is_mainland_a_share_code(token) for token in raw_tokens):
+            raw_tokens, _ = _drop_mainland_a_share_codes(raw_tokens)
+        else:
+            # Only legacy A-share codes: leave stock_codes unset so
+            # run_full_analysis drops them (one warning) and applies the
+            # empty_stock_list contract.
+            raw_tokens = []
         if raw_tokens:
             _refresh_stock_index_cache_for_analysis(config)
             resolved = _classify_stock_list_tokens(
@@ -1952,7 +2017,7 @@ def main() -> int:
                 from src.core.trading_calendar import get_open_markets_today, compute_effective_region as _compute_region
                 open_markets = get_open_markets_today()
                 effective_region = _compute_region(
-                    getattr(config, 'market_review_region', 'cn') or 'cn', open_markets
+                    getattr(config, 'market_review_region', 'us') or 'us', open_markets
                 )
                 if effective_region == '':
                     logger.info("今日大盘复盘相关市场均为非交易日，跳过执行。可使用 --force-run 强制执行。")

@@ -28,6 +28,7 @@ from api.v1.schemas.stocks import (
     StockQuote,
 )
 from api.v1.schemas.history import WatchlistRequest, WatchlistResponse
+from api.v1.errors import reject_mainland_a_share
 from api.v1.schemas.common import ErrorResponse
 from src.services.image_stock_extractor import (
     ALLOWED_MIME,
@@ -359,6 +360,7 @@ def add_to_watchlist(
     service: SystemConfigService = Depends(get_system_config_service),
 ) -> WatchlistResponse:
     try:
+        reject_mainland_a_share(request.stock_code)
         validated = _validate_and_normalize_stock_code(request.stock_code)
         codes = _read_watchlist_codes(service)
         existing_keys = [_watchlist_match_key(c) for c in codes]

@@ -3180,7 +3180,7 @@ class TestResearchCommandTimeout(unittest.TestCase):
                  error="Deep research timed out after 0.01s",
                  timed_out=True,
              )):
-            response = cmd.execute(msg, ["600519"])
+            response = cmd.execute(msg, ["AAPL"])
 
         self.assertIn("超时", response.text)
 

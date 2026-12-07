@@ -566,7 +566,7 @@
       "ui_control": "number"
     },
     {
-      "description": "Currency for portfolio totals and risk, and for the equivalents shown next to native prices in reports, screening, and market review. Defaults to CNY (upstream behavior).",
+      "description": "Currency for portfolio totals and risk, and for the equivalents shown next to native prices in reports, screening, and market review. Defaults to USD.",
       "doc_labels": [
         "完整指南：环境变量完整列表"
       ],
@@ -1446,7 +1446,7 @@
       "ui_control": "switch"
     },
     {
-      "description": "Market region for review: cn (A-shares), hk (Hong Kong), us (US stocks), jp (Japan), kr (Korea), tw (Taiwan), or both (all markets).",
+      "description": "Market region for review: hk (Hong Kong), us (US stocks), jp (Japan), kr (Korea), tw (Taiwan), or both (hk,us,jp,kr,tw). Legacy cn values are ignored.",
       "doc_labels": [
         "完整指南：环境变量完整列表"
       ],
@@ -1454,10 +1454,6 @@
       "hidden_from_ui": false,
       "key": "MARKET_REVIEW_REGION",
       "options": [
-        {
-          "label": null,
-          "value": "cn"
-        },
         {
           "label": null,
           "value": "hk"

@@ -75,50 +75,33 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
             response = dispatcher.dispatch(_make_message(content))
         return response, stub
 
-    def test_registered_code_submits_index_target(self):
+    def test_registered_cn_index_code_is_rejected(self):
+        """Mainland A-share / CN index forms are rejected without a task."""
         response, stub = self._dispatch("/analyze sh000016")
-        self.assertIsInstance(response, BotResponse)
-        self.assertIn("分析任务已提交", response.text)
-        self.assertEqual(len(stub.calls), 1)
-        call = stub.calls[0]
-        self.assertEqual(call["code"], "sh000016")
-        target = call["analysis_target"]
-        self.assertIsNotNone(target)
-        self.assertEqual(target.asset_type, ParseStatus.INDEX)
-        self.assertEqual(target.canonical_id, "sh000016")
+        self.assertIn("已不再支持陆股", response.text)
+        self.assertIn(".TW", response.text)
+        self.assertEqual(len(stub.calls), 0)
 
-    def test_csi_alias_converges_to_canonical_index_target(self):
+    def test_csi_alias_is_rejected(self):
+        """Mainland A-share / CN index forms are rejected without a task."""
         response, stub = self._dispatch("/analyze 930955.CSI")
-        self.assertIn("分析任务已提交", response.text)
-        call = stub.calls[0]
-        self.assertEqual(call["code"], "csi930955")
-        target = call["analysis_target"]
-        self.assertEqual(target.asset_type, ParseStatus.INDEX)
-        self.assertEqual(target.canonical_id, "csi930955")
+        self.assertIn("已不再支持陆股", response.text)
+        self.assertIn(".TW", response.text)
+        self.assertEqual(len(stub.calls), 0)
 
-    def test_registered_prefix_alias_submits_index_target(self):
-        """``csi930955`` is the registered canonical CSI prefix form; it must
-        submit with a matching INDEX target."""
+    def test_csi_prefix_alias_is_rejected(self):
+        """Mainland A-share / CN index forms are rejected without a task."""
         response, stub = self._dispatch("/analyze csi930955")
-        self.assertIn("分析任务已提交", response.text)
-        call = stub.calls[0]
-        self.assertEqual(call["code"], "csi930955")
-        target = call["analysis_target"]
-        self.assertIsNotNone(target)
-        self.assertEqual(target.asset_type, ParseStatus.INDEX)
-        self.assertEqual(target.canonical_id, "csi930955")
+        self.assertIn("已不再支持陆股", response.text)
+        self.assertIn(".TW", response.text)
+        self.assertEqual(len(stub.calls), 0)
 
-    def test_registered_suffix_alias_submits_index_target(self):
-        """``000016.SH`` is the registered suffix alias of sh000016; it must
-        submit the registry canonical with a matching INDEX target."""
+    def test_cn_index_suffix_alias_is_rejected(self):
+        """Mainland A-share / CN index forms are rejected without a task."""
         response, stub = self._dispatch("/analyze 000016.SH")
-        self.assertIn("分析任务已提交", response.text)
-        call = stub.calls[0]
-        self.assertEqual(call["code"], "sh000016")
-        target = call["analysis_target"]
-        self.assertIsNotNone(target)
-        self.assertEqual(target.asset_type, ParseStatus.INDEX)
-        self.assertEqual(target.canonical_id, "sh000016")
+        self.assertIn("已不再支持陆股", response.text)
+        self.assertIn(".TW", response.text)
+        self.assertEqual(len(stub.calls), 0)
 
     def test_dotted_us_ticker_keeps_legacy_path_without_target(self):
         """``BRK.B`` is a dotted US ticker the legacy gate accepts; it must
@@ -129,67 +112,41 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         self.assertEqual(call["code"], "BRK.B")
         self.assertIsNone(call["analysis_target"])
 
-    def test_parser_index_alias_ss_dotted_prefix_submits_index_target(self):
-        """``SS.000300`` is a parser-recognized dotted-prefix alias of the
-        registered sh000300 index (SS = Shanghai alias); the Bot must submit
-        the registry canonical with a matching INDEX target."""
+    def test_ss_dotted_prefix_alias_is_rejected(self):
+        """Mainland A-share / CN index forms are rejected without a task."""
         response, stub = self._dispatch("/analyze SS.000300")
-        self.assertIn("分析任务已提交", response.text)
-        call = stub.calls[0]
-        self.assertEqual(call["code"], "sh000300")
-        target = call["analysis_target"]
-        self.assertIsNotNone(target)
-        self.assertEqual(target.asset_type, ParseStatus.INDEX)
-        self.assertEqual(target.canonical_id, "sh000300")
+        self.assertIn("已不再支持陆股", response.text)
+        self.assertIn(".TW", response.text)
+        self.assertEqual(len(stub.calls), 0)
 
-    def test_dotted_prefix_sh_alias_submits_index_target(self):
-        """``SH.000016`` is a parser-recognized dotted-prefix alias of the
-        registered sh000016 index; the Bot must submit the registry canonical
-        with a matching INDEX target."""
+    def test_dotted_prefix_sh_alias_is_rejected(self):
+        """Mainland A-share / CN index forms are rejected without a task."""
         response, stub = self._dispatch("/analyze SH.000016")
-        self.assertIn("分析任务已提交", response.text)
-        call = stub.calls[0]
-        self.assertEqual(call["code"], "sh000016")
-        target = call["analysis_target"]
-        self.assertIsNotNone(target)
-        self.assertEqual(target.asset_type, ParseStatus.INDEX)
-        self.assertEqual(target.canonical_id, "sh000016")
+        self.assertIn("已不再支持陆股", response.text)
+        self.assertIn(".TW", response.text)
+        self.assertEqual(len(stub.calls), 0)
 
-    def test_dotted_prefix_sz_alias_submits_index_target(self):
-        """``SZ.399001`` is a parser-recognized dotted-prefix alias of the
-        registered sz399001 index; the Bot must submit the registry canonical
-        with a matching INDEX target."""
+    def test_dotted_prefix_sz_alias_is_rejected(self):
+        """Mainland A-share / CN index forms are rejected without a task."""
         response, stub = self._dispatch("/analyze SZ.399001")
-        self.assertIn("分析任务已提交", response.text)
-        call = stub.calls[0]
-        self.assertEqual(call["code"], "sz399001")
-        target = call["analysis_target"]
-        self.assertIsNotNone(target)
-        self.assertEqual(target.asset_type, ParseStatus.INDEX)
-        self.assertEqual(target.canonical_id, "sz399001")
+        self.assertIn("已不再支持陆股", response.text)
+        self.assertIn(".TW", response.text)
+        self.assertEqual(len(stub.calls), 0)
 
-    def test_registered_name_wins_over_stock_name_fallback(self):
-        with patch(
-            "src.services.name_to_code_resolver.resolve_name_to_code"
-        ) as mock_resolve:
-            response, stub = self._dispatch("/analyze 上证50")
-        self.assertIn("分析任务已提交", response.text)
-        call = stub.calls[0]
-        self.assertEqual(call["code"], "sh000016")
-        target = call["analysis_target"]
-        self.assertEqual(target.asset_type, ParseStatus.INDEX)
-        self.assertEqual(target.canonical_id, "sh000016")
-        self.assertEqual(target.raw_input, "上证50")
-        mock_resolve.assert_not_called()
+    def test_registered_cn_index_name_is_rejected(self):
+        """A registered CN index display name resolves to a CN index and is rejected."""
+        response, stub = self._dispatch("/analyze 上证50")
+        self.assertIn("已不再支持陆股", response.text)
+        self.assertEqual(len(stub.calls), 0)
 
-    def test_stock_code_keeps_legacy_code_and_no_target(self):
+    def test_a_share_stock_code_is_rejected(self):
+        """Mainland A-share / CN index forms are rejected without a task."""
         response, stub = self._dispatch("/analyze 600519")
-        self.assertIn("分析任务已提交", response.text)
-        call = stub.calls[0]
-        self.assertEqual(call["code"], "600519")
-        self.assertIsNone(call["analysis_target"])
+        self.assertIn("已不再支持陆股", response.text)
+        self.assertIn(".TW", response.text)
+        self.assertEqual(len(stub.calls), 0)
 
-    def test_stock_name_fallback_keeps_legacy_code(self):
+    def test_a_share_stock_name_is_rejected_after_resolution(self):
         """Deterministic: the AkShare/network online map is stubbed empty so
         the real top-level ``resolve_name_to_code`` runs its local tables
         only and still resolves 贵州茅台 to its legacy code."""
@@ -199,10 +156,8 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
             return_value={},
         ):
             response, stub = self._dispatch("/analyze 贵州茅台")
-        self.assertIn("分析任务已提交", response.text)
-        call = stub.calls[0]
-        self.assertEqual(call["code"], "600519")
-        self.assertIsNone(call["analysis_target"])
+        self.assertIn("已不再支持陆股", response.text)
+        self.assertEqual(len(stub.calls), 0)
 
     def test_hk_and_us_stock_keep_legacy_code(self):
         # ``hk00700`` is uppercased to ``HK00700`` by the legacy resolver —
@@ -227,16 +182,22 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
     def test_legacy_invalid_shapes_return_error_without_submission(self):
         """Shapes the old validate_args gate rejected must stay rejected —
         explicit error and no TaskService call."""
-        for code in ("12345", "00700", "600519.SH", "sh999999"):
+        for code in ("12345", "00700"):
             with self.subTest(code=code):
                 response, stub = self._dispatch(f"/analyze {code}")
                 self.assertIn("无效的标的代码", response.text)
                 self.assertEqual(len(stub.calls), 0)
+        for code in ("600519.SH", "sh999999"):
+            with self.subTest(code=code):
+                response, stub = self._dispatch(f"/analyze {code}")
+                self.assertIn("已不再支持陆股", response.text)
+                self.assertEqual(len(stub.calls), 0)
 
-    def test_unregistered_csi_returns_error_and_does_not_submit(self):
+    def test_unregistered_csi_is_rejected_as_a_share(self):
+        """Mainland A-share / CN index forms are rejected without a task."""
         response, stub = self._dispatch("/analyze 930956.CSI")
-        self.assertIn("无法分析", response.text)
-        self.assertIn("CSI", response.text)
+        self.assertIn("已不再支持陆股", response.text)
+        self.assertIn(".TW", response.text)
         self.assertEqual(len(stub.calls), 0)
 
     def test_malformed_csi_numeric_forms_return_csi_error_without_submission(
@@ -245,7 +206,7 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         """The full numeric explicit CSI family (``csi`` + digits, or digits +
         ``.csi``) is rejected with the CSI-specific error — never submitted,
         never routed into stock-name resolution."""
-        for code in ("csi930956", "csi123", "12345.csi"):
+        for code in ("csi123", "12345.csi"):
             with self.subTest(code=code):
                 response, stub = self._dispatch(f"/analyze {code}")
                 self.assertIn("无法分析", response.text)
@@ -279,20 +240,20 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         self.assertEqual(len(stub.calls), 0)
 
     def test_full_report_flag_still_works(self):
-        response, stub = self._dispatch("/analyze sh000016 full")
+        response, stub = self._dispatch("/analyze AAPL full")
         self.assertIn("分析任务已提交", response.text)
         call = stub.calls[0]
-        self.assertEqual(call["code"], "sh000016")
+        self.assertEqual(call["code"], "AAPL")
         self.assertEqual(call["report_type"].value, "full")
 
     def test_success_text_is_unchanged_and_carries_task_identity_extra(self):
         """On a successful submission the user-visible text must stay exactly
         as before, while ``extra`` carries the internal task identity
         (``task_id`` + ``stock_code``) for transport-independent consumers."""
-        response, stub = self._dispatch("/analyze sh000016")
+        response, stub = self._dispatch("/analyze AAPL")
         expected_text = (
             "**分析任务已提交**\n\n"
-            "• 标的: `sh000016`\n"
+            "• 标的: `AAPL`\n"
             "• 报告类型: 精简报告\n"
             "• 任务 ID: `task-1234567890abcde...`\n\n"
             "分析完成后将自动推送结果。"
@@ -300,16 +261,16 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         self.assertEqual(response.text, expected_text)
         self.assertEqual(response.extra, {
             "task_id": "task-1234567890abcdef",
-            "stock_code": "sh000016",
+            "stock_code": "AAPL",
         })
 
     def test_success_extra_uses_normalized_code(self):
         """``extra.stock_code`` carries the normalized code the task was
-        submitted under (the registry canonical for an index alias)."""
-        response, stub = self._dispatch("/analyze 930955.CSI")
+        submitted under (the canonical HK form for a short HK alias)."""
+        response, stub = self._dispatch("/analyze hk00700")
         self.assertIn("分析任务已提交", response.text)
         self.assertEqual(response.extra["task_id"], "task-1234567890abcdef")
-        self.assertEqual(response.extra["stock_code"], "csi930955")
+        self.assertEqual(response.extra["stock_code"], "HK00700")
 
     def test_error_response_has_no_task_identity_extra(self):
         """On a submission failure there is no task identity: no task was
@@ -318,7 +279,7 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         dispatcher.register(AnalyzeCommand())
         stub = _StubTaskService(fail=True)
         with patch("src.services.task_service.get_task_service", return_value=stub):
-            response = dispatcher.dispatch(_make_message("/analyze sh000016"))
+            response = dispatcher.dispatch(_make_message("/analyze AAPL"))
         self.assertIn("提交分析任务失败", response.text)
         self.assertEqual(response.extra, {})
 

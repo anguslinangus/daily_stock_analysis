@@ -10,9 +10,10 @@ from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse
 
-from api.v1.errors import api_error
+from api.v1.errors import api_error, reject_mainland_a_share, unsupported_market_error
 from api.v1.schemas.analysis import DuplicateTaskErrorResponse, TaskAccepted
 from api.v1.schemas.common import ErrorResponse
+from src.services.market_symbol_utils import UnsupportedMarketError
 from api.v1.schemas.portfolio import (
     PortfolioAccountCreateRequest,
     PortfolioAccountItem,
@@ -167,6 +168,7 @@ def delete_account(account_id: int):
     summary="Record trade event",
 )
 def create_trade(request: PortfolioTradeCreateRequest) -> PortfolioEventCreatedResponse:
+    reject_mainland_a_share(request.symbol)
     service = PortfolioService()
     try:
         data = service.record_trade(
@@ -190,6 +192,8 @@ def create_trade(request: PortfolioTradeCreateRequest) -> PortfolioEventCreatedR
         raise _conflict_error(error="portfolio_oversell", message=str(exc))
     except PortfolioConflictError as exc:
         raise _conflict_error(error="conflict", message=str(exc))
+    except UnsupportedMarketError as exc:
+        raise unsupported_market_error(exc.code)
     except ValueError as exc:
         raise _bad_request(exc)
     except Exception as exc:
@@ -449,6 +453,7 @@ def get_snapshot(
     summary="Submit manual analysis for a held portfolio position",
 )
 def analyze_position(symbol: str, request: PortfolioPositionAnalysisRequest) -> TaskAccepted | JSONResponse:
+    reject_mainland_a_share(symbol)
     service = PortfolioService()
     try:
         context = _resolve_position_analysis_context(service, symbol=symbol, account_id=request.account_id)

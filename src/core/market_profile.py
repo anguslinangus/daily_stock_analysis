@@ -119,4 +119,5 @@ def get_profile(region: str) -> MarketProfile:
         return KR_PROFILE
     if region == "tw":
         return TW_PROFILE
-    return CN_PROFILE
+    # No 'cn' fallback: unknown or legacy regions use the US default.
+    return US_PROFILE

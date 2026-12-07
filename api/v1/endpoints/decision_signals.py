@@ -9,6 +9,7 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Query, Security
 from fastapi.security import APIKeyCookie
 
+from api.v1.errors import reject_mainland_a_share
 from api.v1.schemas.common import ErrorResponse
 from api.v1.schemas.decision_signals import (
     DecisionSignalCreateRequest,
@@ -119,6 +120,7 @@ def _guardrail_blocked(exc: DecisionSignalReassessGuardrailBlockedError) -> HTTP
     operation_id="createDecisionSignal",
 )
 def create_signal(request: DecisionSignalCreateRequest) -> DecisionSignalMutationResponse:
+    reject_mainland_a_share(request.stock_code)
     service = DecisionSignalService()
     try:
         payload = request.model_dump(exclude_unset=True)

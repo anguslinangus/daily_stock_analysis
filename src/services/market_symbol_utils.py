@@ -140,3 +140,109 @@ def suffix_base_lookup_allowed(canonical_code: str) -> bool:
 def market_suffixes(market: str) -> tuple[str, ...]:
     spec = _MARKET_TO_SPEC.get((market or "").strip().lower())
     return spec.suffixes if spec else ()
+
+
+# ---------------------------------------------------------------------------
+# Shared market-code helpers (moved from data_provider.akshare_fetcher so the
+# routing layer no longer depends on an A-share data source module).
+# ---------------------------------------------------------------------------
+
+
+def is_hk_stock_code(stock_code: str) -> bool:
+    """Return whether a stock code is a Hong Kong stock.
+
+    Accepted forms: ``HK00700`` / ``hk1810`` (prefix + 1-5 digits),
+    ``00700.HK`` (suffix), or a bare 4-5 digit code. The bare-digit range
+    matches ``data_provider.base._is_hk_market`` and the YFinance / Longbridge
+    converters so routing and fetchers agree.
+    """
+    code = (stock_code or "").strip().lower()
+    if code.endswith(".hk"):
+        numeric_part = code[:-3]
+        return numeric_part.isdigit() and 1 <= len(numeric_part) <= 5
+    if code.startswith("hk"):
+        numeric_part = code[2:]
+        return numeric_part.isdigit() and 1 <= len(numeric_part) <= 5
+    return code.isdigit() and 4 <= len(code) <= 5
+
+
+def _is_us_code(stock_code: str) -> bool:
+    """Return whether a code is a US stock symbol (US indices excluded)."""
+    # Imported lazily: data_provider/__init__ imports data_provider.base, which
+    # imports this module, so a top-level import would create a cycle.
+    from data_provider.us_index_mapping import is_us_stock_code
+
+    return is_us_stock_code(stock_code)
+
+
+# ---------------------------------------------------------------------------
+# Mainland China A-share gate
+# ---------------------------------------------------------------------------
+
+UNSUPPORTED_MARKET_CN_ERROR_CODE = "unsupported_market_cn"
+
+_A_SHARE_PREFIXES = ("SH", "SZ", "SS", "BJ")
+_A_SHARE_SUFFIXES = ("SH", "SZ", "SS", "BJ")
+
+
+class DataFetchError(Exception):
+    """数据获取异常基类（``data_provider.base`` re-exports this class）."""
+
+
+class UnsupportedMarketError(DataFetchError):
+    """Raised when a code belongs to a market this system no longer supports."""
+
+    def __init__(self, code: str, market_hint: str = "cn"):
+        self.code = (code or "").strip()
+        self.market_hint = market_hint
+        self.error_code = UNSUPPORTED_MARKET_CN_ERROR_CODE
+        super().__init__(mainland_a_share_rejection_message(self.code))
+
+
+def is_mainland_a_share_code(stock_code: Optional[str]) -> bool:
+    """Return whether a code is a mainland China (SH/SZ/BJ) A-share code.
+
+    Matches ``SH``/``SZ``/``SS``/``BJ`` prefixes (optionally dotted) followed by
+    six digits, six-digit bases with an ``.SH``/``.SZ``/``.SS``/``.BJ`` suffix,
+    ``CSI`` index codes (``csi000300`` / ``000300.CSI``), and bare six-digit
+    codes. Taiwan codes must carry ``.TW``/``.TWO`` and Korea codes
+    ``.KS``/``.KQ``, so those suffixed forms are never matched.
+    """
+    code = (stock_code or "").strip().upper()
+    if not code:
+        return False
+    if code.isdigit():
+        return len(code) == 6
+    for prefix in _A_SHARE_PREFIXES:
+        if code.startswith(prefix):
+            rest = code[len(prefix):]
+            if rest.startswith("."):
+                rest = rest[1:]
+            if rest.isdigit() and len(rest) == 6:
+                return True
+    if code.startswith("CSI") and code[3:].isdigit() and len(code[3:]) == 6:
+        return True
+    parts = split_suffix_symbol(code)
+    if parts is not None:
+        base, suffix = parts
+        if suffix in _A_SHARE_SUFFIXES + ("CSI",) and base.isdigit() and len(base) == 6:
+            return True
+    return False
+
+
+def mainland_a_share_rejection_message(code: str) -> str:
+    """Bilingual rejection message; bare digits get a ``.TW`` example."""
+    text = (code or "").strip()
+    tw_hint = f"，例如 {text}.TW" if text.isdigit() else ""
+    tw_hint_en = f", e.g. {text}.TW" if text.isdigit() else ""
+    return (
+        f"已不再支持陆股（沪深京）代码：{text}。台股请加 .TW 或 .TWO 后缀{tw_hint}。"
+        f" Mainland China A-share codes are no longer supported: {text}."
+        f" For Taiwan stocks add the .TW or .TWO suffix{tw_hint_en}."
+    )
+
+
+def ensure_not_mainland_a_share(stock_code: Optional[str]) -> None:
+    """Raise :class:`UnsupportedMarketError` for mainland A-share codes."""
+    if is_mainland_a_share_code(stock_code):
+        raise UnsupportedMarketError(stock_code or "")

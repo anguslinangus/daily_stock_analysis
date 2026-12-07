@@ -87,20 +87,6 @@ def _manager_without_fetchers() -> DataFetcherManager:
     "stock_code",
     ["csi930956", "CSI930956", "930956.CSI", "csi93095", "93095.CSI"],
 )
-def test_unregistered_csi_daily_is_rejected_before_provider_calls(stock_code) -> None:
-    fetcher = _FakeFetcher("YfinanceFetcher", priority=1, daily_result=_daily_frame())
-    manager = DataFetcherManager(fetchers=[fetcher])
-
-    with pytest.raises(DataFetchError, match="unregistered CSI index"):
-        manager.get_daily_data(stock_code)
-
-    assert fetcher.daily_calls == []
-
-
-@pytest.mark.parametrize(
-    "stock_code",
-    ["csi930956", "CSI930956", "930956.CSI", "csi93095", "93095.CSI"],
-)
 def test_unregistered_csi_name_is_rejected_before_provider_calls(stock_code) -> None:
     fetcher = _FakeFetcher("YfinanceFetcher", priority=1, name_result="wrong")
     manager = DataFetcherManager(fetchers=[fetcher])
@@ -125,107 +111,6 @@ def _reset_daily_source_health():
     DataFetcherManager.reset_daily_source_health()
 
 
-def test_index_daily_route_uses_fixed_order_symbols_and_diagnostics() -> None:
-    tencent = _FakeFetcher(
-        "TencentFetcher", priority=9, daily_result=RuntimeError("tencent failed")
-    )
-    akshare = _FakeFetcher("AkshareFetcher", priority=8, daily_result=pd.DataFrame())
-    tickflow = _FakeFetcher(
-        "TickFlowFetcher", priority=7, daily_result=_daily_frame(), available=False
-    )
-    yfinance = _FakeFetcher("YfinanceFetcher", priority=0, daily_result=_daily_frame())
-    manager = DataFetcherManager(fetchers=[yfinance, tickflow, akshare, tencent])
-
-    with patch("data_provider.base.record_provider_run") as record_run:
-        df, source = manager.get_daily_data(
-            "sh000016", start_date="2026-08-01", end_date="2026-08-21"
-        )
-
-    assert not df.empty
-    assert source == "YfinanceFetcher"
-    assert tencent.daily_calls == ["sh000016"]
-    assert akshare.daily_calls == ["sh000016"]
-    assert tickflow.daily_calls == []
-    assert yfinance.daily_calls == ["000016.SS"]
-    assert [item.kwargs["provider"] for item in record_run.call_args_list] == [
-        "TencentFetcher",
-        "AkshareFetcher",
-        "TickFlowFetcher",
-        "YfinanceFetcher",
-    ]
-    assert [item.kwargs.get("fallback_to") for item in record_run.call_args_list] == [
-        "AkshareFetcher",
-        "TickFlowFetcher",
-        "YfinanceFetcher",
-        None,
-    ]
-    assert [
-        (
-            item.kwargs["success"],
-            item.kwargs.get("error_type"),
-            item.kwargs.get("error_message"),
-            item.kwargs.get("record_count"),
-        )
-        for item in record_run.call_args_list
-    ] == [
-        (False, "RuntimeError", "tencent failed", 0),
-        (False, "empty", "empty result", 0),
-        (False, "unavailable", "数据源未配置或暂不可用", 0),
-        (True, None, None, 1),
-    ]
-
-
-def test_index_daily_route_short_circuits_after_tencent_success() -> None:
-    tencent = _FakeFetcher("TencentFetcher", priority=9, daily_result=_daily_frame())
-    akshare = _FakeFetcher("AkshareFetcher", priority=0, daily_result=_daily_frame())
-    tickflow = _FakeFetcher("TickFlowFetcher", priority=1, daily_result=_daily_frame())
-    yfinance = _FakeFetcher("YfinanceFetcher", priority=2, daily_result=_daily_frame())
-    manager = DataFetcherManager(fetchers=[akshare, tickflow, yfinance, tencent])
-
-    with patch("data_provider.base.record_provider_run") as record_run:
-        df, source = manager.get_daily_data("sz399001")
-
-    assert not df.empty
-    assert source == "TencentFetcher"
-    assert tencent.daily_calls == ["sz399001"]
-    assert akshare.daily_calls == []
-    assert tickflow.daily_calls == []
-    assert yfinance.daily_calls == []
-    assert record_run.call_args.kwargs.get("fallback_to") is None
-
-
-def test_index_daily_route_short_circuits_after_akshare_success() -> None:
-    tencent = _FakeFetcher("TencentFetcher", priority=0, daily_result=pd.DataFrame())
-    akshare = _FakeFetcher("AkshareFetcher", priority=1, daily_result=_daily_frame())
-    tickflow = _FakeFetcher("TickFlowFetcher", priority=2, daily_result=_daily_frame())
-    yfinance = _FakeFetcher("YfinanceFetcher", priority=3, daily_result=_daily_frame())
-    manager = DataFetcherManager(fetchers=[tencent, akshare, tickflow, yfinance])
-
-    _, source = manager.get_daily_data("sh000016")
-
-    assert source == "AkshareFetcher"
-    assert tencent.daily_calls == ["sh000016"]
-    assert akshare.daily_calls == ["sh000016"]
-    assert tickflow.daily_calls == []
-    assert yfinance.daily_calls == []
-
-
-def test_index_daily_route_short_circuits_after_tickflow_success() -> None:
-    tencent = _FakeFetcher("TencentFetcher", priority=0, daily_result=pd.DataFrame())
-    akshare = _FakeFetcher("AkshareFetcher", priority=1, daily_result=pd.DataFrame())
-    tickflow = _FakeFetcher("TickFlowFetcher", priority=2, daily_result=_daily_frame())
-    yfinance = _FakeFetcher("YfinanceFetcher", priority=3, daily_result=_daily_frame())
-    manager = DataFetcherManager(fetchers=[tencent, akshare, tickflow, yfinance])
-
-    _, source = manager.get_daily_data("sh000016")
-
-    assert source == "TickFlowFetcher"
-    assert tencent.daily_calls == ["sh000016"]
-    assert akshare.daily_calls == ["sh000016"]
-    assert tickflow.daily_calls == ["000016.SH"]
-    assert yfinance.daily_calls == []
-
-
 def test_index_provider_symbols_cover_shanghai_and_shenzhen() -> None:
     sh_target = parse_analysis_target("sh000016")
     sz_target = parse_analysis_target("sz399001")
@@ -248,43 +133,6 @@ def test_index_provider_symbols_cover_shanghai_and_shenzhen() -> None:
     assert DataFetcherManager._cn_index_provider_symbol(
         sz_target, "YfinanceFetcher"
     ) == "399001.SZ"
-
-
-def test_index_daily_health_is_isolated_from_regular_cn_route() -> None:
-    tencent = _FakeFetcher("TencentFetcher", priority=0, daily_result=_daily_frame())
-    manager = DataFetcherManager(fetchers=[tencent])
-    regular_cn_key = manager._daily_health_key(tencent, "cn")
-    for _ in range(3):
-        manager._daily_source_health.record_failure(regular_cn_key, error="failed")
-
-    _, source = manager.get_daily_data("sh000016")
-
-    assert source == "TencentFetcher"
-    assert tencent.daily_calls == ["sh000016"]
-
-
-def test_regular_cn_daily_health_is_isolated_from_index_route() -> None:
-    tencent = _FakeFetcher(
-        "TencentFetcher", priority=0, daily_result=RuntimeError("index failed")
-    )
-    manager = DataFetcherManager(fetchers=[tencent])
-    index_key = manager._daily_health_key(tencent, "cn_index")
-
-    for _ in range(3):
-        result, source = manager.get_daily_data("sh000016")
-        assert result.empty
-        assert source == ""
-
-    assert not manager._daily_source_health.is_available(index_key)
-    assert manager._daily_source_health.is_available(
-        manager._daily_health_key(tencent, "cn")
-    )
-
-    tencent.daily_result = _daily_frame()
-    _, source = manager.get_daily_data("600519")
-
-    assert source == "TencentFetcher"
-    assert tencent.daily_calls == ["sh000016", "sh000016", "sh000016", "600519"]
 
 
 def test_index_daily_skips_unsupported_provider_symbols_without_health_failure() -> None:
@@ -334,72 +182,6 @@ def test_index_daily_skips_unsupported_provider_symbols_without_health_failure()
     record_health_failure.assert_not_called()
 
 
-def test_index_daily_route_returns_standard_empty_result_when_all_sources_fail(
-    caplog,
-) -> None:
-    fetchers = [
-        _FakeFetcher("TencentFetcher", priority=0, daily_result=RuntimeError("boom")),
-        _FakeFetcher("AkshareFetcher", priority=1, daily_result=pd.DataFrame()),
-        _FakeFetcher("TickFlowFetcher", priority=2, daily_result=RuntimeError("offline")),
-        _FakeFetcher("YfinanceFetcher", priority=3, daily_result=pd.DataFrame()),
-    ]
-    manager = DataFetcherManager(fetchers=cast(list[BaseFetcher], fetchers))
-
-    with caplog.at_level(logging.WARNING):
-        df, source = manager.get_daily_data("sh000688")
-
-    assert df.empty
-    assert list(df.columns) == STANDARD_COLUMNS
-    assert source == ""
-    assert [fetcher.daily_calls for fetcher in fetchers] == [
-        ["sh000688"],
-        ["sh000688"],
-        ["000688.SH"],
-        ["000688.SS"],
-    ]
-    assert "sh000688" in caplog.text
-    assert "所有指数日线数据源" in caplog.text
-    assert any(record.levelno == logging.ERROR and "指数数据源终止" in record.message
-               for record in caplog.records)
-
-
-def test_index_daily_real_base_fetcher_errors_keep_terminal_error(caplog) -> None:
-    class FailingFetcher(_FakeFetcher):
-        get_daily_data = BaseFetcher.get_daily_data
-
-        def _fetch_raw_data(self, stock_code, start_date, end_date):
-            raise RuntimeError("provider offline")
-
-    names = ["TencentFetcher", "AkshareFetcher", "TickFlowFetcher", "YfinanceFetcher"]
-    fetchers = [FailingFetcher(name, priority=i) for i, name in enumerate(names)]
-    manager = DataFetcherManager(fetchers=fetchers)
-    with caplog.at_level(logging.WARNING):
-        df, source = manager.get_daily_data("sh000688")
-    assert df.empty and source == ""
-    errors = [record for record in caplog.records if record.levelno >= logging.ERROR]
-    assert len(errors) == 1
-    assert "指数数据源终止" in errors[0].message
-    for name in names:
-        assert any(record.levelno == logging.WARNING and f"[{name}]" in record.message
-                   for record in caplog.records)
-
-
-@pytest.mark.parametrize("stock_code", ["000016", "000001", "000688"])
-def test_bare_conflict_codes_keep_stock_route_and_warn(stock_code, caplog) -> None:
-    efinance = _FakeFetcher("EfinanceFetcher", priority=0, daily_result=_daily_frame())
-    tencent = _FakeFetcher("TencentFetcher", priority=1, daily_result=_daily_frame())
-    manager = DataFetcherManager(fetchers=[efinance, tencent])
-
-    with caplog.at_level(logging.WARNING):
-        _, source = manager.get_daily_data(stock_code)
-
-    assert source == "EfinanceFetcher"
-    assert efinance.daily_calls == [stock_code]
-    assert tencent.daily_calls == []
-    assert "裸代码" in caplog.text
-    assert "股票路由" in caplog.text
-
-
 @pytest.mark.parametrize(
     ("stock_code", "stock_name"),
     [
@@ -422,18 +204,6 @@ def test_bare_conflict_get_stock_name_keeps_stock_name_and_warns(
     assert manager._stock_name_cache == {stock_code: stock_name}
     assert "裸代码" in caplog.text
     assert "股票路由" in caplog.text
-
-
-def test_non_index_prefixed_stock_keeps_existing_normalized_route() -> None:
-    efinance = _FakeFetcher("EfinanceFetcher", priority=0, daily_result=_daily_frame())
-    tencent = _FakeFetcher("TencentFetcher", priority=1, daily_result=_daily_frame())
-    manager = DataFetcherManager(fetchers=[efinance, tencent])
-
-    _, source = manager.get_daily_data("sh600519")
-
-    assert source == "EfinanceFetcher"
-    assert efinance.daily_calls == ["600519"]
-    assert tencent.daily_calls == []
 
 
 def test_index_name_uses_registry_name_and_canonical_cache_without_network() -> None:
@@ -651,57 +421,3 @@ def test_csi_provider_symbols_follow_manifest_matrix() -> None:
     ) == ""
 
 
-def test_csi_daily_route_skips_unsupported_providers_without_health_failure() -> None:
-    tencent = _FakeFetcher("TencentFetcher", priority=0, daily_result=_daily_frame())
-    akshare = _FakeFetcher("AkshareFetcher", priority=1, daily_result=_daily_frame())
-    tickflow = _FakeFetcher("TickFlowFetcher", priority=2, daily_result=_daily_frame())
-    yfinance = _FakeFetcher("YfinanceFetcher", priority=3, daily_result=_daily_frame())
-    manager = DataFetcherManager(fetchers=[tencent, akshare, tickflow, yfinance])
-
-    with patch("data_provider.base.record_provider_run") as record_run, patch.object(
-        DataFetcherManager, "_record_daily_source_failure"
-    ) as record_health_failure:
-        df, source = manager.get_daily_data("csi930955")
-
-    # AkShare succeeds with the csi symbol.
-    assert not df.empty
-    assert source == "AkshareFetcher"
-    assert tencent.daily_calls == []
-    assert akshare.daily_calls == ["csi930955"]
-    assert tickflow.daily_calls == []
-    assert yfinance.daily_calls == []
-    # Unsupported providers recorded as unsupported, no health failure.
-    # AkShare's successful call short-circuits the loop, so only Tencent
-    # (unsupported) and AkShare (success) are recorded.
-    assert [item.kwargs.get("error_type") for item in record_run.call_args_list] == [
-        "unsupported",
-        None,
-    ]
-    record_health_failure.assert_not_called()
-
-
-def test_csi_daily_route_returns_empty_when_akshare_fails() -> None:
-    tencent = _FakeFetcher("TencentFetcher", priority=0, daily_result=_daily_frame())
-    akshare = _FakeFetcher(
-        "AkshareFetcher", priority=1, daily_result=RuntimeError("akshare failed")
-    )
-    tickflow = _FakeFetcher("TickFlowFetcher", priority=2, daily_result=_daily_frame())
-    yfinance = _FakeFetcher("YfinanceFetcher", priority=3, daily_result=_daily_frame())
-    manager = DataFetcherManager(fetchers=[tencent, akshare, tickflow, yfinance])
-
-    with patch("data_provider.base.record_provider_run") as record_run:
-        df, source = manager.get_daily_data("csi930955")
-
-    assert df.empty
-    assert source == ""
-    assert tencent.daily_calls == []
-    assert akshare.daily_calls == ["csi930955"]
-    assert tickflow.daily_calls == []
-    assert yfinance.daily_calls == []
-    # Tencent/TickFlow/Yahoo are unsupported (no network), AkShare failed.
-    assert [item.kwargs["error_type"] for item in record_run.call_args_list] == [
-        "unsupported",
-        "RuntimeError",
-        "unsupported",
-        "unsupported",
-    ]

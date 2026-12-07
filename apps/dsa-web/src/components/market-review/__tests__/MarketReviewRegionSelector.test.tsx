@@ -12,9 +12,9 @@ describe('MarketReviewRegionSelector', () => {
 
   it('serializes canonical UI selections at the HTTP boundary', () => {
     expect(serializeMarketReviewRegions(['kr', 'jp'])).toBe('jp,kr');
-    expect(serializeMarketReviewRegions(['tw', 'cn'])).toBe('cn,tw');
-    expect(serializeMarketReviewRegions(['cn', 'hk', 'us', 'jp', 'kr'])).toBe('cn,hk,us,jp,kr');
-    expect(serializeMarketReviewRegions(['cn', 'hk', 'us', 'jp', 'kr', 'tw'])).toBe('both');
+    expect(serializeMarketReviewRegions(['tw', 'hk'])).toBe('hk,tw');
+    expect(serializeMarketReviewRegions(['hk', 'us', 'jp', 'kr'])).toBe('hk,us,jp,kr');
+    expect(serializeMarketReviewRegions(['hk', 'us', 'jp', 'kr', 'tw'])).toBe('both');
   });
 
   it('keeps the runtime-resolved server default opaque and emits a canonical override', () => {
@@ -31,7 +31,8 @@ describe('MarketReviewRegionSelector', () => {
     expect(screen.getByRole('button', { name: '选择大盘复盘市场' })).not.toHaveTextContent('A 股');
     fireEvent.click(screen.getByRole('button', { name: '选择大盘复盘市场' }));
     expect(screen.getByText('由服务器在提交时决定')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /A 股/ })).not.toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: /A 股/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /港股/ })).not.toBeChecked();
     expect(screen.getByRole('checkbox', { name: /美股/ })).not.toBeChecked();
 
     fireEvent.click(screen.getByRole('checkbox', { name: /台股/ }));
@@ -51,7 +52,7 @@ describe('MarketReviewRegionSelector', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '选择大盘复盘市场' }));
     fireEvent.click(screen.getByRole('button', { name: '全部市场' }));
-    expect(onChange).toHaveBeenLastCalledWith(['cn', 'hk', 'us', 'jp', 'kr', 'tw']);
+    expect(onChange).toHaveBeenLastCalledWith(['hk', 'us', 'jp', 'kr', 'tw']);
 
     fireEvent.click(screen.getByRole('button', { name: /服务器默认/ }));
     expect(onChange).toHaveBeenLastCalledWith(undefined);
@@ -68,12 +69,12 @@ describe('MarketReviewRegionSelector', () => {
     fireEvent.click(trigger);
     const menu = screen.getByRole('dialog', { name: '选择大盘复盘市场' });
     const us = screen.getByRole('checkbox', { name: /美股/ });
-    const cn = screen.getByRole('checkbox', { name: /A 股/ });
+    const hk = screen.getByRole('checkbox', { name: /港股/ });
     expect(us).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('checkbox', { name: /台股/ })).toHaveAttribute('aria-checked', 'true');
-    expect(cn).toHaveAttribute('aria-checked', 'false');
+    expect(hk).toHaveAttribute('aria-checked', 'false');
     expect(us.querySelector('svg')).toHaveClass('text-foreground', 'opacity-100');
-    expect(cn.querySelector('svg')).toHaveClass('opacity-0');
+    expect(hk.querySelector('svg')).toHaveClass('opacity-0');
     expect(menu).toHaveClass('bg-card', 'border-border', 'rounded-[var(--radius)]');
 
     for (const element of [trigger, menu, ...Array.from(menu.querySelectorAll('*'))]) {
@@ -106,7 +107,7 @@ describe('MarketReviewRegionSelector', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '选择大盘复盘市场' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    const cnCheckbox = screen.getByRole('checkbox', { name: /A 股/ });
+    const hkCheckbox = screen.getByRole('checkbox', { name: /港股/ });
 
     rerender(
       <UiLanguageProvider>
@@ -116,7 +117,7 @@ describe('MarketReviewRegionSelector', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '选择大盘复盘市场' })).toBeDisabled();
-    fireEvent.click(cnCheckbox);
+    fireEvent.click(hkCheckbox);
     expect(onChange).not.toHaveBeenCalled();
   });
 

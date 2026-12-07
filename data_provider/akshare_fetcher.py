@@ -45,6 +45,11 @@ from tenacity import (
 
 from src.patches.eastmoney_patch import eastmoney_patch
 from src.config import get_config
+from src.services.market_symbol_utils import (  # noqa: F401  (re-exported for legacy imports)
+    _is_us_code,
+    is_hk_stock_code,
+    is_hk_stock_code as _is_hk_code,
+)
 from src.services.stock_list_parser import ParseStatus, parse_analysis_target
 from .base import BaseFetcher, DataFetchError, RateLimitError, STANDARD_COLUMNS, is_bse_code, is_st_stock, is_kc_cy_stock, normalize_stock_code
 from .realtime_types import (
@@ -127,38 +132,6 @@ def _is_etf_code(stock_code: str) -> bool:
     return code.startswith(etf_prefixes) and len(code) == 6
 
 
-def _is_hk_code(stock_code: str) -> bool:
-    """
-    判断代码是否为港股
-
-    港股代码规则：
-    - 4-5 位数字代码，如 '00700' (腾讯控股)、'0001' (长和)、'0941' (中国移动)
-    - 部分港股代码可能带有前缀，如 'hk00700', 'hk1810'
-
-    与 ``data_provider.base._is_hk_market`` 以及
-    ``YfinanceFetcher._convert_stock_code`` / ``LongbridgeFetcher._is_hk_code``
-    对裸港股码的位数范围 (4-5 位) 保持一致，避免 ``DataFetcherManager``
-    路由层判 HK 后被 ``AkshareFetcher`` 内部拒绝造成的调用链断口。
-
-    Args:
-        stock_code: 股票代码
-
-    Returns:
-        True 表示是港股代码，False 表示不是港股代码
-    """
-    # 去除可能的 'hk' 前缀并检查是否为纯数字
-    code = stock_code.strip().lower()
-    if code.endswith('.hk'):
-        numeric_part = code[:-3]
-        return numeric_part.isdigit() and 1 <= len(numeric_part) <= 5
-    if code.startswith('hk'):
-        # 带 hk 前缀的一定是港股，去掉前缀后应为纯数字（1-5位）
-        numeric_part = code[2:]
-        return numeric_part.isdigit() and 1 <= len(numeric_part) <= 5
-    # 无前缀时，4-5位纯数字才视为港股（A 股 / BSE 全部为 6 位，不冲突）
-    return code.isdigit() and 4 <= len(code) <= 5
-
-
 def _normalize_tencent_volume(fields: List[str]) -> Optional[int]:
     """
     将腾讯实时行情成交量归一为股。
@@ -207,46 +180,6 @@ def _parse_tencent_amount(fields: List[str]) -> Optional[float]:
 
     amount_wan = safe_float(fields[37]) if len(fields) > 37 and fields[37] else None
     return amount_wan * 10000 if amount_wan is not None else None
-
-
-def is_hk_stock_code(stock_code: str) -> bool:
-    """
-    Public API: determine if a stock code is a Hong Kong stock.
-
-    Delegates to _is_hk_code for internal compatibility.
-
-    Args:
-        stock_code: Stock code (e.g. '00700', 'hk00700')
-
-    Returns:
-        True if HK stock, False otherwise
-    """
-    return _is_hk_code(stock_code)
-
-
-def _is_us_code(stock_code: str) -> bool:
-    """
-    判断代码是否为美股股票（不包括美股指数）。
-
-    委托给 us_index_mapping 模块的 is_us_stock_code()。
-
-    Args:
-        stock_code: 股票代码
-
-    Returns:
-        True 表示是美股代码，False 表示不是美股代码
-
-    Examples:
-        >>> _is_us_code('AAPL')
-        True
-        >>> _is_us_code('TSLA')
-        True
-        >>> _is_us_code('SPX')
-        False
-        >>> _is_us_code('600519')
-        False
-    """
-    return is_us_stock_code(stock_code)
 
 
 def _to_sina_tx_symbol(stock_code: str) -> str:

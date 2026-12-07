@@ -1162,10 +1162,10 @@ class RealRunClosureMarkerTestCase(unittest.TestCase):
             "database_path": str(
                 Path(self.temp_dir.name) / "data" / "stock_analysis.db"
             ),
-            "stock_list": ["600519", "000001"],
+            "stock_list": ["AAPL", "MSFT"],
             "market_review_enabled": False,
             "daily_market_context_enabled": False,
-            "market_review_region": "cn",
+            "market_review_region": "us",
             "trading_day_check_enabled": False,
             "merge_email_notification": False,
             "single_stock_notify": False,
@@ -1265,7 +1265,7 @@ class RealRunClosureMarkerTestCase(unittest.TestCase):
         # Blocker OR-COR-0438bcbe: 600519 succeeds, 000001 fails (the fake
         # pipeline boundary returns only the successful result, mirroring
         # the real pipeline contract of returning just the successes).
-        results = [self._analysis_result("600519")]
+        results = [self._analysis_result("AAPL")]
 
         result = self._run_real_full_analysis(results=results)
 
@@ -1404,14 +1404,14 @@ class SerialStartupDedupRegressionTestCase(unittest.TestCase):
             "agent_event_monitor_interval_minutes": 5,
             "daily_market_context_enabled": False,
             "market_review_enabled": False,
-            "market_review_region": "cn",
+            "market_review_region": "us",
             "trading_day_check_enabled": False,
             "merge_email_notification": False,
             "single_stock_notify": False,
             "analysis_delay": 0,
             "report_type": "simple",
             "report_language": "zh",
-            "stock_list": ["600519", "000001"],
+            "stock_list": ["AAPL", "MSFT"],
             "database_path": str(
                 Path(self.temp_dir.name) / "data" / "stock_analysis.db"
             ),
@@ -1550,8 +1550,8 @@ class SerialStartupDedupRegressionTestCase(unittest.TestCase):
         args = self._make_args()
         marker_path_a = analysis_run_marker_path(config_a)
         results = [
-            self._analysis_result("600519"),
-            self._analysis_result("000001"),
+            self._analysis_result("AAPL"),
+            self._analysis_result("MSFT"),
         ]
 
         run_ok = self._run_real_full_analysis(
@@ -1586,7 +1586,7 @@ class SerialStartupDedupRegressionTestCase(unittest.TestCase):
             "serial-a: the marker must be stamped with today's run date",
         )
         self.assertTrue(
-            {"600519", "000001"}.issubset(set(payload["stock_codes"])),
+            {"AAPL", "MSFT"}.issubset(set(payload["stock_codes"])),
             "serial-a: the covered stock_codes "
             f"{payload['stock_codes']} must contain every analyzed "
             "target 600519/000001",

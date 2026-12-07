@@ -811,10 +811,10 @@ class TestMarketReviewFieldsRegistered(unittest.TestCase):
         self.assertEqual(field["category"], "system")
         self.assertEqual(field["data_type"], "string")
         self.assertEqual(field["ui_control"], "text")
-        self.assertEqual(field["default_value"], "cn")
+        self.assertEqual(field["default_value"], "us")
         self.assertEqual(
             field["validation"]["allowed_values"],
-            ["cn", "hk", "us", "jp", "kr", "tw", "both"],
+            ["hk", "us", "jp", "kr", "tw", "both"],
         )
         self.assertEqual(
             field["validation"]["delimiter"],
@@ -917,7 +917,7 @@ class TestBaseCurrencySetting(unittest.TestCase):
 
         self.assertEqual(field["category"], "base")
         self.assertEqual(field["ui_control"], "select")
-        self.assertEqual(field["default_value"], "CNY")
+        self.assertEqual(field["default_value"], "USD")
         self.assertEqual(
             [option["value"] for option in field["options"]],
             ["USD", "CNY", "HKD", "TWD", "JPY", "KRW"],
@@ -938,7 +938,13 @@ class TestBaseCurrencySetting(unittest.TestCase):
 
         from src.config import Config
 
-        cases = [("USD", "USD", False), ("usd", "USD", False), ("EUR", "CNY", True), (None, "CNY", False)]
+        cases = [
+            ("USD", "USD", False),
+            ("usd", "USD", False),
+            ("CNY", "CNY", False),
+            ("EUR", "USD", True),
+            (None, "USD", False),
+        ]
         for raw, expected, warns in cases:
             env = {} if raw is None else {"BASE_CURRENCY": raw}
             with self.subTest(raw=raw), patch("src.config.setup_env"), patch.object(

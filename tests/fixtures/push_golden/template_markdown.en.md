@@ -7,7 +7,7 @@
 ## Summary
 
 
-**贵州茅台(600519)**: 【Reduce】 | Score 38 | Bearish
+**Apple(AAPL)**: 【Reduce】 | Score 38 | Bearish
 
 
 
@@ -22,7 +22,7 @@
 
 
 
-## 贵州茅台 (600519)
+## Apple (AAPL)
 
 
 

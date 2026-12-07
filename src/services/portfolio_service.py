@@ -18,6 +18,7 @@ from data_provider.base import canonical_stock_code, normalize_stock_code
 from src.config import get_config
 from src.services import fx_service as fx_service_module
 from src.services.fx_service import FxService
+from src.services.market_symbol_utils import UnsupportedMarketError, ensure_not_mainland_a_share
 from src.utils.currency import currency_for_market, resolve_base_currency
 from src.repositories.portfolio_repo import (
     DuplicateTradeDedupHashError,
@@ -50,6 +51,8 @@ VALID_CORPORATE_ACTIONS = {"cash_dividend", "split_adjustment"}
 # Currency that jp/kr/tw events defaulted to before native JPY/KRW/TWD defaults.
 # Independent of BASE_CURRENCY (the aggregation currency).
 LEGACY_DEFAULT_CURRENCY = "CNY"
+# Retired market value: stored cn accounts stay readable/deletable, no new trades.
+LEGACY_CN_MARKET = "cn"
 LEGACY_CNY_DEFAULT_MARKETS = frozenset({"jp", "kr", "tw"})
 PORTFOLIO_FX_REFRESH_DISABLED_REASON = "portfolio_fx_update_disabled"
 PORTFOLIO_REALTIME_QUOTE_MAX_WORKERS = 4
@@ -323,6 +326,10 @@ class PortfolioService:
         try:
             account = self._require_active_account_in_session(session=session, account_id=account_id)
             market_norm = self._normalize_market(market or account.market)
+            # Mainland A-share accounts and codes stay readable but take no new trades.
+            ensure_not_mainland_a_share(symbol)
+            if market_norm == LEGACY_CN_MARKET:
+                raise UnsupportedMarketError(symbol)
             self._validate_trade_identity(
                 account_id=account_id,
                 trade_uid=trade_uid_norm,
@@ -1777,7 +1784,7 @@ class PortfolioService:
     @staticmethod
     def _base_currency(config: Any = None) -> str:
         """Configured BASE_CURRENCY used for portfolio aggregation and new accounts."""
-        return resolve_base_currency(config if config is not None else get_config()) or "CNY"
+        return resolve_base_currency(config if config is not None else get_config()) or "USD"
 
     def convert_amount(
         self,

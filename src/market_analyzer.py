@@ -345,7 +345,7 @@ class MarketAnalyzer:
         from src.utils.currency import currency_for_market, resolve_base_currency
 
         native = currency_for_market(self.region)
-        base = resolve_base_currency(self.config) or "CNY"
+        base = resolve_base_currency(self.config) or "USD"
         raw_amount = amount * self._turnover_raw_multiplier()
         result: Dict[str, Any] = {
             "native_currency": native,

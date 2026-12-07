@@ -342,7 +342,7 @@ export const SYSTEM_CONFIG_I18N_ZH_TW: {
     "RUN_IMMEDIATELY": "程式啟動後立即執行一次分析任務。",
     "MARKET_REVIEW_ENABLED": "是否啟用大盤復盤流程。",
     "DAILY_MARKET_CONTEXT_ENABLED": "預設開啟。開啟後會把當日大盤摘要注入個股分析，並在高風險或退潮環境下軟化激進買入建議；關閉後仍可執行大盤復盤。",
-    "MARKET_REVIEW_REGION": "大盤復盤預設市場區域（如 cn/hk/us/jp/kr/tw/both），支援逗號分隔子集，如 `cn,us,jp`。",
+    "MARKET_REVIEW_REGION": "大盤復盤預設市場區域（如 hk/us/jp/kr/tw/both，預設 us），支援逗號分隔子集，如 `hk,us,jp`；陸股 cn 已移除。",
     "MARKET_REVIEW_COLOR_SCHEME": "控制大盤復盤指數漲跌幅圖示顏色：green_up 為綠漲紅跌，red_up 為紅漲綠跌。",
     "ANALYSIS_DELAY": "啟動任務前的延遲秒數，可用於等待依賴服務就緒。",
     "SAVE_CONTEXT_SNAPSHOT": "控制是否持久化整份分析歷史 context_snapshot；關閉後不會儲存低敏輸入概覽、市場階段摘要和增強上下文，但不影響當次分析的 pack 構建或 Prompt 摘要。",
@@ -400,7 +400,7 @@ export const SYSTEM_CONFIG_I18N_ZH_TW: {
     "OPENAI_TEMPERATURE": "OpenAI 相容模型的溫度參數，範圍 [0.0, 2.0]。",
     "OPENAI_VISION_MODEL": "圖片識別使用的模型（部分 API 如 DeepSeek 不支援視覺）；留空則使用 OPENAI_MODEL。",
     "SCREENING_ENABLED": "啟用 DSA 內建選股頁。實作基於 AlphaSift，作為 DSA 的一部分維護；預設關閉。",
-    "BASE_CURRENCY": "持股彙總與風險使用的幣別，也是報告、選股、大盤復盤中原生價格旁約當值的幣別；預設 CNY。"
+    "BASE_CURRENCY": "持股彙總與風險使用的幣別，也是報告、選股、大盤復盤中原生價格旁約當值的幣別；預設 USD。"
   },
   "fieldOptionLabels": {
     "NEWS_STRATEGY_PROFILE": {

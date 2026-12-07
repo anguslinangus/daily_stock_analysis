@@ -161,16 +161,16 @@ def test_agent_chat_forwards_stock_context_to_executor(tmp_path: Path) -> None:
         response = TestClient(create_app(static_dir=tmp_path / "static")).post(
             "/api/v1/agent/chat",
             json={
-                "message": "分析600519，如果不考虑 TTM 呢",
+                "message": "分析AAPL，如果不考虑 TTM 呢",
                 "session_id": "s1",
-                "context": {"stock_code": "600519", "stock_name": "匿名标的"},
+                "context": {"stock_code": "AAPL", "stock_name": "匿名标的"},
             },
         )
 
     assert response.status_code == 200
     kwargs = executor.prepare_turn.call_args.kwargs
-    assert kwargs["context"]["stock_code"] == "600519"
-    assert kwargs["context"]["canonical_id"] == "sh600519"
+    assert kwargs["context"]["stock_code"] == "AAPL"
+    assert kwargs["context"]["canonical_id"] == "AAPL"
     assert kwargs["context"]["stock_name"] != "匿名标的"
     assert kwargs["context"]["report_language"] == "en"
 
@@ -296,7 +296,7 @@ def test_agent_chat_inherits_saved_skills_without_rewriting_session_state(tmp_pa
                 "message": "follow up",
                 "session_id": "saved-session",
                 "context": {
-                    "stock_code": "600519",
+                    "stock_code": "AAPL",
                     "skills": ["old_skill"],
                     "strategies": ["older_strategy"],
                 },

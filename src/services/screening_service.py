@@ -1684,7 +1684,7 @@ def _normalize_strategy(raw: Any) -> Dict[str, Any]:
 def _config_base_currency(config: Any) -> str:
     from src.utils.currency import resolve_base_currency
 
-    return resolve_base_currency(config) or "CNY"
+    return resolve_base_currency(config) or "USD"
 
 
 def _screening_currency_context(market: str, base_currency: str) -> Dict[str, Any]:

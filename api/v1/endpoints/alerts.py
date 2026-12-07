@@ -18,6 +18,7 @@ from api.v1.schemas.alerts import (
     AlertRuleUpdateRequest,
     AlertTriggerListResponse,
 )
+from api.v1.errors import reject_mainland_a_share
 from api.v1.schemas.common import ErrorResponse
 from src.config import get_config
 from src.services.alert_worker import AlertWorker
@@ -62,6 +63,8 @@ def _internal_error(message: str, exc: Exception) -> HTTPException:
     summary="Create alert rule",
 )
 def create_rule(request: AlertRuleCreateRequest) -> AlertRuleItem:
+    if request.target_scope == "single_symbol":
+        reject_mainland_a_share(request.target)
     service = AlertService()
     try:
         return AlertRuleItem(**service.create_rule(request.model_dump()))
@@ -129,6 +132,8 @@ def get_rule(rule_id: int) -> AlertRuleItem:
     summary="Update alert rule",
 )
 def update_rule(rule_id: int, request: AlertRuleUpdateRequest) -> AlertRuleItem:
+    if request.target_scope in (None, "single_symbol"):
+        reject_mainland_a_share(request.target)
     service = AlertService()
     try:
         payload = request.model_dump(exclude_unset=True)

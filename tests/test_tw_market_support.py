@@ -58,15 +58,15 @@ def test_normalize_and_detect_tw_suffix_codes() -> None:
     assert detect_market("0050.TW") == "tw"
     assert detect_market("006208.TW") == "tw"  # 6-digit ETF
     assert detect_market("6505.TWO") == "tw"
-    # Bare numeric codes must stay A-share to avoid collision with .TW opt-in.
-    assert detect_market("2330") == "cn"
+    # Bare numeric codes are never detected as tw (the .TW/.TWO suffix is
+    # required) and there is no 'cn' fallback.
+    assert detect_market("2330") is None
 
     assert get_market_for_stock("2330.TW") == "tw"
     assert get_market_for_stock("6505.TWO") == "tw"
-    # A bare 6-digit code that doubles as a TW ETF (e.g. 006208) must stay
-    # A-share without the explicit .TW suffix. (Bare 4-digit codes like "2330"
-    # are unrecognized -> None / fail-open, which is existing behavior.)
-    assert get_market_for_stock("006208") == "cn"
+    # A bare 6-digit code that doubles as a TW ETF (e.g. 006208) is not
+    # detected as tw without the explicit .TW suffix and has no market.
+    assert get_market_for_stock("006208") is None
 
     assert is_code_like("2330.TW") is True
     assert is_code_like("6505.TWO") is True

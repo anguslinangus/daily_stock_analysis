@@ -37,6 +37,7 @@ from src.services.run_diagnostics import (
 )
 from src.schemas.market_light import MARKET_LIGHT_REGIONS
 from src.utils.market_review_region import (
+    LEGACY_MARKET_REVIEW_REGION_CN,
     MARKET_REVIEW_REGION_ORDER,
     normalize_market_review_region_lenient,
 )
@@ -55,6 +56,9 @@ _MARKET_REVIEW_MARKETS = (
     ('tw', 'tw_title', '台股'),
 )
 _MARKET_REVIEW_REGION_ORDER = MARKET_REVIEW_REGION_ORDER
+# Rendering stored payloads keeps the legacy cn section (first, as before) so
+# historical A-share market reviews stay readable; new runs never produce it.
+_MARKET_REVIEW_RENDER_ORDER = (LEGACY_MARKET_REVIEW_REGION_CN, *MARKET_REVIEW_REGION_ORDER)
 
 
 @dataclass
@@ -176,7 +180,7 @@ def _market_review_region_metadata(region: Any) -> str:
 def _resolve_market_review_regions(raw_region: Optional[str]) -> list[str]:
     """Normalize MARKET_REVIEW_REGION into an ordered, non-empty region list."""
 
-    normalized = normalize_market_review_region_lenient(raw_region) or "cn"
+    normalized = normalize_market_review_region_lenient(raw_region) or "us"
     return normalized.split(",")
 
 
@@ -219,7 +223,7 @@ def run_market_review(
     raw_region = (
         override_region
         if override_region is not None
-        else (getattr(runtime_config, 'market_review_region', 'cn') or 'cn')
+        else (getattr(runtime_config, 'market_review_region', 'us') or 'us')
     )
     run_markets = _resolve_market_review_regions(raw_region)
     persist_region = ','.join(run_markets) if len(run_markets) > 1 else run_markets[0]
@@ -576,7 +580,7 @@ def _render_market_review_payload_body(payload: Dict[str, Any]) -> str:
         if isinstance(markdown_report, str) and markdown_report.strip():
             original_markdown = markdown_report.strip()
             rendered = original_markdown
-            for market in _MARKET_REVIEW_REGION_ORDER:
+            for market in _MARKET_REVIEW_RENDER_ORDER:
                 market_payload = markets.get(market)
                 if not isinstance(market_payload, dict):
                     continue
@@ -593,7 +597,7 @@ def _render_market_review_payload_body(payload: Dict[str, Any]) -> str:
                 )
             return rendered
         parts = []
-        for market in _MARKET_REVIEW_REGION_ORDER:
+        for market in _MARKET_REVIEW_RENDER_ORDER:
             market_payload = markets.get(market)
             if isinstance(market_payload, dict):
                 parts.append(_render_single_market_review_payload(market_payload))

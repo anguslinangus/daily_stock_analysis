@@ -15,6 +15,7 @@ from typing import List, Optional, Tuple, Union
 
 from bot.commands.base import BotCommand
 from bot.models import BotMessage, BotResponse
+from src.services.market_symbol_utils import is_mainland_a_share_code, mainland_a_share_rejection_message
 from src.services.stock_code_utils import is_code_like, resolve_index_stock_code_for_analysis
 from src.services.stock_list_parser import (
     AnalysisTarget,
@@ -33,8 +34,8 @@ class AnalyzeCommand(BotCommand):
     分析指定股票代码或已登记指数，生成 AI 分析报告并推送。
     
     用法：
-        /analyze 600519       - 分析贵州茅台（精简报告）
-        /analyze 600519 full  - 分析并生成完整报告
+        /analyze AAPL         - 分析 Apple（精简报告）
+        /analyze AAPL full    - 分析并生成完整报告
         /analyze sh000016     - 分析上证50指数
         /analyze 930955.CSI   - 分析红利低波100指数（alias 收敛）
         /analyze 上证50       - 按注册名称分析上证50指数
@@ -67,6 +68,8 @@ class AnalyzeCommand(BotCommand):
         raw = (args[0] or "").strip()
         if not raw:
             return BotResponse.error_response("请输入股票代码或指数名称")
+        if is_mainland_a_share_code(raw):
+            return BotResponse.error_response(mainland_a_share_rejection_message(raw))
 
         # 检查是否需要完整报告（默认精简，传 full/完整/详细 切换）
         report_type = "simple"
@@ -82,6 +85,8 @@ class AnalyzeCommand(BotCommand):
                 return BotResponse.error_response(error_msg)
             if isinstance(analysis_target, str):
                 return BotResponse.error_response(analysis_target)
+            if is_mainland_a_share_code(code):
+                return BotResponse.error_response(mainland_a_share_rejection_message(code))
 
             logger.info(f"[AnalyzeCommand] 分析标的: {code}, 报告类型: {report_type}")
 
@@ -234,7 +239,7 @@ class AnalyzeCommand(BotCommand):
         if is_code_like(raw) or re.fullmatch(r"(?:sh|sz)\d{6}", normalized):
             return None, (
                 f"无效的标的代码: `{raw}`"
-                f"（A股6位数字 / HK+5位数字 / 美股1-5个字母 / 已登记指数代码或名称）"
+                f"（HK+5位数字 / 美股1-5个字母 / 日韩台股需带 .T/.KS/.KQ/.TW/.TWO 后缀）"
             )
 
         # 8) Name input → stock-name fallback.

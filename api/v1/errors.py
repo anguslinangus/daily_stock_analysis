@@ -31,3 +31,28 @@ def error_json_response(status_code: int, error: str, message: str, *, detail: A
         status_code=status_code,
         content=error_body(error, message, detail=detail),
     )
+
+
+def unsupported_market_error(code: str) -> HTTPException:
+    """HTTP 400 for a mainland A-share code (``error_code`` ``unsupported_market_cn``).
+
+    The body keeps the shared ``error``/``message`` shape and also carries
+    ``error_code`` so clients can branch on it explicitly.
+    """
+    from src.services.market_symbol_utils import (
+        UNSUPPORTED_MARKET_CN_ERROR_CODE,
+        mainland_a_share_rejection_message,
+    )
+
+    body = error_body(UNSUPPORTED_MARKET_CN_ERROR_CODE, mainland_a_share_rejection_message(code))
+    body["error_code"] = UNSUPPORTED_MARKET_CN_ERROR_CODE
+    return HTTPException(status_code=400, detail=body)
+
+
+def reject_mainland_a_share(*codes: Any) -> None:
+    """Raise :func:`unsupported_market_error` for the first A-share code given."""
+    from src.services.market_symbol_utils import is_mainland_a_share_code
+
+    for code in codes:
+        if isinstance(code, str) and is_mainland_a_share_code(code):
+            raise unsupported_market_error(code)

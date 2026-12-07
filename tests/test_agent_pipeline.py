@@ -1736,7 +1736,7 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
                 success=True,
                 content="{}",
                 dashboard={
-                    "stock_name": "贵州茅台",
+                    "stock_name": "Apple",
                     "sentiment_score": 80,
                     "trend_prediction": "看多",
                     "operation_advice": "持有",
@@ -1759,10 +1759,10 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             mock_build_executor.return_value = mock_executor
 
             result = pipeline._analyze_with_agent(
-                code="600519",
+                code="AAPL",
                 report_type=ReportType.SIMPLE,
                 query_id="q-review-hold-to-buy",
-                stock_name="贵州茅台",
+                stock_name="Apple",
                 realtime_quote=None,
                 chip_data=None,
             )
@@ -2059,7 +2059,7 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             pipeline._extract_decision_signal_after_history_save = MagicMock()
 
             trend_result = TrendAnalysisResult(
-                code="002812",
+                code="AAPL",
                 trend_status=TrendStatus.BULL,
                 buy_signal=BuySignal.SELL,
                 signal_score=30,
@@ -2078,10 +2078,10 @@ class TestAnalyzeWithAgentStockName(unittest.TestCase):
             }
 
             result = pipeline._analyze_with_agent(
-                code="002812",
+                code="AAPL",
                 report_type=ReportType.SIMPLE,
                 query_id="q-agent-stability",
-                stock_name="恩捷股份",
+                stock_name="Apple",
                 realtime_quote={"price": 30.4, "change_pct": -2.1},
                 chip_data=None,
                 fundamental_context=fundamental_context,

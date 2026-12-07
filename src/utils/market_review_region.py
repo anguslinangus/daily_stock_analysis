@@ -4,7 +4,11 @@
 from typing import Optional
 
 
-MARKET_REVIEW_REGION_ORDER = ("cn", "hk", "us", "jp", "kr", "tw")
+# Mainland China ('cn') is no longer a market-review region; legacy ``cn``
+# tokens are dropped (the config parser logs one warning).
+MARKET_REVIEW_REGION_ORDER = ("hk", "us", "jp", "kr", "tw")
+MARKET_REVIEW_REGION_DEFAULT = "us"
+LEGACY_MARKET_REVIEW_REGION_CN = "cn"
 MARKET_REVIEW_REGION_SET = frozenset(MARKET_REVIEW_REGION_ORDER)
 MARKET_REVIEW_REGION_ALL = ",".join(MARKET_REVIEW_REGION_ORDER)
 MARKET_REVIEW_REGION_VALID_INPUTS = (*MARKET_REVIEW_REGION_ORDER, "both")
@@ -13,12 +17,13 @@ MARKET_REVIEW_REGION_VALID_INPUTS = (*MARKET_REVIEW_REGION_ORDER, "both")
 def normalize_market_review_region_lenient(value: Optional[str]) -> Optional[str]:
     """Normalize persistent config input while preserving legacy filtering.
 
-    ``None`` and an empty string retain the historical ``cn`` default. Comma
-    lists keep only supported markets, and ``both`` expands to every market.
-    ``None`` is returned only when a non-defaultable value has no valid token.
+    ``None`` and an empty string use the ``us`` default. Comma lists keep only
+    supported markets (a legacy ``cn`` token is dropped), and ``both`` expands
+    to ``hk,us,jp,kr,tw``. ``None`` is returned only when a non-defaultable
+    value has no valid token.
     """
 
-    normalized = str(value or "cn").strip().lower()
+    normalized = str(value or MARKET_REVIEW_REGION_DEFAULT).strip().lower()
     if normalized in MARKET_REVIEW_REGION_SET:
         return normalized
     if normalized == "both":
@@ -46,7 +51,7 @@ def normalize_market_review_region_strict(value: str) -> str:
     normalized = value.strip().lower()
     valid_hint = (
         f"{', '.join(MARKET_REVIEW_REGION_VALID_INPUTS)}，"
-        "或 cn/hk/us/jp/kr/tw 的合法逗号分隔组合"
+        "或 hk/us/jp/kr/tw 的合法逗号分隔组合"
     )
     if not normalized:
         raise ValueError(f"region 不能为空；合法值：{valid_hint}")

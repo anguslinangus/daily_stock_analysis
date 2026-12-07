@@ -66,7 +66,6 @@ type MarketReviewNotice = {
 } | null;
 
 const MARKET_REVIEW_REGION_LABEL_KEYS: Record<MarketReviewRegion, UiTextKey> = {
-  cn: 'home.marketRegionCn',
   hk: 'home.marketRegionHk',
   us: 'home.marketRegionUs',
   jp: 'home.marketRegionJp',
@@ -75,7 +74,7 @@ const MARKET_REVIEW_REGION_LABEL_KEYS: Record<MarketReviewRegion, UiTextKey> = {
 };
 
 /**
- * Backend region codes (`cn`, `cn,us`, `both`) as interface labels (A 股 + 美股). Unknown codes are dropped,
+ * Backend region codes (`us`, `hk,us`, `both`) as interface labels (港股 + 美股). Unknown or legacy codes (`cn`) are dropped,
  * so raw backend text never reaches the page; returns null when nothing is recognised.
  */
 function formatMarketReviewRegionLabel(region: string | null | undefined, t: (key: UiTextKey) => string): string | null {

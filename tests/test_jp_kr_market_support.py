@@ -58,11 +58,11 @@ def test_normalize_and_detect_jp_kr_suffix_codes() -> None:
     assert detect_market("6758.T") == "jp"
     assert detect_market("005930.KS") == "kr"
     assert detect_market("247540.KQ") == "kr"
-    assert detect_market("005930") == "cn"
+    assert detect_market("005930") is None
 
     assert get_market_for_stock("7203.T") == "jp"
     assert get_market_for_stock("005930.KS") == "kr"
-    assert get_market_for_stock("005930") == "cn"
+    assert get_market_for_stock("005930") is None
 
     assert is_code_like("7203.T") is True
     assert is_code_like("005930.KS") is True

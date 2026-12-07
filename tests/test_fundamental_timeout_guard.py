@@ -10,35 +10,6 @@ import pytest
 from data_provider.base import DataFetcherManager
 
 
-def test_repeated_capital_flow_timeouts_do_not_spawn_more_background_workers():
-    release = Event()
-    workers = []
-    config = SimpleNamespace(fundamental_retry_max=2, fundamental_fetch_timeout_seconds=0.01)
-
-    def blocked(_stock_code):
-        workers.append(current_thread())
-        release.wait()
-        return {"stock_flow": {"today_main_net_inflow": 1}}
-
-    try:
-        with patch("src.config.get_config", return_value=config), patch(
-            "data_provider.fundamental_adapter.AkshareFundamentalAdapter.get_capital_flow",
-            side_effect=blocked,
-        ):
-            # Each analysis pipeline can create a new manager; a per-manager
-            # guard would still leak one background request per analysis.
-            for index in range(12):
-                manager = DataFetcherManager(fetchers=[])
-                block = manager.get_capital_flow_context(f"{600000 + index}")
-                assert block["status"] == "failed"
-            assert len(workers) == 1
-    finally:
-        release.set()
-        for worker in workers:
-            worker.join(timeout=2)
-            assert not worker.is_alive()
-
-
 @pytest.mark.parametrize("raises", [False, True])
 def test_quarantine_releases_only_after_real_worker_exit(raises):
     manager = DataFetcherManager(fetchers=[])
@@ -174,50 +145,3 @@ def test_completion_at_join_boundary_does_not_leave_stale_quarantine():
     assert key not in DataFetcherManager._fundamental_timed_out_workers
 
 
-def test_capital_flow_quarantine_preserves_other_blocks_and_recovers():
-    manager = DataFetcherManager(fetchers=[])
-    config = SimpleNamespace(
-        enable_fundamental_pipeline=True,
-        fundamental_cache_ttl_seconds=0,
-        fundamental_stage_timeout_seconds=2,
-        fundamental_fetch_timeout_seconds=0.1,
-        fundamental_retry_max=2,
-    )
-    release = Event()
-    workers = []
-    capital_payload = {"stock_flow": {"today_main_net_inflow": 1}}
-
-    def blocked(_stock_code):
-        workers.append(current_thread())
-        release.wait()
-        return capital_payload
-
-    quote = SimpleNamespace(pe_ratio=10)
-    bundle = {"status": "ok", "growth": {"roe": 10}, "earnings": {"revenue": 1}, "institution": {"count": 1}}
-    dragon = {"status": "ok", "is_on_list": True}
-    rankings = ([{"name": "top"}], [{"name": "bottom"}], [], "")
-    try:
-        with patch("src.config.get_config", return_value=config), \
-                patch.object(manager, "get_realtime_quote", return_value=quote), \
-                patch.object(manager._fundamental_adapter, "get_fundamental_bundle", return_value=bundle), \
-                patch.object(manager._fundamental_adapter, "get_dragon_tiger_flag", return_value=dragon), \
-                patch.object(manager, "_get_sector_rankings_with_meta", return_value=rankings), \
-                patch.object(manager._fundamental_adapter, "get_capital_flow", side_effect=blocked):
-            for _ in range(12):
-                context = manager.get_fundamental_context("600519")
-                assert context["status"] == "partial"
-                assert context["capital_flow"]["status"] == "failed"
-                assert context["valuation"]["status"] == "ok"
-                assert context["growth"]["status"] == "ok"
-                assert context["dragon_tiger"]["status"] == "ok"
-                assert context["boards"]["status"] == "ok"
-            assert len(workers) == 1
-    finally:
-        release.set()
-        for worker in workers:
-            worker.join(timeout=2)
-            assert not worker.is_alive()
-
-    with patch("src.config.get_config", return_value=config), \
-            patch.object(manager._fundamental_adapter, "get_capital_flow", return_value=capital_payload):
-        assert manager.get_capital_flow_context("600519")["status"] == "ok"

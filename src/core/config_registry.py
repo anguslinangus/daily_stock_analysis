@@ -1026,14 +1026,14 @@ _FIELD_DEFINITIONS: Dict[str, Dict[str, Any]] = {
     },
     "BASE_CURRENCY": {
         "title": "Base Currency",
-        "description": "Currency for portfolio totals and risk, and for the equivalents shown next to native prices in reports, screening, and market review. Defaults to CNY (upstream behavior).",
+        "description": "Currency for portfolio totals and risk, and for the equivalents shown next to native prices in reports, screening, and market review. Defaults to USD.",
         "category": "base",
         "data_type": "string",
         "ui_control": "select",
         "is_sensitive": False,
         "is_required": False,
         "is_editable": True,
-        "default_value": "CNY",
+        "default_value": "USD",
         "options": [
             {"label": "USD", "value": "USD"},
             {"label": "CNY", "value": "CNY"},
@@ -1046,8 +1046,8 @@ _FIELD_DEFINITIONS: Dict[str, Dict[str, Any]] = {
         "display_order": 18,
         "help_key": "settings.base.BASE_CURRENCY",
         "examples": [
-            "BASE_CURRENCY=CNY",
             "BASE_CURRENCY=USD",
+            "BASE_CURRENCY=CNY",
         ],
         "docs": [
             {
@@ -3642,7 +3642,7 @@ _FIELD_DEFINITIONS: Dict[str, Dict[str, Any]] = {
         "help_key": "settings.system.market_review",
         "examples": [
             "MARKET_REVIEW_ENABLED=true",
-            "MARKET_REVIEW_REGION=cn",
+            "MARKET_REVIEW_REGION=us",
         ],
         "docs": [
             {
@@ -3680,20 +3680,20 @@ _FIELD_DEFINITIONS: Dict[str, Dict[str, Any]] = {
     },
     "MARKET_REVIEW_REGION": {
         "title": "Market Review Region",
-        "description": "Market region for review: cn (A-shares), hk (Hong Kong), us (US stocks), jp (Japan), kr (Korea), tw (Taiwan), or both (all markets).",
+        "description": "Market region for review: hk (Hong Kong), us (US stocks), jp (Japan), kr (Korea), tw (Taiwan), or both (hk,us,jp,kr,tw). Legacy cn values are ignored.",
         "category": "system",
         "data_type": "string",
         "ui_control": "text",
         "is_sensitive": False,
         "is_required": False,
         "is_editable": True,
-        "default_value": "cn",
-        "options": ["cn", "hk", "us", "jp", "kr", "tw", "both"],
-        "validation": {"allowed_values": ["cn", "hk", "us", "jp", "kr", "tw", "both"], "delimiter": ","},
+        "default_value": "us",
+        "options": ["hk", "us", "jp", "kr", "tw", "both"],
+        "validation": {"allowed_values": ["hk", "us", "jp", "kr", "tw", "both"], "delimiter": ","},
         "display_order": 48,
         "help_key": "settings.system.market_review",
         "examples": [
-            "MARKET_REVIEW_REGION=cn",
+            "MARKET_REVIEW_REGION=us",
             "MARKET_REVIEW_REGION=tw",
             "MARKET_REVIEW_REGION=both",
         ],

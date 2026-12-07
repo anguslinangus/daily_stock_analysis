@@ -58,18 +58,19 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
 
     def test_resolve_market_review_regions_returns_ordered_non_empty_list(self) -> None:
         cases = [
-            (None, ["cn"]),
-            ("", ["cn"]),
-            ("both", ["cn", "hk", "us", "jp", "kr", "tw"]),
-            (" CN,US,cn ", ["cn", "us"]),
-            ("us,cn,us", ["cn", "us"]),
+            (None, ["us"]),
+            ("", ["us"]),
+            ("both", ["hk", "us", "jp", "kr", "tw"]),
+            (" CN,US,cn ", ["us"]),
+            ("us,cn,us", ["us"]),
             ("jp", ["jp"]),
             ("KR", ["kr"]),
             ("kr,jp,us", ["us", "jp", "kr"]),
-            ("eu,apac", ["cn"]),
-            (",,", ["cn"]),
+            ("eu,apac", ["us"]),
+            (",,", ["us"]),
             ("HK", ["hk"]),
-            ("invalid", ["cn"]),
+            ("invalid", ["us"]),
+            ("cn", ["us"]),
         ]
 
         for raw_region, expected in cases:
@@ -83,14 +84,14 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         notifier = self._make_notifier()
         market_analyzer = MagicMock()
         market_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
-            report="## 2026-04-10 A-share Market Recap\n\nBody",
-            market_light_snapshot={"region": "cn", "trade_date": "2026-04-10", "score": 60},
+            report="## 2026-04-10 Taiwan Market Recap\n\nBody",
+            market_light_snapshot={"region": "tw", "trade_date": "2026-04-10", "score": 60},
         )
 
         with patch.object(
             market_review_module,
             "get_config",
-            return_value=SimpleNamespace(report_language="en", market_review_region="cn"),
+            return_value=SimpleNamespace(report_language="en", market_review_region="tw"),
         ), patch.object(
             market_review_module,
             "MarketAnalyzer",
@@ -98,11 +99,11 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         ), patch.object(market_review_module, "_persist_market_review_history") as persist_history:
             result = run_market_review(notifier, send_notification=True)
 
-        self.assertEqual(result, "## 2026-04-10 A-share Market Recap\n\nBody")
+        self.assertEqual(result, "## 2026-04-10 Taiwan Market Recap\n\nBody")
         saved_content = notifier.save_report_to_file.call_args.args[0]
-        self.assertTrue(saved_content.startswith("[dsa-market-region]: # (cn)\n\n# Market Review\n\n"))
+        self.assertTrue(saved_content.startswith("[dsa-market-region]: # (tw)\n\n# Market Review\n\n"))
         sent_content = notifier.send.call_args.args[0]
-        self.assertTrue(sent_content.startswith("[dsa-market-region]: # (cn)\n\nMarket Review\n\n"))
+        self.assertTrue(sent_content.startswith("[dsa-market-region]: # (tw)\n\nMarket Review\n\n"))
         self.assertTrue(notifier.send.call_args.kwargs["email_send_to_all"])
         self.assertEqual(notifier.send.call_args.kwargs["route_type"], "report")
         persist_history.assert_called_once()
@@ -139,12 +140,12 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
 
     def test_run_market_review_passes_request_config_to_generation(self) -> None:
         notifier = self._make_notifier()
-        request_config = SimpleNamespace(report_language="en", market_review_region="cn")
-        global_config = SimpleNamespace(report_language="zh", market_review_region="cn")
+        request_config = SimpleNamespace(report_language="en", market_review_region="tw")
+        global_config = SimpleNamespace(report_language="zh", market_review_region="tw")
         market_analyzer = MagicMock()
         market_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
             report="English market review body",
-            market_light_snapshot={"region": "cn", "trade_date": "2026-04-10", "score": 60},
+            market_light_snapshot={"region": "tw", "trade_date": "2026-04-10", "score": 60},
         )
 
         with patch.object(
@@ -167,7 +168,7 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         self.assertEqual(persist_history.call_args.kwargs["config"], request_config)
         self.assertTrue(
             notifier.save_report_to_file.call_args.args[0].startswith(
-                "[dsa-market-region]: # (cn)\n\n# Market Review\n\n"
+                "[dsa-market-region]: # (tw)\n\n# Market Review\n\n"
             )
         )
         self.assertEqual(result.market_review_payload["language"], "en")
@@ -255,11 +256,6 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
 
     def test_run_market_review_merges_both_regions_with_english_wrappers(self) -> None:
         notifier = self._make_notifier()
-        cn_analyzer = MagicMock()
-        cn_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
-            report="CN body",
-            market_light_snapshot={"region": "cn", "trade_date": "2026-03-06", "score": 60},
-        )
         hk_analyzer = MagicMock()
         hk_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
             report="HK body",
@@ -293,11 +289,10 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         ), patch.object(
             market_review_module,
             "MarketAnalyzer",
-            side_effect=[cn_analyzer, hk_analyzer, us_analyzer, jp_analyzer, kr_analyzer, tw_analyzer],
+            side_effect=[hk_analyzer, us_analyzer, jp_analyzer, kr_analyzer, tw_analyzer],
         ), patch.object(market_review_module, "_persist_market_review_history") as persist_history:
             result = run_market_review(notifier, send_notification=True)
 
-        self.assertIn("# A-share Market Recap\n\nCN body", result)
         self.assertIn("# HK Market Recap\n\nHK body", result)
         self.assertIn("> Next market recap follows", result)
         self.assertIn("# US Market Recap\n\nUS body", result)
@@ -306,19 +301,19 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         self.assertIn("# Taiwan Market Recap\n\nTW body", result)
         saved_content = notifier.save_report_to_file.call_args.args[0]
         self.assertTrue(saved_content.startswith("# Market Review\n\n"))
-        self.assertIn("# A-share Market Recap\n\nCN body", saved_content)
+        self.assertNotIn("A-share", saved_content)
         self.assertIn("> Next market recap follows", saved_content)
         self.assertIn("# HK Market Recap\n\nHK body", saved_content)
         self.assertIn("# US Market Recap\n\nUS body", saved_content)
         self.assertIn("# Japan Market Recap\n\nJP body", saved_content)
         self.assertIn("# Korea Market Recap\n\nKR body", saved_content)
         self.assertIn(
-            "# A-share Market Recap\n\nCN body",
+            "# HK Market Recap\n\nHK body",
             persist_history.call_args.kwargs["markdown_report"],
         )
         self.assertEqual(
             set(persist_history.call_args.kwargs["market_light_snapshots"]),
-            {"cn", "hk", "us"},
+            {"hk", "us"},
         )
         sent_content = notifier.send.call_args.args[0]
         self.assertTrue(sent_content.startswith("Market Review\n\n"))
@@ -357,14 +352,14 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         self.assertNotIn("A股大盘复盘", result)
         self.assertNotIn("美股大盘复盘", result)
 
-    def test_run_market_review_comma_joined_subset_cn_us(self) -> None:
-        """Regression: compute_effective_region("both", {"cn","us"}) -> "cn,us"
-        must produce A-share + US report without HK."""
+    def test_run_market_review_comma_joined_subset_us_tw(self) -> None:
+        """Regression: compute_effective_region("both", {"us","tw"}) -> "us,tw"
+        must produce US + Taiwan report without HK."""
         notifier = self._make_notifier()
-        cn_analyzer = MagicMock()
-        cn_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
-            report="CN body",
-            market_light_snapshot={"region": "cn", "trade_date": "2026-03-06", "score": 60},
+        tw_analyzer = MagicMock()
+        tw_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
+            report="TW body",
+            market_light_snapshot={"region": "tw", "trade_date": "2026-03-06", "score": 60},
         )
         us_analyzer = MagicMock()
         us_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
@@ -375,29 +370,29 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         with patch.object(
             market_review_module,
             "get_config",
-            return_value=SimpleNamespace(report_language="zh", market_review_region="cn"),
+            return_value=SimpleNamespace(report_language="zh", market_review_region="tw"),
         ), patch.object(
             market_review_module,
             "MarketAnalyzer",
-            side_effect=[cn_analyzer, us_analyzer],
+            side_effect=[us_analyzer, tw_analyzer],
         ), patch.object(market_review_module, "_persist_market_review_history"):
             result = run_market_review(
-                notifier, send_notification=False, override_region="cn,us"
+                notifier, send_notification=False, override_region="us,tw"
             )
 
-        self.assertIn("# A股大盘复盘\n\nCN body", result)
+        self.assertIn("# 台股大盘复盘\n\nTW body", result)
         self.assertIn("# 美股大盘复盘\n\nUS body", result)
         self.assertNotIn("港股", result)
         self.assertNotIn("HK", result)
 
-    def test_run_market_review_comma_joined_subset_cn_hk(self) -> None:
-        """Regression: compute_effective_region("both", {"cn","hk"}) -> "cn,hk"
-        must produce A-share + HK report without US."""
+    def test_run_market_review_comma_joined_subset_hk_tw(self) -> None:
+        """Regression: compute_effective_region("both", {"hk","tw"}) -> "hk,tw"
+        must produce HK + Taiwan report without US."""
         notifier = self._make_notifier()
-        cn_analyzer = MagicMock()
-        cn_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
-            report="CN body",
-            market_light_snapshot={"region": "cn", "trade_date": "2026-03-06", "score": 60},
+        tw_analyzer = MagicMock()
+        tw_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
+            report="TW body",
+            market_light_snapshot={"region": "tw", "trade_date": "2026-03-06", "score": 60},
         )
         hk_analyzer = MagicMock()
         hk_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
@@ -408,27 +403,27 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         with patch.object(
             market_review_module,
             "get_config",
-            return_value=SimpleNamespace(report_language="zh", market_review_region="cn"),
+            return_value=SimpleNamespace(report_language="zh", market_review_region="tw"),
         ), patch.object(
             market_review_module,
             "MarketAnalyzer",
-            side_effect=[cn_analyzer, hk_analyzer],
+            side_effect=[hk_analyzer, tw_analyzer],
         ), patch.object(market_review_module, "_persist_market_review_history"):
             result = run_market_review(
-                notifier, send_notification=False, override_region="cn,hk"
+                notifier, send_notification=False, override_region="hk,tw"
             )
 
-        self.assertIn("# A股大盘复盘\n\nCN body", result)
+        self.assertIn("# 台股大盘复盘\n\nTW body", result)
         self.assertIn("# 港股大盘复盘\n\nHK body", result)
         self.assertNotIn("美股", result)
         self.assertNotIn("US Market", result)
 
     def test_run_market_review_persists_only_current_run_market_light_snapshots(self) -> None:
         notifier = self._make_notifier()
-        cn_analyzer = MagicMock()
-        cn_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
-            report="CN body",
-            market_light_snapshot={"region": "cn", "trade_date": "2026-03-06", "score": 60},
+        hk_analyzer = MagicMock()
+        hk_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
+            report="HK body",
+            market_light_snapshot={"region": "hk", "trade_date": "2026-03-06", "score": 60},
         )
         us_analyzer = MagicMock()
         us_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
@@ -439,17 +434,17 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         with patch.object(
             market_review_module,
             "get_config",
-            return_value=SimpleNamespace(report_language="zh", market_review_region="cn"),
+            return_value=SimpleNamespace(report_language="zh", market_review_region="hk"),
         ), patch.object(
             market_review_module,
             "MarketAnalyzer",
-            side_effect=[cn_analyzer, us_analyzer],
+            side_effect=[hk_analyzer, us_analyzer],
         ), patch.object(market_review_module, "_persist_market_review_history") as persist_history:
-            run_market_review(notifier, send_notification=False, override_region="cn,us")
+            run_market_review(notifier, send_notification=False, override_region="hk,us")
 
         snapshots = persist_history.call_args.kwargs["market_light_snapshots"]
-        self.assertEqual(set(snapshots), {"cn", "us"})
-        self.assertEqual(snapshots["cn"]["score"], 60)
+        self.assertEqual(set(snapshots), {"hk", "us"})
+        self.assertEqual(snapshots["hk"]["score"], 60)
         self.assertEqual(snapshots["us"]["score"], 55)
 
     def test_run_market_review_jp_kr_skips_market_light_snapshot_schema(self) -> None:
@@ -490,9 +485,9 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         notifier = self._make_notifier()
         market_analyzer = MagicMock()
         market_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
-            report="CN body",
+            report="HK body",
             market_light_snapshot={
-                "region": "cn",
+                "region": "hk",
                 "trade_date": "2026-03-06",
                 "score": 60,
             },
@@ -501,7 +496,7 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         with patch.object(
             market_review_module,
             "get_config",
-            return_value=SimpleNamespace(report_language="zh", market_review_region="cn"),
+            return_value=SimpleNamespace(report_language="zh", market_review_region="hk"),
         ), patch.object(
             market_review_module,
             "MarketAnalyzer",
@@ -509,22 +504,22 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         ) as analyzer_cls, patch.object(
             market_review_module, "_persist_market_review_history"
         ) as persist_history:
-            run_market_review(notifier, send_notification=False, override_region="CN")
+            run_market_review(notifier, send_notification=False, override_region="HK")
 
-        self.assertEqual(analyzer_cls.call_args.kwargs["region"], "cn")
+        self.assertEqual(analyzer_cls.call_args.kwargs["region"], "hk")
         persist_history.assert_called_once()
-        self.assertEqual(persist_history.call_args.kwargs["region"], "cn")
+        self.assertEqual(persist_history.call_args.kwargs["region"], "hk")
         snapshots = persist_history.call_args.kwargs["market_light_snapshots"]
-        self.assertEqual(set(snapshots), {"cn"})
-        self.assertEqual(snapshots["cn"]["trade_date"], "2026-03-06")
+        self.assertEqual(set(snapshots), {"hk"})
+        self.assertEqual(snapshots["hk"]["trade_date"], "2026-03-06")
 
-    def test_run_market_review_invalid_comma_subset_falls_back_to_cn(self) -> None:
+    def test_run_market_review_invalid_comma_subset_falls_back_to_us(self) -> None:
         notifier = self._make_notifier()
         market_analyzer = MagicMock()
         market_analyzer.run_daily_review_with_snapshot.return_value = SimpleNamespace(
-            report="CN body",
+            report="US body",
             market_light_snapshot={
-                "region": "cn",
+                "region": "us",
                 "trade_date": "2026-03-06",
                 "score": 60,
             },
@@ -533,7 +528,7 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
         with patch.object(
             market_review_module,
             "get_config",
-            return_value=SimpleNamespace(report_language="zh", market_review_region="cn"),
+            return_value=SimpleNamespace(report_language="zh", market_review_region="us"),
         ), patch.object(
             market_review_module,
             "MarketAnalyzer",
@@ -545,12 +540,12 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
                 notifier, send_notification=False, override_region="eu,apac"
             )
 
-        self.assertEqual(result, "CN body")
-        self.assertEqual(analyzer_cls.call_args.kwargs["region"], "cn")
+        self.assertEqual(result, "US body")
+        self.assertEqual(analyzer_cls.call_args.kwargs["region"], "us")
         persist_history.assert_called_once()
-        self.assertEqual(persist_history.call_args.kwargs["region"], "cn")
+        self.assertEqual(persist_history.call_args.kwargs["region"], "us")
         snapshots = persist_history.call_args.kwargs["market_light_snapshots"]
-        self.assertEqual(set(snapshots), {"cn"})
+        self.assertEqual(set(snapshots), {"us"})
 
     def test_render_market_review_payload_markdown_does_not_repeat_title(self) -> None:
         markdown = market_review_module._render_market_review_payload_markdown(
@@ -934,66 +929,3 @@ class MarketReviewLocalizationTestCase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class MarketReviewTurnoverEquivalentTestCase(unittest.TestCase):
-    """Aggregate turnover shows a base currency equivalent (fake FX repo, no network/DB)."""
-
-    class _Row:
-        def __init__(self, rate, rate_date):
-            self.rate = rate
-            self.rate_date = rate_date
-            self.is_stale = False
-            self.source = "test"
-
-    class _Repo:
-        def __init__(self, rows=None):
-            self.rows = rows or {}
-
-        def get_latest_fx_rate(self, *, from_currency, to_currency, as_of):
-            return self.rows.get((from_currency, to_currency))
-
-        def save_fx_rate(self, **_kwargs):
-            raise AssertionError("must not write FX rows")
-
-    def _analyzer(self, base_currency, rows=None):
-        from datetime import date
-
-        from src.market_analyzer import MarketAnalyzer, MarketOverview
-        from src.services.fx_service import FxService
-
-        repo_rows = {k: self._Row(v, date.today()) for k, v in (rows or {}).items()}
-        analyzer = MarketAnalyzer(region="cn", config=Config(report_language="zh", base_currency=base_currency))
-        analyzer._fx_service = FxService(repo=self._Repo(repo_rows), fetcher=lambda **_: None)
-        overview = MarketOverview(date="2026-11-19", up_count=3000, down_count=1500, flat_count=100, total_amount=12345)
-        return analyzer, overview
-
-    def test_cn_turnover_with_usd_base(self) -> None:
-        analyzer, overview = self._analyzer("USD", {("CNY", "USD"): 0.1389})
-        block = analyzer._build_stats_block(overview)
-        self.assertIn("| 两市成交额 | 12345 亿（≈ $171.5B） |", block)
-        payload = analyzer.build_market_review_payload(overview, [], "# 大盘复盘\n")
-        breadth = payload["breadth"]
-        self.assertAlmostEqual(breadth["total_amount_base"], 171472050000, places=0)
-        self.assertEqual(breadth["base_currency"], "USD")
-        self.assertEqual(breadth["native_currency"], "CNY")
-        self.assertEqual(breadth["fx_status"], "fresh")
-        self.assertEqual(breadth["total_amount"], 12345)
-        self.assertEqual(breadth["turnover_unit"], "亿")
-
-    def test_cn_turnover_missing_rate(self) -> None:
-        analyzer, overview = self._analyzer("USD")
-        self.assertIn("| 两市成交额 | 12345 亿（无汇率） |", analyzer._build_stats_block(overview))
-        breadth = analyzer.build_market_review_payload(overview, [], "# 大盘复盘\n")["breadth"]
-        self.assertIsNone(breadth["total_amount_base"])
-        self.assertEqual(breadth["fx_status"], "missing")
-
-    def test_native_equals_base_has_no_bracket(self) -> None:
-        analyzer, overview = self._analyzer("CNY")
-        block = analyzer._build_stats_block(overview)
-        self.assertIn("| 两市成交额 | 12345 亿 | ", block)
-        self.assertNotIn("≈", block)
-        breadth = analyzer.build_market_review_payload(overview, [], "# 大盘复盘\n")["breadth"]
-        self.assertEqual(breadth["fx_status"], "fresh")
-        self.assertEqual(breadth["base_currency"], "CNY")
-        self.assertAlmostEqual(breadth["total_amount_base"], 12345e8, places=0)

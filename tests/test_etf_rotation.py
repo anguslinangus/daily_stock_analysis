@@ -507,36 +507,6 @@ def test_service_report_uses_cutoff_session_when_latest_quotes_are_omitted():
     notifier.send.assert_not_called()
 
 
-def test_rotation_real_manager_skips_raw_providers_and_requests_adjusted_efinance(monkeypatch):
-    import efinance
-    from data_provider.base import DataFetcherManager
-    from data_provider.efinance_fetcher import EfinanceFetcher
-
-    raw = pd.DataFrame({"日期": _dates(40), "收盘": np.linspace(10, 11, 40)})
-    requests = []
-
-    def quote_history(**kwargs):
-        requests.append(kwargs)
-        return raw
-
-    monkeypatch.setattr(efinance.stock, "get_quote_history", quote_history)
-    ef = EfinanceFetcher(sleep_min=0, sleep_max=0)
-    monkeypatch.setattr(ef, "_set_random_user_agent", lambda: None)
-    raw_providers = [SimpleNamespace(name=name, priority=0, get_daily_data=MagicMock())
-                     for name in ("TushareFetcher", "PytdxFetcher", "TickFlowFetcher")]
-    raw_providers[-1].kline_adjust = "none"
-    manager = DataFetcherManager(fetchers=[*raw_providers, ef])
-    original = manager._get_fetchers_snapshot()
-    loaded = load_closes(manager, ["510300"], years=1, end=raw["日期"].iloc[-1].date())
-    assert not loaded.failed
-    assert loaded.sources == {"510300": "EfinanceFetcher"}
-    assert loaded.closes["510300"].iloc[-1] == pytest.approx(11)
-    assert requests and requests[0]["fqt"] == 1
-    assert manager._get_fetchers_snapshot() == original
-    for provider in raw_providers:
-        provider.get_daily_data.assert_not_called()
-
-
 def test_rotation_without_adjusted_provider_fails_explicitly_without_raw_call():
     from data_provider.base import DataFetcherManager
 

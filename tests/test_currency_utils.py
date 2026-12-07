@@ -22,7 +22,7 @@ def test_supported_currencies():
 
 @pytest.mark.parametrize(
     "market,expected",
-    [("cn", "CNY"), ("hk", "HKD"), ("us", "USD"), ("jp", "JPY"), ("kr", "KRW"), ("tw", "TWD"), ("xx", "CNY"), (None, "CNY")],
+    [("cn", "CNY"), ("hk", "HKD"), ("us", "USD"), ("jp", "JPY"), ("kr", "KRW"), ("tw", "TWD"), ("xx", "USD"), (None, "USD")],
 )
 def test_currency_for_market(market, expected):
     assert currency_for_market(market) == expected

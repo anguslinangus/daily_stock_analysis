@@ -50,7 +50,9 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.env_path.write_text(
             "\n".join(
                 [
-                    "STOCK_LIST=600519",
+                    "STOCK_LIST=HK00700",
+                    # Pin the former default base so the CNY ledger FX semantics stay unchanged.
+                    "BASE_CURRENCY=CNY",
                     "GEMINI_API_KEY=test",
                     "ADMIN_AUTH_ENABLED=false",
                     "PORTFOLIO_RISK_CONCENTRATION_ALERT_PCT=70.0",
@@ -103,7 +105,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         )
         self.db.save_daily_data(df, code=symbol, data_source="portfolio-pr2-test")
 
-    def _create_position(self, account_id: int, symbol: str, price: float = 100.0, *, market: str = "cn") -> None:
+    def _create_position(self, account_id: int, symbol: str, price: float = 100.0, *, market: str = "hk") -> None:
         self.service.record_trade(
             account_id=account_id,
             symbol=symbol,
@@ -112,7 +114,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
             quantity=10,
             price=price,
             market=market,
-            currency="CNY" if market == "cn" else "USD",
+            currency="CNY" if market == "hk" else "USD",
         )
         self._save_close(symbol, date(2026, 1, 1), price)
 
@@ -120,7 +122,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         payload = {
             "stock_code": symbol,
             "stock_name": symbol,
-            "market": "cn",
+            "market": "hk",
             "source_type": "manual",
             "trace_id": f"signal-{symbol}-{action}-{len(overrides)}",
             "trigger_source": "api",
@@ -136,17 +138,17 @@ class PortfolioPr2TestCase(unittest.TestCase):
         if with_trade_uid:
             csv_text = (
                 "成交日期,证券代码,买卖标志,成交数量,成交均价,成交编号,手续费,印花税\n"
-                "2026-01-02,600519,买入,10,100,HT-001,1,0\n"
+                "2026-01-02,HK00700,买入,10,100,HT-001,1,0\n"
             )
         else:
             csv_text = (
                 "成交日期,证券代码,买卖标志,成交数量,成交均价,手续费,印花税\n"
-                "2026-01-02,600519,买入,10,100,1,0\n"
+                "2026-01-02,HK00700,买入,10,100,1,0\n"
             )
         return csv_text.encode("utf-8")
 
     def test_import_dedup_trade_uid_and_hash(self) -> None:
-        account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")
+        account = self.service.create_account(name="Main", broker="Demo", market="hk", base_currency="CNY")
         aid = account["id"]
 
         parsed_uid = self.import_service.parse_trade_csv(broker="huatai", content=self._csv_bytes(with_trade_uid=True))
@@ -184,7 +186,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
     def test_import_side_parser_avoids_false_sell_match(self) -> None:
         csv_text = (
             "成交日期,证券代码,买卖标志,成交数量,成交均价,成交编号\n"
-            "2026-01-02,600519,Asset Transfer,10,100,HT-002\n"
+            "2026-01-02,HK00700,Asset Transfer,10,100,HT-002\n"
         )
         parsed = self.import_service.parse_trade_csv(
             broker="huatai",
@@ -214,12 +216,12 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertEqual(parsed["records"][0]["symbol"], "000001")
 
     def test_import_dry_run_counts_in_file_duplicates(self) -> None:
-        account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")
+        account = self.service.create_account(name="Main", broker="Demo", market="hk", base_currency="CNY")
         aid = account["id"]
         csv_text = (
             "成交日期,证券代码,买卖标志,成交数量,成交均价,成交编号,手续费,印花税\n"
-            "2026-01-02,600519,买入,10,100,HT-004,1,0\n"
-            "2026-01-02,600519,买入,10,100,HT-004,1,0\n"
+            "2026-01-02,HK00700,买入,10,100,HT-004,1,0\n"
+            "2026-01-02,HK00700,买入,10,100,HT-004,1,0\n"
         )
         parsed = self.import_service.parse_trade_csv(
             broker="huatai",
@@ -236,12 +238,12 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertEqual(result["duplicate_count"], 1)
 
     def test_import_allows_identical_split_fills_without_trade_uid(self) -> None:
-        account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")
+        account = self.service.create_account(name="Main", broker="Demo", market="hk", base_currency="CNY")
         aid = account["id"]
         csv_text = (
             "成交日期,证券代码,买卖标志,成交数量,成交均价,手续费,印花税\n"
-            "2026-01-02,600519,买入,10,100,1,0\n"
-            "2026-01-02,600519,买入,10,100,1,0\n"
+            "2026-01-02,HK00700,买入,10,100,1,0\n"
+            "2026-01-02,HK00700,买入,10,100,1,0\n"
         )
         parsed = self.import_service.parse_trade_csv(
             broker="huatai",
@@ -267,16 +269,16 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertEqual(second_commit["duplicate_count"], 2)
 
     def test_import_oversell_counts_failed_not_duplicate(self) -> None:
-        account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")
+        account = self.service.create_account(name="Main", broker="Demo", market="hk", base_currency="CNY")
         aid = account["id"]
         self.service.record_trade(
             account_id=aid,
-            symbol="600519",
+            symbol="HK00700",
             trade_date=date(2026, 1, 1),
             side="buy",
             quantity=10,
             price=100,
-            market="cn",
+            market="hk",
             currency="CNY",
         )
 
@@ -286,7 +288,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
             records=[
                 {
                     "trade_date": "2026-01-02",
-                    "symbol": "600519",
+                    "symbol": "HK00700",
                     "side": "sell",
                     "quantity": 20,
                     "price": 90,
@@ -294,7 +296,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
                     "tax": 0.0,
                     "trade_uid": "HT-SELL-001",
                     "dedup_hash": "oversell-hash-001",
-                    "market": "cn",
+                    "market": "hk",
                     "currency": "CNY",
                 }
             ],
@@ -306,7 +308,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertEqual(len(result["errors"]), 1)
 
     def test_import_busy_counts_failed_not_duplicate(self) -> None:
-        account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")
+        account = self.service.create_account(name="Main", broker="Demo", market="hk", base_currency="CNY")
         aid = account["id"]
 
         with patch.object(
@@ -320,7 +322,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
                 records=[
                     {
                         "trade_date": "2026-01-02",
-                        "symbol": "600519",
+                        "symbol": "HK00700",
                         "side": "buy",
                         "quantity": 10,
                         "price": 90,
@@ -328,7 +330,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
                         "tax": 0.0,
                         "trade_uid": "HT-BUSY-001",
                         "dedup_hash": "busy-hash-001",
-                        "market": "cn",
+                        "market": "hk",
                         "currency": "CNY",
                     }
                 ],
@@ -340,7 +342,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertIn("portfolio_busy", result["errors"][0])
 
     def test_risk_threshold_boundary(self) -> None:
-        account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")
+        account = self.service.create_account(name="Main", broker="Demo", market="hk", base_currency="CNY")
         aid = account["id"]
         self.service.record_cash_ledger(
             account_id=aid,
@@ -351,31 +353,31 @@ class PortfolioPr2TestCase(unittest.TestCase):
         )
         self.service.record_trade(
             account_id=aid,
-            symbol="600519",
+            symbol="HK00700",
             trade_date=date(2026, 1, 1),
             side="buy",
             quantity=100,
             price=100,
-            market="cn",
+            market="hk",
             currency="CNY",
         )
         self.service.record_trade(
             account_id=aid,
-            symbol="000001",
+            symbol="HK00005",
             trade_date=date(2026, 1, 1),
             side="buy",
             quantity=100,
             price=20,
-            market="cn",
+            market="hk",
             currency="CNY",
         )
 
-        self._save_close("600519", date(2026, 1, 1), 100.0)
-        self._save_close("000001", date(2026, 1, 1), 20.0)
+        self._save_close("HK00700", date(2026, 1, 1), 100.0)
+        self._save_close("HK00005", date(2026, 1, 1), 20.0)
         self.service.get_portfolio_snapshot(account_id=aid, as_of=date(2026, 1, 1), cost_method="fifo")
 
-        self._save_close("600519", date(2026, 1, 2), 70.0)
-        self._save_close("000001", date(2026, 1, 2), 20.0)
+        self._save_close("HK00700", date(2026, 1, 2), 70.0)
+        self._save_close("HK00005", date(2026, 1, 2), 20.0)
         report = self.risk_service.get_risk_report(account_id=aid, as_of=date(2026, 1, 2), cost_method="fifo")
 
         self.assertTrue(report["concentration"]["alert"])
@@ -385,7 +387,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertAlmostEqual(report["thresholds"]["drawdown_alert_pct"], 10.0, places=6)
 
     def test_risk_drawdown_backfills_snapshot_window_on_first_call(self) -> None:
-        account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")
+        account = self.service.create_account(name="Main", broker="Demo", market="hk", base_currency="CNY")
         aid = account["id"]
         self.service.record_cash_ledger(
             account_id=aid,
@@ -396,16 +398,16 @@ class PortfolioPr2TestCase(unittest.TestCase):
         )
         self.service.record_trade(
             account_id=aid,
-            symbol="600519",
+            symbol="HK00700",
             trade_date=date(2026, 1, 1),
             side="buy",
             quantity=100,
             price=100,
-            market="cn",
+            market="hk",
             currency="CNY",
         )
-        self._save_close("600519", date(2026, 1, 1), 100.0)
-        self._save_close("600519", date(2026, 1, 2), 70.0)
+        self._save_close("HK00700", date(2026, 1, 1), 100.0)
+        self._save_close("HK00700", date(2026, 1, 2), 70.0)
 
         report = self.risk_service.get_risk_report(account_id=aid, as_of=date(2026, 1, 2), cost_method="fifo")
         self.assertGreaterEqual(report["drawdown"]["series_points"], 2)
@@ -415,9 +417,9 @@ class PortfolioPr2TestCase(unittest.TestCase):
     def test_concentration_preserves_positive_exposure_with_rounded_zero_weight(self) -> None:
         risk = PortfolioRiskService()
         snapshot = {"total_market_value": 10_000_001, "accounts": [{
-            "base_currency": "CNY", "market": "cn", "positions": [
-                {"symbol": "600519", "market_value_base": 10_000_000, "valuation_currency": "CNY"},
-                {"symbol": "000001", "market_value_base": 1, "valuation_currency": "CNY"},
+            "base_currency": "CNY", "market": "hk", "positions": [
+                {"symbol": "HK00700", "market_value_base": 10_000_000, "valuation_currency": "CNY"},
+                {"symbol": "HK00005", "market_value_base": 1, "valuation_currency": "CNY"},
             ],
         }]}
         concentration = risk._build_concentration(snapshot, 30, as_of_date=date(2026, 1, 1))
@@ -430,7 +432,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
             self.assertTrue(block["alert"])
 
     def test_concentration_uses_cny_normalized_exposure(self) -> None:
-        cn_account = self.service.create_account(name="CN", broker="Demo", market="cn", base_currency="CNY")
+        cn_account = self.service.create_account(name="CN", broker="Demo", market="hk", base_currency="CNY")
         us_account = self.service.create_account(name="US", broker="Demo", market="us", base_currency="USD")
         cn_id = cn_account["id"]
         us_id = us_account["id"]
@@ -444,12 +446,12 @@ class PortfolioPr2TestCase(unittest.TestCase):
         )
         self.service.record_trade(
             account_id=cn_id,
-            symbol="600519",
+            symbol="HK00700",
             trade_date=date(2026, 1, 1),
             side="buy",
             quantity=10,
             price=100,
-            market="cn",
+            market="hk",
             currency="CNY",
         )
 
@@ -470,7 +472,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
             market="us",
             currency="USD",
         )
-        self._save_close("600519", date(2026, 1, 1), 100.0)
+        self._save_close("HK00700", date(2026, 1, 1), 100.0)
         self._save_close("AAPL", date(2026, 1, 1), 100.0)
         self.service.repo.save_fx_rate(
             from_currency="USD",
@@ -514,35 +516,9 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertTrue(len(sectors) >= 1)
         self.assertEqual(sectors[0]["sector"], "UNCLASSIFIED")
 
-    @patch.object(PortfolioRiskService, "_fetch_belong_boards", return_value=[{"name": "白酒", "type": "行业"}])
-    def test_sector_concentration_cn_board_mapping(self, _mock_fetch) -> None:
-        account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")
-        aid = account["id"]
-        self.service.record_cash_ledger(
-            account_id=aid,
-            event_date=date(2026, 1, 1),
-            direction="in",
-            amount=10000.0,
-            currency="CNY",
-        )
-        self.service.record_trade(
-            account_id=aid,
-            symbol="600519",
-            trade_date=date(2026, 1, 1),
-            side="buy",
-            quantity=100,
-            price=100,
-            market="cn",
-            currency="CNY",
-        )
-        self._save_close("600519", date(2026, 1, 1), 100.0)
-        report = self.risk_service.get_risk_report(account_id=aid, as_of=date(2026, 1, 1), cost_method="fifo")
-        sectors = report["sector_concentration"]["top_sectors"]
-        self.assertTrue(len(sectors) >= 1)
-        self.assertEqual(sectors[0]["sector"], "白酒")
 
     def test_risk_report_aggregates_active_defensive_decision_signals_for_holdings(self) -> None:
-        account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")
+        account = self.service.create_account(name="Main", broker="Demo", market="hk", base_currency="CNY")
         aid = account["id"]
         self.service.record_cash_ledger(
             account_id=aid,
@@ -551,16 +527,16 @@ class PortfolioPr2TestCase(unittest.TestCase):
             amount=100000.0,
             currency="CNY",
         )
-        for symbol in ("SH600519", "300750", "000001", "000002", "000003"):
+        for symbol in ("HK00700", "HK09988", "HK00005", "HK00941", "HK00388"):
             self._create_position(aid, symbol)
 
-        self._create_signal("600519.SH", "sell")
-        self._create_signal("300750", "reduce")
-        self._create_signal("000001", "alert")
-        self._create_signal("000002", "buy")
-        self._create_signal("000003", "watch")
-        self._create_signal("002000", "sell")
-        self._create_signal("600519", "alert", status="expired", trace_id="expired-alert-600519")
+        self._create_signal("HK00700", "sell")
+        self._create_signal("HK09988", "reduce")
+        self._create_signal("HK00005", "alert")
+        self._create_signal("HK00941", "buy")
+        self._create_signal("HK00388", "watch")
+        self._create_signal("HK01810", "sell")
+        self._create_signal("HK00700", "alert", status="expired", trace_id="expired-alert-600519")
 
         report = self.risk_service.get_risk_report(account_id=aid, as_of=date(2026, 1, 1), cost_method="fifo")
 
@@ -569,17 +545,17 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertEqual(block["total"], 3)
         self.assertEqual(block["actions"], {"sell": 1, "reduce": 1, "alert": 1})
         symbols = {item["symbol"] for item in block["items"]}
-        self.assertEqual(symbols, {"SH600519", "300750", "000001"})
+        self.assertEqual(symbols, {"HK00700", "HK09988", "HK00005"})
         signal_actions = {item["symbol"]: item["signal"]["action"] for item in block["items"]}
-        self.assertNotIn("000002", signal_actions)
-        self.assertNotIn("000003", signal_actions)
-        self.assertNotIn("002000", signal_actions)
-        self.assertEqual(signal_actions["SH600519"], "sell")
-        self.assertEqual(signal_actions["300750"], "reduce")
-        self.assertEqual(signal_actions["000001"], "alert")
+        self.assertNotIn("HK00941", signal_actions)
+        self.assertNotIn("HK00388", signal_actions)
+        self.assertNotIn("HK01810", signal_actions)
+        self.assertEqual(signal_actions["HK00700"], "sell")
+        self.assertEqual(signal_actions["HK09988"], "reduce")
+        self.assertEqual(signal_actions["HK00005"], "alert")
 
     def test_risk_report_uses_requested_snapshot_for_decision_signal_filters(self) -> None:
-        account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")
+        account = self.service.create_account(name="Main", broker="Demo", market="hk", base_currency="CNY")
         aid = account["id"]
         self.service.record_cash_ledger(
             account_id=aid,
@@ -590,28 +566,28 @@ class PortfolioPr2TestCase(unittest.TestCase):
         )
         self.service.record_trade(
             account_id=aid,
-            symbol="600519",
+            symbol="HK00700",
             trade_date=date(2026, 1, 1),
             side="buy",
             quantity=10,
             price=100,
-            market="cn",
+            market="hk",
             currency="CNY",
         )
-        self._save_close("600519", date(2026, 1, 1), 100.0)
-        self._save_close("600519", date(2026, 1, 2), 100.0)
+        self._save_close("HK00700", date(2026, 1, 1), 100.0)
+        self._save_close("HK00700", date(2026, 1, 2), 100.0)
         self.service.record_trade(
             account_id=aid,
-            symbol="000001",
+            symbol="HK00005",
             trade_date=date(2026, 1, 2),
             side="buy",
             quantity=10,
             price=20,
-            market="cn",
+            market="hk",
             currency="CNY",
         )
-        self._save_close("000001", date(2026, 1, 2), 20.0)
-        self._create_signal("000001", "sell")
+        self._save_close("HK00005", date(2026, 1, 2), 20.0)
+        self._create_signal("HK00005", "sell")
 
         original = self.risk_service.decision_signal_service.list_signals
         with patch.object(
@@ -628,7 +604,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         block = report["decision_signal_risk"]
         self.assertTrue(block["available"])
         self.assertEqual(block["total"], 1)
-        self.assertEqual(block["items"][0]["symbol"], "000001")
+        self.assertEqual(block["items"][0]["symbol"], "HK00005")
         self.assertEqual(block["items"][0]["signal"]["action"], "sell")
         for call in spy.mock_calls:
             self.assertIsNot(call.kwargs.get("holding_only"), True)
@@ -642,11 +618,11 @@ class PortfolioPr2TestCase(unittest.TestCase):
             for ids in identity_calls
             for identity in ids
         }
-        self.assertIn(("cn", "000001"), observed_identities)
-        self.assertIn(("cn", "600519"), observed_identities)
+        self.assertIn(("hk", "HK00005"), observed_identities)
+        self.assertIn(("hk", "HK00700"), observed_identities)
 
     def test_risk_report_decision_signal_fail_open(self) -> None:
-        account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")
+        account = self.service.create_account(name="Main", broker="Demo", market="hk", base_currency="CNY")
         aid = account["id"]
         self.service.record_cash_ledger(
             account_id=aid,
@@ -655,7 +631,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
             amount=10000.0,
             currency="CNY",
         )
-        self._create_position(aid, "600519")
+        self._create_position(aid, "HK00700")
 
         class BrokenSignalService:
             def list_signals(self, **_kwargs):
@@ -672,7 +648,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertEqual(report["decision_signal_risk"]["items"], [])
 
     def test_portfolio_risk_endpoint_returns_defensive_decision_signals(self) -> None:
-        account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")
+        account = self.service.create_account(name="Main", broker="Demo", market="hk", base_currency="CNY")
         aid = account["id"]
         self.service.record_cash_ledger(
             account_id=aid,
@@ -681,8 +657,8 @@ class PortfolioPr2TestCase(unittest.TestCase):
             amount=10000.0,
             currency="CNY",
         )
-        self._create_position(aid, "600519")
-        self._create_signal("600519", "sell")
+        self._create_position(aid, "HK00700")
+        self._create_signal("HK00700", "sell")
 
         response = self.client.get(
             "/api/v1/portfolio/risk",
@@ -797,7 +773,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertAlmostEqual(float(saved.rate), 0.128, places=6)
 
     def test_risk_report_uses_snapshot_base_currency(self) -> None:
-        account = self.service.create_account(name="CN", broker="Demo", market="cn", base_currency="CNY")
+        account = self.service.create_account(name="CN", broker="Demo", market="hk", base_currency="CNY")
         self.service.record_cash_ledger(
             account_id=account["id"], event_date=date(2026, 1, 1), direction="in", amount=7200.0, currency="CNY"
         )
@@ -826,7 +802,8 @@ class PortfolioPr2TestCase(unittest.TestCase):
             currency="USD",
         )
 
-        disabled_config = SimpleNamespace(portfolio_fx_update_enabled=False)
+        # Mirror the pinned BASE_CURRENCY=CNY (the code default is now USD).
+        disabled_config = SimpleNamespace(portfolio_fx_update_enabled=False, base_currency="CNY")
         with patch("src.services.portfolio_service.get_config", return_value=disabled_config) as get_config_mock, patch.object(
             PortfolioService,
             "_fetch_fx_rate_from_yfinance",
@@ -847,7 +824,8 @@ class PortfolioPr2TestCase(unittest.TestCase):
         account = self.service.create_account(name="US", broker="Demo", market="us", base_currency="CNY")
         aid = account["id"]
 
-        disabled_config = SimpleNamespace(portfolio_fx_update_enabled=False)
+        # Mirror the pinned BASE_CURRENCY=CNY (the code default is now USD).
+        disabled_config = SimpleNamespace(portfolio_fx_update_enabled=False, base_currency="CNY")
         invalid_row = SimpleNamespace(currency="")
         valid_row = SimpleNamespace(currency="USD")
         with patch("src.services.portfolio_service.get_config", return_value=disabled_config), patch.object(
@@ -882,7 +860,8 @@ class PortfolioPr2TestCase(unittest.TestCase):
             currency="USD",
         )
 
-        disabled_config = SimpleNamespace(portfolio_fx_update_enabled=False)
+        # Mirror the pinned BASE_CURRENCY=CNY (the code default is now USD).
+        disabled_config = SimpleNamespace(portfolio_fx_update_enabled=False, base_currency="CNY")
         with patch("src.services.portfolio_service.get_config", return_value=disabled_config), patch.object(
             PortfolioService,
             "_fetch_fx_rate_from_yfinance",
@@ -958,7 +937,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         cn_account = self.service.create_account(
             name="CN",
             broker="Demo",
-            market="cn",
+            market="hk",
             base_currency="CNY",
         )
         cn_id = cn_account["id"]
@@ -971,16 +950,16 @@ class PortfolioPr2TestCase(unittest.TestCase):
         )
         self.service.record_trade(
             account_id=cn_id,
-            symbol="600519",
+            symbol="HK00700",
             trade_date=date(2026, 1, 2),
             side="buy",
             quantity=10,
             price=500.0,
-            market="cn",
+            market="hk",
             currency="CNY",
         )
-        self._save_close("600519", date(2026, 1, 2), 500.0)
-        self._save_close("600519", date(2026, 1, 3), 500.0)
+        self._save_close("HK00700", date(2026, 1, 2), 500.0)
+        self._save_close("HK00700", date(2026, 1, 3), 500.0)
 
         # Duplicate KRW account to verify refresh_fx_rates deduplicates (KRW, CNY) in a single run
         self.service.create_account(
@@ -1015,7 +994,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         risk_report = self.risk_service.get_risk_report(as_of=date(2026, 1, 3), cost_method="fifo")
         top_by_symbol = {row["symbol"]: row for row in risk_report["concentration"]["top_positions"]}
         self.assertAlmostEqual(top_by_symbol["005930.KS"]["market_value_base"], 3900.0, places=4)
-        self.assertAlmostEqual(top_by_symbol["600519"]["market_value_base"], 5000.0, places=4)
+        self.assertAlmostEqual(top_by_symbol["HK00700"]["market_value_base"], 5000.0, places=4)
         # Historical backfill days (Jan 1-2) before first FX refresh (Jan 3) must use Jan 3 FX rate
         # instead of 1:1 CNY fallback, avoiding a false ~99% drawdown alert on a profitable KRW account.
         self.assertEqual(risk_report["drawdown"]["max_drawdown_pct"], 0.0)
@@ -1363,7 +1342,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
     def test_import_and_risk_endpoints(self) -> None:
         create_resp = self.client.post(
             "/api/v1/portfolio/accounts",
-            json={"name": "Main", "broker": "Demo", "market": "cn", "base_currency": "CNY"},
+            json={"name": "Main", "broker": "Demo", "market": "hk", "base_currency": "CNY"},
         )
         self.assertEqual(create_resp.status_code, 200)
         account_id = create_resp.json()["id"]
@@ -1376,7 +1355,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertEqual(import_resp.status_code, 200)
         self.assertEqual(import_resp.json()["inserted_count"], 1)
 
-        self._save_close("600519", date(2026, 1, 2), 95.0)
+        self._save_close("HK00700", date(2026, 1, 2), 95.0)
         self.service.get_portfolio_snapshot(account_id=account_id, as_of=date(2026, 1, 2), cost_method="fifo")
         risk_resp = self.client.get(
             "/api/v1/portfolio/risk",
@@ -1473,33 +1452,6 @@ class PortfolioRiskBoardCacheTestCase(unittest.TestCase):
         self.assertEqual(boards, [{"name": "饮料制造", "type": "行业"}])
         self.assertEqual(manager.get_belong_boards.call_count, 2)
 
-    def test_failed_lookup_through_data_manager_is_retried(self) -> None:
-        from data_provider.base import DataFetcherManager
-
-        class _FlakyBoardFetcher:
-            name = "FlakyBoardFetcher"
-            priority = 1
-
-            def __init__(self) -> None:
-                self.calls = 0
-
-            def get_belong_board(self, stock_code: str) -> pd.DataFrame:
-                self.calls += 1
-                if self.calls == 1:
-                    raise ConnectionError("upstream timeout")
-                return pd.DataFrame({"板块名称": ["白酒"], "板块代码": ["BK0896"], "板块类型": ["行业"]})
-
-        fetcher = _FlakyBoardFetcher()
-        manager = DataFetcherManager(fetchers=[fetcher])
-
-        # The manager turns the provider error into an empty list; that must not be cached.
-        self.assertEqual(self._new_service(manager)._fetch_belong_boards("600519"), [])
-        retried = self._new_service(manager)._fetch_belong_boards("600519")
-        cached = self._new_service(manager)._fetch_belong_boards("600519")
-
-        self.assertEqual([board["name"] for board in retried], ["白酒"])
-        self.assertEqual(cached, retried)
-        self.assertEqual(fetcher.calls, 2)
 
     def test_changing_returned_boards_does_not_change_the_cache(self) -> None:
         manager = MagicMock()

@@ -270,4 +270,5 @@ def get_market_strategy_blueprint(region: str) -> MarketStrategyBlueprint:
         return KR_BLUEPRINT
     if region == "tw":
         return TW_BLUEPRINT
-    return CN_BLUEPRINT
+    # No 'cn' fallback: unknown or legacy regions use the US default.
+    return US_BLUEPRINT

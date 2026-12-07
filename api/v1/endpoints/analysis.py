@@ -31,7 +31,7 @@ from fastapi import APIRouter, HTTPException, Depends, Query, Body
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from api.deps import get_config_dep
-from api.v1.errors import api_error
+from api.v1.errors import api_error, reject_mainland_a_share
 from api.v1.schemas.analysis import (
     AnalyzeRequest,
     AnalysisResultResponse,
@@ -394,7 +394,11 @@ def trigger_analysis(
     # Code-like tokens go through parse_analysis_target (the single asset-type
     # authority) so registered indices keep their structured target; non-code
     # names keep the legacy stock-name resolution path.
+    # Mainland A-share codes are rejected before any task is queued, both as
+    # typed and after name resolution (e.g. a Chinese name resolving to SH/SZ).
+    reject_mainland_a_share(*stock_codes)
     resolved_entries = [_resolve_analysis_input(c) for c in stock_codes]
+    reject_mainland_a_share(*(entry[0] for entry in resolved_entries if entry is not None))
 
     seen = set()
     unique_codes = []
@@ -676,7 +680,7 @@ def trigger_market_review(
 
     runtime_config = _with_request_report_language(config, request.report_language)
     effective_region = request.region or (
-        normalize_market_review_region_lenient(runtime_config.market_review_region) or "cn"
+        normalize_market_review_region_lenient(runtime_config.market_review_region) or "us"
     )
 
     lock_token = _try_acquire_market_review_lock(runtime_config)

@@ -97,41 +97,6 @@ class IndexRealtimeRoutingTestCase(unittest.TestCase):
             realtime_cache_ttl=600,
         )
 
-    def test_sh_index_routes_to_index_chain_with_prefix_preserved(self):
-        akshare = _FakeAkshareFetcher()
-        manager = self._manager(
-            [_FakeEfinanceFetcher(), akshare, _FakeTickFlowFetcher()]
-        )
-        with patch("src.config.get_config", return_value=self._config()):
-            quote = manager.get_realtime_quote("sh000016")
-        self.assertIsNotNone(quote)
-        self.assertEqual(quote.code, "sh000016")
-        # First chain step: Tencent via AkshareFetcher with the prefixed symbol.
-        self.assertEqual(akshare.calls[0], ("sh000016", "tencent"))
-
-    def test_sh_index_chain_falls_through_all_sources(self):
-        akshare = _FakeAkshareFetcher(tencent_quote=False)
-        efinance = _FakeEfinanceFetcher()
-        tickflow = _FakeTickFlowFetcher()
-        manager = self._manager([efinance, akshare, tickflow])
-        with patch("src.config.get_config", return_value=self._config()):
-            quote = manager.get_realtime_quote("sh000016")
-        self.assertIsNone(quote)
-        self.assertEqual(
-            akshare.calls, [("sh000016", "tencent"), ("sh000016", "sina")]
-        )
-        self.assertEqual(efinance.calls, ["sh000016"])
-        self.assertEqual(tickflow.calls, ["000016.SH"])
-
-    def test_csi_index_uses_efinance_only(self):
-        akshare = _FakeAkshareFetcher()
-        efinance = _FakeEfinanceFetcher()
-        manager = self._manager([efinance, akshare, _FakeTickFlowFetcher()])
-        with patch("src.config.get_config", return_value=self._config()):
-            quote = manager.get_realtime_quote("csi930955")
-        self.assertIsNone(quote)
-        self.assertEqual(efinance.calls, ["csi930955"])
-        self.assertEqual(akshare.calls, [])
 
     def test_us_index_does_not_fallback_to_longbridge(self):
         yfinance = MagicMock()
@@ -154,15 +119,6 @@ class IndexRealtimeRoutingTestCase(unittest.TestCase):
         yfinance.get_realtime_quote.assert_called_once_with("SPX")
         longbridge.get_realtime_quote.assert_not_called()
 
-    def test_bare_code_stays_on_stock_path(self):
-        akshare = _FakeAkshareFetcher()
-        manager = self._manager([_FakeEfinanceFetcher(), akshare])
-        with patch("src.config.get_config", return_value=self._config()):
-            manager.get_realtime_quote("000016")
-        # Bare 000016 is a stock: generic path normalizes and calls the
-        # configured priority sources, never the index chain.
-        self.assertNotIn(("sh000016", "tencent"), akshare.calls)
-        self.assertTrue(any(code == "000016" for code, _ in akshare.calls))
 
     def test_prefetch_preserves_index_codes(self):
         tickflow = _FakeTickFlowFetcher()

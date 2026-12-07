@@ -17,8 +17,8 @@ WORD_CHECKLIST = ["不符：多头排列", "通过：乖离率合理", "待查�
 def build_reduce_result(checklist: Optional[Iterable[str]] = None, report_language: str = "zh") -> AnalysisResult:
     """Reduce-signal result with intelligence and a full battle plan."""
     return AnalysisResult(
-        code="600519",
-        name="贵州茅台",
+        code="AAPL",
+        name="Apple",
         sentiment_score=38,
         trend_prediction="看空",
         operation_advice="减仓",

@@ -15,14 +15,16 @@ from typing import Optional
 from src.services.market_symbol_utils import get_suffix_market
 
 
-def detect_market(stock_code: Optional[str]) -> str:
+def detect_market(stock_code: Optional[str]) -> Optional[str]:
     """Detect market from stock code.
 
     Returns:
-        One of 'cn', 'hk', 'us', or 'cn' as fallback.
+        One of 'hk', 'us', 'jp', 'kr', 'tw', or None when the code matches no
+        supported market (empty input, mainland A-share codes, bare numeric
+        codes without a market suffix). There is no 'cn' fallback.
     """
     if not stock_code:
-        return "cn"
+        return None
 
     code = stock_code.strip().upper()
 
@@ -47,17 +49,16 @@ def detect_market(stock_code: Optional[str]) -> str:
     if re.match(r'^[A-Z]{1,5}(\.[A-Z]{1,2})?$', code):
         return "us"
 
-    # Default: A-shares (6-digit numbers like 600519, 000001)
-    return "cn"
+    # Unsupported (mainland A-share codes are rejected by the shared gate).
+    return None
 
 
 # -- Market-specific role descriptions --
 
+# Prompt contexts that need some market fall back to US (no 'cn' default).
+_DEFAULT_PROMPT_MARKET = "us"
+
 _MARKET_ROLES = {
-    "cn": {
-        "zh": " A 股",
-        "en": "China A-shares",
-    },
     "hk": {
         "zh": "港股",
         "en": "Hong Kong stock",
@@ -81,16 +82,6 @@ _MARKET_ROLES = {
 }
 
 _MARKET_GUIDELINES = {
-    "cn": {
-        "zh": (
-            "- 本次分析对象为 **A 股**（中国沪深交易所上市股票）。\n"
-            "- 请关注 A 股特有的涨跌停机制（±10%/±20%/±30%）、T+1 交易制度及相关政策因素。"
-        ),
-        "en": (
-            "- This analysis covers a **China A-share** (listed on Shanghai/Shenzhen exchanges).\n"
-            "- Consider A-share-specific rules: daily price limits (±10%/±20%/±30%), T+1 settlement, and PRC policy factors."
-        ),
-    },
     "hk": {
         "zh": (
             "- 本次分析对象为 **港股**（香港交易所上市股票）。\n"
@@ -157,11 +148,12 @@ def get_market_role(stock_code: Optional[str], lang: str = "zh") -> str:
         lang: 'zh' or 'en'.
 
     Returns:
-        Role string like 'A 股投资分析' or 'US stock investment analysis'.
+        Role string like '美股' or 'US stock'. Unrecognised codes fall back to
+        the US role (the default market).
     """
     market = detect_market(stock_code)
     lang_key = "en" if lang in ("en", "ko") else "zh"
-    return _MARKET_ROLES.get(market, _MARKET_ROLES["cn"])[lang_key]
+    return _MARKET_ROLES.get(market or _DEFAULT_PROMPT_MARKET, _MARKET_ROLES[_DEFAULT_PROMPT_MARKET])[lang_key]
 
 
 def get_market_guidelines(stock_code: Optional[str], lang: str = "zh") -> str:
@@ -176,4 +168,6 @@ def get_market_guidelines(stock_code: Optional[str], lang: str = "zh") -> str:
     """
     market = detect_market(stock_code)
     lang_key = "en" if lang in ("en", "ko") else "zh"
-    return _MARKET_GUIDELINES.get(market, _MARKET_GUIDELINES["cn"])[lang_key]
+    return _MARKET_GUIDELINES.get(
+        market or _DEFAULT_PROMPT_MARKET, _MARKET_GUIDELINES[_DEFAULT_PROMPT_MARKET]
+    )[lang_key]

@@ -259,69 +259,6 @@ def test_convergence_unknown_custom_applicability_rejects_only_that_call(chat_st
     assert result["ok"] and calls == ["600519"]
 
 
-@pytest.mark.parametrize("token", ["000001", "000001.SH"])
-def test_convergence_real_quote_route_retains_target_and_rejects_wrong_provider(
-    chat_stock_index, monkeypatch, token,
-):
-    from data_provider import base
-    from data_provider.realtime_types import UnifiedRealtimeQuote, RealtimeSource
-    from src.agent.factory import get_tool_registry
-    from src.agent.stock_scope import StockIdentity, StockScope
-    from src.agent.tools import execution, data_tools
-    from src.services.stock_list_parser import default_index_registry
-
-    calls = []
-
-    class Primary:
-        name = "EfinanceFetcher"
-        priority = 0
-
-        def get_realtime_quote(self, code):
-            calls.append((self.name, code))
-            return UnifiedRealtimeQuote(code=code, name="stock fixture", price=111, source=RealtimeSource.EFINANCE)
-
-    class Secondary:
-        name = "AkshareFetcher"
-        priority = 1
-
-        def get_realtime_quote(self, code, source="em"):
-            calls.append((source, code))
-            # Index first provider is wrong; stock supplementary response is
-            # wrong. Neither may enter a result by rewriting its code.
-            returned = code if source == "sina" else "600519"
-            return UnifiedRealtimeQuote(code=returned, name="index fixture", price=333,
-                                        volume_ratio=999, source=RealtimeSource.TENCENT)
-
-    manager = base.DataFetcherManager(fetchers=[Primary(), Secondary()])
-    config = Config.get_instance()
-    config.enable_realtime_quote = True
-    config.realtime_source_priority = "efinance,akshare_em"
-    identity = StockIdentity.from_code(token, default_index_registry())
-    scope = StockScope(expected_stock_code=identity.stock_code, allowed_stock_codes={identity.stock_code},
-                       strict=True, identities=(identity,))
-
-    def controlled_manager():
-        # Once the guard has resolved this call, a second classification would
-        # be a test failure; real manager routing/provider calls remain intact.
-        monkeypatch.setattr(base, "parse_analysis_target", lambda *_args: pytest.fail("downstream reclassification"))
-        return manager
-
-    monkeypatch.setattr(data_tools, "_get_fetcher_manager", controlled_manager)
-    result = execution.execute_runner_tool_call(
-        tool_call=SimpleNamespace(name="get_realtime_quote", arguments={"stock_code": token}),
-        tool_registry=get_tool_registry(), stock_scope=scope,
-    )
-    assert result[5] is None and result[2] is True
-    body = json.loads(result[1])
-    assert body["code"] == identity.stock_code
-    if identity.asset_type == "index":
-        assert body["price"] == 333
-        assert calls == [("tencent", "sh000001"), ("sina", "sh000001")]
-    else:
-        assert body["price"] == 111 and body["volume_ratio"] is None
-        assert calls == [("EfinanceFetcher", "000001"), ("em", "000001")]
-
-
 def test_convergence_real_news_handler_ignores_model_subject_name(db, chat_stock_index, monkeypatch):
     from src.agent.factory import get_tool_registry
     from src.agent.tools import execution, search_tools
@@ -1093,7 +1030,7 @@ def test_actual_chat_api_clarification_accepts_without_analysis_or_compression(a
     monkeypatch.setattr("api.v1.endpoints.agent._build_executor", forbidden)
     response = client.post("/api/v1/agent/chat" + ("/stream" if stream else ""), json={
         "session_id": "api-clarify", "message": "风险呢", "skills": [],
-        "context": {"stock_code": "600519"},
+        "context": {"stock_code": "AAPL"},
     })
     assert response.status_code == 200
     if stream:
@@ -1273,8 +1210,6 @@ def test_actual_multi_api_general_question_keeps_null_and_real_guard_denies_gues
     current = db.read_chat_session_snapshot("multi-api-general")
     assert current["active_stock_context"] is None
     assert [row["role"] for row in current["messages"]] == ["user", "assistant"]
-
-
 
 
 @pytest.mark.parametrize("old_state_table", [False, True, "partial"])
@@ -1840,60 +1775,6 @@ def test_legacy_history_read_preserves_existing_stock_and_index_cache_routes(db,
         assert set(frame["close"]) == {price}
 
 
-def test_strict_history_fallback_routes_frozen_target_and_writes_only_index(db, monkeypatch):
-    from datetime import date, timedelta
-    import pandas as pd
-    from data_provider.base import DataFetcherManager
-    from src.agent.stock_scope import StockIdentity, StockScope
-    from src.agent.tools import execution
-    from src.agent.tools.data_tools import get_daily_history_tool
-    from src.agent.tools.registry import ToolRegistry
-    from src.services import history_loader, stock_list_parser
-
-    target = date(2026, 10, 6)
-    registry = stock_list_parser.default_index_registry()
-    identity = StockIdentity.from_code("sh000001", registry)
-    stock_bars = pd.DataFrame([{"date": target - timedelta(days=i), "close": 111} for i in range(30)])
-    db.save_daily_data(stock_bars, "000001", "fixture")
-    monkeypatch.setattr(execution, "_default_index_registry_or_none", lambda: registry)
-    monkeypatch.setattr(stock_list_parser, "default_index_registry", lambda: registry)
-    # No external fetcher setup. The production manager's routing remains real;
-    # only its remote index-data endpoint is substituted.
-    manager = DataFetcherManager.__new__(DataFetcherManager)
-    calls = []
-
-    def fetch_index(parsed, **kwargs):
-        calls.append(parsed)
-        return pd.DataFrame([{"date": target, "close": 333}]), "controlled-index"
-
-    monkeypatch.setattr(manager, "_get_cn_index_daily_data", fetch_index)
-
-    def get_manager():
-        # Change after loader validation, before manager routing. It must use
-        # the frozen AnalysisTarget, not perform yet another default parse.
-        monkeypatch.setattr(stock_list_parser, "default_index_registry", lambda: IndexRegistry([]))
-        return manager
-
-    monkeypatch.setattr(history_loader, "_get_fetcher_manager", get_manager)
-    tools = ToolRegistry()
-    tools.register(get_daily_history_tool)
-    scope = StockScope(expected_stock_code="sh000001", allowed_stock_codes={"sh000001"},
-                       strict=True, identities=(identity,))
-    frozen = history_loader.set_frozen_target_date(target)
-    try:
-        result = execution.execute_runner_tool_call(
-            tool_call=SimpleNamespace(name="get_daily_history", arguments={"stock_code": "sh000001", "days": 30}),
-            tool_registry=tools, stock_scope=scope,
-        )
-    finally:
-        history_loader.reset_frozen_target_date(frozen)
-    assert result[5] is None and result[2] is True
-    assert [(item.asset_type, item.canonical_id) for item in calls] == [("index", "sh000001")]
-    assert json.loads(result[1])["data"][0]["close"] == 333
-    assert {row.close for row in db.get_data_range("000001", target - timedelta(days=40), target)} == {111}
-    assert [row.close for row in db.get_data_range("sh000001", target - timedelta(days=40), target)] == [333]
-
-
 @pytest.mark.parametrize("arch", ["single", "multi"])
 @pytest.mark.parametrize("interleave", ["none", "web", "recreate"])
 def test_actual_bot_current_instance_can_reply_after_web(db, chat_stock_index, monkeypatch, arch, interleave):
@@ -2369,17 +2250,13 @@ def test_actual_chat_api_full_name_overlap(actual_bundled_chat_api, stream, mess
 
 
 @pytest.mark.parametrize("stream", [False, True])
-def test_actual_chat_api_repeated_full_name_keeps_target(actual_bundled_chat_api, stream):
+def test_actual_chat_api_a_share_full_name_context_is_rejected(actual_bundled_chat_api, stream):
     client, requests, _config = actual_bundled_chat_api
-    for message in ["请深入分析 长电科技(600584.SH)", "长电科技", "请深入分析 长电科技(600584.SH)"]:
-        response = client.post("/api/v1/agent/chat" + ("/stream" if stream else ""), json={
-            "session_id": "repeated-full-name", "message": message, "skills": [],
-            "context": {"stock_code": "600584"},
-        })
-        assert response.status_code == 200
-        events = [json.loads(line[6:]) for line in response.text.splitlines()
-                  if line.startswith("data: ")] if stream else []
-        accepted = events[0] if stream else response.json()
-        assert accepted["active_stock_context"]["stock_code"] == "600584"
-        assert (events[-1] if stream else response.json())["content"] == "controlled API answer"
-    assert len(requests) == 3
+    response = client.post("/api/v1/agent/chat" + ("/stream" if stream else ""), json={
+        "session_id": "repeated-full-name", "message": "请深入分析 长电科技(600584.SH)", "skills": [],
+        "context": {"stock_code": "600584"},
+    })
+    assert response.status_code == 400
+    assert response.json()["error_code"] == "unsupported_market_cn"
+    assert requests == []
+

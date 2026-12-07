@@ -174,7 +174,6 @@ export const UI_TEXT_ZH_TW: Record<UiTextKey, string> = {
   "home.marketReviewTimeoutMessage": "任務長時間未回傳最終結果，請在任務列表/歷史中檢視。",
   "home.marketReviewUnknownStatus": "大盤復盤狀態異常",
   "home.marketRegionAll": "全部市場",
-  "home.marketRegionCn": "A 股",
   "home.marketRegionDefaultUnavailable": "由伺服器在提交時決定",
   "home.marketRegionDescription": "選擇本次復盤覆蓋的市場，可單選或多選。",
   "home.marketRegionHk": "港股",

@@ -184,8 +184,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             ("us", None, "us"),
             ("us", "kr,jp", "jp,kr"),
             ("tw", None, "tw"),
-            ("cn", "TW", "tw"),
-            ("us", "tw,cn", "cn,tw"),
+            ("hk", "TW", "tw"),
+            ("us", "tw,hk", "hk,tw"),
         )
         original_queue_instance = AnalysisTaskQueue._instance
         try:
@@ -301,7 +301,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         self.assertEqual(response.status, "accepted")
         self.assertFalse(response.send_notification)
-        self.assertEqual(response.region, "cn")
+        self.assertEqual(response.region, "us")
         self.assertEqual(response.task_id, "market-task-1")
         task_queue.submit_background_task.assert_called_once()
         args, kwargs = task_queue.submit_background_task.call_args
@@ -309,7 +309,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         self.assertEqual(kwargs["stock_code"], "market_review")
         self.assertEqual(kwargs["stock_name"], "大盘复盘")
         self.assertEqual(kwargs["message"], "大盘复盘任务已提交")
-        self.assertEqual(kwargs["region"], "cn")
+        self.assertEqual(kwargs["region"], "us")
 
     def test_trigger_market_review_accepts_request_level_report_language(self) -> None:
         if trigger_market_review is None or analysis_endpoint_module is None:
@@ -357,7 +357,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         call_kwargs = run_market_review.call_args.kwargs
         self.assertEqual(call_kwargs["send_notification"], True)
-        self.assertEqual(call_kwargs["override_region"], "cn")
+        self.assertEqual(call_kwargs["override_region"], "us")
         self.assertEqual(call_kwargs["trigger_source"], "api")
         runtime_config = call_kwargs.get("config")
         self.assertIsNotNone(runtime_config)
@@ -3043,44 +3043,34 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             notify=True,
         )
 
-    def test_trigger_analysis_resolves_bare_code_from_stock_index_before_default_market(self) -> None:
+    def test_trigger_analysis_rejects_bare_six_digit_code_before_index_resolution(self) -> None:
+        """Mainland A-share / CN index codes are rejected before any task is queued."""
         if trigger_analysis is None:
             self.skipTest("fastapi is not installed in this test environment")
 
         queue = MagicMock()
-        queue.submit_tasks_batch.return_value = ([], [])
+        with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
+            with self.assertRaises(Exception) as ctx:
+                trigger_analysis(
+                    request=SimpleNamespace(
+                        stock_code="005930",
+                        stock_codes=None,
+                        stock_name=None,
+                        original_query=None,
+                        selection_source="manual",
+                        report_type="detailed",
+                        force_refresh=False,
+                        async_mode=True,
+                        notify=True,
+                        analysis_phase="auto",
+                    ),
+                    config=SimpleNamespace(),
+                )
 
-        with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue), \
-             patch("api.v1.endpoints.analysis.resolve_index_stock_code", return_value="005930.KS"), \
-             patch("api.v1.endpoints.analysis.resolve_name_to_code") as resolve_mock:
-            response = trigger_analysis(
-                request=SimpleNamespace(
-                    stock_code="005930",
-                    stock_codes=None,
-                    stock_name=None,
-                    original_query="005930",
-                    selection_source="manual",
-                    report_type="detailed",
-                    force_refresh=False,
-                    async_mode=True,
-                    notify=True,
-                    analysis_phase="auto",
-                ),
-                config=SimpleNamespace(),
-            )
-
-        self.assertEqual(response.status_code, 202)
-        resolve_mock.assert_not_called()
-        queue.submit_tasks_batch.assert_called_once_with(
-            stock_codes=["005930.KS"],
-            stock_name=None,
-            original_query="005930",
-            selection_source="manual",
-            report_type="detailed",
-            analysis_phase="auto",
-            force_refresh=False,
-            notify=True,
-        )
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+        self.assertIn("005930", ctx.exception.detail["message"])
+        queue.submit_tasks_batch.assert_not_called()
 
     def test_trigger_analysis_resolves_bare_4_digit_jp_code_before_name_resolution(self) -> None:
         if trigger_analysis is None:
@@ -3122,111 +3112,92 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             notify=True,
         )
 
-    def test_trigger_analysis_async_index_submits_structured_target(self) -> None:
-        if trigger_analysis is None:
-            self.skipTest("fastapi is not installed in this test environment")
-
-        task = SimpleNamespace(
-            task_id="task-index-1",
-            trace_id="trace-index-1",
-            stock_code="sh000016",
-            analysis_phase="auto",
-        )
-        queue = MagicMock()
-        queue.submit_tasks_batch.return_value = ([task], [])
-
-        with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
-            response = trigger_analysis(
-                request=SimpleNamespace(
-                    stock_code="sh000016",
-                    stock_codes=None,
-                    stock_name=None,
-                    original_query="sh000016",
-                    selection_source="manual",
-                    report_type="detailed",
-                    force_refresh=False,
-                    async_mode=True,
-                    notify=True,
-                    analysis_phase="auto",
-                ),
-                config=SimpleNamespace(),
-            )
-
-        self.assertEqual(response.status_code, 202)
-        call_kwargs = queue.submit_tasks_batch.call_args.kwargs
-        self.assertEqual(call_kwargs["stock_codes"], ["sh000016"])
-        targets = call_kwargs["analysis_targets"]
-        self.assertEqual(len(targets), 1)
-        self.assertIsNotNone(targets[0])
-        self.assertEqual(targets[0].asset_type, "index")
-        self.assertEqual(targets[0].canonical_id, "sh000016")
-
-    def test_trigger_analysis_async_csi_alias_converges_to_canonical(self) -> None:
-        if trigger_analysis is None:
-            self.skipTest("fastapi is not installed in this test environment")
-
-        task = SimpleNamespace(
-            task_id="task-csi-1",
-            trace_id="trace-csi-1",
-            stock_code="csi930955",
-            analysis_phase="auto",
-        )
-        queue = MagicMock()
-        queue.submit_tasks_batch.return_value = ([task], [])
-
-        with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
-            response = trigger_analysis(
-                request=SimpleNamespace(
-                    stock_code="930955.CSI",
-                    stock_codes=None,
-                    stock_name=None,
-                    original_query="930955.CSI",
-                    selection_source="manual",
-                    report_type="detailed",
-                    force_refresh=False,
-                    async_mode=True,
-                    notify=True,
-                    analysis_phase="auto",
-                ),
-                config=SimpleNamespace(),
-            )
-
-        self.assertEqual(response.status_code, 202)
-        call_kwargs = queue.submit_tasks_batch.call_args.kwargs
-        self.assertEqual(call_kwargs["stock_codes"], ["csi930955"])
-        self.assertEqual(call_kwargs["analysis_targets"][0].canonical_id, "csi930955")
-
-    def test_trigger_analysis_batch_index_and_same_digit_stock_do_not_collapse(self) -> None:
+    def test_trigger_analysis_async_cn_index_rejected_as_unsupported_market(self) -> None:
+        """Mainland A-share / CN index codes are rejected before any task is queued."""
         if trigger_analysis is None:
             self.skipTest("fastapi is not installed in this test environment")
 
         queue = MagicMock()
-        queue.submit_tasks_batch.return_value = ([], [])
-
         with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
-            response = trigger_analysis(
-                request=SimpleNamespace(
-                    stock_code=None,
-                    stock_codes=["sh000016", "000016"],
-                    stock_name=None,
-                    original_query=None,
-                    selection_source="manual",
-                    report_type="detailed",
-                    force_refresh=False,
-                    async_mode=True,
-                    notify=True,
-                    analysis_phase="auto",
-                ),
-                config=SimpleNamespace(),
-            )
+            with self.assertRaises(Exception) as ctx:
+                trigger_analysis(
+                    request=SimpleNamespace(
+                        stock_code="sh000016",
+                        stock_codes=None,
+                        stock_name=None,
+                        original_query=None,
+                        selection_source="manual",
+                        report_type="detailed",
+                        force_refresh=False,
+                        async_mode=True,
+                        notify=True,
+                        analysis_phase="auto",
+                    ),
+                    config=SimpleNamespace(),
+                )
 
-        self.assertEqual(response.status_code, 202)
-        call_kwargs = queue.submit_tasks_batch.call_args.kwargs
-        self.assertEqual(call_kwargs["stock_codes"], ["sh000016", "000016"])
-        targets = call_kwargs["analysis_targets"]
-        self.assertEqual(targets[0].asset_type, "index")
-        self.assertEqual(targets[0].canonical_id, "sh000016")
-        self.assertIsNone(targets[1])
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+        self.assertIn("sh000016", ctx.exception.detail["message"])
+        queue.submit_tasks_batch.assert_not_called()
+
+    def test_trigger_analysis_async_csi_alias_rejected_as_unsupported_market(self) -> None:
+        """Mainland A-share / CN index codes are rejected before any task is queued."""
+        if trigger_analysis is None:
+            self.skipTest("fastapi is not installed in this test environment")
+
+        queue = MagicMock()
+        with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
+            with self.assertRaises(Exception) as ctx:
+                trigger_analysis(
+                    request=SimpleNamespace(
+                        stock_code="930955.CSI",
+                        stock_codes=None,
+                        stock_name=None,
+                        original_query=None,
+                        selection_source="manual",
+                        report_type="detailed",
+                        force_refresh=False,
+                        async_mode=True,
+                        notify=True,
+                        analysis_phase="auto",
+                    ),
+                    config=SimpleNamespace(),
+                )
+
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+        self.assertIn("930955.CSI", ctx.exception.detail["message"])
+        queue.submit_tasks_batch.assert_not_called()
+
+    def test_trigger_analysis_batch_cn_index_and_same_digit_stock_rejected(self) -> None:
+        """Mainland A-share / CN index codes are rejected before any task is queued."""
+        if trigger_analysis is None:
+            self.skipTest("fastapi is not installed in this test environment")
+
+        queue = MagicMock()
+        with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
+            with self.assertRaises(Exception) as ctx:
+                trigger_analysis(
+                    request=SimpleNamespace(
+                        stock_code=None,
+                        stock_codes=["sh000016", "000016"],
+                        stock_name=None,
+                        original_query=None,
+                        selection_source="manual",
+                        report_type="detailed",
+                        force_refresh=False,
+                        async_mode=True,
+                        notify=True,
+                        analysis_phase="auto",
+                    ),
+                    config=SimpleNamespace(),
+                )
+
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+        self.assertIn("sh000016", ctx.exception.detail["message"])
+        queue.submit_tasks_batch.assert_not_called()
 
     def test_trigger_analysis_raw_token_limit_counts_rejected_and_duplicate_tokens(self) -> None:
         if trigger_analysis is None:
@@ -3268,7 +3239,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         queue = MagicMock()
         queue.submit_tasks_batch.return_value = ([], [])
 
-        codes = [f"{i:06d}" for i in range(100000, 100050)]
+        codes = [f"HK{i:05d}" for i in range(10000, 10050)]
         with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue), \
              patch("api.v1.endpoints.analysis.resolve_name_to_code", return_value=None):
             response = trigger_analysis(
@@ -3290,94 +3261,76 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 202)
         self.assertEqual(len(queue.submit_tasks_batch.call_args.kwargs["stock_codes"]), 50)
 
-    def test_trigger_analysis_duplicate_plus_rejected_is_batch_not_legacy_409(self) -> None:
+    def test_trigger_analysis_a_share_plus_csi_batch_rejected_before_queueing(self) -> None:
+        """Mainland A-share / CN index codes are rejected before any task is queued."""
         if trigger_analysis is None:
             self.skipTest("fastapi is not installed in this test environment")
 
-        # One accepted code that is already analyzing (duplicate) plus one
-        # rejected code must be a batch: is_single=false, so no legacy 409 and
-        # no single-stock 202. Both the duplicate and the rejected survive in
-        # the batch payload.
-        dup = DuplicateTaskError("600519", "existing-1")
         queue = MagicMock()
-        queue.submit_tasks_batch.return_value = ([], [dup])
-
         with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
-            response = trigger_analysis(
-                request=SimpleNamespace(
-                    stock_code=None,
-                    stock_codes=["600519", "930956.CSI"],
-                    stock_name=None,
-                    original_query=None,
-                    selection_source="manual",
-                    report_type="detailed",
-                    force_refresh=False,
-                    async_mode=True,
-                    notify=True,
-                    analysis_phase="auto",
-                ),
-                config=SimpleNamespace(),
-            )
+            with self.assertRaises(Exception) as ctx:
+                trigger_analysis(
+                    request=SimpleNamespace(
+                        stock_code=None,
+                        stock_codes=["600519", "930956.CSI"],
+                        stock_name=None,
+                        original_query=None,
+                        selection_source="manual",
+                        report_type="detailed",
+                        force_refresh=False,
+                        async_mode=True,
+                        notify=True,
+                        analysis_phase="auto",
+                    ),
+                    config=SimpleNamespace(),
+                )
 
-        self.assertEqual(response.status_code, 202)
-        payload = json.loads(response.body)
-        self.assertEqual(len(payload["accepted"]), 0)
-        self.assertEqual(len(payload["duplicates"]), 1)
-        self.assertEqual(payload["duplicates"][0]["stock_code"], "600519")
-        self.assertEqual(len(payload["rejected"]), 1)
-        self.assertEqual(payload["rejected"][0]["stock_code"], "930956.CSI")
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+        self.assertIn("600519", ctx.exception.detail["message"])
+        queue.submit_tasks_batch.assert_not_called()
 
-    def test_trigger_analysis_valid_plus_rejected_metadata_is_batch(self) -> None:
+    def test_trigger_analysis_a_share_plus_csi_metadata_batch_rejected(self) -> None:
+        """Mainland A-share / CN index codes are rejected before any task is queued."""
         if trigger_analysis is None:
             self.skipTest("fastapi is not installed in this test environment")
 
-        accepted_task = SimpleNamespace(
-            task_id="task-600519",
-            trace_id="trace-600519",
-            stock_code="600519",
-            analysis_phase="auto",
-        )
         queue = MagicMock()
-        queue.submit_tasks_batch.return_value = ([accepted_task], [])
-
         with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
-            response = trigger_analysis(
-                request=SimpleNamespace(
-                    stock_code=None,
-                    stock_codes=["600519", "930956.CSI"],
-                    stock_name="贵州茅台",
-                    original_query="贵州茅台,930956.CSI",
-                    selection_source="manual",
-                    report_type="detailed",
-                    force_refresh=False,
-                    async_mode=True,
-                    notify=True,
-                    analysis_phase="auto",
-                ),
-                config=SimpleNamespace(),
-            )
+            with self.assertRaises(Exception) as ctx:
+                trigger_analysis(
+                    request=SimpleNamespace(
+                        stock_code=None,
+                        stock_codes=["600519", "930956.CSI"],
+                        stock_name=None,
+                        original_query=None,
+                        selection_source="manual",
+                        report_type="detailed",
+                        force_refresh=False,
+                        async_mode=True,
+                        notify=True,
+                        analysis_phase="auto",
+                    ),
+                    config=SimpleNamespace(),
+                )
 
-        self.assertEqual(response.status_code, 202)
-        payload = json.loads(response.body)
-        # Batch payload (not single-stock TaskAccepted), with rejected present.
-        self.assertIn("accepted", payload)
-        self.assertEqual(len(payload["rejected"]), 1)
-        # Single-stock metadata must NOT leak into the batch: stock_name is None.
-        self.assertIsNone(queue.submit_tasks_batch.call_args.kwargs["stock_name"])
-        self.assertIsNone(queue.submit_tasks_batch.call_args.kwargs["original_query"])
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+        self.assertIn("600519", ctx.exception.detail["message"])
+        queue.submit_tasks_batch.assert_not_called()
 
     def test_trigger_analysis_single_duplicate_still_returns_409(self) -> None:
         if trigger_analysis is None:
             self.skipTest("fastapi is not installed in this test environment")
 
-        dup = DuplicateTaskError("600519", "existing-1")
+        dup = DuplicateTaskError("AAPL", "existing-1")
         queue = MagicMock()
         queue.submit_tasks_batch.return_value = ([], [dup])
 
         with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
             response = trigger_analysis(
                 request=SimpleNamespace(
-                    stock_code="600519",
+                    stock_code="AAPL",
                     stock_codes=None,
                     stock_name=None,
                     original_query=None,
@@ -3394,9 +3347,10 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         payload = json.loads(response.body)
         self.assertEqual(payload["error"], "duplicate_task")
-        self.assertEqual(payload["stock_code"], "600519")
+        self.assertEqual(payload["stock_code"], "AAPL")
 
-    def test_trigger_analysis_unregistered_csi_single_returns_400(self) -> None:
+    def test_trigger_analysis_unregistered_csi_single_rejected_as_unsupported_market(self) -> None:
+        """Mainland A-share / CN index codes are rejected before any task is queued."""
         if trigger_analysis is None:
             self.skipTest("fastapi is not installed in this test environment")
 
@@ -3408,7 +3362,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                         stock_code="930956.CSI",
                         stock_codes=None,
                         stock_name=None,
-                        original_query="930956.CSI",
+                        original_query=None,
                         selection_source="manual",
                         report_type="detailed",
                         force_refresh=False,
@@ -3420,77 +3374,67 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 )
 
         self.assertEqual(ctx.exception.status_code, 400)
-        self.assertIn("unregistered CSI index", ctx.exception.detail["message"])
+        self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+        self.assertIn("930956.CSI", ctx.exception.detail["message"])
         queue.submit_tasks_batch.assert_not_called()
 
-    def test_trigger_analysis_unregistered_csi_sync_single_returns_400(self) -> None:
+    def test_trigger_analysis_unregistered_csi_sync_single_rejected_as_unsupported_market(self) -> None:
+        """Mainland A-share / CN index codes are rejected before any task is queued."""
         if trigger_analysis is None:
             self.skipTest("fastapi is not installed in this test environment")
 
-        with self.assertRaises(Exception) as ctx:
-            trigger_analysis(
-                request=SimpleNamespace(
-                    stock_code="csi930956",
-                    stock_codes=None,
-                    stock_name=None,
-                    original_query="csi930956",
-                    selection_source="manual",
-                    report_type="detailed",
-                    force_refresh=False,
-                    async_mode=False,
-                    notify=True,
-                    analysis_phase="auto",
-                ),
-                config=SimpleNamespace(),
-            )
+        queue = MagicMock()
+        with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
+            with self.assertRaises(Exception) as ctx:
+                trigger_analysis(
+                    request=SimpleNamespace(
+                        stock_code="csi930956",
+                        stock_codes=None,
+                        stock_name=None,
+                        original_query=None,
+                        selection_source="manual",
+                        report_type="detailed",
+                        force_refresh=False,
+                        async_mode=False,
+                        notify=True,
+                        analysis_phase="auto",
+                    ),
+                    config=SimpleNamespace(),
+                )
 
         self.assertEqual(ctx.exception.status_code, 400)
-        self.assertIn("unregistered CSI index", ctx.exception.detail["message"])
+        self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+        self.assertIn("csi930956", ctx.exception.detail["message"])
+        queue.submit_tasks_batch.assert_not_called()
 
-    def test_trigger_analysis_batch_rejects_unregistered_csi_in_rejected_field(self) -> None:
+    def test_trigger_analysis_batch_unregistered_csi_rejected_as_unsupported_market(self) -> None:
+        """Mainland A-share / CN index codes are rejected before any task is queued."""
         if trigger_analysis is None:
             self.skipTest("fastapi is not installed in this test environment")
 
-        accepted_task = SimpleNamespace(
-            task_id="task-600519",
-            trace_id="trace-600519",
-            stock_code="600519",
-            analysis_phase="auto",
-        )
         queue = MagicMock()
-        queue.submit_tasks_batch.return_value = ([accepted_task], [])
-
         with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
-            response = trigger_analysis(
-                request=SimpleNamespace(
-                    stock_code=None,
-                    stock_codes=["600519", "930956.CSI"],
-                    stock_name=None,
-                    original_query=None,
-                    selection_source="manual",
-                    report_type="detailed",
-                    force_refresh=False,
-                    async_mode=True,
-                    notify=True,
-                    analysis_phase="auto",
-                ),
-                config=SimpleNamespace(),
-            )
+            with self.assertRaises(Exception) as ctx:
+                trigger_analysis(
+                    request=SimpleNamespace(
+                        stock_code=None,
+                        stock_codes=["600519", "930956.CSI"],
+                        stock_name=None,
+                        original_query=None,
+                        selection_source="manual",
+                        report_type="detailed",
+                        force_refresh=False,
+                        async_mode=True,
+                        notify=True,
+                        analysis_phase="auto",
+                    ),
+                    config=SimpleNamespace(),
+                )
 
-        self.assertEqual(response.status_code, 202)
-        body = response.body if hasattr(response, "body") else None
-        if body is not None:
-            import json as _json
-
-            payload = _json.loads(body)
-        else:
-            payload = response.model_dump()
-        self.assertEqual(payload["accepted"][0]["stock_code"], "600519")
-        self.assertEqual(len(payload["rejected"]), 1)
-        self.assertEqual(payload["rejected"][0]["stock_code"], "930956.CSI")
-        self.assertIn("unregistered CSI index", payload["rejected"][0]["message"])
-        # The valid stock still reaches the queue.
-        self.assertEqual(queue.submit_tasks_batch.call_args.kwargs["stock_codes"], ["600519"])
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+        self.assertIn("600519", ctx.exception.detail["message"])
+        queue.submit_tasks_batch.assert_not_called()
 
     def test_trigger_analysis_name_input_stays_on_name_resolution(self) -> None:
         if trigger_analysis is None:
@@ -3499,14 +3443,14 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         queue = MagicMock()
         queue.submit_tasks_batch.return_value = ([], [])
 
-        with patch("api.v1.endpoints.analysis.resolve_name_to_code", return_value="600519") as resolve_mock, \
+        with patch("api.v1.endpoints.analysis.resolve_name_to_code", return_value="AAPL") as resolve_mock, \
              patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
             response = trigger_analysis(
                 request=SimpleNamespace(
-                    stock_code="贵州茅台",
+                    stock_code="苹果",
                     stock_codes=None,
-                    stock_name="贵州茅台",
-                    original_query="贵州茅台",
+                    stock_name="苹果",
+                    original_query="苹果",
                     selection_source="manual",
                     report_type="detailed",
                     force_refresh=False,
@@ -3518,38 +3462,42 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 202)
-        resolve_mock.assert_called_once_with("贵州茅台")
+        resolve_mock.assert_called_once_with("苹果")
         call_kwargs = queue.submit_tasks_batch.call_args.kwargs
-        self.assertEqual(call_kwargs["stock_codes"], ["600519"])
+        self.assertEqual(call_kwargs["stock_codes"], ["AAPL"])
         self.assertNotIn("analysis_targets", call_kwargs)
 
-    def test_trigger_analysis_sync_all_rejected_returns_400(self) -> None:
-        """Sync mode with only unregistered targets must 400, not IndexError."""
+    def test_trigger_analysis_sync_all_csi_rejected_as_unsupported_market(self) -> None:
+        """Mainland A-share / CN index codes are rejected before any task is queued."""
         if trigger_analysis is None:
             self.skipTest("fastapi is not installed in this test environment")
 
-        with self.assertRaises(Exception) as ctx:
-            trigger_analysis(
-                request=SimpleNamespace(
-                    stock_code=None,
-                    stock_codes=["930956.CSI", "csi930956"],
-                    stock_name=None,
-                    original_query=None,
-                    selection_source="manual",
-                    report_type="detailed",
-                    force_refresh=False,
-                    async_mode=False,
-                    notify=True,
-                    analysis_phase="auto",
-                ),
-                config=SimpleNamespace(),
-            )
+        queue = MagicMock()
+        with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
+            with self.assertRaises(Exception) as ctx:
+                trigger_analysis(
+                    request=SimpleNamespace(
+                        stock_code=None,
+                        stock_codes=["930956.CSI", "csi930956"],
+                        stock_name=None,
+                        original_query=None,
+                        selection_source="manual",
+                        report_type="detailed",
+                        force_refresh=False,
+                        async_mode=False,
+                        notify=True,
+                        analysis_phase="auto",
+                    ),
+                    config=SimpleNamespace(),
+                )
 
         self.assertEqual(ctx.exception.status_code, 400)
-        self.assertIn("unregistered CSI index", ctx.exception.detail["message"])
+        self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+        self.assertIn("930956.CSI", ctx.exception.detail["message"])
+        queue.submit_tasks_batch.assert_not_called()
 
-    def test_trigger_analysis_async_all_rejected_returns_400(self) -> None:
-        """Async batch with only unregistered targets must 400, not 202+empty."""
+    def test_trigger_analysis_async_all_csi_rejected_as_unsupported_market(self) -> None:
+        """Mainland A-share / CN index codes are rejected before any task is queued."""
         if trigger_analysis is None:
             self.skipTest("fastapi is not installed in this test environment")
 
@@ -3573,7 +3521,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 )
 
         self.assertEqual(ctx.exception.status_code, 400)
-        self.assertIn("unregistered CSI index", ctx.exception.detail["message"])
+        self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+        self.assertIn("930956.CSI", ctx.exception.detail["message"])
         queue.submit_tasks_batch.assert_not_called()
 
     def test_trigger_analysis_accepts_camel_case_report_language_alias(self) -> None:
@@ -3583,14 +3532,14 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         task = SimpleNamespace(
             task_id="task-report-language-1",
             trace_id="trace-report-language-1",
-            stock_code="600519",
+            stock_code="AAPL",
             analysis_phase="auto",
         )
         queue = MagicMock()
         queue.submit_tasks_batch.return_value = ([task], [])
 
         request = analysis_endpoint_module.AnalyzeRequest.model_validate({
-            "stock_code": "600519",
+            "stock_code": "AAPL",
             "async_mode": True,
             "reportLanguage": "en",
         })
@@ -3600,7 +3549,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         self.assertEqual(response.status_code, 202)
         queue.submit_tasks_batch.assert_called_once_with(
-            stock_codes=["600519"],
+            stock_codes=["AAPL"],
             stock_name=None,
             original_query=None,
             selection_source=None,
@@ -3618,7 +3567,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         task = SimpleNamespace(
             task_id="task-phase-1",
             trace_id="trace-phase-1",
-            stock_code="600519",
+            stock_code="AAPL",
             analysis_phase="intraday",
         )
         queue = MagicMock()
@@ -3627,7 +3576,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
             response = trigger_analysis(
                 request=SimpleNamespace(
-                    stock_code="600519",
+                    stock_code="AAPL",
                     stock_codes=None,
                     stock_name=None,
                     original_query=None,
@@ -3644,7 +3593,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 202)
         self.assertEqual(json.loads(response.body)["analysis_phase"], "intraday")
         queue.submit_tasks_batch.assert_called_once_with(
-            stock_codes=["600519"],
+            stock_codes=["AAPL"],
             stock_name=None,
             original_query=None,
             selection_source=None,
@@ -3691,45 +3640,36 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             notify=True,
         )
 
-    def test_trigger_analysis_accepts_bse_suffix_code_from_autocomplete(self) -> None:
+    def test_trigger_analysis_rejects_bse_suffix_code_from_autocomplete(self) -> None:
+        """Mainland A-share / CN index codes are rejected before any task is queued."""
         if trigger_analysis is None:
             self.skipTest("fastapi is not installed in this test environment")
 
         queue = MagicMock()
-        queue.submit_tasks_batch.return_value = ([], [])
+        with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
+            with self.assertRaises(Exception) as ctx:
+                trigger_analysis(
+                    request=SimpleNamespace(
+                        stock_code="920493.BJ",
+                        stock_codes=None,
+                        stock_name=None,
+                        original_query=None,
+                        selection_source="manual",
+                        report_type="detailed",
+                        force_refresh=False,
+                        async_mode=True,
+                        notify=True,
+                        analysis_phase="auto",
+                    ),
+                    config=SimpleNamespace(),
+                )
 
-        with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue), \
-             patch("api.v1.endpoints.analysis.resolve_name_to_code") as resolve_mock:
-            response = trigger_analysis(
-                request=SimpleNamespace(
-                    stock_code="920493.BJ",
-                    stock_codes=None,
-                    stock_name="示例北交所股票",
-                    original_query="920493",
-                    selection_source="autocomplete",
-                    report_type="detailed",
-                    force_refresh=False,
-                    async_mode=True,
-                    notify=True,
-                    analysis_phase="auto",
-                ),
-                config=SimpleNamespace(),
-            )
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertEqual(ctx.exception.detail["error_code"], "unsupported_market_cn")
+        self.assertIn("920493.BJ", ctx.exception.detail["message"])
+        queue.submit_tasks_batch.assert_not_called()
 
-        self.assertEqual(response.status_code, 202)
-        resolve_mock.assert_not_called()
-        queue.submit_tasks_batch.assert_called_once_with(
-            stock_codes=["920493.BJ"],
-            stock_name="示例北交所股票",
-            original_query="920493",
-            selection_source="autocomplete",
-            report_type="detailed",
-            analysis_phase="auto",
-            force_refresh=False,
-            notify=True,
-        )
-
-    def test_trigger_analysis_rejects_non_bse_code_with_bj_exchange_hint(self) -> None:
+    def test_trigger_analysis_rejects_bj_shaped_code_as_unsupported_market(self) -> None:
         if trigger_analysis is None:
             self.skipTest("fastapi is not installed in this test environment")
 
@@ -3757,7 +3697,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                         )
 
                 self.assertEqual(exc.exception.status_code, 400)
-                self.assertEqual(exc.exception.detail["error"], "validation_error")
+                # BJ-shaped codes are mainland A-share forms: rejected by the shared gate.
+                self.assertEqual(exc.exception.detail["error"], "unsupported_market_cn")
                 resolve_mock.assert_not_called()
                 queue.submit_tasks_batch.assert_not_called()
 
@@ -3805,14 +3746,14 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         queue = MagicMock()
         queue.submit_tasks_batch.return_value = ([], [])
 
-        with patch("api.v1.endpoints.analysis.resolve_name_to_code", return_value="688783"), \
+        with patch("api.v1.endpoints.analysis.resolve_name_to_code", return_value="HK01810"), \
              patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
             response = trigger_analysis(
                 request=SimpleNamespace(
-                    stock_code="西安奕材-U",
+                    stock_code="小米集团-W",
                     stock_codes=None,
                     stock_name=None,
-                    original_query="西安奕材-U",
+                    original_query="小米集团-W",
                     selection_source="manual",
                     report_type="detailed",
                     force_refresh=False,
@@ -3825,9 +3766,9 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         self.assertEqual(response.status_code, 202)
         queue.submit_tasks_batch.assert_called_once_with(
-            stock_codes=["688783"],
+            stock_codes=["HK01810"],
             stock_name=None,
-            original_query="西安奕材-U",
+            original_query="小米集团-W",
             selection_source="manual",
             report_type="detailed",
             analysis_phase="auto",
@@ -3842,14 +3783,14 @@ class AnalysisApiContractTestCase(unittest.TestCase):
         queue = MagicMock()
         queue.submit_tasks_batch.return_value = ([], [])
 
-        with patch("api.v1.endpoints.analysis.resolve_name_to_code", return_value="600519"), \
+        with patch("api.v1.endpoints.analysis.resolve_name_to_code", return_value="AAPL"), \
              patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
             response = trigger_analysis(
                 request=SimpleNamespace(
-                    stock_code="贵州茅台",
+                    stock_code="苹果",
                     stock_codes=None,
                     stock_name=None,
-                    original_query="贵州茅台",
+                    original_query="苹果",
                     selection_source="manual",
                     report_type="detailed",
                     force_refresh=False,
@@ -3862,9 +3803,9 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         self.assertEqual(response.status_code, 202)
         queue.submit_tasks_batch.assert_called_once_with(
-            stock_codes=["600519"],
+            stock_codes=["AAPL"],
             stock_name=None,
-            original_query="贵州茅台",
+            original_query="苹果",
             selection_source="manual",
             report_type="detailed",
             analysis_phase="auto",
@@ -3883,7 +3824,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             response = trigger_analysis(
                 request=SimpleNamespace(
                     stock_code=None,
-                    stock_codes=["600519", "000001"],
+                    stock_codes=["AAPL", "MSFT"],
                     stock_name=None,
                     original_query="uploaded.csv",
                     selection_source="import",
@@ -3898,7 +3839,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         self.assertEqual(response.status_code, 202)
         queue.submit_tasks_batch.assert_called_once_with(
-            stock_codes=["600519", "000001"],
+            stock_codes=["AAPL", "MSFT"],
             stock_name=None,
             original_query="uploaded.csv",
             selection_source="import",
@@ -3921,7 +3862,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             with patch("api.v1.endpoints.analysis.get_task_queue", return_value=queue):
                 first = trigger_analysis(
                     request=SimpleNamespace(
-                        stock_code="600519",
+                        stock_code="AAPL",
                         stock_codes=None,
                         stock_name=None,
                         original_query=None,
@@ -3936,7 +3877,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
                 )
                 second = trigger_analysis(
                     request=SimpleNamespace(
-                        stock_code="600519.SH",
+                        stock_code="AAPL",
                         stock_codes=None,
                         stock_name=None,
                         original_query=None,
@@ -3953,7 +3894,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             self.assertEqual(first.status_code, 202)
             self.assertEqual(second.status_code, 409)
             self.assertEqual(json.loads(second.body)["error"], "duplicate_task")
-            self.assertEqual(json.loads(second.body)["stock_code"], "600519.SH")
+            self.assertEqual(json.loads(second.body)["stock_code"], "AAPL")
             self.assertEqual(
                 json.loads(second.body)["existing_task_id"],
                 json.loads(first.body)["task_id"],
@@ -3977,8 +3918,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             response = trigger_analysis(
                 request=SimpleNamespace(
                     stock_code=None,
-                    stock_codes=["600519", "000001"],
-                    stock_name="贵州茅台",
+                    stock_codes=["AAPL", "MSFT"],
+                    stock_name="Apple",
                     original_query="茅台,平安银行",
                     selection_source="import",
                     report_type="detailed",
@@ -3992,7 +3933,7 @@ class AnalysisApiContractTestCase(unittest.TestCase):
 
         self.assertEqual(response.status_code, 202)
         queue.submit_tasks_batch.assert_called_once_with(
-            stock_codes=["600519", "000001"],
+            stock_codes=["AAPL", "MSFT"],
             stock_name=None,
             original_query="茅台,平安银行",
             selection_source="import",
@@ -4249,8 +4190,8 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             self.skipTest("fastapi is not installed in this test environment")
 
         for expected_asset_type, stock_code, stock_name, second_code in (
-            ("index", "sh000016", "上证50", "000016"),
-            ("stock", "600519", "贵州茅台", "000001"),
+            ("index", "SPX", "标普500", "AAPL"),
+            ("stock", "AAPL", "Apple", "MSFT"),
         ):
             request_codes = [stock_code, second_code]
             with self.subTest(asset_type=expected_asset_type):
@@ -4351,9 +4292,9 @@ class AnalysisApiContractTestCase(unittest.TestCase):
             response = trigger_analysis(
                 request=SimpleNamespace(
                     stock_code=None,
-                    stock_codes=["600519", "000001"],
+                    stock_codes=["AAPL", "MSFT"],
                     stock_name=None,
-                    original_query="600519,000001",
+                    original_query="AAPL,MSFT",
                     selection_source="manual",
                     report_type="detailed",
                     force_refresh=False,

@@ -166,7 +166,7 @@ def test_tw_overview_uses_taipei_date_and_never_fetches_cn_stats(provider_error)
         ("tw", {"cn"}, ""),
         ("cn,tw", {"tw"}, "tw"),
         ("both", {"tw"}, "tw"),
-        ("both", {"cn", "hk", "us", "jp", "kr", "tw"}, "cn,hk,us,jp,kr,tw"),
+        ("both", {"cn", "hk", "us", "jp", "kr", "tw"}, "hk,us,jp,kr,tw"),
         ("cn,hk,us,jp,kr", {"tw"}, ""),
     ],
 )
