@@ -232,7 +232,8 @@ def test_docker_entrypoint_skips_owner_chmod_when_chown_fails(tmp_path: Path) ->
 def test_dockerfile_guards_arm64_openblas_coretype_for_build_smoke_imports() -> None:
     dockerfile = (REPO_ROOT / "docker" / "Dockerfile").read_text(encoding="utf-8")
 
-    assert dockerfile.count('OPENBLAS_CORETYPE="${OPENBLAS_CORETYPE:-ARMV8}"') == 2
+    assert dockerfile.count('OPENBLAS_CORETYPE="${OPENBLAS_CORETYPE:-ARMV8}"') == 1
+    assert "efinance" not in dockerfile
     assert 'python -c "import src.services.screening.pipeline; import futu"' in dockerfile
     assert "ENV OPENBLAS_CORETYPE" not in dockerfile
 

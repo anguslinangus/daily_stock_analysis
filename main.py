@@ -52,18 +52,7 @@ if _packaged_import_probe:
 
     try:
         probe_module = importlib.import_module(_packaged_import_probe)
-        if _packaged_import_probe == "py_mini_racer":
-            # Importing the Python wrapper does not load V8 or its data files.
-            # Exercise the installed runtime to detect missing/mismatched assets.
-            engine = probe_module.MiniRacer()
-            try:
-                if engine.eval("1 + 1") != 2:
-                    raise RuntimeError("MiniRacer JavaScript evaluation failed")
-            finally:
-                close = getattr(engine, "close", None)
-                if callable(close):
-                    close()
-        elif _packaged_import_probe == "src.agent.factory":
+        if _packaged_import_probe == "src.agent.factory":
             # Build the agent tool registry so tool modules that read package
             # data at import time (e.g. the FXMacroData operation catalogue)
             # are exercised in the frozen artifact.

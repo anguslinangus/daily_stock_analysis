@@ -53,9 +53,6 @@ log "Checking Futu SDK availability..."
 log "Checking orjson availability..."
 "${PYTHON_BIN}" -c "import orjson"
 
-log "Checking MiniRacer JavaScript runtime..."
-"${PYTHON_BIN}" -c "from py_mini_racer import MiniRacer; assert MiniRacer().eval('1 + 1') == 2"
-
 if [[ -d "${ROOT_DIR}/dist/backend" ]]; then
   rm -rf "${ROOT_DIR}/dist/backend"
 fi
@@ -120,10 +117,9 @@ for module in "${hidden_imports[@]}"; do
 done
 
 pushd "${ROOT_DIR}" >/dev/null
-cmd=("${PYTHON_BIN}" -m PyInstaller --name stock_analysis --onedir --noconfirm --noconsole --runtime-hook "${SCRIPT_DIR}/pyinstaller_runtime_compat.py" --add-data "static:static" --add-data "strategies:strategies" --add-data "src/assets/share_image:src/assets/share_image" --collect-data litellm --collect-data tiktoken --collect-data akshare --collect-data fxmacrodata_public)
+cmd=("${PYTHON_BIN}" -m PyInstaller --name stock_analysis --onedir --noconfirm --noconsole --runtime-hook "${SCRIPT_DIR}/pyinstaller_runtime_compat.py" --add-data "static:static" --add-data "strategies:strategies" --add-data "src/assets/share_image:src/assets/share_image" --collect-data litellm --collect-data tiktoken --collect-data fxmacrodata_public)
 cmd+=("--collect-all" "src.services.screening")
 cmd+=("--collect-all" "futu")
-cmd+=("--collect-all" "py_mini_racer")
 cmd+=("--add-data" "src/services/screening/strategies:src/services/screening/strategies")
 cmd+=("${hidden_import_args[@]}" "main.py")
 
@@ -152,7 +148,7 @@ if ! "${packaged_entry}" --help >/tmp/dsa-packaged-help.log 2>&1; then
   exit 1
 fi
 
-for module in src.services.screening.pipeline futu orjson py_mini_racer; do
+for module in src.services.screening.pipeline futu orjson; do
   if DSA_PACKAGED_IMPORT_PROBE="${module}" "${packaged_entry}" >/tmp/dsa-packaged-import.log 2>&1; then
     cat /tmp/dsa-packaged-import.log
   else
@@ -169,16 +165,6 @@ if DSA_PACKAGED_IMPORT_PROBE="src.agent.factory" "${packaged_entry}" >/tmp/dsa-p
 else
   echo "ERROR: packaged backend artifact cannot build the agent tool registry."
   cat /tmp/dsa-packaged-import.log
-  exit 1
-fi
-
-log "Verifying packaged AkShare calendar data..."
-packaged_akshare_calendar="${packaged_root}/_internal/akshare/file_fold/calendar.json"
-if [[ ! -f "${packaged_akshare_calendar}" ]]; then
-  packaged_akshare_calendar="${packaged_root}/akshare/file_fold/calendar.json"
-fi
-if [[ ! -f "${packaged_akshare_calendar}" ]]; then
-  echo "ERROR: packaged AkShare calendar data not found under ${packaged_root}."
   exit 1
 fi
 

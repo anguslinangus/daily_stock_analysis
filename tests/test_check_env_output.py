@@ -15,7 +15,6 @@ def test_check_config_prints_plain_text_status(capsys):
         database_path="./data/test.db",
         max_workers=3,
         debug=False,
-        tushare_token="abcdefgh12345678",
         gemini_api_key="",
         gemini_model="gemini-test",
         gemini_model_fallback="gemini-fallback",
@@ -31,7 +30,7 @@ def test_check_config_prints_plain_text_status(capsys):
         assert check_config() is True
 
     out = capsys.readouterr().out
-    assert "Tushare Token: 已配置" in out
+    assert "Tushare" not in out
     assert "Gemini API Key: 未配置" in out
     assert "错误：缺少 LLM 配置" in out
     assert "警告：未配置通知渠道" in out

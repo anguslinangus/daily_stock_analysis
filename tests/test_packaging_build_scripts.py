@@ -76,17 +76,13 @@ def test_macos_backend_build_script_collects_builtin_screening_engine() -> None:
 
 
 @pytest.mark.parametrize("filename", ["build-backend.ps1", "build-backend-macos.sh"])
-def test_backend_build_collects_and_probes_miniracer(filename: str) -> None:
+def test_backend_build_no_longer_collects_akshare_or_miniracer(filename: str) -> None:
+    """Mainland A-share sources were removed: AkShare data and the MiniRacer
+    runtime are no longer bundled or probed."""
     script = _read_text(REPO_ROOT / "scripts" / filename)
-    assert "--collect-all" in script
-    assert "py_mini_racer" in script
-    assert "MiniRacer().eval('1 + 1')" in script
-    # The frozen executable must probe the runtime, not the source interpreter.
-    if filename.endswith(".ps1"):
-        assert "'orjson', 'py_mini_racer'" in script
-        assert "-WindowStyle Hidden" in script
-    else:
-        assert "futu orjson py_mini_racer; do" in script
+    assert "akshare" not in script.lower()
+    assert "mini_racer" not in script
+    assert "MiniRacer" not in script
 
 
 @pytest.mark.parametrize("filename", ["build-backend.ps1", "build-backend-macos.sh"])
@@ -100,7 +96,7 @@ def test_backend_build_collects_fxmacrodata_data_and_probes_tool_registry(filena
         assert 'DSA_PACKAGED_IMPORT_PROBE="src.agent.factory"' in script
 
 
-def _run_packaged_probe(monkeypatch, module, probe_name="py_mini_racer") -> None:
+def _run_packaged_probe(monkeypatch, module, probe_name="src.agent.factory") -> None:
     """Execute the actual early-exit block without importing the business stack."""
     import importlib
 
@@ -118,37 +114,8 @@ def _run_packaged_probe(monkeypatch, module, probe_name="py_mini_racer") -> None
     )
 
 
-@pytest.mark.parametrize("has_close", [True, False])
-def test_packaged_miniracer_probe_executes_javascript(monkeypatch, has_close) -> None:
-    calls = []
-    engine = SimpleNamespace(eval=lambda code: calls.append(code) or 2)
-    if has_close:
-        engine.close = lambda: calls.append("close")
-    with pytest.raises(SystemExit) as exc:
-        _run_packaged_probe(monkeypatch, SimpleNamespace(MiniRacer=lambda: engine))
-    assert exc.value.code == 0
-    assert calls == (["1 + 1", "close"] if has_close else ["1 + 1"])
-
-
-def test_packaged_miniracer_probe_rejects_importable_wrapper_without_runtime(
-    monkeypatch, capsys,
-) -> None:
-    def missing_runtime():
-        raise RuntimeError("Native library or dependency not available")
-
-    with pytest.raises(SystemExit) as exc:
-        _run_packaged_probe(monkeypatch, SimpleNamespace(MiniRacer=missing_runtime))
-    assert exc.value.code == 1
-    assert "Native library or dependency not available" in capsys.readouterr().err
-
-
-def test_packaged_miniracer_probe_rejects_wrong_result_and_closes(monkeypatch) -> None:
-    closed = []
-    engine = SimpleNamespace(eval=lambda code: None, close=lambda: closed.append(True))
-    with pytest.raises(SystemExit) as exc:
-        _run_packaged_probe(monkeypatch, SimpleNamespace(MiniRacer=lambda: engine))
-    assert exc.value.code == 1
-    assert closed == [True]
+def test_packaged_probe_has_no_miniracer_branch() -> None:
+    assert "py_mini_racer" not in _read_text(REPO_ROOT / "main.py")
 
 
 def _factory_module(names):
