@@ -25,8 +25,6 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[3]
 _PACKAGE_DIR = Path(__file__).resolve().parent
 DEFAULT_POST_ANALYZERS = ["scorecard"]
 DEFAULT_LLM_MODEL = "gemini/gemini-3.6-flash"
-DEFAULT_SNAPSHOT_SOURCE_PRIORITY = ["sina", "efinance", "akshare_em", "em_datacenter"]
-TUSHARE_FIRST_SOURCE_PRIORITY = ["tushare", "sina", "efinance", "akshare_em", "em_datacenter"]
 _ENV_FILE_CACHE: dict[Path, tuple[tuple[int, int], dict[str, str]]] = {}
 _APPLIED_ENV_FILE_VALUES: dict[str, str] = {}
 
@@ -120,34 +118,6 @@ def _parse_optional_path_env(name: str) -> Path | None:
     return Path(value) if value else None
 
 
-def _has_tushare_token() -> bool:
-    return bool(
-        os.getenv("TUSHARE_TOKEN", "").strip()
-        or os.getenv("TUSHARE_API_TOKEN", "").strip()
-    )
-
-
-def _resolve_snapshot_source_priority() -> list[str]:
-    explicit = os.getenv("SNAPSHOT_SOURCE_PRIORITY")
-    if explicit is not None:
-        return [s.strip() for s in explicit.split(",") if s.strip()]
-    if _has_tushare_token():
-        return list(TUSHARE_FIRST_SOURCE_PRIORITY)
-    return list(DEFAULT_SNAPSHOT_SOURCE_PRIORITY)
-
-
-def _resolve_fallback_snapshot_path(data_dir: Path) -> Path | None:
-    for name in ("SCREENING_FALLBACK_SNAPSHOT_PATH", "FALLBACK_SNAPSHOT_PATH"):
-        raw = os.getenv(name)
-        if raw is None:
-            continue
-        value = raw.strip()
-        if value.lower() in {"", "0", "false", "none", "off"}:
-            return None
-        return Path(value)
-    return data_dir / "snapshot.last_good.json"
-
-
 def _default_strategies_dir() -> Path:
     """Use the strategies versioned with the built-in screening engine."""
     return _PACKAGE_DIR / "strategies"
@@ -169,13 +139,6 @@ class Config:
     llm_fallback_models: list[str] = field(default_factory=list)
     llm_channels: list[dict[str, object]] = field(default_factory=list)
     llm_context: str = ""
-    llm_candidate_context_enabled: bool = False
-    llm_candidate_context_max_candidates: int = 8
-    llm_candidate_context_providers: list[str] = field(default_factory=lambda: ["news", "fund_flow", "announcement", "quote"])
-    llm_candidate_context_news_limit: int = 3
-    llm_candidate_context_announcement_limit: int = 3
-    llm_candidate_context_cache_enabled: bool = True
-    llm_candidate_context_cache_ttl_hours: int = 24
     llm_temperature: float = 0.2
     llm_json_mode: bool = True
     llm_silent: bool = True
@@ -188,26 +151,8 @@ class Config:
     llm_timeout_sec: float = 60.0
     llm_max_tokens: int = 2048
 
-    # Snapshot data source priority
-    snapshot_source_priority: list[str] = field(
-        default_factory=lambda: list(DEFAULT_SNAPSHOT_SOURCE_PRIORITY)
-    )
-    fallback_snapshot_path: Path | None = (
-        _PROJECT_ROOT / "data" / "snapshot.last_good.json"
-    )
-    snapshot_cache_ttl_seconds: float = 300.0
-
     # Strategy directory
     strategies_dir: Path = field(default_factory=_default_strategies_dir)
-
-    # Optional deterministic industry/concept enrichment.
-    industry_map_files: list[Path] = field(default_factory=list)
-    industry_provider: str = "none"
-    industry_provider_max_boards: int = 80
-    industry_provider_cache_dir: Path | None = (
-        _PROJECT_ROOT / "data" / "industry_provider_cache"
-    )
-    industry_provider_cache_ttl_hours: int = 24
 
     # Optional: DSA API for L3 deep analysis
     dsa_api_url: str = ""
@@ -254,9 +199,6 @@ class Config:
     # Data directory
     data_dir: Path = _PROJECT_ROOT / "data"
 
-    # Optional guardrail for last-good snapshot fallback freshness.
-    snapshot_fallback_max_age_hours: float | None = None
-
     def has_llm_config(self) -> bool:
         """Return whether any supported LiteLLM configuration is present."""
         return any([
@@ -273,16 +215,10 @@ class Config:
         channels = _parse_llm_channels_env()
         llm_model = _resolve_llm_model(channels)
         data_dir = Path(os.getenv("SCREENING_DATA_DIR", str(_PROJECT_ROOT / "data")))
-        fallback_snapshot_path = _resolve_fallback_snapshot_path(data_dir)
         daily_history_cache_dir = (
             _parse_optional_path_env("SCREENING_DAILY_HISTORY_CACHE_DIR")
             or _parse_optional_path_env("DAILY_HISTORY_CACHE_DIR")
             or data_dir / "daily_history"
-        )
-        industry_provider_cache_dir = (
-            _parse_optional_path_env("SCREENING_INDUSTRY_PROVIDER_CACHE_DIR")
-            or _parse_optional_path_env("INDUSTRY_PROVIDER_CACHE_DIR")
-            or data_dir / "industry_provider_cache"
         )
         return cls(
             llm_api_key=_resolve_llm_api_key(llm_model),
@@ -292,25 +228,6 @@ class Config:
             llm_fallback_models=_parse_csv_env("LITELLM_FALLBACK_MODELS", []),
             llm_channels=channels,
             llm_context=os.getenv("LLM_CONTEXT", ""),
-            llm_candidate_context_enabled=_parse_bool_env("LLM_CANDIDATE_CONTEXT_ENABLED", False),
-            llm_candidate_context_max_candidates=max(
-                1,
-                int(os.getenv("LLM_CANDIDATE_CONTEXT_MAX_CANDIDATES", "8")),
-            ),
-            llm_candidate_context_providers=_parse_csv_env(
-                "LLM_CANDIDATE_CONTEXT_PROVIDERS",
-                ["news", "fund_flow", "announcement", "quote"],
-            ),
-            llm_candidate_context_news_limit=max(1, int(os.getenv("LLM_CANDIDATE_CONTEXT_NEWS_LIMIT", "3"))),
-            llm_candidate_context_announcement_limit=max(
-                1,
-                int(os.getenv("LLM_CANDIDATE_CONTEXT_ANNOUNCEMENT_LIMIT", "3")),
-            ),
-            llm_candidate_context_cache_enabled=_parse_bool_env("LLM_CANDIDATE_CONTEXT_CACHE_ENABLED", True),
-            llm_candidate_context_cache_ttl_hours=max(
-                0,
-                int(os.getenv("LLM_CANDIDATE_CONTEXT_CACHE_TTL_HOURS", "24")),
-            ),
             llm_temperature=_parse_float_env("LLM_TEMPERATURE", 0.2),
             llm_json_mode=_parse_bool_env("LLM_JSON_MODE", True),
             llm_silent=_parse_bool_env("LLM_SILENT", True),
@@ -322,32 +239,7 @@ class Config:
             llm_context_max_chars=max(500, int(os.getenv("LLM_CONTEXT_MAX_CHARS", "4000"))),
             llm_timeout_sec=max(1.0, _parse_float_env("LLM_TIMEOUT_SEC", 60.0)),
             llm_max_tokens=max(1, int(os.getenv("LLM_MAX_TOKENS", "2048"))),
-            snapshot_source_priority=_resolve_snapshot_source_priority(),
-            fallback_snapshot_path=fallback_snapshot_path,
-            snapshot_cache_ttl_seconds=max(
-                0.0,
-                _parse_float_env("SCREENING_SNAPSHOT_CACHE_TTL_SEC", 300.0),
-            ),
-            snapshot_fallback_max_age_hours=_parse_optional_float_env(
-                "SNAPSHOT_FALLBACK_MAX_AGE_HOURS"
-            ),
             strategies_dir=_resolve_strategies_dir(),
-            industry_map_files=[
-                Path(item)
-                for item in _parse_csv_env("INDUSTRY_MAP_FILES", [])
-            ],
-            industry_provider=os.getenv("INDUSTRY_PROVIDER", "none"),
-            industry_provider_max_boards=max(1, int(os.getenv("INDUSTRY_PROVIDER_MAX_BOARDS", "80"))),
-            industry_provider_cache_dir=industry_provider_cache_dir,
-            industry_provider_cache_ttl_hours=max(
-                0,
-                int(
-                    os.getenv(
-                        "SCREENING_INDUSTRY_PROVIDER_CACHE_TTL_HOURS",
-                        os.getenv("INDUSTRY_PROVIDER_CACHE_TTL_HOURS", "24"),
-                    )
-                ),
-            ),
             dsa_api_url=os.getenv("DSA_API_URL", ""),
             dsa_report_type=os.getenv("DSA_REPORT_TYPE", "detailed"),
             dsa_max_picks=max(1, int(os.getenv("DSA_MAX_PICKS", "3"))),
@@ -403,16 +295,6 @@ def _parse_float_env(name: str, default: float) -> float:
     if value is None or value == "":
         return default
     return float(value)
-
-
-def _parse_optional_float_env(name: str) -> float | None:
-    value = os.getenv(name)
-    if value is None:
-        return None
-    cleaned = value.strip()
-    if cleaned.lower() in {"", "none", "off", "false"}:
-        return None
-    return float(cleaned)
 
 
 def _parse_llm_channels_env() -> list[dict[str, object]]:

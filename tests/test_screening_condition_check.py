@@ -22,7 +22,7 @@ from src.services.screening.strategy import load_all_strategies
 
 STRATEGIES = Path(__file__).resolve().parents[1] / "src/services/screening/strategies"
 SNAPSHOT = {
-    "code": "600000", "name": "Example", "amount": 100000000, "price": 10,
+    "code": "AAPL", "name": "Example", "amount": 100000000, "price": 10,
     "total_mv": 10000000000, "pe_ratio": 8, "pb_ratio": 1, "change_pct": 0,
 }
 ALL_FIELDS = {
@@ -65,7 +65,7 @@ def test_all_conditions_reuse_pipeline_predicates_without_short_circuit():
     assert all(item["status"] == "pass" for item in checks)
     assert [item["filter"] for item in checks] == list(thresholds)
     assert not apply_hard_filters(pd.DataFrame([ALL_FIELDS]), filters).empty
-    rejected = {**ALL_FIELDS, "name": "ST Example", "atr_20_pct": 20}
+    rejected = {**ALL_FIELDS, "price": -1, "atr_20_pct": 20}
     checks = check_hard_filters(rejected, filters)
     assert checks[0]["status"] == "fail"
     assert checks[-1]["status"] == "fail"
@@ -73,7 +73,7 @@ def test_all_conditions_reuse_pipeline_predicates_without_short_circuit():
     assert len(checks) == len(thresholds)
     assert apply_hard_filters(pd.DataFrame([rejected]), filters).empty
     for item in checks:
-        isolated = replace(HardFilterConfig(exclude_st=False), **{item["filter"]: item["threshold"]})
+        isolated = replace(HardFilterConfig(), **{item["filter"]: item["threshold"]})
         assert item["passed"] == (not apply_hard_filters(pd.DataFrame([rejected]), isolated).empty)
 
 
@@ -81,34 +81,34 @@ def test_numeric_aliases_and_zero_thresholds_preserve_pipeline_semantics():
     row = {"名称": "Example", "最新价": "0", "总市值": "100", "市盈率": "8", "市净率": "1"}
     filters = HardFilterConfig(price_min=0, price_max=0, market_cap_min=100, pe_ttm_max=8, pb_min=1)
     checks = check_hard_filters(row, filters)
-    assert len(checks) == 6
+    assert len(checks) == 5
     assert all(item["passed"] for item in checks)
-    assert checks[1]["source_field"] == "最新价"
-    assert checks[1]["current_value"] == 0
-    assert checks[1]["threshold"] == 0
+    assert checks[0]["source_field"] == "最新价"
+    assert checks[0]["current_value"] == 0
+    assert checks[0]["threshold"] == 0
     assert not apply_hard_filters(pd.DataFrame([row]), filters).empty
     # The canonical column wins even when an alias contains a passing value.
     checks = check_hard_filters({**row, "price": -1}, filters)
-    assert checks[1]["status"] == "fail"
+    assert checks[0]["status"] == "fail"
 
 
 @pytest.mark.parametrize("value", [None, "", " ", "bad", "NaN", "Infinity", float("nan"), float("inf"), -float("inf")])
 def test_unusable_numbers_are_missing_and_json_safe(value):
     checks = check_hard_filters({"price": value}, HardFilterConfig(price_min=0, price_max=10))
-    assert [item["status"] for item in checks] == ["missing", "missing", "missing"]
+    assert [item["status"] for item in checks] == ["missing", "missing"]
     assert all(item["current_value"] is None and item["passed"] is None for item in checks)
     json.dumps(checks, allow_nan=False)
 
 
 def test_inactive_filters_are_not_reported_and_input_is_not_mutated():
     row = dict(SNAPSHOT)
-    assert check_hard_filters(row, HardFilterConfig(exclude_st=False, macd_status_whitelist=[])) == []
+    assert check_hard_filters(row, HardFilterConfig(macd_status_whitelist=[])) == []
     assert row == SNAPSHOT
 
 
 def test_daily_features_are_missing_without_fetching():
-    filters = HardFilterConfig(exclude_st=False, require_ma_bullish=True, macd_status_whitelist=["bullish"])
-    checks = check_hard_filters({"code": "600000"}, filters)
+    filters = HardFilterConfig(require_ma_bullish=True, macd_status_whitelist=["bullish"])
+    checks = check_hard_filters({"code": "AAPL"}, filters)
     assert [item["filter"] for item in checks] == ["require_ma_bullish", "macd_status_whitelist"]
     assert all(item["status"] == "missing" for item in checks)
     checks = check_hard_filters({"ma_bullish": False, "macd_status": "bearish"}, filters)
@@ -134,13 +134,13 @@ def test_check_endpoint_is_deterministic_and_does_not_run_screening(client):
 
 
 def test_endpoint_reports_later_missing_after_an_earlier_failure(client):
-    response = client.post("/api/v1/screening/screen/check", json={"snapshot": {"name": "ST Example"}})
+    response = client.post("/api/v1/screening/screen/check", json={"snapshot": {"price": 1}})
     assert response.status_code == 200
     body = response.json()
     assert body["passed"] is False
     assert body["checks"][0]["status"] == "fail"
     assert body["checks"][-1]["status"] == "missing"
-    assert len(body["checks"]) == 12
+    assert len(body["checks"]) == 11
 
 
 @pytest.mark.parametrize("snapshot", [{}, [], None, "bad", {"price": []}, {"price": {}},
@@ -166,7 +166,7 @@ def test_nonfinite_json_input_is_missing_not_a_serialization_failure(client, lit
 @pytest.mark.parametrize("payload,error", [
     ({"strategy": "../../etc/passwd"}, "screening_invalid_strategy"),
     ({"strategy": "unknown"}, "screening_invalid_strategy"),
-    ({"market": "us"}, "screening_invalid_market"),
+    ({"market": "cn"}, "validation_error"),
     ({"market": "crypto"}, "validation_error"),
 ])
 def test_strategy_and_market_are_checked_before_evaluation(client, payload, error):
@@ -185,29 +185,29 @@ def test_check_respects_feature_gate_and_declares_openapi_response(client):
 
 
 @pytest.mark.parametrize("row,reason", [
-    ({"code": "600000"}, "missing_field"),
+    ({"code": "AAPL"}, "missing_field"),
     ({"price": None}, "missing_value"),
     ({"price": "bad"}, "invalid_numeric"),
     ({"price": float("inf")}, "non_finite"),
 ])
 def test_missing_reasons_distinguish_absent_and_unusable_values(row, reason):
-    check = check_hard_filters(row, HardFilterConfig(exclude_st=False, price_min=0))[0]
+    check = check_hard_filters(row, HardFilterConfig(price_min=0))[0]
     assert check["missing_reason"] == reason
     assert check["source_field"] == ("price" if "price" in row else None)
 
 
 def test_false_observation_is_preserved_as_a_failed_boolean_condition():
-    check = check_hard_filters({"ma_bullish": False}, HardFilterConfig(exclude_st=False, require_ma_bullish=True))[0]
+    check = check_hard_filters({"ma_bullish": False}, HardFilterConfig(require_ma_bullish=True))[0]
     assert check["current_value"] is False
     assert check["passed"] is False
     assert check["missing_reason"] is None
 
 
-@pytest.mark.parametrize("strategy,market", [("empty", "cn"), ("american", "us")])
+@pytest.mark.parametrize("strategy,market", [("empty", "us"), ("american", "us")])
 def test_custom_catalog_strategy_with_no_conditions_passes(client, tmp_path, monkeypatch, strategy, market):
     (tmp_path / "custom.yaml").write_text(
         f"name: {strategy}\nversion: '2'\nscreening:\n  enabled: true\n"
-        f"  market_scope: [{market}]\n  hard_filters:\n    exclude_st: false\n",
+        f"  market_scope: [{market}]\n  hard_filters: {{}}\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("STRATEGIES_DIR", str(tmp_path))
@@ -220,9 +220,14 @@ def test_custom_catalog_strategy_with_no_conditions_passes(client, tmp_path, mon
     assert response.json()["strategy_version"] == "2"
 
 
-def test_market_mismatch_does_not_evaluate_snapshot(client):
+def test_market_mismatch_does_not_evaluate_snapshot(client, tmp_path, monkeypatch):
+    (tmp_path / "hk_only.yaml").write_text(
+        "name: hk_only\nscreening:\n  enabled: true\n  market_scope: [hk]\n  hard_filters: {}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("STRATEGIES_DIR", str(tmp_path))
     with patch.object(screening, "check_hard_filters", side_effect=AssertionError("wrong market")):
-        response = client.post("/api/v1/screening/screen/check", json={"market": "us", "snapshot": SNAPSHOT})
+        response = client.post("/api/v1/screening/screen/check", json={"strategy": "hk_only", "market": "us", "snapshot": SNAPSHOT})
     assert response.status_code == 422
     assert response.json()["error"] == "screening_invalid_market"
 
@@ -262,7 +267,7 @@ def test_real_app_mount_requires_auth_and_accepts_a_signed_session(tmp_path, mon
 @pytest.mark.parametrize("value", [-6, -5, 0, 5, 6])
 def test_finite_negative_values_and_inclusive_boundaries_match_pipeline(value):
     row = {"price": value}
-    filters = HardFilterConfig(exclude_st=False, price_min=-5, price_max=5)
+    filters = HardFilterConfig(price_min=-5, price_max=5)
     checks = check_hard_filters(row, filters)
     assert [item["passed"] for item in checks] == [value >= -5, value <= 5]
     assert all(item["current_value"] == value for item in checks)
@@ -270,8 +275,7 @@ def test_finite_negative_values_and_inclusive_boundaries_match_pipeline(value):
 
 
 @pytest.mark.parametrize("row,filters", [
-    ({"name": None}, HardFilterConfig()),
-    ({"price": float("inf")}, HardFilterConfig(exclude_st=False, price_min=1)),
+    ({"price": float("inf")}, HardFilterConfig(price_min=1)),
 ])
 def test_unusable_data_is_conservatively_unknown_even_when_legacy_predicate_passes(row, filters):
     assert not apply_hard_filters(pd.DataFrame([row]), filters).empty

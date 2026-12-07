@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence
@@ -109,7 +108,8 @@ _REALTIME_SOURCE_PROVIDER = {
 
 _HK_REALTIME_SOURCES = {"futu", "longbridge", "yfinance"}
 
-_SCREENING_SOURCES = {"tushare", "sina", "efinance", "akshare_em", "em_datacenter"}
+# Screening is US-only; its snapshot comes from the yfinance S&P 500 adapter.
+_SCREENING_SOURCES = {"yfinance"}
 _MARKET_OVERVIEW_PROVIDER_MARKETS = {
     "yfinance": {"hk", "us", "jp", "kr", "tw"},
 }
@@ -358,16 +358,7 @@ class DataCapabilityService:
         return tokens
 
     def _screening_snapshot_priority(self) -> List[str]:
-        explicit = os.getenv("SNAPSHOT_SOURCE_PRIORITY")
-        if explicit not in (None, ""):
-            return _split_priority(explicit)
-        try:
-            from src.services.screening_service import _resolve_screening_snapshot_source_priority
-
-            return _split_priority(_resolve_screening_snapshot_source_priority(self.config))
-        except Exception as exc:  # noqa: BLE001 - diagnostics must fail open.
-            logger.debug("Failed to resolve screening snapshot priority: %s", exc)
-            return _split_priority("sina,efinance,akshare_em,em_datacenter")
+        return sorted(_SCREENING_SOURCES)
 
     def _us_realtime_priority(self, fetchers: Sequence[Any]) -> List[str]:
         fetcher_map = {str(getattr(fetcher, "name", "")): fetcher for fetcher in fetchers}

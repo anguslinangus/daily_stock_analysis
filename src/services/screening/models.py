@@ -10,7 +10,6 @@ from datetime import datetime
 
 @dataclass
 class HardFilterConfig:
-    exclude_st: bool = True
     price_min: float | None = None
     price_max: float | None = None
     amount_min: float | None = None
@@ -53,7 +52,7 @@ class HardFilterConfig:
 @dataclass
 class ScreeningConfig:
     enabled: bool = False
-    market_scope: list[str] = field(default_factory=lambda: ["cn"])
+    market_scope: list[str] = field(default_factory=lambda: ["us"])
     hard_filters: HardFilterConfig = field(default_factory=HardFilterConfig)
     tech_weight: float = 0.35
     factor_weights: dict[str, float] = field(default_factory=dict)
@@ -65,7 +64,7 @@ class ScreeningConfig:
     ranking_hints: str = ""
     max_output: int = 5
     # Currency of amount_min / market_cap_min / market_cap_max (YAML values); CNY when omitted.
-    threshold_currency: str = "CNY"
+    threshold_currency: str = "USD"
 
 
 @dataclass
@@ -112,7 +111,7 @@ class StrategyInfo:
     factor_weights: dict[str, float] = field(default_factory=dict)
     profile_keys: dict[str, list[str]] = field(default_factory=dict)
     style: dict[str, object] = field(default_factory=dict)
-    threshold_currency: str = "CNY"
+    threshold_currency: str = "USD"
     # Active amount thresholds: [{"key", "value", "currency"}] in threshold_currency.
     currency_thresholds: list[dict[str, object]] = field(default_factory=list)
 

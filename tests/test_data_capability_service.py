@@ -504,23 +504,19 @@ def test_fundamental_dataset_quality_is_market_aware() -> None:
     assert "us:source_status:yfinance:unavailable" in fundamental_quality["warnings"]
 
 
-def test_screening_snapshot_priority_preserves_explicit_env_override() -> None:
+def test_screening_snapshot_priority_is_yfinance_and_ignores_legacy_env() -> None:
     service = DataCapabilityService(
         config=_config(screening_enabled=True),
         fetcher_manager=_FetcherManager([]),
     )
 
     with patch.dict("os.environ", {"SNAPSHOT_SOURCE_PRIORITY": "tushare,em_datacenter"}, clear=False):
-        with patch(
-            "src.services.screening_service._resolve_screening_snapshot_source_priority",
-            side_effect=AssertionError("resolver should not run when override is set"),
-        ):
-            overview = service.get_overview()
+        overview = service.get_overview()
 
     priorities = {item["scenario"]: item for item in overview["priorities"]}
     screening = priorities["screening.snapshot"]
 
-    assert screening["providers"] == ["tushare", "em_datacenter"]
+    assert screening["providers"] == ["yfinance"]
 
 
 def test_screening_dataset_reports_engine_unavailable() -> None:
@@ -529,16 +525,15 @@ def test_screening_dataset_reports_engine_unavailable() -> None:
         fetcher_manager=_FetcherManager([]),
     )
 
-    with patch.dict("os.environ", {"SNAPSHOT_SOURCE_PRIORITY": "tushare,em_datacenter"}, clear=False):
+    with patch(
+        "src.services.screening_service._get_screening_status_snapshot",
+        return_value=({}, False, {"error": "screening_unavailable"}),
+    ):
         with patch(
-            "src.services.screening_service._get_screening_status_snapshot",
-            return_value=({}, False, {"error": "screening_unavailable"}),
+            "src.services.screening_service._get_screening_source_health_snapshot",
+            return_value={},
         ):
-            with patch(
-                "src.services.screening_service._get_screening_source_health_snapshot",
-                return_value={},
-            ):
-                overview = service.get_overview()
+            overview = service.get_overview()
 
     screening_quality = _dataset(overview, "strategy.screening")
 
@@ -553,31 +548,22 @@ def test_screening_dataset_reports_cooldown_sources_as_unavailable() -> None:
         fetcher_manager=_FetcherManager([]),
     )
 
-    with patch.dict("os.environ", {"SNAPSHOT_SOURCE_PRIORITY": "tushare,em_datacenter"}, clear=False):
+    with patch(
+        "src.services.screening_service._get_screening_status_snapshot",
+        return_value=({"available": True}, True, None),
+    ):
         with patch(
-            "src.services.screening_service._get_screening_status_snapshot",
-            return_value=({"available": True}, True, None),
+            "src.services.screening_service._get_screening_source_health_snapshot",
+            return_value={"snapshot": {"yfinance": {"disabled": True}}},
         ):
-            with patch(
-                "src.services.screening_service._get_screening_source_health_snapshot",
-                return_value={
-                    "snapshot": {
-                        "tushare": {"disabled": True},
-                        "em_datacenter": {"disabled": True},
-                    }
-                },
-            ):
-                overview = service.get_overview()
+            overview = service.get_overview()
 
     screening_quality = _dataset(overview, "strategy.screening")
 
     assert screening_quality["status"] == "unavailable"
     assert screening_quality["source"] is None
-    assert screening_quality["fallback_from"] == ["tushare", "em_datacenter"]
-    assert screening_quality["warnings"] == [
-        "source_status:tushare:cooldown",
-        "source_status:em_datacenter:cooldown",
-    ]
+    assert screening_quality["fallback_from"] == ["yfinance"]
+    assert screening_quality["warnings"] == ["source_status:yfinance:cooldown"]
 
 
 def test_screening_dataset_keeps_known_sources_unknown_before_runtime_probe() -> None:
@@ -586,86 +572,24 @@ def test_screening_dataset_keeps_known_sources_unknown_before_runtime_probe() ->
         fetcher_manager=_FetcherManager([]),
     )
 
-    with patch.dict("os.environ", {"SNAPSHOT_SOURCE_PRIORITY": "tushare,em_datacenter"}, clear=False):
+    with patch(
+        "src.services.screening_service._get_screening_status_snapshot",
+        return_value=({"available": True}, True, None),
+    ):
         with patch(
-            "src.services.screening_service._get_screening_status_snapshot",
-            return_value=({"available": True}, True, None),
+            "src.services.screening_service._get_screening_source_health_snapshot",
+            return_value={
+                "snapshot": {"yfinance": {"successes": 0, "failures": 0, "disabled": False}},
+            },
         ):
-            with patch(
-                "src.services.screening_service._get_screening_source_health_snapshot",
-                return_value={
-                    "snapshot": {
-                        "tushare": {"successes": 0, "failures": 0, "disabled": False},
-                        "em_datacenter": {"successes": 0, "failures": 0, "disabled": False},
-                    }
-                },
-            ):
-                overview = service.get_overview()
+            overview = service.get_overview()
 
     screening_quality = _dataset(overview, "strategy.screening")
 
     assert screening_quality["status"] == "unknown"
     assert screening_quality["source"] is None
     assert screening_quality["fallback_from"] == []
-    assert screening_quality["warnings"] == [
-        "source_status:tushare:unknown",
-    ]
-
-
-def test_screening_dataset_does_not_skip_unprobed_preferred_source() -> None:
-    service = DataCapabilityService(
-        config=_config(screening_enabled=True),
-        fetcher_manager=_FetcherManager([]),
-    )
-
-    with patch.dict("os.environ", {"SNAPSHOT_SOURCE_PRIORITY": "tushare,em_datacenter"}, clear=False):
-        with patch(
-            "src.services.screening_service._get_screening_status_snapshot",
-            return_value=({"available": True}, True, None),
-        ):
-            with patch(
-                "src.services.screening_service._get_screening_source_health_snapshot",
-                return_value={
-                    "snapshot": {
-                        "tushare": {"successes": 0, "failures": 0, "disabled": False},
-                        "em_datacenter": {"successes": 1},
-                    }
-                },
-            ):
-                screening_quality = _dataset(service.get_overview(), "strategy.screening")
-
-    assert screening_quality["status"] == "unknown"
-    assert screening_quality["source"] is None
-    assert screening_quality["fallback_from"] == []
-    assert screening_quality["warnings"] == ["source_status:tushare:unknown"]
-
-
-def test_screening_dataset_does_not_select_unknown_snapshot_source() -> None:
-    service = DataCapabilityService(
-        config=_config(screening_enabled=True),
-        fetcher_manager=_FetcherManager([]),
-    )
-
-    with patch.dict("os.environ", {"SNAPSHOT_SOURCE_PRIORITY": "mystery_source,em_datacenter"}, clear=False):
-        with patch(
-            "src.services.screening_service._get_screening_status_snapshot",
-            return_value=({"available": True}, True, None),
-        ):
-            with patch(
-                "src.services.screening_service._get_screening_source_health_snapshot",
-                return_value={"snapshot": {"em_datacenter": {"successes": 1}}},
-            ):
-                overview = service.get_overview()
-
-    screening_quality = _dataset(overview, "strategy.screening")
-
-    assert screening_quality["status"] == "degraded"
-    assert screening_quality["source"] == "em_datacenter"
-    assert screening_quality["fallback_from"] == ["mystery_source"]
-    assert screening_quality["warnings"] == [
-        "unknown_source:mystery_source",
-        "source_status:mystery_source:unsupported",
-    ]
+    assert screening_quality["warnings"] == ["source_status:yfinance:unknown"]
 
 
 def test_daily_capability_contract_includes_market_specific_daily_fetchers() -> None:

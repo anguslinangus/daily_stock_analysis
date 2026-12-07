@@ -24,14 +24,14 @@ router = APIRouter()
 
 
 class ScreeningScreenRequest(BaseModel):
-    market: str = Field("cn", min_length=1, max_length=16)
+    market: Literal["us"] = "us"
     strategy: str = Field("dual_low", min_length=1, max_length=64)
     max_results: int = Field(20, ge=1, le=100)
     variant_seed: str = Field("", max_length=128)
 
 
 class ScreeningCheckRequest(BaseModel):
-    market: Literal["cn", "us"] = "cn"
+    market: Literal["us"] = "us"
     strategy: str = Field("dual_low", min_length=1, max_length=64)
     snapshot: Dict[str, Any] = Field(description="One supplied row; no live data is fetched")
 
@@ -58,7 +58,7 @@ class ScreeningConditionCheck(BaseModel):
 class ScreeningCheckResponse(BaseModel):
     strategy: str
     strategy_version: str
-    market: Literal["cn", "us"]
+    market: Literal["us"]
     provenance: Literal["supplied_snapshot"] = "supplied_snapshot"
     passed: bool
     checks: List[ScreeningConditionCheck]
@@ -75,7 +75,7 @@ class ScreeningStrategyResponse(BaseModel):
     market_scope: List[str] = Field(default_factory=list)
     market: str = ""
     analysis_skills: List[str] = Field(default_factory=list)
-    threshold_currency: str = "CNY"
+    threshold_currency: str = "USD"
     currency_thresholds: List[Dict[str, Any]] = Field(default_factory=list)
 
 
@@ -123,50 +123,6 @@ def screening_strategies(
     config: Config = Depends(get_config_dep),
 ) -> Dict[str, Any]:
     return _service(config).strategies()
-
-
-@router.get("/hotspots")
-def screening_hotspots(
-    provider: str = Query("", max_length=32),
-    top: int = Query(12, ge=1, le=50),
-    refresh: bool = Query(False),
-    include_details: bool = Query(False),
-    config: Config = Depends(get_config_dep),
-) -> Dict[str, Any]:
-    refresh_value = refresh if isinstance(refresh, bool) else bool(getattr(refresh, "default", False))
-    include_details_value = (
-        include_details
-        if isinstance(include_details, bool)
-        else bool(getattr(include_details, "default", False))
-    )
-    return _service(config).hotspots(
-        provider=provider,
-        top=top,
-        refresh=refresh_value,
-        include_details=include_details_value,
-    )
-
-
-@router.get("/hotspots/{topic:path}")
-def screening_hotspot_detail(
-    topic: str,
-    provider: str = Query("", max_length=32),
-    refresh: bool = Query(False),
-    include_search: bool = Query(False),
-    config: Config = Depends(get_config_dep),
-) -> Dict[str, Any]:
-    refresh_value = refresh if isinstance(refresh, bool) else bool(getattr(refresh, "default", False))
-    include_search_value = (
-        include_search
-        if isinstance(include_search, bool)
-        else bool(getattr(include_search, "default", False))
-    )
-    return _service(config).hotspot_detail(
-        topic=topic,
-        provider=provider,
-        refresh=refresh_value,
-        include_search=include_search_value,
-    )
 
 
 @router.post("/screen/check", response_model=ScreeningCheckResponse)

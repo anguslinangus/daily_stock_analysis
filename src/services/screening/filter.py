@@ -52,14 +52,6 @@ def apply_hard_filters(df: pd.DataFrame, filters: HardFilterConfig) -> pd.DataFr
 
     mask = pd.Series(True, index=result.index)
 
-    if filters.exclude_st:
-        name_col = _find_col(result, ["name", "股票名称", "名称"]) if mask.any() else None
-        if not name_col:
-            raise SnapshotFieldMissingError(
-                "Missing required snapshot column for exclude_st filter: name"
-            )
-        mask &= ~result[name_col].str.contains(r"ST|退", na=False)
-
     # Numeric filters — each is optional
     mask = _filter_min(result, mask, ["amount", "成交额"], filters.amount_min)
     mask = _filter_min(result, mask, ["price", "最新价", "现价"], filters.price_min)
@@ -131,9 +123,8 @@ def check_hard_filters(snapshot: dict[str, object], filters: HardFilterConfig) -
     """
     validate_check_snapshot(snapshot)
     checks: list[dict[str, object]] = []
-    disabled = HardFilterConfig(exclude_st=False)
+    disabled = HardFilterConfig()
     aliases = {
-        "exclude_st": ["name", "股票名称", "名称"],
         "amount": ["amount", "成交额"],
         "price": ["price", "最新价", "现价"],
         "market_cap": ["total_mv", "总市值"],
@@ -169,8 +160,6 @@ def check_hard_filters(snapshot: dict[str, object], filters: HardFilterConfig) -
                 reason = "non_finite"
             else:
                 current = current.item() if hasattr(current, "item") else current
-        if name == "exclude_st" and reason is None and not isinstance(current, str):
-            reason = "invalid_text"
         missing = reason is not None
         passed = None
         if not missing:
@@ -210,14 +199,6 @@ def hard_filter_rejection_summary(
         if removed > 0 and len(diagnostics) < limit:
             diagnostics.append(f"{label} removed {removed} ({before}->{after})")
         mask = next_mask
-
-    if filters.exclude_st:
-        name_col = _find_col(df, ["name", "股票名称", "名称"]) if mask.any() else None
-        if not name_col:
-            raise SnapshotFieldMissingError(
-                "Missing required snapshot column for exclude_st filter: name"
-            )
-        record("exclude_st", mask & ~df[name_col].str.contains(r"ST|退", na=False))
 
     def record_min(label: str, columns: list[str], value: float | None) -> None:
         if value is not None:
@@ -310,14 +291,6 @@ def hard_filter_waterfall(
             step["suggestion"] = suggestion
         steps.append(step)
         mask = next_mask
-
-    if filters.exclude_st:
-        name_col = _find_col(df, ["name", "股票名称", "名称"]) if mask.any() else None
-        if not name_col:
-            raise SnapshotFieldMissingError(
-                "Missing required snapshot column for exclude_st filter: name"
-            )
-        record("exclude_st", mask & ~df[name_col].str.contains(r"ST|退", na=False), [name_col])
 
     def record_min(label: str, columns: list[str], value: float | None) -> None:
         if value is not None:

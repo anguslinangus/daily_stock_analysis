@@ -211,7 +211,7 @@ def load_strategy(filepath: Path) -> Strategy:
 
     screening = ScreeningConfig(
         enabled=screening_data.get("enabled", False),
-        market_scope=screening_data.get("market_scope", ["cn"]),
+        market_scope=screening_data.get("market_scope", ["us"]),
         hard_filters=hard_filters,
         tech_weight=screening_data.get("tech_weight", 0.35),
         factor_weights=screening_data.get("factor_weights", {}),
@@ -256,7 +256,7 @@ def _threshold_currency(screening_data: dict, filepath: Path) -> str:
 
     raw = screening_data.get("threshold_currency")
     if raw is None:
-        return "CNY"
+        return "USD"
     value = str(raw).strip().upper()
     if value not in SUPPORTED_CURRENCIES:
         raise ValueError(
@@ -287,8 +287,8 @@ def convert_threshold_filters(
     """Convert amount thresholds from ``threshold_currency`` to the market's native currency.
 
     Returns the (possibly new) hard filter config plus degradation notes. No FX lookup
-    happens when the currencies match or no amount threshold is active (built-in CNY
-    strategies on ``cn``). A stale rate is used and noted; a missing rate raises
+    happens when the currencies match or no amount threshold is active (built-in USD
+    strategies on ``us``). A stale rate is used and noted; a missing rate raises
     ``ValueError`` naming the pair. The cached strategy object is never mutated.
     """
     from dataclasses import replace
@@ -297,7 +297,7 @@ def convert_threshold_filters(
     from src.utils.currency import currency_for_market
 
     filters = screening.hard_filters
-    source = (screening.threshold_currency or "CNY").upper()
+    source = (screening.threshold_currency or "USD").upper()
     native = currency_for_market(market)
     active = {key: getattr(filters, key) for key in AMOUNT_THRESHOLD_KEYS if getattr(filters, key) is not None}
     if source == native or not active:
@@ -853,10 +853,6 @@ def _active_hard_filters(filters_config: HardFilterConfig) -> list[str]:
         name = item.name
         value = getattr(filters_config, name)
         default = getattr(defaults, name)
-        if name == "exclude_st":
-            if bool(value):
-                active.append(name)
-            continue
         if value != default and value is not None and value is not False:
             active.append(name)
     return active
@@ -864,8 +860,6 @@ def _active_hard_filters(filters_config: HardFilterConfig) -> list[str]:
 
 def _required_snapshot_fields(filters_config: HardFilterConfig) -> list[str]:
     fields: list[str] = []
-    if filters_config.exclude_st:
-        fields.append("name")
     if filters_config.amount_min is not None:
         fields.append("amount")
     if filters_config.price_min is not None or filters_config.price_max is not None:

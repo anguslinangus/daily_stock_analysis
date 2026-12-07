@@ -14,7 +14,6 @@ from typing import Callable
 import pandas as pd
 
 from src.services.screening.config import Config
-from src.services.screening.candidate_context import collect_candidate_context
 from src.services.screening.context import build_llm_context
 from src.services.screening.daily import enrich_daily_features
 from src.services.screening.dsa_provider import apply_dsa_provider_context
@@ -25,7 +24,6 @@ from src.services.screening.filter import (
     requires_daily_features,
     without_daily_filters,
 )
-from src.services.screening.industry import enrich_industry_concepts
 from src.services.screening.models import Pick, ScreenResult
 from src.services.screening.normalize import (
     normalize_code,
@@ -52,17 +50,12 @@ logger = logging.getLogger(__name__)
 def screen(
     strategy: str,
     *,
-    market: str = "cn",
+    market: str = "us",
     max_output: int | None = None,
     use_llm: bool = True,
     llm_context: str | None = None,
     llm_context_files: list[str | Path] | None = None,
     candidate_context_files: list[str | Path] | None = None,
-    collect_llm_candidate_context: bool | None = None,
-    candidate_context_max_candidates: int | None = None,
-    candidate_context_providers: list[str] | None = None,
-    industry_map_files: list[str | Path] | None = None,
-    industry_provider: str | None = None,
     post_analyzers: list[str] | None = None,
     post_analysis_max_picks: int | None = None,
     daily_enrich: bool | None = None,
@@ -80,17 +73,12 @@ def screen(
 
     Args:
         strategy: Strategy name (matches a YAML file in strategies/).
-        market: Market scope, currently only "cn".
+        market: Market scope; only "us" is supported.
         max_output: Override max output count from strategy.
         use_llm: Whether to use LLM for L2 ranking.
         llm_context: Optional market/news/theme context supplied to the LLM ranker.
         llm_context_files: Optional text files appended to LLM context.
         candidate_context_files: Optional CSV/JSON/JSONL files keyed by code with candidate-level context.
-        collect_llm_candidate_context: Whether to fetch Top-K candidate news/fund-flow context for LLM.
-        candidate_context_max_candidates: Max candidates to fetch external context for.
-        candidate_context_providers: Optional provider names: news, fund_flow, announcement.
-        industry_map_files: Optional code->industry/concepts files used before L1/L2.
-        industry_provider: Optional provider for board mapping, e.g. "akshare".
         post_analyzers: Optional L3 analyzers, e.g. ["scorecard", "dsa"].
         post_analysis_max_picks: Override the remote post-analyzer candidate
             cap. The local scorecard always evaluates the shortlisted pool.
@@ -113,8 +101,8 @@ def screen(
     if config is None:
         config = Config.from_env()
 
-    if market not in ("cn", "us"):
-        raise ValueError(f"Unsupported market: {market!r} (supported: cn, us)")
+    if market != "us":
+        raise ValueError(f"Unsupported market: {market!r} (supported: us)")
 
     run_id = uuid.uuid4().hex[:12]
     degradation: list[str] = []
@@ -154,34 +142,9 @@ def screen(
     # 2. Fetch snapshot
     _emit_progress(progress_callback, 25, "正在读取全市场快照")
     snapshot_df = fetch_snapshot_with_fallback(
-        config.snapshot_source_priority,
         required_columns=_required_snapshot_columns(snapshot_filters),
-        fallback_snapshot_path=config.fallback_snapshot_path,
-        fallback_max_age_hours=config.snapshot_fallback_max_age_hours,
-        cache_ttl_seconds=config.snapshot_cache_ttl_seconds,
         market=market,
     )
-    effective_industry_map_files = (
-        list(industry_map_files)
-        if industry_map_files is not None
-        else list(config.industry_map_files)
-    )
-    effective_industry_provider = (
-        industry_provider
-        if industry_provider is not None
-        else config.industry_provider
-    )
-    effective_industry_provider = str(effective_industry_provider or "none").strip().lower()
-    if effective_industry_map_files or effective_industry_provider not in {"", "none", "off", "false"}:
-        snapshot_df, industry_notes = enrich_industry_concepts(
-            snapshot_df,
-            map_files=effective_industry_map_files,
-            provider=effective_industry_provider,
-            max_boards=config.industry_provider_max_boards,
-            provider_cache_dir=config.industry_provider_cache_dir,
-            provider_cache_ttl_hours=config.industry_provider_cache_ttl_hours,
-        )
-        degradation.extend(f"Industry/concepts enrichment: {item}" for item in industry_notes)
     snapshot_count = len(snapshot_df)
     snapshot_source = str(snapshot_df.attrs.get("snapshot_source", ""))
     source_errors = [str(item) for item in snapshot_df.attrs.get("source_errors", [])]
@@ -362,52 +325,11 @@ def screen(
     llm_failure_reason = ""
     if use_llm and config.has_llm_config():
         _emit_progress(progress_callback, 66, "正在执行 LLM 候选重排")
-        candidate_context_rows: list[dict[str, object]] = []
-        event_source_weights = _event_source_weights(screening.event_profile)
-        should_collect_candidate_context = (
-            config.llm_candidate_context_enabled
-            if collect_llm_candidate_context is None
-            else collect_llm_candidate_context
-        )
-        if should_collect_candidate_context:
-            candidate_context_rows, candidate_context_errors = collect_candidate_context(
-                df_top,
-                max_rows=(
-                    candidate_context_max_candidates
-                    or config.llm_candidate_context_max_candidates
-                ),
-                providers=(
-                    candidate_context_providers
-                    if candidate_context_providers is not None
-                    else config.llm_candidate_context_providers
-                ),
-                news_limit=config.llm_candidate_context_news_limit,
-                announcement_limit=config.llm_candidate_context_announcement_limit,
-                cache_dir=(
-                    config.data_dir / "candidate_context"
-                    if config.llm_candidate_context_cache_enabled
-                    else None
-                ),
-                cache_ttl_hours=config.llm_candidate_context_cache_ttl_hours,
-                source_weights=event_source_weights,
-            )
-            degradation.append(
-                f"Candidate context collected rows={len(candidate_context_rows)}"
-            )
-            if candidate_context_errors:
-                sample = " | ".join(candidate_context_errors[:5])
-                suffix = (
-                    f" | +{len(candidate_context_errors) - 5} more"
-                    if len(candidate_context_errors) > 5
-                    else ""
-                )
-                degradation.append(f"Candidate context row errors: {sample}{suffix}")
         llm_context_degradation: list[str] = []
         effective_context = build_llm_context(
             base_context=llm_context if llm_context is not None else config.llm_context,
             context_files=llm_context_files,
             candidate_context_files=candidate_context_files,
-            candidate_context_rows=candidate_context_rows,
             snapshot_df=snapshot_df,
             candidate_df=df_top,
             event_profile=screening.event_profile,
@@ -671,8 +593,6 @@ def _sort_screened_candidates(df: pd.DataFrame, screening=None) -> pd.DataFrame:
 
 def _required_snapshot_columns(filters) -> list[str]:
     columns: list[str] = []
-    if filters.exclude_st:
-        columns.append("name")
     if filters.amount_min is not None:
         columns.append("amount")
     if filters.price_min is not None or filters.price_max is not None:
@@ -690,19 +610,6 @@ def _required_snapshot_columns(filters) -> list[str]:
     if filters.change_pct_min is not None or filters.change_pct_max is not None:
         columns.append("change_pct")
     return list(dict.fromkeys(columns))
-
-
-def _event_source_weights(event_profile: dict[str, object]) -> dict[str, float] | None:
-    value = (event_profile or {}).get("source_weights")
-    if not isinstance(value, dict):
-        return None
-    result: dict[str, float] = {}
-    for key, raw in value.items():
-        try:
-            result[str(key)] = float(raw)
-        except (TypeError, ValueError):
-            continue
-    return result or None
 
 
 def _daily_source_health_notes(health: dict[str, object], *, limit: int = 4) -> list[str]:

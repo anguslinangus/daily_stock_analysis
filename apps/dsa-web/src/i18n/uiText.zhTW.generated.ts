@@ -11,8 +11,6 @@ export const UI_TEXT_ZH_TW: Record<UiTextKey, string> = {
   "common.parentheticalSuffix": "（{value}）",
   "common.withParenthetical": "{label}（{value}）",
   "common.labelPrefix": "{label}：",
-  "common.sentence": "{text}。",
-  "common.labeledSentence": "{label}：{text}。",
   "common.close": "關閉",
   "common.closeDrawer": "關閉抽屜",
   "common.confirm": "確定",

@@ -68,7 +68,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
                     patch("src.services.screening_service.get_dsa_realtime_quote") as quote_fetch,
                     patch("src.services.screening_service.get_dsa_fundamental_context") as fundamental_fetch,
                 ):
-                    response = service.screen(strategy="dual_low", market="cn", max_results=1)
+                    response = service.screen(strategy="dual_low", market="us", max_results=1)
 
                 if kind == "news":
                     provider.search_stock_news.assert_called_once_with("000001", "Name", max_results=3)
@@ -144,7 +144,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
                         side_effect=lambda candidates, **_kwargs: (candidates, {}),
                     ),
                 ):
-                    response = service.screen(strategy="dual_low", market="cn", max_results=1)
+                    response = service.screen(strategy="dual_low", market="us", max_results=1)
 
                 candidate = response["candidates"][0]
                 self.assertEqual(candidate["code"], promoted.code)
@@ -205,7 +205,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
                 side_effect=lambda candidates, **_kwargs: (candidates, {}),
             ),
         ):
-            response = service.screen(strategy="dual_low", market="cn", max_results=1)
+            response = service.screen(strategy="dual_low", market="us", max_results=1)
 
         candidate = response["candidates"][0]
         self.assertEqual(candidate["code"], promoted.code)
@@ -273,7 +273,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
                         side_effect=lambda candidates, **_kwargs: (candidates, {}),
                     ),
                 ):
-                    response = service.screen(strategy="dual_low", market="cn", max_results=2)
+                    response = service.screen(strategy="dual_low", market="us", max_results=2)
                 self.assertEqual(response["candidates"][0]["code"], "000001")
                 candidate = next(item for item in response["candidates"] if item["code"] == changed_code)
                 self.assertEqual(candidate["score"], changed.final_score)
@@ -316,7 +316,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
             patch("src.services.screening_service.search_dsa_stock_events",
                   return_value={"success": True, "results": [fresh]}),
         ):
-            response = service.screen(strategy="dual_low", market="cn", max_results=1)
+            response = service.screen(strategy="dual_low", market="us", max_results=1)
         candidate = response["candidates"][0]
         self.assertEqual({item["code"] for item in candidate["why_now"]}, {"news", "event"})
         self.assertTrue(all(item["source"] == "provider" for item in candidate["why_now"]))
@@ -348,7 +348,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
                     patch("src.services.screening_service._enrich_candidates_with_dsa",
                           side_effect=lambda candidates, **_kwargs: (candidates, {})),
                 ):
-                    response = service.screen(strategy="dual_low", market="cn", max_results=1)
+                    response = service.screen(strategy="dual_low", market="us", max_results=1)
                 candidate = response["candidates"][0]
                 self.assertEqual(candidate["explanation_quality"]["why_selected"], "partial")
                 self.assertEqual(candidate["risk_summary"], "风险只保留在风险区")
@@ -414,7 +414,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
                     patch("src.services.screening_service._enrich_candidates_with_dsa",
                           side_effect=lambda candidates, **_kwargs: (candidates, {})),
                 ):
-                    response = service.screen(strategy="empty_demo", market="cn", max_results=3)
+                    response = service.screen(strategy="empty_demo", market="us", max_results=3)
                     # History remains readable without access to the catalog.
                     catalog_loader.side_effect = AssertionError("History must not reload strategy metadata")
                     stored = service.history_detail(response["run_id"])["result"]
@@ -432,7 +432,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
 
     def test_missing_runtime_weights_are_not_inferred_from_strategy_catalog(self) -> None:
         service = ScreeningService(self.config, db_manager=self.db)
-        raw_result = ScreenResult(strategy="empty_demo", market="cn", strategy_version="2.1")
+        raw_result = ScreenResult(strategy="empty_demo", market="us", strategy_version="2.1")
         with (
             patch("src.services.screening_service._get_screening_status_snapshot",
                   return_value=({}, True, None)),
@@ -443,7 +443,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
             patch("src.services.screening_service._enrich_candidates_with_dsa",
                   side_effect=lambda candidates, **_kwargs: (candidates, {})),
         ):
-            response = service.screen(strategy="empty_demo", market="cn", max_results=3)
+            response = service.screen(strategy="empty_demo", market="us", max_results=3)
         stored = service.history_detail(response["run_id"])["result"]
         for result in (response, stored):
             self.assertEqual(result["candidates"], [])
@@ -457,7 +457,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
             "strategy_version": "1.1",
             "strategy_category": "value",
             "effective_factor_weights": {"value": 0.6, "liquidity": 0.4},
-            "market": "cn",
+            "market": "us",
             "snapshot_source": "sina",
             "snapshot_count": 5000,
             "after_filter_count": 12,
@@ -501,7 +501,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
                 ),
             ),
         ):
-            response = service.screen(strategy="dual_low", market="cn", max_results=3)
+            response = service.screen(strategy="dual_low", market="us", max_results=3)
 
         self.assertEqual(response["run_id"], "screen-run-1")
         stored = self.db.get_screening_run("screen-run-1")
@@ -523,7 +523,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
         self.assertEqual(stored["result"]["candidates"][0]["why_selected"], explanations)
 
 
-        history = service.history(limit=10, strategy="dual_low", market="cn")
+        history = service.history(limit=10, strategy="dual_low", market="us")
         self.assertEqual(history["run_count"], 1)
         self.assertNotIn("result", history["runs"][0])
 
@@ -531,7 +531,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
         raw_result = {
             "run_id": "screen-run-degradation",
             "strategy": "dual_low",
-            "market": "cn",
+            "market": "us",
             "snapshot_source": "sina",
             "snapshot_count": 5000,
             "after_filter_count": 12,
@@ -576,7 +576,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
                 ),
             ),
         ):
-            response = service.screen(strategy="dual_low", market="cn", max_results=3)
+            response = service.screen(strategy="dual_low", market="us", max_results=3)
 
         self.assertEqual(
             response["warnings"],
@@ -599,7 +599,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
         self.assertEqual(stored["result"]["warnings"], response["warnings"])
         self.assertEqual(stored["result"]["degradation"], response["degradation"])
 
-        history = service.history(limit=10, strategy="dual_low", market="cn")
+        history = service.history(limit=10, strategy="dual_low", market="us")
         self.assertEqual(history["runs"][0]["warnings"], response["warnings"])
 
         source_history = service.source_history(limit=10)
@@ -609,7 +609,7 @@ class ScreeningHistoryTestCase(unittest.TestCase):
         payload = {
             "run_id": "screen-run-2",
             "strategy": "volume_breakout",
-            "market": "cn",
+            "market": "us",
             "snapshot_source": "sina",
             "candidate_count": 2,
             "source_errors": ["efinance: empty response"],
@@ -641,10 +641,10 @@ class ScreeningHistoryTestCase(unittest.TestCase):
     def test_screening_strategies_declare_dsa_analysis_skill_handoffs(self) -> None:
         strategies = {item.name: item for item in list_strategies()}
 
-        self.assertEqual(strategies["volume_breakout"].analysis_skills, ["volume_breakout"])
+        self.assertEqual(strategies["shrink_pullback"].analysis_skills, ["shrink_pullback"])
         self.assertEqual(
-            strategies["capital_heat"].analysis_skills,
-            ["hot_theme", "emotion_cycle"],
+            strategies["momentum_quality"].analysis_skills,
+            ["bull_trend", "growth_quality"],
         )
 
     def test_fresh_post_rank_context_includes_dsa_events(self) -> None:

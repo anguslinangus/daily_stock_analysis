@@ -5,9 +5,10 @@ import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
-from unittest.mock import call, patch
+from unittest.mock import patch
 
 import pandas as pd
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient as FastAPITestClient
 
@@ -95,16 +96,18 @@ def test_bundled_strategies_are_loaded_from_the_internal_package() -> None:
     assert set(strategies) == {
         "balanced_alpha",
         "blue_chip_income",
-        "capital_heat",
         "dual_low",
         "low_volatility_quality",
         "momentum_quality",
         "oversold_reversal",
         "quality_value",
         "shrink_pullback",
-        "volume_breakout",
     }
     assert strategies["dual_low"].screening.factor_weights["value"] < 0.40
+    for strategy in strategies.values():
+        assert strategy.screening.market_scope == ["us"]
+        assert strategy.screening.threshold_currency == "USD"
+        assert strategy.screening.scorecard_profile.get("hot_money_activity_min") is None
 
 
 def test_list_strategies_preserves_legacy_strategies_dir_override() -> None:
@@ -114,7 +117,7 @@ display_name: 自定义策略
 description: custom strategy
 screening:
   enabled: true
-  market_scope: [cn]
+  market_scope: [us]
   hard_filters: {}
   factor_weights:
     value: 1.0
@@ -133,23 +136,12 @@ screening:
     assert [item.name for item in strategies] == ["custom_demo"]
 
 
-def test_screening_config_reads_snapshot_cache_ttl() -> None:
-    with patch.dict(
-        os.environ,
-        {"SCREENING_SNAPSHOT_CACHE_TTL_SEC": "120"},
-        clear=False,
-    ):
-        config = ScreeningRuntimeConfig.from_env()
-
-    assert config.snapshot_cache_ttl_seconds == 120.0
-
-
 def test_pipeline_passes_daily_history_cache_settings_to_enrichment(monkeypatch) -> None:
     snapshot_df = pd.DataFrame(
         [
             {
-                "code": "000001",
-                "name": "Ping An",
+                "code": "AAPL",
+                "name": "Apple",
                 "price": 10.0,
                 "change_pct": 1.2,
                 "amount": 200_000_000.0,
@@ -157,7 +149,7 @@ def test_pipeline_passes_daily_history_cache_settings_to_enrichment(monkeypatch)
         ]
     )
     snapshot_df.attrs.update({
-        "snapshot_source": "sina",
+        "snapshot_source": "yfinance",
         "source_errors": [],
         "fallback_used": False,
     })
@@ -167,7 +159,7 @@ def test_pipeline_passes_daily_history_cache_settings_to_enrichment(monkeypatch)
         description="demo",
         screening=ScreeningConfig(
             enabled=True,
-            market_scope=["cn"],
+            market_scope=["us"],
             hard_filters=HardFilterConfig(),
             factor_weights={"value": 1.0},
             max_output=3,
@@ -386,8 +378,8 @@ def test_pipeline_uses_ranker_success_flag_instead_of_partial_llm_scores(monkeyp
     snapshot_df = pd.DataFrame(
         [
             {
-                "code": "000001",
-                "name": "Ping An",
+                "code": "AAPL",
+                "name": "Apple",
                 "price": 10.0,
                 "change_pct": 1.2,
                 "amount": 200_000_000.0,
@@ -395,7 +387,7 @@ def test_pipeline_uses_ranker_success_flag_instead_of_partial_llm_scores(monkeyp
         ]
     )
     snapshot_df.attrs.update({
-        "snapshot_source": "sina",
+        "snapshot_source": "yfinance",
         "source_errors": [],
         "fallback_used": False,
     })
@@ -405,7 +397,7 @@ def test_pipeline_uses_ranker_success_flag_instead_of_partial_llm_scores(monkeyp
         description="demo",
         screening=ScreeningConfig(
             enabled=True,
-            market_scope=["cn"],
+            market_scope=["us"],
             hard_filters=HardFilterConfig(),
             factor_weights={"value": 1.0},
             max_output=3,
@@ -468,7 +460,7 @@ def test_default_scorecard_scores_full_pool_before_seeded_rotation(monkeypatch) 
         for index, score in enumerate([84.2, 84.1, 84.0, 83.9, 83.8], start=1)
     ])
     snapshot_df.attrs.update({
-        "snapshot_source": "sina",
+        "snapshot_source": "yfinance",
         "source_errors": [],
         "fallback_used": False,
     })
@@ -478,7 +470,7 @@ def test_default_scorecard_scores_full_pool_before_seeded_rotation(monkeypatch) 
         description="demo",
         screening=ScreeningConfig(
             enabled=True,
-            market_scope=["cn"],
+            market_scope=["us"],
             hard_filters=HardFilterConfig(),
             factor_weights={"value": 1.0},
             max_output=3,
@@ -593,254 +585,33 @@ def test_hard_filter_and_factor_scoring_keep_core_semantics() -> None:
     assert scored.loc["low_value", "screen_score"] > scored.loc["high_value", "screen_score"]
 
 
-def test_snapshot_schema_mismatch_counts_toward_source_circuit_breaker(
-    monkeypatch,
-) -> None:
-    bad_snapshot = pd.DataFrame([{"code": "000001", "name": "Ping An", "price": 10.0}])
-    good_snapshot = pd.DataFrame(
-        [{"code": "000001", "name": "Ping An", "price": 10.0, "volume_ratio": 1.5}]
-    )
-    source_health: dict[str, dict[str, object]] = {}
-    calls: list[str] = []
-
-    def fake_fetch(source: str) -> pd.DataFrame:
-        calls.append(source)
-        if source == "sina":
-            return bad_snapshot
-        if source == "efinance":
-            return good_snapshot.copy()
-        raise AssertionError(f"unexpected source {source}")
-
-    monkeypatch.setattr(screening_snapshot, "_SOURCE_HEALTH", source_health)
-    monkeypatch.setattr(screening_snapshot, "fetch_cn_snapshot", fake_fetch)
-
-    for _ in range(3):
-        result = screening_snapshot.fetch_snapshot_with_fallback(
-            ["sina", "efinance"],
-            required_columns=["volume_ratio"],
-        )
-        assert result.attrs["snapshot_source"] == "efinance"
-
-    health = screening_snapshot.snapshot_source_health_snapshot(["sina"])
-    assert health["sina"]["failures"] == 3
-    assert health["sina"]["disabled"] is True
-
-    calls.clear()
-    result = screening_snapshot.fetch_snapshot_with_fallback(
-        ["sina", "efinance"],
-        required_columns=["volume_ratio"],
-    )
-
-    assert calls == ["efinance"]
-    assert result.attrs["snapshot_source"] == "efinance"
-    assert "temporarily disabled" in result.attrs["source_errors"][0]
-
-
-def test_sina_snapshot_uses_timeout_wrapper(monkeypatch) -> None:
-    expected = pd.DataFrame([{"code": "000001"}])
-    captured: dict[str, object] = {}
-
-    def fake_wrapper(fetcher, *, source: str) -> pd.DataFrame:
-        captured["fetcher"] = fetcher
-        captured["source"] = source
-        return expected
-
-    monkeypatch.setattr(screening_snapshot, "_call_snapshot_wrapper", fake_wrapper)
-    monkeypatch.setattr(screening_snapshot, "_fetch_sina", lambda: expected)
-
-    result = screening_snapshot.fetch_cn_snapshot("sina")
-
-    assert result is expected
-    assert captured["source"] == "sina"
-    assert captured["fetcher"] is screening_snapshot._fetch_sina
-
-
-def test_em_datacenter_snapshot_uses_timeout_wrapper(monkeypatch) -> None:
-    expected = pd.DataFrame([{"code": "000001"}])
-    captured: dict[str, object] = {}
-
-    def fake_wrapper(fetcher, *, source: str) -> pd.DataFrame:
-        captured["fetcher"] = fetcher
-        captured["source"] = source
-        return expected
-
-    monkeypatch.setattr(screening_snapshot, "_call_snapshot_wrapper", fake_wrapper)
-    monkeypatch.setattr(screening_snapshot, "_fetch_em_datacenter", lambda: expected)
-
-    result = screening_snapshot.fetch_cn_snapshot("em_datacenter")
-
-    assert result is expected
-    assert captured["source"] == "em_datacenter"
-    assert captured["fetcher"] is screening_snapshot._fetch_em_datacenter
-
-
-def test_em_datacenter_timeout_falls_back_to_last_good_snapshot(tmp_path, monkeypatch) -> None:
-    cached = pd.DataFrame(
-        [{"code": "000001", "name": "Ping An", "price": 10.0, "volume_ratio": 1.5}]
-    )
-    cached.attrs["snapshot_source"] = "cached:last_good"
-    cache_path = tmp_path / "snapshot-cache.json"
-    screening_snapshot._write_last_good_snapshot(cache_path, cached)
-
-    def fake_wrapper(fetcher, *, source: str) -> pd.DataFrame:
-        assert source == "em_datacenter"
-        assert fetcher is screening_snapshot._fetch_em_datacenter
-        raise RuntimeError("snapshot source em_datacenter timed out")
-
-    monkeypatch.setattr(screening_snapshot, "_call_snapshot_wrapper", fake_wrapper)
-
-    result = screening_snapshot.fetch_snapshot_with_fallback(
-        ["em_datacenter"],
-        required_columns=["volume_ratio"],
-        fallback_snapshot_path=cache_path,
-    )
-
-    assert result.attrs["fallback_used"] is True
-    assert result.attrs["snapshot_source"] == "last_good_cache"
-    assert result.loc[0, "code"] == "000001"
-
-
-def test_fresh_snapshot_cache_skips_live_sources(tmp_path, monkeypatch) -> None:
-    cached = pd.DataFrame(
-        [{"code": "000001", "name": "Ping An", "price": 10.0, "volume_ratio": 1.5}]
-    )
-    cached.attrs["snapshot_source"] = "sina"
-    cache_path = tmp_path / "snapshot-cache.json"
-    screening_snapshot._write_last_good_snapshot(cache_path, cached)
-    live_fetch = patch.object(
-        screening_snapshot,
-        "fetch_cn_snapshot",
-        side_effect=AssertionError("fresh cache should avoid live snapshot calls"),
-    )
-
-    with live_fetch as fetch_mock:
-        result = screening_snapshot.fetch_snapshot_with_fallback(
-            ["sina"],
-            required_columns=["volume_ratio"],
-            fallback_snapshot_path=cache_path,
-            cache_ttl_seconds=300,
-        )
-
-    fetch_mock.assert_not_called()
-    assert result.attrs["snapshot_source"] == "last_good_cache"
-    assert result.attrs["cache_used"] is True
-    assert result.attrs["fallback_used"] is False
-    assert result.attrs["stale"] is False
-    assert result.attrs["last_good_snapshot_source"] == "sina"
-
-
-def test_fresh_snapshot_cache_ignores_mismatched_source(tmp_path, monkeypatch) -> None:
-    cached = pd.DataFrame(
-        [{"code": "000001", "name": "Ping An", "price": 10.0, "volume_ratio": 1.5}]
-    )
-    cached.attrs["snapshot_source"] = "sina"
-    cache_path = tmp_path / "snapshot-cache.json"
-    screening_snapshot._write_last_good_snapshot(cache_path, cached)
-
-    live = pd.DataFrame(
-        [{"code": "000002", "name": "Vanke", "price": 11.0, "volume_ratio": 2.0}]
-    )
-    live.attrs["snapshot_source"] = "tushare"
-    live_fetch = patch.object(
-        screening_snapshot,
-        "fetch_cn_snapshot",
-        autospec=True,
-        return_value=live,
-    )
-
-    with live_fetch as fetch_mock:
-        result = screening_snapshot.fetch_snapshot_with_fallback(
-            ["tushare"],
-            required_columns=["volume_ratio"],
-            fallback_snapshot_path=cache_path,
-            cache_ttl_seconds=300,
-        )
-
-    fetch_mock.assert_called_once_with("tushare")
-    assert result.loc[0, "code"] == "000002"
-    assert result.attrs["snapshot_source"] == "tushare"
-    assert result.attrs["fallback_used"] is False
-    assert result.attrs["stale"] is False
-
-
-def test_fresh_snapshot_cache_ignores_non_primary_source(tmp_path, monkeypatch) -> None:
-    cached = pd.DataFrame(
-        [{"code": "000001", "name": "Ping An", "price": 10.0, "volume_ratio": 1.5}]
-    )
-    cached.attrs["snapshot_source"] = "sina"
-    cache_path = tmp_path / "snapshot-cache.json"
-    screening_snapshot._write_last_good_snapshot(cache_path, cached)
-
-    live = pd.DataFrame(
-        [{"code": "000002", "name": "Vanke", "price": 11.0, "volume_ratio": 2.0}]
-    )
-    live.attrs["snapshot_source"] = "tushare"
-    live_fetch = patch.object(
-        screening_snapshot,
-        "fetch_cn_snapshot",
-        autospec=True,
-        return_value=live,
-    )
-
-    with live_fetch as fetch_mock:
-        result = screening_snapshot.fetch_snapshot_with_fallback(
-            ["tushare", "sina"],
-            required_columns=["volume_ratio"],
-            fallback_snapshot_path=cache_path,
-            cache_ttl_seconds=300,
-        )
-
-    fetch_mock.assert_called_once_with("tushare")
-    assert result.loc[0, "code"] == "000002"
-    assert result.attrs["snapshot_source"] == "tushare"
-    assert result.attrs["fallback_used"] is False
-    assert result.attrs["stale"] is False
-
-
-def test_fresh_snapshot_cache_reuses_fallback_from_same_source_chain(tmp_path, monkeypatch) -> None:
-    cache_path = tmp_path / "snapshot-cache.json"
-    live = pd.DataFrame(
-        [{"code": "000002", "name": "Vanke", "price": 11.0, "volume_ratio": 2.0}]
-    )
-    live.attrs["snapshot_source"] = "sina"
-
-    first_fetch = patch.object(
-        screening_snapshot,
-        "fetch_cn_snapshot",
-        autospec=True,
-        side_effect=[RuntimeError("tushare unavailable"), live],
-    )
-    with first_fetch as fetch_mock:
-        first = screening_snapshot.fetch_snapshot_with_fallback(
-            ["tushare", "sina"],
-            required_columns=["volume_ratio"],
-            fallback_snapshot_path=cache_path,
-            cache_ttl_seconds=300,
-        )
-
-    assert fetch_mock.call_args_list == [call("tushare"), call("sina")]
-    assert first.attrs["snapshot_source"] == "sina"
-
-    second_fetch = patch.object(
-        screening_snapshot,
-        "fetch_cn_snapshot",
-        side_effect=AssertionError("same-chain fresh cache should avoid live calls"),
-    )
-    with second_fetch as fetch_mock:
-        second = screening_snapshot.fetch_snapshot_with_fallback(
-            ["tushare", "sina"],
-            required_columns=["volume_ratio"],
-            fallback_snapshot_path=cache_path,
-            cache_ttl_seconds=300,
-        )
-
-    fetch_mock.assert_not_called()
-    assert second.attrs["snapshot_source"] == "last_good_cache"
-    assert second.attrs["last_good_snapshot_source"] == "sina"
-    assert second.attrs["fallback_used"] is False
-
-
 # --- threshold_currency (usd-base-currency) ---------------------------------
+
+def test_snapshot_rejects_non_us_markets_without_fetching(monkeypatch) -> None:
+    from src.services.screening import snapshot_us
+
+    monkeypatch.setattr(
+        snapshot_us,
+        "fetch_us_snapshot",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not fetch")),
+    )
+    for market in ("cn", "hk"):
+        with pytest.raises(ValueError, match="supported: us"):
+            screening_snapshot.fetch_snapshot_with_fallback(market=market)
+
+
+def test_us_snapshot_uses_yfinance_adapter_and_reports_missing_columns(monkeypatch, caplog) -> None:
+    from src.services.screening import snapshot_us
+
+    expected = pd.DataFrame([{"code": "AAPL", "name": "Apple", "price": 190.0, "pe_ratio": None}])
+    monkeypatch.setattr(snapshot_us, "fetch_us_snapshot", lambda *args, **kwargs: expected)
+
+    with caplog.at_level("WARNING"):
+        result = screening_snapshot.fetch_snapshot_with_fallback(required_columns=["price", "pe_ratio", "amount"])
+
+    assert result is expected
+    assert "US snapshot missing columns: pe_ratio,amount" in caplog.text
+
 
 class _StubFx:
     def __init__(self, rate=None, status="fresh", rate_date=None):
@@ -860,37 +631,37 @@ class _StubFx:
         return FxQuote(from_currency, to_currency, self.rate, self.status, self.rate_date)
 
 
-def _usd_threshold_screening() -> ScreeningConfig:
+def _hkd_threshold_screening() -> ScreeningConfig:
     return ScreeningConfig(
         enabled=True,
-        market_scope=["cn"],
-        hard_filters=HardFilterConfig(exclude_st=False, amount_min=10_000_000.0),
+        market_scope=["us"],
+        hard_filters=HardFilterConfig(amount_min=78_000_000.0),
         factor_weights={"value": 1.0},
-        threshold_currency="USD",
+        threshold_currency="HKD",
     )
 
 
-def test_usd_thresholds_convert_to_cny_boundary() -> None:
+def test_hkd_thresholds_convert_to_usd_boundary() -> None:
     from src.services.screening.strategy import convert_threshold_filters
 
-    screening = _usd_threshold_screening()
-    fx = _StubFx(rate=7.2)
-    filters, notes = convert_threshold_filters(screening, "cn", fx_service=fx)
+    screening = _hkd_threshold_screening()
+    fx = _StubFx(rate=0.1282)
+    filters, notes = convert_threshold_filters(screening, "us", fx_service=fx)
 
-    assert fx.calls == [("USD", "CNY", True)]
-    assert filters.amount_min == 72_000_000.0
-    assert screening.hard_filters.amount_min == 10_000_000.0  # cached strategy untouched
+    assert fx.calls == [("HKD", "USD", True)]
+    assert filters.amount_min == pytest.approx(9_999_600.0)
+    assert screening.hard_filters.amount_min == 78_000_000.0  # cached strategy untouched
     assert notes == []
 
     df = pd.DataFrame(
         [
-            {"code": "000001", "name": "Below", "price": 10.0, "amount": 71_999_999.0},
-            {"code": "000002", "name": "AtBoundary", "price": 10.0, "amount": 72_000_000.0},
-            {"code": "000003", "name": "Above", "price": 10.0, "amount": 90_000_000.0},
+            {"code": "AAA", "name": "Below", "price": 10.0, "amount": 9_999_000.0},
+            {"code": "BBB", "name": "AtBoundary", "price": 10.0, "amount": 9_999_600.0},
+            {"code": "CCC", "name": "Above", "price": 10.0, "amount": 12_000_000.0},
         ]
     )
     kept = apply_hard_filters(df, filters)
-    assert list(kept["code"]) == ["000002", "000003"]
+    assert list(kept["code"]) == ["BBB", "CCC"]
 
 
 def test_stale_threshold_rate_adds_degradation_note() -> None:
@@ -899,8 +670,8 @@ def test_stale_threshold_rate_adds_degradation_note() -> None:
     from src.services.screening.strategy import convert_threshold_filters
 
     fx = _StubFx(rate=7.2, status="stale", rate_date=date(2026, 11, 16))
-    _filters, notes = convert_threshold_filters(_usd_threshold_screening(), "cn", fx_service=fx)
-    assert notes == ["FX threshold conversion: USD/CNY stale rate_date=2026-11-16"]
+    _filters, notes = convert_threshold_filters(_hkd_threshold_screening(), "us", fx_service=fx)
+    assert notes == ["FX threshold conversion: HKD/USD stale rate_date=2026-11-16"]
 
 
 def test_builtin_strategies_do_not_look_up_fx(monkeypatch) -> None:
@@ -908,20 +679,20 @@ def test_builtin_strategies_do_not_look_up_fx(monkeypatch) -> None:
     from src.services.screening.strategy import convert_threshold_filters
 
     def _boom(*_args, **_kwargs):
-        raise AssertionError("built-in CNY strategy on cn must not query FX")
+        raise AssertionError("built-in USD strategy on us must not query FX")
 
     monkeypatch.setattr(fx_service.FxService, "get_quote", _boom)
     strategies = load_all_strategies(SCREENING_ROOT / "strategies")
     assert strategies
     for strategy in strategies.values():
-        assert strategy.screening.threshold_currency == "CNY"
-        filters, notes = convert_threshold_filters(strategy.screening, "cn")
+        assert strategy.screening.threshold_currency == "USD"
+        filters, notes = convert_threshold_filters(strategy.screening, "us")
         assert filters is strategy.screening.hard_filters
         assert notes == []
 
 
 def test_missing_threshold_rate_fails_the_run(monkeypatch) -> None:
-    strategy = Strategy(name="usd_demo", display_name="USD", description="", screening=_usd_threshold_screening())
+    strategy = Strategy(name="usd_demo", display_name="USD", description="", screening=_hkd_threshold_screening())
     config = ScreeningRuntimeConfig(
         strategies_dir=SCREENING_ROOT / "strategies",
         post_analyzers=[],
@@ -945,7 +716,7 @@ def test_missing_threshold_rate_fails_the_run(monkeypatch) -> None:
     try:
         screening_pipeline.screen("usd_demo", use_llm=False, config=config)
     except ValueError as exc:
-        assert "USD/CNY" in str(exc)
+        assert "HKD/USD" in str(exc)
     else:  # pragma: no cover - contract violation
         raise AssertionError("expected ValueError for missing FX")
     assert fetched == []

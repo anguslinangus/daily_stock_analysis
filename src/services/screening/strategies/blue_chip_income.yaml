@@ -17,11 +17,11 @@ style:
 
 screening:
   enabled: true
-  market_scope: [cn]
+  market_scope: [us]
+  threshold_currency: USD
   hard_filters:
-    exclude_st: true
-    amount_min: 120000000
-    market_cap_min: 30000000000
+    amount_min: 17000000
+    market_cap_min: 4200000000
     pe_ttm_min: 0
     pe_ttm_max: 22
     pb_min: 0
