@@ -480,7 +480,6 @@ export const SCREENING_STRATEGY_LABELS: IdLabelTable = withZhTw('SCREENING_STRAT
   zh: {
     balanced_alpha: { name: '均衡多因子', description: '综合估值、资金、动量、稳定性的通用候选发现策略' },
     blue_chip_income: { name: '蓝筹收益质量', description: '面向高流动性大盘蓝筹的收益质量候选，强调合理估值、稳定成交和防守型持有体验' },
-    capital_heat: { name: '资金热度', description: '资金活跃、量价同步但未极端过热的短线候选' },
     dual_low: { name: '双低选股', description: '偏稳健的低估值筛选策略，叠加当日活跃度与形态确认，避免长期只命中静态低估值票' },
     low_volatility_quality: { name: '低波质量', description: '偏防守的质量型候选，优先选择波动较低、回撤浅、估值不过热且数据质量可靠的股票' },
     momentum_quality: { name: '趋势质量', description: '兼顾趋势确认和基本面质量的中线候选发现' },
@@ -492,7 +491,6 @@ export const SCREENING_STRATEGY_LABELS: IdLabelTable = withZhTw('SCREENING_STRAT
   en: {
     balanced_alpha: { name: 'Balanced Multi-Factor', description: 'General candidate discovery combining valuation, capital flow, momentum and stability' },
     blue_chip_income: { name: 'Blue-Chip Income Quality', description: 'Income-quality candidates among liquid large-cap blue chips, emphasizing reasonable valuation, steady turnover and a defensive holding experience' },
-    capital_heat: { name: 'Capital Heat', description: 'Short-term candidates with active capital and price moving with volume, without extreme overheating' },
     dual_low: { name: 'Dual-Low Screen', description: 'A steady low-valuation screen layered with same-day activity and pattern confirmation, so it does not keep hitting only statically cheap stocks' },
     low_volatility_quality: { name: 'Low-Volatility Quality', description: 'Defensive quality candidates favoring low volatility, shallow drawdowns, valuations that are not overheated and reliable data quality' },
     momentum_quality: { name: 'Momentum Quality', description: 'Medium-term candidates balancing trend confirmation and fundamental quality' },

@@ -842,10 +842,6 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
       "name": "藍籌收益品質",
       "description": "面向高流動性大盤藍籌的收益品質候選，強調合理估值、穩定成交和防守型持有體驗"
     },
-    "capital_heat": {
-      "name": "資金熱度",
-      "description": "資金活躍、量價同步但未極端過熱的短線候選"
-    },
     "dual_low": {
       "name": "雙低選股",
       "description": "偏穩健的低估值篩選策略，疊加當日活躍度與形態確認，避免長期只命中靜態低估值票"

@@ -274,7 +274,7 @@ const settingsHelpZhCN: SettingsHelpMap = {
     summary: '决定持仓总额、风险与各处约当值使用的币别。',
     usage: '默认 USD；既有人民币帐户仍可选择 CNY。修改后需重启服务。',
     valueNotes: ['可选 USD、CNY、HKD、TWD、JPY、KRW。', '个股价格仍以市场原生币别显示，非基准币别时在旁附约当值。'],
-    impact: ['影响持仓汇总与风险、报告与推送的约当值、选股门槛显示与大盘成交额约当值。'],
+    impact: ['影响持仓汇总与风险、报告与推送的约当值与选股门槛显示。'],
     notes: ['汇率来自 yfinance 并缓存；取不到汇率时会标示“汇率缺失”，不会按 1:1 假装换算。'],
   },
   'settings.base.SCREENING_ENABLED': {
@@ -1446,7 +1446,7 @@ const settingsHelpEnUS: SettingsHelpMap = {
     summary: 'Sets the currency for portfolio totals, risk, and the equivalents shown across the app.',
     usage: 'Defaults to USD; CNY remains available for existing CNY accounts. Restart the service after changing it.',
     valueNotes: ['Options: USD, CNY, HKD, TWD, JPY, KRW.', 'Stock prices stay in their native currency, with a base currency equivalent next to them.'],
-    impact: ['Affects portfolio totals and risk, report and notification equivalents, screening threshold display, and market review turnover equivalents.'],
+    impact: ['Affects portfolio totals and risk, report and notification equivalents, and screening threshold display.'],
     notes: ['Rates come from yfinance and are cached; a missing rate is flagged as FX missing instead of being treated as 1:1.'],
   },
   'settings.base.SCREENING_ENABLED': {

@@ -341,7 +341,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "個股價格仍以市場原生幣別顯示，非基準幣別時在旁附約當值。"
       ],
       "impact": [
-        "影響持股彙總與風險、報告與推播的約當值、選股門檻顯示與大盤成交額約當值。"
+        "影響持股彙總與風險、報告與推播的約當值與選股門檻顯示。"
       ],
       "notes": [
         "匯率來自 yfinance 並快取；取不到匯率時會標示「匯率缺失」，不會按 1:1 假裝換算。"
