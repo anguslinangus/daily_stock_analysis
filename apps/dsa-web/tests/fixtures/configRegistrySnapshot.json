@@ -2168,7 +2168,7 @@
       "ui_control": "switch"
     },
     {
-      "description": "Daily schedule time in HH:MM format.",
+      "description": "Daily schedule time in HH:MM format, evaluated in the runtime machine/container local timezone (TZ). The default 06:30 targets UTC+8 after the US close.",
       "doc_labels": [
         "完整指南：其他配置"
       ],
