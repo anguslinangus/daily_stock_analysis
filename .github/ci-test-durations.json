@@ -220,7 +220,7 @@
     "tests/test_stock_code_utils.py": 0.074,
     "tests/test_stock_daily_window_resolver.py": 0.01,
     "tests/test_stock_index_loader.py": 0.081,
-    "tests/test_stock_index_remote_service.py": 0.038,
+    "tests/test_stock_index_payload_validation.py": 0.038,
     "tests/test_stock_list_parser.py": 0.091,
     "tests/test_stock_watchlist_api.py": 0.01,
     "tests/test_stooq_fallback.py": 0.01,

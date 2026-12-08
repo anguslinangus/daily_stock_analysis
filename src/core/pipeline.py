@@ -119,21 +119,6 @@ from bot.models import BotMessage
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# Index capability matrix — the single authority for which analysis modules
-# are skipped for index targets (Story 1.5). Skipping must happen before any
-# composite service, snapshot persistence, or the traditional/Agent branch
-# split, so the underlying provider calls are never reached.
-# ---------------------------------------------------------------------------
-INDEX_SKIP_MODULES = frozenset({
-    "fundamental",
-    "belong_boards",
-    "capital_flow",
-    "lhb",
-    "corporate_events",
-})
-
-
 def _share_image_payload(result: Any) -> Optional[Dict[str, Any]]:
     """Return structured poster data when the result exposes the real contract."""
 
@@ -386,7 +371,7 @@ class StockAnalysisPipeline:
             code: 股票代码
             force_refresh: 是否强制刷新（忽略本地缓存）
             current_time: 本轮运行冻结的参考时间，用于统一断点续传目标交易日判断
-            analysis_target: 结构化分析目标（指数目标用于推导 market=cn 与日期语义）
+            analysis_target: 结构化分析目标（可选）
             
         Returns:
             Tuple[是否成功, 错误信息]
@@ -460,7 +445,7 @@ class StockAnalysisPipeline:
             code: 股票代码
             report_type: 报告类型
             current_time: 本轮运行冻结的参考时间，用于统一市场阶段上下文
-            analysis_target: 结构化分析目标（指数目标用于推导 market=cn 与能力矩阵）
+            analysis_target: 结构化分析目标（可选）
             
         Returns:
             AnalysisResult 或 None（如果分析失败）
@@ -470,15 +455,7 @@ class StockAnalysisPipeline:
             portfolio_context = getattr(self, "portfolio_context", None)
             if not isinstance(portfolio_context, dict):
                 portfolio_context = None
-            is_index = (
-                analysis_target is not None
-                and analysis_target.asset_type == ParseStatus.INDEX
-            )
-            market = (
-                "cn"
-                if is_index
-                else get_market_for_stock(normalize_stock_code(code))
-            )
+            market = get_market_for_stock(normalize_stock_code(code))
             market_phase_context = build_market_phase_context(
                 market=market,
                 current_time=current_time,
@@ -504,17 +481,7 @@ class StockAnalysisPipeline:
 
             self._emit_progress(18, f"{code}：正在获取行情与筹码数据")
             # 获取股票名称（先走轻量名称路径，后续若 realtime_quote 有 name 再覆盖）
-            # 指数目标使用注册表中文显示名（matched_index.display_name），避免把
-            # raw alias / canonical code / 六码机器码带入搜索查询（Story 1.5 V7）。
-            if is_index and analysis_target is not None:
-                index_name = getattr(
-                    getattr(analysis_target, "matched_index", None),
-                    "display_name",
-                    None,
-                )
-                stock_name = index_name or analysis_target.display_code or code
-            else:
-                stock_name = self.fetcher_manager.get_stock_name(code, allow_realtime=False)
+            stock_name = self.fetcher_manager.get_stock_name(code, allow_realtime=False)
 
             # Step 1: 获取实时行情（量比、换手率等）- 使用统一入口，自动故障切换
             realtime_quote = None
@@ -522,8 +489,7 @@ class StockAnalysisPipeline:
                 if self.config.enable_realtime_quote:
                     realtime_quote = self.fetcher_manager.get_realtime_quote(code, log_final_failure=False)
                     if realtime_quote:
-                        # 股票使用实时行情名称；指数保持注册表中文名为权威显示名。
-                        if realtime_quote.name and not is_index:
+                        if realtime_quote.name:
                             stock_name = realtime_quote.name
                         # 兼容不同数据源的字段（有些数据源可能没有 volume_ratio）
                         volume_ratio = getattr(realtime_quote, 'volume_ratio', None)
@@ -564,59 +530,37 @@ class StockAnalysisPipeline:
             # Step 2.5: 基本面能力聚合（统一入口，异常降级）
             # - 失败时返回 partial/failed，不影响既有技术面/新闻链路
             # - 关闭开关时仍返回 not_supported 结构
-            # - 指数目标跳过基本面/板块/资金流/龙虎榜/公司事件（INDEX_SKIP_MODULES）
             fundamental_context = None
-            fundamental_modules = {
-                "fundamental",
-                "belong_boards",
-                "capital_flow",
-                "lhb",
-                "corporate_events",
-            }
-            if is_index and INDEX_SKIP_MODULES.intersection(fundamental_modules):
-                logger.debug(f"{stock_name}({code}) 指数目标跳过基本面聚合")
-                fundamental_context = self.fetcher_manager.build_not_supported_fundamental_context(
+            try:
+                fundamental_context = self.fetcher_manager.get_fundamental_context(
                     code,
-                    "index target: fundamental modules skipped",
+                    realtime_quote=realtime_quote,
+                    budget_seconds=getattr(
+                        self.config,
+                        'fundamental_stage_timeout_seconds',
+                        FUNDAMENTAL_STAGE_TIMEOUT_SECONDS_DEFAULT,
+                    ),
                 )
-            else:
-                try:
-                    fundamental_context = self.fetcher_manager.get_fundamental_context(
-                        code,
-                        realtime_quote=realtime_quote,
-                        budget_seconds=getattr(
-                            self.config,
-                            'fundamental_stage_timeout_seconds',
-                            FUNDAMENTAL_STAGE_TIMEOUT_SECONDS_DEFAULT,
-                        ),
-                    )
-                except Exception as e:
-                    logger.warning(f"{stock_name}({code}) 基本面聚合失败: {e}")
-                    fundamental_context = self.fetcher_manager.build_failed_fundamental_context(code, str(e))
+            except Exception as e:
+                logger.warning(f"{stock_name}({code}) 基本面聚合失败: {e}")
+                fundamental_context = self.fetcher_manager.build_failed_fundamental_context(code, str(e))
 
-            if is_index and "belong_boards" in INDEX_SKIP_MODULES:
-                logger.debug(f"{stock_name}({code}) 指数目标跳过板块归属")
-                if isinstance(fundamental_context, dict):
-                    fundamental_context = dict(fundamental_context)
-                    fundamental_context["belong_boards"] = []
-            else:
-                fundamental_context = self._attach_belong_boards_to_fundamental_context(
-                    code,
-                    fundamental_context,
-                )
+            fundamental_context = self._attach_belong_boards_to_fundamental_context(
+                code,
+                fundamental_context,
+            )
 
             # P0: write-only snapshot, fail-open, no read dependency on this table.
-            if not is_index:
-                try:
-                    self.db.save_fundamental_snapshot(
-                        query_id=query_id,
-                        code=code,
-                        payload=fundamental_context,
-                        source_chain=fundamental_context.get("source_chain", []),
-                        coverage=fundamental_context.get("coverage", {}),
-                    )
-                except Exception as e:
-                    logger.debug(f"{stock_name}({code}) 基本面快照写入失败: {e}")
+            try:
+                self.db.save_fundamental_snapshot(
+                    query_id=query_id,
+                    code=code,
+                    payload=fundamental_context,
+                    source_chain=fundamental_context.get("source_chain", []),
+                    coverage=fundamental_context.get("coverage", {}),
+                )
+            except Exception as e:
+                logger.debug(f"{stock_name}({code}) 基本面快照写入失败: {e}")
 
             # Step 3: 趋势分析（基于交易理念）— 在 Agent 分支之前执行，供两条路径共用
             trend_result: Optional[TrendAnalysisResult] = None
@@ -676,10 +620,8 @@ class StockAnalysisPipeline:
                 news_result_count = 0
 
                 # 使用多维度搜索（最多5次搜索）
-                # 指数目标：查询 subject 仅用注册表中文名称，不把 canonical code /
-                # 六码机器码带入查询（Story 1.5 V7）。
                 intel_results = self.search_service.search_comprehensive_intel(
-                    stock_code=("" if is_index else code),
+                    stock_code=code,
                     stock_name=stock_name,
                     max_searches=5
                 )
@@ -907,9 +849,6 @@ class StockAnalysisPipeline:
                     report_type=report_type.value,
                     previous_operation_advice=action_source_advice,
                 )
-
-            if result:
-                self._append_daily_data_source(result, context, analysis_target)
 
             # Step 8: 保存分析历史记录
             if result and result.success:
@@ -1244,41 +1183,6 @@ class StockAnalysisPipeline:
         except Exception as e:
             logger.warning("[%s] Agent history prefetch failed: %s", code, e)
 
-    def _filter_agent_tools_for_index(self, executor: Any) -> Any:
-        """Return an executor whose tool registry excludes index-incompatible tools.
-
-        Maps ``INDEX_SKIP_MODULES`` to the agent tool names that would otherwise
-        invoke the skipped bottom-layer providers (fundamental aggregation).
-        The filtered registry carries the source
-        category-timeout map so per-category ceilings survive the subset copy.
-        """
-        tool_modules = {
-            "get_stock_info": {
-                "fundamental",
-                "belong_boards",
-                "lhb",
-                "corporate_events",
-            },
-        }
-        index_skip_tool_names = {
-            name
-            for name, modules in tool_modules.items()
-            if INDEX_SKIP_MODULES.intersection(modules)
-        }
-        registry = getattr(executor, "tool_registry", None)
-        if registry is None:
-            return executor
-        from src.agent.tools.registry import ToolRegistry as _TR
-        filtered = _TR(category_timeout_map=registry.category_timeout_map)
-        for name in registry.list_names():
-            if name in index_skip_tool_names:
-                continue
-            tool_def = registry.get(name)
-            if tool_def is not None:
-                filtered.register(tool_def)
-        executor.tool_registry = filtered
-        return executor
-
     def _analyze_with_agent(
         self, 
         code: str, 
@@ -1302,11 +1206,6 @@ class StockAnalysisPipeline:
             from src.agent.factory import build_agent_executor
             report_language = normalize_report_language(getattr(self.config, "report_language", "zh"))
 
-            is_index = (
-                analysis_target is not None
-                and analysis_target.asset_type == ParseStatus.INDEX
-            )
-
             requested_skills = (
                 self.analysis_skills
                 if self.analysis_skills is not None
@@ -1315,10 +1214,6 @@ class StockAnalysisPipeline:
             # Build executor from shared factory (ToolRegistry and SkillManager prototype are cached)
             executor = build_agent_executor(self.config, requested_skills)
 
-            # 指数目标：从 Agent 工具面剔除与 INDEX_SKIP_MODULES 对应的底层 provider
-            # 工具（基本面），确保 Agent 分支同样零调用（Story 1.5 V6）。
-            if is_index:
-                executor = self._filter_agent_tools_for_index(executor)
 
             # Build initial context to avoid redundant tool calls
             initial_context = {
@@ -1367,7 +1262,7 @@ class StockAnalysisPipeline:
             persisted_intelligence_context = self._load_persisted_intelligence_context(
                 code=code,
                 stock_name=stock_name,
-                market=("cn" if is_index else get_market_for_stock(normalize_stock_code(code)) or "us"),
+                market=(get_market_for_stock(normalize_stock_code(code)) or "us"),
             )
             if persisted_intelligence_context:
                 existing = initial_context.get("news_context")
@@ -1387,7 +1282,7 @@ class StockAnalysisPipeline:
             analysis_context = self._load_agent_analysis_context(
                 code, stock_name, analysis_target=analysis_target
             )
-            market = "cn" if is_index else get_market_for_stock(normalize_stock_code(code))
+            market = get_market_for_stock(normalize_stock_code(code))
             (
                 analysis_context_pack_summary,
                 analysis_context_pack_overview,
@@ -1639,13 +1534,6 @@ class StockAnalysisPipeline:
                         )
                     )
 
-            if result:
-                self._append_daily_data_source(
-                    result,
-                    analysis_context,
-                    analysis_target,
-                )
-
             resolved_stock_name = result.name if result and result.name else stock_name
 
             # 保存新闻情报到数据库（Agent 工具结果仅用于 LLM 上下文，未持久化，Fixes #396）
@@ -1653,7 +1541,7 @@ class StockAnalysisPipeline:
             if self.search_service is not None and self.search_service.is_available:
                 try:
                     news_response = self.search_service.search_stock_news(
-                        stock_code=("" if is_index else code),
+                        stock_code=code,
                         stock_name=resolved_stock_name,
                         max_results=5
                     )
@@ -1784,10 +1672,7 @@ class StockAnalysisPipeline:
         if isinstance(context, dict) and context:
             return context
 
-        if analysis_target is not None and analysis_target.asset_type == ParseStatus.INDEX:
-            market = "cn"
-        else:
-            market = get_market_for_stock(normalize_stock_code(code))
+        market = get_market_for_stock(normalize_stock_code(code))
         if market not in {"jp", "kr", "tw"}:
             return context
 
@@ -2294,48 +2179,6 @@ class StockAnalysisPipeline:
         }.get(signal_name)
 
     @staticmethod
-    def _append_daily_data_source(
-        result: AnalysisResult,
-        context: Any,
-        analysis_target: Optional[AnalysisTarget],
-    ) -> None:
-        """Append an index's persisted daily provider without inferring sources."""
-        if (
-            analysis_target is None
-            or analysis_target.asset_type != ParseStatus.INDEX
-        ):
-            return
-        if not isinstance(context, dict):
-            return
-        today = context.get("today")
-        if not isinstance(today, dict):
-            return
-        source = today.get("data_source")
-        if not isinstance(source, str):
-            return
-        source = source.strip()
-        if (
-            not source
-            or source.casefold() == "unknown"
-            or source.casefold().startswith("realtime:")
-        ):
-            return
-
-        existing = result.data_sources
-        if existing is None:
-            existing_tokens = []
-        elif isinstance(existing, str):
-            existing_tokens = [
-                item.strip() for item in existing.split(",") if item.strip()
-            ]
-        else:
-            return
-        token = f"daily:{source}"
-        if token in existing_tokens:
-            return
-        result.data_sources = ",".join([*existing_tokens, token])
-
-    @staticmethod
     def _mark_trend_fallback_source(result: AnalysisResult) -> None:
         if "trend:fallback" in (result.data_sources or ""):
             return
@@ -2770,13 +2613,6 @@ class StockAnalysisPipeline:
                 or getattr(self, "trace_id", None)
                 or query_id
             )
-            # 指数目标：信号以 market=cn 持久化（canonical code / 中文名由 result 携带）
-            market_override = (
-                "cn"
-                if analysis_target is not None
-                and analysis_target.asset_type == ParseStatus.INDEX
-                else None
-            )
             signal_result = extract_and_persist_from_analysis_result(
                 result,
                 context_snapshot=context_snapshot,
@@ -2786,7 +2622,6 @@ class StockAnalysisPipeline:
                 report_type=report_type,
                 portfolio_context=portfolio_context,
                 profile_source="auto_default",
-                market_override=market_override,
             )
             if isinstance(signal_result, dict):
                 summary = summarize_decision_signal(signal_result.get("item"))
@@ -3083,15 +2918,8 @@ class StockAnalysisPipeline:
     ) -> date:
         """
         Resolve the trading date used by checkpoint/resume checks.
-
-        For index targets the market is derived from the structured target
-        (``market=cn``) rather than from ``get_market_for_stock`` on the
-        canonical code, which would return ``None`` for CSI indices.
         """
-        if analysis_target is not None and analysis_target.asset_type == ParseStatus.INDEX:
-            market = "cn"
-        else:
-            market = get_market_for_stock(normalize_stock_code(code))
+        market = get_market_for_stock(normalize_stock_code(code))
         return get_effective_trading_date(market, current_time=current_time)
 
     @staticmethod
@@ -3222,7 +3050,7 @@ class StockAnalysisPipeline:
             single_stock_notify: 是否启用单股推送模式（每分析完一只立即推送）
             report_type: 报告类型枚举（从配置读取，Issue #119）
             current_time: 本轮运行冻结的参考时间，用于统一断点续传目标交易日判断
-            analysis_target: 结构化分析目标（指数目标用于推导 market=cn 与能力矩阵）
+            analysis_target: 结构化分析目标（可选）
 
         Returns:
             AnalysisResult 或 None
@@ -3330,7 +3158,7 @@ class StockAnalysisPipeline:
             send_notification: 是否发送推送通知
             merge_notification: 是否合并推送（跳过本次推送，由 main 层合并个股+大盘后统一发送，Issue #190）
             current_time: 本轮运行冻结的参考时间；为空时在 run 内生成
-            analysis_targets: 与 stock_codes 对齐的结构化分析目标列表（可选，指数目标用于推导 market=cn 与能力矩阵）
+            analysis_targets: 与 stock_codes 对齐的结构化分析目标列表（可选）
 
         Returns:
             分析结果列表
@@ -3371,11 +3199,7 @@ class StockAnalysisPipeline:
                         target.unsupported_reason or "unsupported",
                     )
                     continue
-                identity = (
-                    target.canonical_id
-                    if target is not None and target.asset_type == ParseStatus.INDEX
-                    else code
-                )
+                identity = code
                 if identity in seen_identities:
                     logger.info("跳过重复分析目标 %s（canonical_id=%s）", code, identity)
                     continue

@@ -164,12 +164,6 @@ class BotCommand(ABC):
 
 > **Mainland A-shares are rejected:** bare 6-digit codes, `SH600519`, `000001.SZ`, `830799.BJ`, mainland index codes such as `sh000016`, and names that resolve to them return an explicit "mainland A-shares are no longer supported" error (`unsupported_market_cn`) without submitting a task. Legacy-gate-rejected shapes (`12345`, bare `00700`) and unrecognized names also return an explicit error.
 
-### Bot index entry online E2E smoke (`scripts/smoke_bot_index_entry.py`)
-
-The script's built-in matrix targets (`SH.000016` / `上证50` / `930955.CSI`) are all mainland indices, which `/analyze` now rejects with `unsupported_market_cn`, so the script is not currently applicable for verification.
-
-Prerequisites: network plus configured data-source and AI credentials (online chain). This script is not part of the offline gate and does not run in CI.
-
 ---
 
 ## 5. `/status` and LLM configuration diagnostics

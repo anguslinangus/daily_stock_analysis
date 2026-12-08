@@ -556,8 +556,8 @@ def _split_by_codes(text: str) -> List[Token]:
 
     # 阶段 1：正则独立扫描收集 span，重叠/嵌套交阶段 2 合并。两类放行保
     # 证不影响关键词语义：关键词池内纯 ASCII 词（"AI"/"PK" 大写也不作代码
-    # 候选，交关键词分类）；含数字枚举指数词（"沪深300"）内的数字段（完全
-    # 包含于关键词 span 才放行，部分重叠如 "沪深3000" 不适用）
+    # 候选，交关键词分类）；含数字枚举关键词内的数字段（完全包含于关键词
+    # span 才放行，部分重叠不适用；当前词池无此类词）
     digit_keyword_spans: List[Tuple[int, int]] = (
         [(m.start(), m.end()) for m in _DIGIT_KEYWORDS_RE.finditer(text)]
         if _DIGIT_KEYWORDS_RE is not None

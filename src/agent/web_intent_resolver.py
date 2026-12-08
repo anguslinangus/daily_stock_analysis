@@ -440,7 +440,7 @@ def _token_facts(sub_tokens: List[Token]) -> Dict[str, Any]:
             if (len(name) >= 2 and not name.isdigit()
                     and name not in unresolved_names):
                 unresolved_names.append(name)
-        # 具名指数与具名板块同入板块槽（"上证"）：未被主体消费的对象独
+        # 具名指数与具名板块同入板块槽（"纳斯达克"）：未被主体消费的对象独
         # 立成任务（_tasks 平权分解），不因与个股/坏码等主体共存而静默
         # 丢弃；tag 保持 SUBJECT_INDEX 不变，分支4 的路由与置信不受影响
         if t.tag in (TAG_SECTOR_NAME, TAG_SECTOR_N_STOCK, TAG_SUBJECT_INDEX):

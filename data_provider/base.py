@@ -17,6 +17,7 @@
 import logging
 import random
 import time
+import unicodedata
 from threading import BoundedSemaphore, RLock, Thread
 from abc import ABC, abstractmethod
 from contextvars import ContextVar
@@ -29,7 +30,6 @@ from src.data.stock_index_loader import get_index_stock_name
 from src.data.stock_mapping import STOCK_NAME_MAP, is_meaningful_stock_name, lookup_static_stock_name
 from src.services.market_symbol_utils import (
     DataFetchError,
-    UnsupportedMarketError,
     ensure_not_mainland_a_share,
     is_suffix_market_symbol,
 )
@@ -939,7 +939,7 @@ class DataFetcherManager:
         获取日线数据（自动切换数据源）
         
         故障切换策略：
-        1. 陆股代码（含 A 股指数注册表命中）直接拒绝（UnsupportedMarketError）
+        1. 陆股代码直接拒绝（UnsupportedMarketError）
         2. 美股指数/美股股票走美股专用路由
         3. 其他代码从最高优先级、支持该市场的数据源开始尝试
         4. 捕获异常后自动切换到下一个并记录失败原因
@@ -961,19 +961,16 @@ class DataFetcherManager:
 
         raw_stock_code = (stock_code or "").strip()
         # Mainland A-share codes are no longer supported: reject before any
-        # registry lookup or fetcher call.
+        # parser lookup or fetcher call.
         ensure_not_mainland_a_share(raw_stock_code)
         # Strict Chat's history loader already validated this immutable target;
-        # do not reclassify it through a registry that can change mid-call.
+        # it must describe exactly the requested code.
         if analysis_target is not None and analysis_target.raw_input != raw_stock_code:
             raise ValueError("Daily history identity does not match the requested code")
         target = analysis_target if analysis_target is not None else parse_analysis_target(raw_stock_code)
         if target.asset_type == ParseStatus.UNSUPPORTED:
             reason = target.unsupported_reason or "unsupported analysis target"
             raise DataFetchError(f"{raw_stock_code}: {reason}")
-        if target.asset_type == ParseStatus.INDEX:
-            # The index registry only holds mainland (SH/SZ/CSI) indices.
-            raise UnsupportedMarketError(raw_stock_code)
 
         # Normalize code (strip SH/SZ prefix etc.)
         stock_code = normalize_stock_code(stock_code)
@@ -1287,7 +1284,7 @@ class DataFetcherManager:
         获取实时行情数据（自动故障切换）
         
         故障切换策略：
-        1. 陆股代码（含 A 股指数注册表命中）直接拒绝（UnsupportedMarketError）
+        1. 陆股代码直接拒绝（UnsupportedMarketError）
         2. 美股：Longbridge（已配置时）或 YFinance 首选，Finnhub / AlphaVantage 补字段
         3. 港股：按 FUTU_HK_REALTIME_SOURCE_PRIORITY（默认 futu,longbridge,yfinance）
         4. 日/韩/台股：仅 YFinance
@@ -1317,11 +1314,7 @@ class DataFetcherManager:
             logger.debug(f"[实时行情] 功能已禁用，跳过 {stock_code}")
             return None
 
-        # The index registry only holds mainland (SH/SZ/CSI) indices.
-        index_target = analysis_target if analysis_target is not None else parse_analysis_target(raw_stock_code)
         target_kwargs = {"analysis_target": analysis_target} if analysis_target is not None else {}
-        if index_target.asset_type == ParseStatus.INDEX:
-            raise UnsupportedMarketError(raw_stock_code)
 
         # ----------------------------------------------------------
         # 美股 (指数 + 个股) / 港股 — 专用路由
@@ -1514,20 +1507,20 @@ class DataFetcherManager:
         ) is not None
 
     @staticmethod
-    def _quote_matches_target(quote, target: AnalysisTarget, provider_symbol: Optional[str] = None) -> bool:
+    def _quote_matches_target(quote, target: AnalysisTarget) -> bool:
         """Check explicit response IDs against the already validated route."""
-        from src.services.stock_list_parser import _normalize_index_key
-
         code = getattr(quote, "code", None)
         if code is None:
             return True  # Some provider interfaces establish identity only by route.
         aliases = {target.canonical_id, target.normalized_code}
-        if target.asset_type == ParseStatus.INDEX and provider_symbol:
-            aliases.add(provider_symbol)
         if target.exchange == "HK":
             aliases.add(f"HK{target.normalized_code}")
             aliases.add(f"{target.normalized_code}.HK")
-        return _normalize_index_key(code) in {_normalize_index_key(alias) for alias in aliases if alias}
+
+        def _key(value: Any) -> str:
+            return unicodedata.normalize("NFKC", str(value or "")).strip().casefold()
+
+        return _key(code) in {_key(alias) for alias in aliases if alias}
 
     def _try_fetcher_quote(self, stock_code: str, fetcher_name: str,
                            *, analysis_target: Optional[AnalysisTarget] = None, **kw):
@@ -1642,11 +1635,6 @@ class DataFetcherManager:
                 target.unsupported_reason or "unsupported analysis target",
             )
             return ""
-        if target.asset_type == ParseStatus.INDEX:
-            # Legacy mainland index codes (stored history only): registry label, no provider call.
-            entry = target.matched_index
-            display_name = (entry.display_name or "").strip() if entry is not None else ""
-            return display_name or STOCK_NAME_MAP.get(target.canonical_id) or target.canonical_id
 
         # Normalize code (strip SH/SZ prefix etc.)
         stock_code = normalize_stock_code(stock_code)
@@ -1727,11 +1715,7 @@ class DataFetcherManager:
                     target.unsupported_reason or "unsupported analysis target",
                 )
                 continue
-            normalized_codes.append(
-                target.canonical_id
-                if target.asset_type == ParseStatus.INDEX
-                else normalize_stock_code(code)
-            )
+            normalized_codes.append(normalize_stock_code(code))
         stock_codes = normalized_codes
         if use_bulk:
             self.batch_get_stock_names(stock_codes)

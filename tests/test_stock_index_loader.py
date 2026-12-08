@@ -351,23 +351,23 @@ class TestStockIndexLoader(unittest.TestCase):
         self.assertFalse([row for row in payload if row[7] == "index"])
         self.assertFalse([row for row in payload if str(row[0]).startswith(("csi", "sh", "sz"))])
 
-    def test_load_active_index_rows_stock_only_payload_is_empty_without_warning(self):
+    def test_chat_stock_payload_stock_only_payload_loads_without_warning(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             bundled_path = Path(temp_dir) / "stocks.index.json"
             _write_stock_index(bundled_path, "腾讯控股")
             with patch.object(stock_index_loader, "get_remote_stock_index_cache_path", return_value=Path(temp_dir) / "missing.json"), \
                  patch.object(stock_index_loader, "get_stock_index_candidate_paths", return_value=(bundled_path,)), \
                  patch.object(stock_index_loader.logger, "warning") as warning:
-                rows = stock_index_loader._load_active_index_rows()
-            self.assertEqual(rows, [])
+                rows = stock_index_loader._load_chat_stock_payload()
+            self.assertEqual(rows, json.loads(bundled_path.read_text(encoding="utf-8")))
             warning.assert_not_called()
 
-    def test_load_active_index_rows_all_failed_returns_empty(self):
+    def test_chat_stock_payload_all_failed_returns_empty(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             missing_path = Path(temp_dir) / "missing.json"
             with patch.object(stock_index_loader, "get_remote_stock_index_cache_path", return_value=missing_path), \
                  patch.object(stock_index_loader, "get_stock_index_candidate_paths", return_value=(missing_path,)):
-                rows = stock_index_loader._load_active_index_rows()
+                rows = stock_index_loader._load_chat_stock_payload()
             self.assertEqual(rows, [])
 
     def test_mainland_index_rows_are_rejected_by_payload_validation(self):
@@ -382,7 +382,7 @@ class TestStockIndexLoader(unittest.TestCase):
             )
             with patch.object(stock_index_loader, "get_remote_stock_index_cache_path", return_value=Path(temp_dir) / "missing.json"), \
                  patch.object(stock_index_loader, "get_stock_index_candidate_paths", return_value=(bundled_path,)):
-                rows = stock_index_loader._load_active_index_rows()
+                rows = stock_index_loader._load_chat_stock_payload()
             self.assertEqual(rows, [])
 
 

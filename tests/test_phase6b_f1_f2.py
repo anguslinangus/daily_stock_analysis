@@ -138,18 +138,15 @@ def test_f2_validated_target_reaches_summary_recent_and_sql(db, monkeypatch, tok
     from src.agent.tools import execution, backtest_tools
     from src.agent.tool_surface import ToolSurface
     from src.data import stock_index_loader as loader
-    from src.services.stock_index_remote_service import validate_stock_index_payload
-    from src.services.stock_list_parser import default_index_registry, parse_analysis_target
+    from src.services.stock_list_parser import parse_analysis_target
     from src.services.agent_chat_session_service import AgentChatSessionService
     from src.storage import AnalysisHistory, BacktestSummary, BacktestResult
     from src.services.backtest_service import BacktestService
 
     monkeypatch.setattr(backtest_tools, "_backtest_service", BacktestService(db))
     loader.clear_stock_index_cache()
-    registry = default_index_registry()
-    payload = loader._CHAT_INDEX_PAYLOAD_CACHE
-    validate_stock_index_payload(payload)
-    loader._validate_index_rows_semantics(loader._extract_active_index_rows(payload), loader._extract_active_non_index_rows(payload))
+    payload = loader._load_chat_stock_payload()
+    loader.validate_stock_index_payload(payload)
     engine = Config.get_instance().backtest_engine_version
     service = AgentChatSessionService(db)
     resolved = service.prepare_session_turn(Config.get_instance(), f"f2-{token}", f"分析{token}", [])
@@ -197,7 +194,7 @@ def test_f2_validated_target_reaches_summary_recent_and_sql(db, monkeypatch, tok
     finally:
         sys.setprofile(previous)
         event.remove(db._engine, "before_cursor_execute", sql_observer)
-    record(f"F2-{token}-other{only_other_market}-runner{runner}", {"parser": dataclasses.asdict(parse_analysis_target(token, registry)),
+    record(f"F2-{token}-other{only_other_market}-runner{runner}", {"parser": dataclasses.asdict(parse_analysis_target(token)),
            "accepted": accepted, "scope": resolved.stock_scope.as_log_payload(), "observations": observations,
            "sql": sql, "result": result})
     assert ok and not error and sql

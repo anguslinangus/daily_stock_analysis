@@ -1,47 +1,31 @@
 # -*- coding: utf-8 -*-
-"""Story 1.5 — focused Pipeline/CLI index integration tests.
+"""Story 1.5 — focused Pipeline/CLI analysis-target integration tests.
 
-Covers the deterministic acceptance matrix from
-``_bmad-output/specs/spec-pipeline-cli-integration/verification.md``:
-- V1  CLI target construction
+The mainland index registry (and its index capability matrix) was retired, so
+only the stock/unsupported target cases remain:
 - V2  Unsupported boundary (reject before provider calls, batch continues)
-- V3  Canonical batch identity (alias dedupe, stock/index isolation)
-- V4  Market/date propagation (SH/SZ/CSI -> cn)
-- V5  Traditional capability matrix (skip modules zero bottom-layer calls)
-- V6  Agent capability matrix (same negative/positive assertions)
-- V7  Search semantics (name-only query subject for indices)
-- V10 Daily data-source attribution (report/history wiring and fail-open cases)
-- V11 Dry-run target/date propagation
-
-Cross-layer V8-V9/V11-V12 compatibility remains covered by the existing history,
-data-routing, task-service, schedule, and stock-regression suites.
+- V4  Market/date propagation for stock targets
+- V7  Search semantics for stock targets
+- V11 Stock results keep their own data-source attribution
 """
 
 from __future__ import annotations
 
-import re
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date
 from unittest.mock import MagicMock, patch
 
 from data_provider.base import DataFetcherManager
 from src.analyzer import AnalysisResult
 from src.config import Config
-from src.core.pipeline import StockAnalysisPipeline, INDEX_SKIP_MODULES
+from src.core.pipeline import StockAnalysisPipeline
 from src.enums import ReportType
 from src.notification import NotificationService
-from src.search_service import SearchResponse, SearchService
 from src.services.stock_list_parser import (
     AnalysisTarget,
     ParseStatus,
     parse_analysis_target,
 )
-
-
-def _index_target(raw: str) -> AnalysisTarget:
-    target = parse_analysis_target(raw)
-    assert target.asset_type == ParseStatus.INDEX, f"{raw} should be index"
-    return target
 
 
 def _stock_target(raw: str) -> AnalysisTarget:
@@ -176,7 +160,7 @@ class PipelineIndexTargetsTestCase(unittest.TestCase):
 
 
 class PipelineMarketDatePropagationTestCase(unittest.TestCase):
-    """V4 — SH/SZ/CSI indices all use cn for market/date semantics."""
+    """V4 — stock targets derive market/date semantics from the code."""
 
     def _pipeline(self) -> StockAnalysisPipeline:
         pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
@@ -194,59 +178,6 @@ class PipelineMarketDatePropagationTestCase(unittest.TestCase):
         ) as mock_market:
             StockAnalysisPipeline._resolve_resume_target_date("NVDA")
         mock_market.assert_called_once_with("NVDA")
-
-
-class PipelineCapabilityMatrixTestCase(unittest.TestCase):
-    """V5/V6 — INDEX_SKIP_MODULES zero bottom-layer calls for index targets."""
-
-    def test_index_skip_modules_contains_all_five(self) -> None:
-        self.assertEqual(
-            INDEX_SKIP_MODULES,
-            frozenset({
-                "fundamental",
-                "belong_boards",
-                "capital_flow",
-                "lhb",
-                "corporate_events",
-            }),
-        )
-
-
-    def test_v6_agent_tool_filter_removes_index_incompatible_tools(self) -> None:
-        from src.agent.tools.registry import ToolRegistry, ToolDefinition, ToolParameter
-
-        registry = ToolRegistry()
-        for name in (
-            "get_realtime_quote",
-            "get_daily_history",
-            "get_stock_info",
-            "get_analysis_context",
-        ):
-            registry.register(
-                ToolDefinition(
-                    name=name,
-                    description=name,
-                    parameters=[
-                        ToolParameter(
-                            name="stock_code",
-                            type="string",
-                            description="stock code",
-                        )
-                    ],
-                    handler=lambda **kw: {},
-                )
-            )
-
-        executor = MagicMock()
-        executor.tool_registry = registry
-        pipeline = StockAnalysisPipeline.__new__(StockAnalysisPipeline)
-        filtered = pipeline._filter_agent_tools_for_index(executor)
-
-        names = set(filtered.tool_registry.list_names())
-        self.assertIn("get_realtime_quote", names)
-        self.assertIn("get_daily_history", names)
-        self.assertIn("get_analysis_context", names)
-        self.assertNotIn("get_stock_info", names)
 
 
 class PipelineDailySourceAttributionTestCase(unittest.TestCase):
@@ -299,7 +230,7 @@ class PipelineFundamentalQuoteReuseTestCase(unittest.TestCase):
 
 
 class PipelineSearchSemanticsTestCase(unittest.TestCase):
-    """V7 — index search query subject is the Chinese name only."""
+    """V7 — stock search keeps the stock code as query subject."""
 
 
     def test_v7_stock_search_keeps_code(self) -> None:
@@ -309,41 +240,6 @@ class PipelineSearchSemanticsTestCase(unittest.TestCase):
 
         call_kwargs = pipeline.search_service.search_comprehensive_intel.call_args.kwargs
         self.assertEqual(call_kwargs["stock_code"], "NVDA")
-
-    def test_v7_provider_queries_contain_only_chinese_index_name(self) -> None:
-        service = SearchService(
-            searxng_public_instances_enabled=False,
-            news_max_age_days=3,
-            news_strategy_profile="short",
-        )
-        provider = MagicMock()
-        provider.name = "DummyProvider"
-        provider.is_available = True
-
-        def search(query: str, **_kwargs) -> SearchResponse:
-            return SearchResponse(
-                query=query,
-                results=[],
-                provider="DummyProvider",
-                success=True,
-            )
-
-        provider.search.side_effect = search
-        service._providers = [provider]
-
-        service.search_comprehensive_intel(
-            stock_code="",
-            stock_name="上证50",
-            max_searches=5,
-        )
-
-        queries = [call.args[0] for call in provider.search.call_args_list]
-        self.assertTrue(queries)
-        for query in queries:
-            self.assertIn("上证50", query)
-            self.assertNotRegex(query, re.compile(r"\d{6}"))
-            self.assertNotIn("sh000016", query.casefold())
-
 
 class PipelineBatchFailureIsolationTestCase(unittest.TestCase):
     """V2/V10 — unsupported targets rejected before provider calls; batch continues."""

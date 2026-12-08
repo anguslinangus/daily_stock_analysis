@@ -52,7 +52,6 @@ from src.agent.web_intent_types import (
     TAG_STOCK_NAME,
     TAG_SUBJECT_MARKET,
     TAG_SUBJECT_MARKET_BROAD,
-    TAG_SUBJECT_INDEX,
     TAG_SUBJECT_RESEARCH,
     TAG_UNKNOWN_CODE,
     TAG_UNKNOWN_NUMBER,
@@ -178,38 +177,8 @@ class TestSplitByCodes:
 # =========================================================================
 
 class TestDigitKeywordRelease:
-    """"沪深300"/"中证1000" 等含数字枚举指数词：数字段受 _DIGIT_KEYWORDS_RE
-    保护区放行，整词交 Step 4/5 命中 subject_index；裸数字本身行为不变。"""
-
-    @pytest.mark.parametrize("keyword", [
-        "沪深300", "科创50",                       # 既有词池
-        "中证A500", "中证1000", "中证2000",        # 本次补充（含用户指定）
-        "中证500", "中证800", "中证100",
-        "上证50", "北证50", "深证100", "创业板50",
-    ])
-    def test_digit_index_keyword_kept_whole(self, keyword):
-        _, tokens = _preprocess_text(f"{keyword}怎么样")
-        pairs = [(t.text, t.tag) for t in tokens]
-        assert (keyword, TAG_SUBJECT_INDEX) in pairs
-        # 关键词的数字段不得泄漏为独立裸数字 token
-        assert all(
-            t.tag != TAG_UNKNOWN_NUMBER or keyword.find(t.text) < 0
-            for t in tokens
-        )
-
-    def test_hushen_300_pipeline_exact(self):
-        _, tokens = _preprocess_text("沪深300怎么样")
-        assert [(t.text, t.tag) for t in tokens] == [
-            ("沪深300", TAG_SUBJECT_INDEX),
-            ("怎么样", TAG_QUESTION),
-        ]
-
-    def test_zhengzheng_1000_pipeline_exact(self):
-        _, tokens = _preprocess_text("中证1000走势")
-        assert [(t.text, t.tag) for t in tokens] == [
-            ("中证1000", TAG_SUBJECT_INDEX),
-            ("走势", TAG_SUBJECT_RESEARCH),
-        ]
+    """数字段保护区只作用于"完全包含于含数字枚举关键词 span"的数字；当前
+    词池无此类词（陆股指数词已移除），裸数字行为不变。"""
 
     def test_bare_numbers_untouched(self):
         # 放行只作用于"完全包含于关键词 span"的数字段，裸数字行为不变
@@ -217,23 +186,10 @@ class TestDigitKeywordRelease:
         assert _split_by_codes("1000") == [Token("1000", TAG_UNKNOWN_NUMBER)]
         assert _split_by_codes("50") == [Token("50", TAG_UNKNOWN_NUMBER)]
 
-    def test_number_adjacent_to_digit_keyword(self):
-        # "2024年沪深300"：年份照常裸数字，指数整词命中，互不干扰
-        _, tokens = _preprocess_text("2024年沪深300")
-        pairs = [(t.text, t.tag) for t in tokens]
-        assert ("2024", TAG_UNKNOWN_NUMBER) in pairs
-        assert ("沪深300", TAG_SUBJECT_INDEX) in pairs
-
-    def test_code_after_digit_keyword(self):
-        _, tokens = _preprocess_text("中证1000和00700")
-        pairs = [(t.text, t.tag) for t in tokens]
-        assert ("中证1000", TAG_SUBJECT_INDEX) in pairs
-        assert ("00700", TAG_UNKNOWN_NUMBER) in pairs
-
     def test_partial_overlap_not_released(self):
-        # 数字段仅部分重叠关键词（"沪深3000" ≠ "沪深300"+0）不适用保护：
+        # 指数词后紧邻的数字不在任何含数字关键词 span 内，不适用保护：
         # 维持裸数字提取，前缀交下游
-        tokens = _split_by_codes("沪深3000")
+        tokens = _split_by_codes("纳指3000")
         pairs = [(t.text, t.tag) for t in tokens]
         assert ("3000", TAG_UNKNOWN_NUMBER) in pairs
 
@@ -592,7 +548,7 @@ class TestAsciiContainedFullName:
 
 class TestCaseInsensitiveKeywordClassification:
     """P1-2 回归：关键词大小写不敏感与 (?i:) 编译声明同构——存储为大写的
-    关键词（"AI"/"中证A500"）的小写形态（"ai赛道"/"中证a500"）必须与
+    关键词（"AI"）的小写形态（"ai赛道"）必须与
     大写原形产出完全一致，不得整体失效或被裸数字提取撕裂。"""
 
     def test_lowercase_ai_sector_pair(self):
@@ -601,18 +557,6 @@ class TestCaseInsensitiveKeywordClassification:
             ("ai", TAG_SECTOR_NAME),
             ("赛道", TAG_SECTOR),
         ]
-
-    def test_lowercase_digit_index_keyword_kept_whole(self):
-        # "中证a500" 的数字段受保护区放行（大小写不敏感），整词命中
-        # subject_index，不被撕成 "中证a" + "500"
-        _, tokens = _preprocess_text("中证a500走势")
-        assert [(t.text, t.tag) for t in tokens] == [
-            ("中证a500", TAG_SUBJECT_INDEX),
-            ("走势", TAG_SUBJECT_RESEARCH),
-        ]
-
-    def test_digit_keyword_release_case_insensitive(self):
-        assert _split_by_codes("中证a500") == [Token("中证a500")]
 
     def test_uppercase_pool_keyword_original_form_unchanged(self):
         # 大写存储词的原形匹配不受归一表影响

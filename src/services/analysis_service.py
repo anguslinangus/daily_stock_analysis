@@ -41,9 +41,7 @@ def asset_type_from_canonical_code(code: Any) -> Optional[str]:
     """Derive the authoritative ``asset_type`` for a canonical stock/index code.
 
     Uses :func:`parse_analysis_target` — the single asset-type authority — on
-    the *canonical* code, never the display code, so ``sh000016`` (index) and
-    bare ``000016`` (stock) are distinguished by the parser rather than by
-    display normalization. Returns ``None`` for market review / empty /
+    the *canonical* code, never the display code. Returns ``None`` for market review / empty /
     unsupported codes, so legacy clients and market reviews simply omit the
     optional field.
     """
@@ -56,8 +54,6 @@ def asset_type_from_canonical_code(code: Any) -> Optional[str]:
     from src.services.stock_list_parser import ParseStatus, parse_analysis_target
 
     target = parse_analysis_target(text)
-    if target.asset_type == ParseStatus.INDEX:
-        return "index"
     if target.asset_type == ParseStatus.STOCK:
         return "stock"
     return None

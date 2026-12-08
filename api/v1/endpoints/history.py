@@ -135,29 +135,15 @@ def _history_share_image_branding(config: object) -> ShareImageBranding:
     return share_image_branding_from_config(config)
 
 
-def _stock_bar_group_key(record_code: str, display_code: str) -> str:
-    """Build the stock-bar grouping key from the *persisted* code.
+def _stock_bar_group_key(display_code: str) -> str:
+    """Build the stock-bar grouping key from the display code.
 
-    PR #2312: registered indices are typed by the persisted ``record.code``
-    (never guessed from the display code) and group by the parser canonical
-    (lowercase ``sh000016`` / ``csi930955``), so every explicit index form
-    (uppercase legacy / dotted alias) converges to one row and never folds
-    with the bare same-code stock. Stocks keep the legacy display-based
-    normalization (``SH600519``/``600519.SH`` -> ``600519``, JP/KR legacy bare
-    ``005930`` merging with ``005930.KS`` etc.), preserving existing semantics.
+    Legacy display-based normalization (``SH600519``/``600519.SH`` -> ``600519``,
+    JP/KR legacy bare ``005930`` merging with ``005930.KS`` etc.). Stored rows of
+    the retired mainland index registry group by their normalized stored code.
     """
     from data_provider.base import normalize_stock_code
-    from src.services.stock_list_parser import ParseStatus, parse_analysis_target
 
-    code = str(record_code or "").strip()
-    if not code:
-        return normalize_stock_code(display_code or "")
-    try:
-        target = parse_analysis_target(code)
-    except Exception:
-        return normalize_stock_code(display_code or "")
-    if target.asset_type == ParseStatus.INDEX:
-        return target.canonical_id
     return normalize_stock_code(display_code or "")
 
 
@@ -488,7 +474,7 @@ def get_stock_bar(
         seen: dict = {}
         for record in records:
             display_code = service._display_stock_code(record.code or "")
-            norm_code = _stock_bar_group_key(record.code or "", display_code)
+            norm_code = _stock_bar_group_key(display_code)
             if norm_code not in seen or record.id > seen[norm_code].id:
                 seen[norm_code] = record
 

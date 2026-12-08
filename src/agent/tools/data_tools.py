@@ -11,7 +11,6 @@ Tools:
 """
 
 import logging
-from dataclasses import replace
 from datetime import date
 from threading import Lock
 from typing import Any, Dict, List, Optional, Tuple
@@ -28,13 +27,12 @@ _MARKET_DATA_STOCK_POLICY = ToolPolicy.declared(
     scope_dimensions=["stock"],
     supported_asset_types=("stock",),
 )
-_MARKET_QUOTE_POLICY = replace(_MARKET_DATA_STOCK_POLICY, supported_asset_types=("stock", "index"))
 _MARKET_DATA_CACHE_POLICY = ToolPolicy.declared(
     read_only=True,
     side_effects=["network_read", "db_read", "db_write_cache"],
     permissions=["market_data:read"],
     scope_dimensions=["stock"],
-    supported_asset_types=("stock", "index"),
+    supported_asset_types=("stock",),
 )
 _ANALYSIS_CONTEXT_POLICY = ToolPolicy.declared(
     read_only=True,
@@ -42,7 +40,7 @@ _ANALYSIS_CONTEXT_POLICY = ToolPolicy.declared(
     permissions=["analysis_context:read"],
     scope_dimensions=["stock"],
     cancellation_safe=True,
-    supported_asset_types=("stock", "index"),
+    supported_asset_types=("stock",),
 )
 _PORTFOLIO_READ_POLICY = ToolPolicy.declared(
     read_only=True,
@@ -125,15 +123,8 @@ def _history_code_candidates(stock_code: str) -> Tuple[List[str], str]:
     if identity is not None:
         return [identity.stock_code], identity.stock_code
     from data_provider.base import canonical_stock_code, normalize_stock_code
-    from src.services.stock_list_parser import ParseStatus, parse_analysis_target
 
     raw_code = str(stock_code or "").strip()
-    target = parse_analysis_target(raw_code)
-    if target.asset_type == ParseStatus.INDEX:
-        # Explicit index identities keep their canonical bucket (``sh000016``
-        # / ``csi930955``) so index bars never land in the colliding stock
-        # bucket (Story 1.5).
-        return [target.canonical_id], target.canonical_id
     normalized_code = canonical_stock_code(normalize_stock_code(raw_code))
     candidates: List[str] = []
     for candidate in (canonical_stock_code(raw_code), normalized_code):
@@ -323,7 +314,7 @@ get_realtime_quote_tool = ToolDefinition(
     ],
     handler=_handle_get_realtime_quote,
     category="data",
-    policy=_MARKET_QUOTE_POLICY,
+    policy=_MARKET_DATA_STOCK_POLICY,
 )
 
 

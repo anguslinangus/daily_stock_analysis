@@ -20,14 +20,14 @@ _NEWS_READ_POLICY = ToolPolicy.declared(
     side_effects=["network_read", "db_write_cache"],
     permissions=["news:read"],
     scope_dimensions=["stock"],
-    supported_asset_types=("stock", "index"),
+    supported_asset_types=("stock",),
 )
 _INTEL_READ_POLICY = ToolPolicy.declared(
     read_only=True,
     side_effects=["network_read", "db_write_cache"],
     permissions=["intel:read"],
     scope_dimensions=["stock"],
-    supported_asset_types=("stock", "index"),
+    supported_asset_types=("stock",),
 )
 
 
@@ -48,27 +48,16 @@ def _canonical_search_code(stock_code: str) -> str:
     if identity is not None:
         return identity.stock_code
     from data_provider.base import canonical_stock_code, normalize_stock_code
-    from src.services.stock_list_parser import ParseStatus, parse_analysis_target
 
     raw = str(stock_code or "").strip()
-    target = parse_analysis_target(raw)
-    if target.asset_type == ParseStatus.INDEX and target.canonical_id:
-        return target.canonical_id
     return canonical_stock_code(normalize_stock_code(raw))
 
 
 def _resolve_search_subject(stock_code: str, stock_name: str) -> tuple[str, str]:
     identity = get_tool_stock_identity(stock_code)
     if identity is not None:
-        if identity.asset_type == "index":
-            return "", identity.stock_name or identity.stock_code
         # A model-provided label is not evidence for the accepted subject.
         return identity.stock_code, identity.stock_name or identity.stock_code
-    from src.services.stock_list_parser import ParseStatus, parse_analysis_target
-
-    target = parse_analysis_target(stock_code)
-    if target.asset_type == ParseStatus.INDEX and target.matched_index is not None:
-        return "", target.matched_index.display_name
     return stock_code, stock_name
 
 

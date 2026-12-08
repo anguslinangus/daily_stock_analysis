@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-import logging
 import unittest
 import sys
 import os
@@ -1692,12 +1691,9 @@ class TestStorage(unittest.TestCase):
             self._cleanup_temp_dir(db_dir)
 
     def test_canonical_id_backfill_bare_code_colliding_with_index_stays_stock(self):
-        """``_derive_canonical_id`` no longer reads
-        ``matched_index.canonical_id``. A bare ``000300`` (which collides with
-        the CSI-300 index) now derives to the stock-path canonical_id
-        ``sz000300`` — the parser contract says bare codes are always stock.
-        The index conflict is surfaced via ``matched_index`` only, never used
-        to override the canonical_id."""
+        """A bare ``000300`` (the retired CSI-300 index number) derives to the
+        legacy stock-path canonical_id ``sz000300`` — bare codes are always
+        stock identities."""
         DatabaseManager.reset_instance()
         db_dir, db_path = self._make_temp_db_path()
 
@@ -1724,9 +1720,8 @@ class TestStorage(unittest.TestCase):
             self._cleanup_temp_dir(db_dir)
 
     def test_canonical_id_backfill_bare_non_index_code_stays_stock(self):
-        """Index-aware backfill does not affect bare non-index codes: ``600519``
-        has no registry hit (``matched_index is None``) and backfills to the
-        stock-path canonical_id ``sh600519`` (contract #2 — bare → stock)."""
+        """A bare legacy code such as ``600519`` backfills to the stock-path
+        canonical_id ``sh600519`` (bare → stock)."""
         DatabaseManager.reset_instance()
         db_dir, db_path = self._make_temp_db_path()
 
@@ -2104,10 +2099,10 @@ class TestStorage(unittest.TestCase):
             DatabaseManager.reset_instance()
 
 
-    def test_canonical_id_repair_skips_when_registry_empty(self):
-        """When the index registry is empty (the normal state after the CN
-        index rows were removed) the repair is a silent no-op: it logs at
-        DEBUG only and no rows are modified."""
+    def test_canonical_id_startup_keeps_stored_rows_as_is(self):
+        """The registry-driven canonical_id repair was removed with the mainland
+        index registry: startup leaves an already-stored canonical_id untouched
+        so legacy rows stay readable as stored."""
         DatabaseManager.reset_instance()
         db_dir, db_path = self._make_temp_db_path()
 
@@ -2120,24 +2115,14 @@ class TestStorage(unittest.TestCase):
                     ("000016", "2026-01-01", 2.0, "sh000016"),
                 )
 
-            with patch(
-                "src.data.stock_index_loader._load_active_index_rows",
-                return_value=[],
-            ), self.assertLogs("src.storage", level="DEBUG") as logs:
-                DatabaseManager(db_url=f"sqlite:///{db_path}")
+            DatabaseManager(db_url=f"sqlite:///{db_path}")
 
             with sqlite3.connect(db_path) as conn:
                 canonical_id = conn.execute(
                     "SELECT canonical_id FROM stock_daily WHERE code='000016'"
                 ).fetchone()[0]
             self.assertEqual(canonical_id, "sh000016")
-            empty_registry_records = [
-                record for record in logs.records if "registry is empty" in record.getMessage()
-            ]
-            self.assertTrue(empty_registry_records)
-            self.assertTrue(
-                all(record.levelno == logging.DEBUG for record in empty_registry_records)
-            )
+            self.assertFalse(hasattr(DatabaseManager, "_backfill_canonical_ids"))
         finally:
             DatabaseManager.reset_instance()
             Config.reset_instance()

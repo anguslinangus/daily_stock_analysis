@@ -15,7 +15,6 @@ from src.agent.stock_scope import (
     _STRONG_COMPARE_PATTERN, _WEAK_COMPARE_HINT_PATTERN, _CHOICE_COMPARE_PATTERN,
     _is_compare_message,
 )
-from src.services.stock_list_parser import IndexRegistry
 
 
 @dataclass(frozen=True)
@@ -39,23 +38,26 @@ class ObjectDecision:
     changes_target: bool = False  # affirmative but unconfirmed change, for legacy recovery
 
 
-def validate_chat_identity(token: str, registry: IndexRegistry, lookup: dict) -> StockIdentity:
-    identity = StockIdentity.from_code(token, registry)
-    if not registry._entries and re.fullmatch(r"(?i)(?:(?:sh|sz|csi)\d{6}|\d{6}\.(?:sh|sz|csi))", token):
+def validate_chat_identity(token: str, lookup: dict) -> StockIdentity:
+    identity = StockIdentity.from_code(token)
+    # Explicit mainland exchange forms (``sh000016`` / ``000016.SH``) are only
+    # accepted when the validated stock index confirms them as a stock; the
+    # retired mainland index identities are never validated.
+    if re.fullmatch(r"(?i)(?:(?:sh|sz)\d{6}|\d{6}\.(?:sh|sz))", token):
         rows = lookup["codes"].get(token.upper(), ())
-        if not any(kind == "stock" and StockIdentity.from_code(code, registry) == identity
+        if not any(kind == "stock" and StockIdentity.from_code(code) == identity
                    for code, _name, kind in rows):
-            raise ValueError("Explicit index identity cannot be validated")
+            raise ValueError("Explicit mainland exchange identity cannot be validated")
     return identity
 
 
-def object_mentions(text: str, registry: IndexRegistry, lookup: dict) -> tuple[ObjectMention, ...]:
+def object_mentions(text: str, lookup: dict) -> tuple[ObjectMention, ...]:
     """Retain failed/ambiguous evidence at its own location, not a global flag."""
     mentions = []
     full_name_spans = []
     for start, end, raw in extract_stock_code_spans(text):
         try:
-            identities = (validate_chat_identity(raw, registry, lookup),)
+            identities = (validate_chat_identity(raw, lookup),)
         except ValueError:
             identities = ()
         mentions.append(ObjectMention(start, end, raw, "code", identities))
@@ -74,7 +76,7 @@ def object_mentions(text: str, registry: IndexRegistry, lookup: dict) -> tuple[O
             candidates = []
             for code, _label, kind in rows:
                 try:
-                    identity = validate_chat_identity(code, registry, lookup)
+                    identity = validate_chat_identity(code, lookup)
                 except ValueError:
                     continue
                 if identity.asset_type == kind and identity not in candidates:
@@ -162,11 +164,10 @@ def _target(text: str, operation, mentions) -> tuple[Optional[ObjectMention], bo
     return next((item for item in targets if item.kind == "code"), targets[0]), True
 
 
-def decide_chat_object(message: str, current: Optional[StockIdentity], registry: IndexRegistry,
-                       lookup: dict) -> ObjectDecision:
+def decide_chat_object(message: str, current: Optional[StockIdentity], lookup: dict) -> ObjectDecision:
     """One mutually exclusive decision; callers apply live/history fact eligibility."""
     text = unicodedata.normalize("NFKC", message)
-    mentions = object_mentions(text, registry, lookup)
+    mentions = object_mentions(text, lookup)
     affirmative, uncertain, denied = [], False, False
     for operation in _OPERATIONS.finditer(text):
         qualification, prefix = _qualification(text, operation)
@@ -210,7 +211,8 @@ def decide_chat_object(message: str, current: Optional[StockIdentity], registry:
         offset = clause_match.start()
         local = [item for item in mentions if offset <= item.start and item.end <= offset + len(clause)]
         codes = [item.identity.stock_code for item in local if item.identity]
-        if _is_compare_message(clause, codes, current.stock_code if current else "", registry):
+        if _is_compare_message(clause, codes, current.stock_code if current else "",
+                               typed_identities=True):
             if any(item.identity is None for item in local):
                 return ObjectDecision("clarify")
             participants.extend(item.identity for item in local)

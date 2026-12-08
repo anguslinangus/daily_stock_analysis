@@ -334,7 +334,7 @@ def test_stock_index_route_ignores_legacy_remote_cache(tmp_path: Path) -> None:
     client = TestClient(create_app(static_dir=static_dir))
 
     with patch(
-        "src.services.stock_index_remote_service.get_remote_stock_index_cache_path",
+        "src.data.stock_index_loader.get_remote_stock_index_cache_path",
         return_value=cache_path,
     ), patch.object(app_module, "_bundled_stock_index_path", return_value=bundled_path):
         response = client.get("/stocks.index.json")

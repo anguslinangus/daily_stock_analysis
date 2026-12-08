@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tests for the shared ``/analyze`` command (Bot 指数入口, PR2).
+"""Tests for the shared ``/analyze`` command.
 
 Covers the real ``CommandDispatcher`` gate (``validate_args`` before
 ``execute``) with a stubbed ``TaskService`` so the tests assert the
@@ -89,6 +89,21 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         self.assertIn(".TW", response.text)
         self.assertEqual(len(stub.calls), 0)
 
+    def test_mainland_index_codes_rejected_by_unsupported_market_cn_gate(self):
+        """With the index registry removed, ``sh000016`` / ``csi000300`` are
+        rejected by the shared ``unsupported_market_cn`` gate (same message as
+        ``mainland_a_share_rejection_message``) before any resolution."""
+        from src.services.market_symbol_utils import mainland_a_share_rejection_message
+
+        for code in ("sh000016", "csi000300"):
+            with self.subTest(code=code), patch.object(
+                AnalyzeCommand, "_resolve_analysis_input"
+            ) as mock_resolve:
+                response, stub = self._dispatch(f"/analyze {code}")
+                self.assertIn(mainland_a_share_rejection_message(code), response.text)
+                self.assertEqual(stub.calls, [])
+                mock_resolve.assert_not_called()
+
     def test_csi_prefix_alias_is_rejected(self):
         """Mainland A-share / CN index forms are rejected without a task."""
         response, stub = self._dispatch("/analyze csi930955")
@@ -110,7 +125,7 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         self.assertIn("分析任务已提交", response.text)
         call = stub.calls[0]
         self.assertEqual(call["code"], "BRK.B")
-        self.assertIsNone(call["analysis_target"])
+        self.assertNotIn("analysis_target", call)
 
     def test_ss_dotted_prefix_alias_is_rejected(self):
         """Mainland A-share / CN index forms are rejected without a task."""
@@ -162,7 +177,7 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
             self.assertIn("分析任务已提交", response.text)
             call = stub.calls[0]
             self.assertEqual(call["code"], expected)
-            self.assertIsNone(call["analysis_target"])
+            self.assertNotIn("analysis_target", call)
 
     def test_lowercase_us_ticker_keeps_legacy_uppercase_path(self):
         """``usfd`` is a real US ticker the old gate accepted (case-insensitive
@@ -172,7 +187,7 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         self.assertIn("分析任务已提交", response.text)
         call = stub.calls[0]
         self.assertEqual(call["code"], "USFD")
-        self.assertIsNone(call["analysis_target"])
+        self.assertNotIn("analysis_target", call)
 
     def test_legacy_invalid_shapes_return_error_without_submission(self):
         """Shapes the old validate_args gate rejected must stay rejected —
@@ -272,42 +287,6 @@ class TestAnalyzeCommandDispatcherGate(unittest.TestCase):
         self.assertIn("提交分析任务失败", response.text)
         self.assertEqual(response.extra, {})
 
-
-class TestAnalyzeCommandAmbiguousName(unittest.TestCase):
-    """Ambiguous registered display names must fail with an explicit error and
-    never fall back to stock-name resolution."""
-
-    def test_ambiguous_display_name_returns_error(self):
-        from src.services.stock_list_parser import IndexEntry, IndexRegistry
-
-        registry = IndexRegistry((
-            IndexEntry(
-                bare_code="000300",
-                exchange="SH",
-                canonical_id="sh000300",
-                display_name="沪深300",
-            ),
-            IndexEntry(
-                bare_code="000999",
-                exchange="SH",
-                canonical_id="sh000999",
-                display_name="沪深300",
-            ),
-        ))
-        dispatcher = CommandDispatcher()
-        dispatcher.register(AnalyzeCommand())
-        stub = _StubTaskService()
-        with patch(
-            "bot.commands.analyze.default_index_registry", return_value=registry
-        ), patch(
-            "src.services.name_to_code_resolver.resolve_name_to_code"
-        ) as mock_resolve, patch(
-            "src.services.task_service.get_task_service", return_value=stub
-        ):
-            response = dispatcher.dispatch(_make_message("/analyze 沪深300"))
-        self.assertIn("歧义", response.text)
-        self.assertEqual(stub.calls, [])
-        mock_resolve.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()

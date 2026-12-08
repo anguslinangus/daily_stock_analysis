@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [改进] 移除陆股指数注册表（`IndexRegistry`）与 `sh`/`sz`/`csi` 指数入口：`sh000016`、`csi000300`、`000300.CSI` 等陆股指数代码在 API、CLI、Bot、Agent 问股统一以 `unsupported_market_cn` 拒绝；`stock_index_remote_service` 并入 `src/data/stock_index_loader.py`，删除 `scripts/smoke_bot_index_entry.py` 与启动时依赖注册表的 `canonical_id` 修复；Web 首页/问股不再按注册表解析指数；旧历史中的陆股指数报告仍可按原代码（含 `.SH`/`.SS`/`.CSI` 写法）查看与删除
 - [修复] LLM 呼叫对 Anthropic Claude 5+（Opus / Sonnet / Haiku / Fable / Mythos 5.x，如 `claude-haiku-5-5`）与 Claude Opus 4.7/4.8 省略 `temperature`（支持 `anthropic/`、`vertex_ai/`、`openrouter/anthropic/`、Bedrock `us.anthropic.` 等前缀），LiteLLM YAML 中这些模型的 `litellm_params.temperature` 载入时忽略；供应商回报 `temperature`/`top_k` 已弃用（deprecated）时，当次请求去掉该参数重试一次（移植上游 #2714 行为）
 - [文档] README（简中/繁中/英文）首页推送示例改为美股/港股（NVDA、AAPL、HK00700 与标普500/纳斯达克/道琼斯），移除陆股示例与陆股专属的涨跌停/板块统计；移除展示陆股内容、无法以仓库渲染器重新生成的工作台演示动图（`readme_workspace_preview.gif`、`readme_workspace_tour_20260510.gif`）及其「产品预览」区块
 - [改进] 每日排程改为美股收盘后：GitHub Actions `00-daily-analysis.yml` cron 由 `0 10 * * 1-5`（北京时间 18:00）改为 `30 22 * * 1-5`（UTC 22:30，美东 EST/EDT 收盘后，台北时间次日 06:30）；本地排程 `SCHEDULE_TIME` 默认值由 `18:00` 改为 `06:30`（按运行机器/容器本地时区计算，默认值以 UTC+8 为准），Web 设置页新增时间点默认值同步，文档补充时区说明

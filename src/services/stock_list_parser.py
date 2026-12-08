@@ -4,101 +4,46 @@
 Phase 1 (issue #2063): structured analysis-target parsing.
 
 This module exposes :func:`parse_analysis_target`, which converts a single
-user-facing stock-list token (``"sh000300"``, ``"000300"``, ``"600519"``,
-``"hk00700"``, ``"AAPL"`` …) into a structured :class:`AnalysisTarget` with a
-stable ``asset_type`` / ``canonical_id`` / ``display_code`` / ``exchange``
-contract. The legacy :func:`split_stock_list` and :func:`serialize_stock_list`
-helpers are kept untouched so existing ``STOCK_LIST`` callers don't drift.
+user-facing stock-list token (``"hk00700"``, ``"AAPL"``, ``"7203.T"`` …) into a
+structured :class:`AnalysisTarget` with a stable ``asset_type`` /
+``canonical_id`` / ``display_code`` / ``exchange`` contract. The legacy
+:func:`split_stock_list` and :func:`serialize_stock_list` helpers are kept
+untouched so existing ``STOCK_LIST`` callers don't drift.
 
-Three core contracts are pinned by this module and the regression tests in
-``tests/test_stock_list_parser.py``:
+Every parsed target is either a ``stock`` or ``unsupported``. The former
+mainland index registry (``sh``/``sz``/``csi`` index identities) was retired
+with the mainland A-share market: explicit CSI forms (``csi000300`` /
+``000300.CSI``) are ``unsupported``. Mainland stock shapes (``600519`` /
+``sh600519``) still parse to their legacy ``SH``/``SZ``/``BJ`` stock identity so
+stored records stay readable; entry points reject them through the shared
+``unsupported_market_cn`` gate before any analysis is queued.
 
-1. **前缀白名单指数** — a prefixed token whose prefix is ``sh``/``sz`` and
-   whose bare code is registered in :class:`IndexRegistry` is parsed as an
-   ``index``.
-2. **裸码默认个股** — a bare numeric code without any prefix always parses
-   as a ``stock`` regardless of whether the same code happens to belong to
-   a known index (e.g. ``"000300"`` is a stock, ``"sh000300"`` is an index).
-3. **前缀未命中降级为股票** — a prefixed token whose prefix is not a
-   recognized ``sh``/``sz`` index prefix, or whose bare code is not in the
-   index registry, degrades to a ``stock`` rather than raising.
-
-The module deliberately does **not** touch ``normalize_stock_code()``,
-``BaseFetcher`` signatures, database migrations, or web/bot integration —
-those wait for later phases of issue #2063.
+The module deliberately does **not** touch ``normalize_stock_code()`` or
+``BaseFetcher`` signatures.
 """
 
 from __future__ import annotations
 
-import json
 import re
 import unicodedata
-from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
+from dataclasses import dataclass
+from typing import List, Optional, Tuple
 
 __all__ = [
     "AnalysisTarget",
-    "IndexRegistry",
-    "IndexEntry",
     "ParseStatus",
     "parse_analysis_target",
+    "parse_stock_list",
     "serialize_stock_list",
     "split_stock_list",
-    "default_index_registry",
 ]
 
 
 _STOCK_LIST_SEPARATOR_RE = re.compile(r"[\s,;\uFF0C\u3001\uFF1B]+")
-_EXPLICIT_INDEX_ALIAS_RE = re.compile(
-    r"^(?:(?:sh|sz|csi)\d{6}|\d{6}\.(?:sh|sz|csi))$"
-)
-# An unregistered numeric CSI form must surface as ``unsupported`` rather than
-# degrade into a US ticker. Registered six-digit forms resolve before this
-# guard; malformed lengths are rejected here without blocking tickers such as
-# ``CSIQ``.
+# Explicit CSI index forms (``csi000300`` / ``000300.CSI``) belonged to the
+# retired mainland index registry. They surface as ``unsupported`` instead of
+# degrading into a US ticker; tickers such as ``CSIQ`` are unaffected.
 _EXPLICIT_CSI_FORM_RE = re.compile(r"^(?:csi\d+|\d+\.csi)$")
-
-
-def _normalize_index_key(value: str) -> str:
-    """Normalize an identity key to one resolver identity form.
-
-    ``sh``/``sz`` prefix and ``{code}.SH`` / ``{code}.SZ`` suffix are
-    interchangeable exchange identities, so they collapse to the canonical
-    lowercase-prefixed key (``sh000300`` == ``000300.SH``).
-
-    CSI is deliberately **not** collapsed: ``csi{code}`` (prefix) and
-    ``{code}.CSI`` (suffix) are kept distinct. The ``csi`` prefix is a canonical
-    identity that only resolves when a manifest row owns that exact ``csi{code}``
-    key, while a ``{code}.CSI`` suffix is an *explicit alias* that belongs to the
-    entry that registered it (e.g. ``000300.CSI`` is an alias of ``sh000300``).
-    Keeping them separate prevents ``csi000300`` (unregistered) from being
-    conflated with the registered ``000300.CSI`` alias of ``sh000300``.
-    """
-    normalized = unicodedata.normalize(
-        "NFKC", str(value or "")
-    ).strip().casefold()
-    prefix_match = re.fullmatch(r"(sh|sz)(\d{6})", normalized)
-    if prefix_match:
-        return f"{prefix_match.group(1)}{prefix_match.group(2)}"
-    suffix_match = re.fullmatch(r"(\d{6})\.(sh|sz)", normalized)
-    if suffix_match:
-        return f"{suffix_match.group(2)}{suffix_match.group(1)}"
-    return normalized
-
-
-def _normalize_display_name(value: str) -> str:
-    """Normalize a display name for exact name lookup only.
-
-    Exactly NFKC + trim + casefold. Deliberately **not** the identity
-    normalization of :func:`_normalize_index_key`, which rewrites exchange
-    variants (``000016.SH`` collapses to ``sh000016``): code-shaped display
-    names that are distinct under exact text equality must stay distinct here,
-    otherwise a name lookup would falsely report them as one key or as
-    ambiguous. Display-name equality is exact-text equality after this
-    normalization — no fuzzy search.
-    """
-    return unicodedata.normalize("NFKC", str(value or "")).strip().casefold()
 
 
 # ---------------------------------------------------------------------------
@@ -122,19 +67,16 @@ def serialize_stock_list(value: str) -> str:
 # Phase 1: structured analysis-target parsing.
 # ---------------------------------------------------------------------------
 # Status enum encoded as plain strings (no stdlib enum dependency) so they
-# serialize cleanly to JSON in API responses later on. Keep the three values
-# stable; downstream phases will branch on these.
+# serialize cleanly to JSON in API responses. Keep the values stable;
+# downstream callers branch on these.
 class ParseStatus:
     STOCK = "stock"
-    INDEX = "index"
     UNSUPPORTED = "unsupported"
 
 
-# Recognised exchange prefixes. ``sh``/``sz`` are the only prefixes that can
-# elevate a bare code to ``asset_type=index`` (contract #1). Other prefixes
-# (``hk``, ``us``, ``bj`` …) are advisory only and don't change asset_type on
-# their own — they degrade to ``stock`` if the registry doesn't claim the
-# code (contract #3).
+# Recognised exchange prefixes. A prefix only selects the exchange of a
+# ``stock`` target; ``sh``/``sz``/``bj`` describe legacy mainland stock codes
+# that entry points reject through the ``unsupported_market_cn`` gate.
 _EXCHANGE_PREFIX_TO_CODE = {
     "sh": "SH",
     "sz": "SZ",
@@ -254,23 +196,6 @@ def _split_prefix(token: str) -> Tuple[Optional[str], str]:
 
 
 @dataclass(frozen=True)
-class IndexEntry:
-    """A single known index in :class:`IndexRegistry`."""
-
-    bare_code: str
-    exchange: str  # 'SH' / 'SZ' / 'CSI'
-    canonical_id: str
-    display_name: str
-    aliases: Tuple[str, ...] = ()
-
-    def matches_code(self, code: str) -> bool:
-        """True if ``code`` is this entry's bare code or any of its aliases."""
-        if code == self.bare_code:
-            return True
-        return code in self.aliases
-
-
-@dataclass(frozen=True)
 class AnalysisTarget:
     """Structured result of :func:`parse_analysis_target`."""
 
@@ -284,240 +209,6 @@ class AnalysisTarget:
     # downstream phases can render sane error UI without re-parsing.
     normalized_prefix: Optional[str] = None
     normalized_code: Optional[str] = None
-    matched_index: Optional[IndexEntry] = field(default=None, hash=False, compare=False)
-
-
-class IndexRegistry:
-    """Authoritative source for ``asset_type=index`` resolution.
-
-    The registry is populated from the validated ``assetType=index`` rows of
-    ``apps/dsa-web/public/stocks.index.json`` (via :func:`default_index_registry`).
-    It builds three lookup maps at construction time:
-
-    * canonical map — ``canonical_id -> entry``
-    * resolver-key map — every normalized canonical/display/alias key -> entry
-    * bare-conflict map — the 6-digit numeric base of explicit aliases -> entry
-
-    Construction rejects duplicate or ambiguous keys (identity/alias/stock-index
-    conflicts) by raising ``ValueError`` so a malformed candidate is never
-    silently loaded.
-    """
-
-    def __init__(self, entries: Iterable[IndexEntry] = ()):
-        self._entries: List[IndexEntry] = list(entries)
-        self._by_canonical: Dict[str, IndexEntry] = {}
-        self._by_resolver_key: Dict[str, IndexEntry] = {}
-        self._by_bare_conflict: Dict[str, IndexEntry] = {}
-
-        for entry in self._entries:
-            norm_canonical = _normalize_index_key(entry.canonical_id)
-            if norm_canonical in self._by_canonical:
-                raise ValueError(
-                    f"duplicate index canonical: {entry.canonical_id!r}"
-                )
-            self._by_canonical[norm_canonical] = entry
-
-            for alias in entry.aliases:
-                norm_alias = _normalize_index_key(alias)
-                if norm_alias.isdigit():
-                    raise ValueError(
-                        f"bare numeric display/alias rejected for index: {alias!r}"
-                    )
-                if not _EXPLICIT_INDEX_ALIAS_RE.fullmatch(norm_alias):
-                    raise ValueError(
-                        f"index aliases must use an explicit code form: {alias!r}"
-                    )
-
-            for key in [entry.canonical_id] + list(entry.aliases):
-                norm_key = _normalize_index_key(key)
-                if not norm_key:
-                    continue
-                if norm_key.isdigit():
-                    raise ValueError(
-                        f"bare numeric display/alias rejected for index: {key!r}"
-                    )
-                existing = self._by_resolver_key.get(norm_key)
-                if existing is not None and existing is not entry:
-                    raise ValueError(
-                        f"index resolver key {key!r} maps to multiple canonicals "
-                        f"({existing.canonical_id} vs {entry.canonical_id})"
-                    )
-                self._by_resolver_key[norm_key] = entry
-
-            for alias in entry.aliases:
-                base = "".join(ch for ch in alias if ch.isdigit())
-                if base and base.isdigit() and len(base) == 6:
-                    self._by_bare_conflict.setdefault(base, entry)
-
-    def __len__(self) -> int:
-        return len(self._entries)
-
-    def __iter__(self):
-        return iter(self._entries)
-
-    def find_by_prefixed_code(self, prefix: str, bare_code: str) -> Optional[IndexEntry]:
-        """Look up an index entry by (exchange prefix, bare code).
-
-        Only ``sh``/``sz`` prefixes can elevate a code to ``index`` status
-        (contract #1). Other prefixes return ``None`` even if the bare code
-        happens to match a known index — non-A-share exchanges don't host the
-        indices in the built-in registry.
-        """
-        if prefix not in ("sh", "sz"):
-            return None
-        exchange = _EXCHANGE_PREFIX_TO_CODE.get(prefix)
-        if exchange is None:
-            return None
-        canonical = f"{prefix}{bare_code}"
-        entry = self._by_canonical.get(_normalize_index_key(canonical))
-        if entry is not None:
-            return entry
-        # Alias fallback — e.g. user typed ``sz399300`` but registry lists it
-        # under ``sh000300`` via an alias. Check the resolver map for the
-        # prefixed form first (``sz399300`` is an explicit alias), then walk
-        # the registry once for bare-code matches.
-        entry = self._by_resolver_key.get(_normalize_index_key(canonical))
-        if entry is not None:
-            return entry
-        for entry in self._entries:
-            if entry.exchange == exchange and entry.matches_code(bare_code):
-                return entry
-        return None
-
-    def find_by_bare_code(self, bare_code: str) -> Optional[IndexEntry]:
-        """Look up an index by bare code, ignoring the exchange prefix.
-
-        Used by contract #2 sanity checks: when a bare code is ambiguous (it
-        could be either a stock or an index), the parser MUST default to
-        ``stock``; this helper lets callers detect the conflict and emit a
-        warning without changing the resolved asset_type.
-        """
-        for entry in self._entries:
-            if entry.matches_code(bare_code):
-                return entry
-        return None
-
-    def find_by_explicit_key(self, key: str) -> Optional[IndexEntry]:
-        """Look up an index by an explicit canonical/display/alias key.
-
-        Used by :func:`parse_analysis_target` to resolve ``csi930955`` /
-        ``930955.CSI`` and other explicit index forms before generic stock
-        normalization runs.
-        """
-        return self._by_resolver_key.get(_normalize_index_key(key))
-
-    def find_by_display_name(self, name: str) -> Optional[IndexEntry]:
-        """Look up an index by its exact registered display name.
-
-        Only NFKC + trim + casefold exact matches are considered — no fuzzy
-        search. Display names are deliberately NOT identity aliases: this
-        lookup is independent of :meth:`find_by_explicit_key` and never feeds
-        ``_by_resolver_key`` / :func:`parse_analysis_target`, so a Chinese
-        name can never become a parser identity alias. When two registered
-        entries have NFKC/casefold-equivalent display names the lookup is
-        ambiguous and returns ``None``; callers should detect that via
-        :meth:`is_ambiguous_display_name` and ask the user for an explicit
-        code instead of falling back to stock-name resolution.
-        """
-        key = _normalize_display_name(name)
-        if not key:
-            return None
-        matches = [
-            entry
-            for entry in self._entries
-            if _normalize_display_name(entry.display_name) == key
-        ]
-        if len(matches) == 1:
-            return matches[0]
-        return None
-
-    def is_ambiguous_display_name(self, name: str) -> bool:
-        """True when two or more registered entries share an NFKC/casefold-
-        equivalent display name, so :meth:`find_by_display_name` cannot pick
-        a single entry."""
-        key = _normalize_display_name(name)
-        if not key:
-            return False
-        return (
-            sum(
-                1
-                for entry in self._entries
-                if _normalize_display_name(entry.display_name) == key
-            )
-            > 1
-        )
-
-    def find_by_bare_conflict(self, bare_code: str) -> Optional[IndexEntry]:
-        """Return the index whose explicit alias base equals ``bare_code``."""
-        return self._by_bare_conflict.get(_normalize_index_key(bare_code))
-
-
-# ---------------------------------------------------------------------------
-# Default index registry — built from the validated JSON index rows.
-# ---------------------------------------------------------------------------
-# The unique runtime identity source is the ``active=true`` / ``assetType=index``
-# rows of the candidate ``stocks.index.json``. The old hard-coded
-# ``_DEFAULT_INDEX_ENTRIES`` white-list is removed; no second runtime white-list
-# is kept. When all candidates fail, the registry is empty and every prefixed
-# input degrades to the stock path (fail-open).
-
-
-def _index_entry_from_row(row) -> Optional[IndexEntry]:
-    """Convert one validated active index tuple into an :class:`IndexEntry`."""
-    if not isinstance(row, list) or len(row) < 10:
-        return None
-    canonical = str(row[0] or "").strip()
-    display = str(row[1] or "").strip()
-    name = str(row[2] or "").strip()
-    aliases = row[5] if isinstance(row[5], list) else []
-    if not canonical or not name:
-        return None
-    namespace = canonical[:3] if canonical.startswith("csi") else canonical[:2]
-    if namespace == "csi":
-        exchange = "CSI"
-        bare_code = canonical[3:]
-    elif namespace in {"sh", "sz"}:
-        exchange = _EXCHANGE_PREFIX_TO_CODE.get(namespace, "UNKNOWN")
-        bare_code = canonical[2:]
-    else:
-        return None
-    aliases = [str(a) for a in (row[5] if isinstance(row[5], list) else []) if str(a).strip()]
-    # The display code (e.g. ``930955.CSI``) is a resolver key even when it is
-    # not an explicit alias; add it so ``find_by_explicit_key`` and the
-    # bare-conflict map can resolve it. SH/SZ display equals canonical so it is
-    # already covered.
-    display = str(row[1] or "").strip()
-    if display and display != canonical and display not in aliases:
-        aliases.append(display)
-    return IndexEntry(
-        bare_code=bare_code,
-        exchange=exchange,
-        canonical_id=canonical,
-        display_name=name,
-        aliases=tuple(aliases),
-    )
-
-
-def default_index_registry() -> IndexRegistry:
-    """Return the :class:`IndexRegistry` built from the validated JSON index rows.
-
-    Loads the active ``assetType=index`` rows via the stock-index loader's
-    cached active-index-row loader, converts each to a lightweight
-    :class:`IndexEntry`, and constructs a fresh :class:`IndexRegistry`. The
-    registry is intentionally cheap to construct; callers may rebuild it on
-    every call rather than caching it globally. When the loader returns no
-    rows (all candidates failed), the registry is empty and every prefixed
-    input degrades to the stock path.
-    """
-    from src.data.stock_index_loader import _load_active_index_rows
-
-    rows = _load_active_index_rows()
-    entries = []
-    for row in rows:
-        entry = _index_entry_from_row(row)
-        if entry is not None:
-            entries.append(entry)
-    return IndexRegistry(entries)
 
 
 # ---------------------------------------------------------------------------
@@ -529,8 +220,7 @@ def _classify_bare_code(bare: str) -> Tuple[str, str]:
     Mirrors the ``determine_market_and_type`` logic already living in
     ``scripts/generate_stock_index.py`` so PR1 doesn't introduce a new
     market-classification world. Returns ``asset_type='stock'`` for every
-    reachable branch — bare codes never resolve to ``index`` on their own
-    (contract #2).
+    recognised shape.
     """
     if not bare:
         return "UNKNOWN", ParseStatus.UNSUPPORTED
@@ -571,14 +261,8 @@ def _classify_bare_code(bare: str) -> Tuple[str, str]:
         return "UNKNOWN", ParseStatus.UNSUPPORTED
 
     # Alphanumeric (US tickers, JP/KR suffix codes, etc.). Treat as US stock
-    # by default; PR1 doesn't need a perfect US taxonomy — contract #3 says
-    # prefixed unknown codes degrade to stock.
+    # by default; PR1 doesn't need a perfect US taxonomy.
     return "US", ParseStatus.STOCK
-
-
-def _canonicalize_for_index(entry: IndexEntry, raw_input: str) -> Tuple[str, str, str]:
-    """Return ``(canonical_id, display_code, exchange)`` for an index hit."""
-    return entry.canonical_id, entry.display_name, entry.exchange
 
 
 def _canonicalize_for_stock(
@@ -627,10 +311,7 @@ def _canonicalize_for_stock(
 # ---------------------------------------------------------------------------
 # Public entry point.
 # ---------------------------------------------------------------------------
-def parse_analysis_target(
-    raw_input: str,
-    registry: Optional[IndexRegistry] = None,
-) -> AnalysisTarget:
+def parse_analysis_target(raw_input: str) -> AnalysisTarget:
     """Parse one user-facing stock-list token into an :class:`AnalysisTarget`.
 
     Args:
@@ -643,15 +324,10 @@ def parse_analysis_target(
             ``unsupported`` and not silently rewritten. Tokens without
             any prefix may be bare codes in either case (``AAPL`` or
             ``aapl``) and the normalizer will upper-case them.
-        registry: Optional :class:`IndexRegistry`. Defaults to
-            :func:`default_index_registry`. Callers may inject a custom
-            registry (e.g. loaded from ``stocks.index.json`` once that file
-            carries ``asset_type=index`` rows) without changing the parser
-            contract.
 
     Returns:
         An :class:`AnalysisTarget` whose ``asset_type`` is one of
-        :class:`ParseStatus`'s three constants. ``unsupported_reason`` is
+        :class:`ParseStatus`'s constants. ``unsupported_reason`` is
         ``None`` unless ``asset_type == 'unsupported'``.
     """
     raw = (raw_input or "").strip()
@@ -665,51 +341,9 @@ def parse_analysis_target(
             unsupported_reason="empty input",
         )
 
-    # Note: we deliberately use ``is None`` rather than ``or`` so that an
-    # explicitly-injected empty :class:`IndexRegistry` (``IndexRegistry([])``)
-    # is honoured as a legitimate "no indices whitelisted" configuration.
-    # Using ``or`` would silently replace it with the default registry and
-    # re-elevate ``sh000300`` to ``index`` even though the caller asked for
-    # a blank white-list — review blocker ``OR-COR-403bd018``.
-    if registry is None:
-        registry = default_index_registry()
-
-    # Resolve explicit index keys (canonical/display/alias) BEFORE generic
-    # stock normalization, so ``csi930955`` / ``930955.CSI`` and other explicit
-    # index forms resolve to ``index`` without touching
-    # ``normalize_stock_code()``. An unregistered ``.CSI`` input is surfaced as
-    # ``unsupported`` (never a US ticker or a guessed SH/SZ index).
-    explicit_entry = registry.find_by_explicit_key(raw)
-    if explicit_entry is not None:
-        canonical, display, exchange = _canonicalize_for_index(explicit_entry, raw)
-        # Preserve the prefix/bare split for explicit sh/sz prefixed forms so
-        # the existing ``normalized_prefix``/``normalized_code`` contract stays
-        # intact (review blocker OR-COR-d24a4e9a family). CSI forms carry no
-        # sh/sz prefix.
-        norm_prefix = None
-        norm_code = raw
-        lower = raw.lower()
-        for p in ("sh", "sz"):
-            if lower.startswith(p) and len(raw) > len(p):
-                norm_prefix = p
-                norm_code = raw[len(p):]
-                break
-        return AnalysisTarget(
-            raw_input=raw_input,
-            asset_type=ParseStatus.INDEX,
-            canonical_id=canonical,
-            display_code=display,
-            exchange=exchange,
-            normalized_prefix=norm_prefix,
-            normalized_code=norm_code,
-            matched_index=explicit_entry,
-        )
-
-    # PR #2267 review fix: an explicit CSI form not owned by the registry must
-    # surface as ``unsupported`` — never a US ticker or a guessed SH/SZ index. This
-    # covers both the ``.CSI`` suffix (already handled by the prior check) and
-    # the ``csi`` prefix form (``csi930956`` / ``CSI930956``), which the generic
-    # normalizer would otherwise mis-route into the US-ticker branch.
+    # Explicit CSI forms belonged to the retired mainland index registry and
+    # must surface as ``unsupported`` — never a US ticker. The generic
+    # normalizer would otherwise mis-route ``csi930956`` into the US branch.
     if _EXPLICIT_CSI_FORM_RE.match(unicodedata.normalize("NFKC", raw).strip().casefold()):
         return AnalysisTarget(
             raw_input=raw_input,
@@ -718,7 +352,7 @@ def parse_analysis_target(
             display_code=raw,
             exchange="UNKNOWN",
             unsupported_reason=(
-                f"unregistered CSI index: {raw!r} is not in the index registry"
+                f"mainland CSI index codes are no longer supported: {raw!r}"
             ),
             normalized_prefix=None,
             normalized_code=raw,
@@ -737,7 +371,7 @@ def parse_analysis_target(
     # alphanumeric US branch regardless of the actual market. After this
     # normalization the downstream ``_split_prefix`` / ``_classify_bare_code``
     # pipeline receives the canonical uppercase code (and the explicit
-    # exchange when present), so contract #1/#2/#3 stay intact.
+    # exchange when present), so the prefix/bare classification stays intact.
     from .stock_code_utils import _normalize_code_and_exchange
     norm_code, norm_exchange = _normalize_code_and_exchange(raw)
 
@@ -818,55 +452,18 @@ def parse_analysis_target(
     # code, rewrite ``raw`` to the lowercase-prefixed canonical form so
     # ``_split_prefix`` recognises it uniformly.
     #
-    # ``000300.SH`` is a special case — the canonical alias for the SH-listed
-    # CSI-300 index ID even though six-digit codes starting with ``0`` don't
-    # normally live on the Shanghai exchange; the normalizer returns
-    # ``(None, "SH")`` there and we rewire to ``sh000300`` so the index
-    # lookup path in contract #1 still claims it.
-    #
-    # When ``norm_code is None`` we must NOT blindly rebuild ``sh<base>``
-    # for every explicit-suffix input — that would silently rewrite
-    # ``600519.BJ``/``600000.HK``/``1234567.SH`` (which the normalizer
-    # correctly rejected: the base digits don't validate against the
-    # exchange's digit-len / market table, or the base isn't numeric at
-    # all) into ``sh600519``/``sh600000``/``sh1234567``, masking the user's
-    # typo as a valid Shanghai stock (review blockers
-    # ``OR-COR-607f1395`` / ``OR-COR-26596201`` / ``OR-COR-d6afd0d6``).
-    #
-    # Discrimination strategy:
-    #   1. Restrict the alias-rebuild path to ``SH``/``SS`` only. Those are
-    #      the only exchanges where a digit-len mismatch could legitimately
-    #      hide an index alias (``000300.SH`` is the canonical example).
-    #      ``.BJ``/``.HK`` base+exchange mismatches are always genuine typos
-    #      and must surface as ``unsupported``.
-    #   2. Even within ``SH``/``SS``, only rebuild when (a) the base is pure
-    #      6-digit numeric (so non-numeric reject cases like ``abc.SH``
-    #      short-circuit to ``unsupported``) AND (b) the rebuilt
-    #      ``sh<base>`` actually has a hit in ``registry.find_by_prefixed_code``
-    #      — i.e. the user's token is a recognized INDEX alias. A
-    #      ``1234567.SH`` that nobody in the registry knows about is a
-    #      malformed reject, not an index lookup.
-    #   3. ``SZ``-style aliases (e.g. ``399001.SZ``) would similarly only be
-    #      rebuildable when recognized; the SH-only branch matches the
-    #      current default registry's composition and the reviewer-flagged
-    #      regression set.
+    # When ``norm_code is None`` the normalizer rejected the base for that
+    # exchange (``600519.BJ`` / ``600000.HK`` / ``1234567.SH`` / ``000300.SH``
+    # / ``SH.000999``). Explicit suffix and dotted-prefix forms surface as
+    # ``unsupported`` instead of being rewritten into ``sh<digits>`` (review
+    # blockers ``OR-COR-607f1395`` / ``OR-COR-26596201`` / ``OR-COR-d6afd0d6``
+    # / ``OR-COR-6f4d6b12``); a plain ``sh``/``sz`` prefix keeps the legacy
+    # prefix split below.
     if norm_exchange and norm_exchange in _EXCHANGE_NORMALIZER:
         if norm_code is None:
             from .stock_code_utils import _split_explicit_exchange, _PREFIX_DIGIT_LENS
             raw_upper = raw.upper()
             explicit_parts = _split_explicit_exchange(raw_upper)
-            # ⤷ Distinguish dotted-prefix form (``SH.000999``) from
-            #   strict-suffix form (``000999.SH``). The splitter surfaces
-            #   dotted-prefix tokens by leaving ``raw_upper`` starting with
-            #   ``<EXCHANGE>.`` while strict-suffix tokens always end in
-            #   ``.SUFFIX`` *without* a leading dotted prefix. Only the
-            #   strict-suffix shape should fire reject here — dotted-prefix
-            #   must continue to fall through to the legacy ``_split_prefix``
-            #   path so contract #3 (``sh + unknown → degrade to stock``)
-            #   still holds even when the bare code is rejected by the
-            #   normalizer's CN-exchange table (000999 doesn't belong to SH
-            #   per the digit-len rules, but the user's explicit ``sh``
-            #   prefix is the contract signal, not the digit shape).
             has_explicit_suffix = (
                 "." in raw
                 and not any(
@@ -874,106 +471,23 @@ def parse_analysis_target(
                     for pfx in _PREFIX_DIGIT_LENS
                 )
             )
-            # Dotted-prefix form (``SH.000999`` / ``BJ.600519`` /
-            # ``HK.600519`` / ``SS.000999``): the splitter surfaces these as
-            # ``raw_upper`` starting with ``<EXCHANGE>.``. The normalizer
-            # already rejected the base via ``_valid_exchange_code`` (e.g.
-            # ``000999`` doesn't match SH's digit-len / market table), so we
-            # must NOT let the token fall through to ``_split_prefix`` —
-            # otherwise ``SS.000999`` would silently degrade into a US
-            # ticker (because lowercase ``ss.000999`` doesn't start with any
-            # known exchange prefix) and ``SH.000999`` would round-trip as
-            # ``sh.000999`` (a non-canonical id no fetcher accepts). Treat
-            # dotted-prefix rejects the same way as strict-suffix rejects.
-            # See review blocker ``OR-COR-6f4d6b12``.
             has_dotted_prefix = (
                 "." in raw
                 and raw_upper.startswith(tuple(f"{pfx}." for pfx in _PREFIX_DIGIT_LENS))
             )
             if explicit_parts is not None and (has_explicit_suffix or has_dotted_prefix):
                 suffix_exchange, base_candidate, _ = explicit_parts
-                # Restrict the alias rebuild to SH/SS/SZ aliases only —
-                # those are the only exchanges where a digit-len mismatch
-                # could legitimately hide a registry index alias
-                # (``000300.SH`` is the canonical example;
-                # ``sz399001.SZ`` / ``sz399006.SZ`` are the SZ-side mirror).
-                # Other exchanges (BJ/HK) always reject on base+exchange
-                # mismatch (e.g. ``600519.BJ``). See blocker
-                # ``OR-COR-4b91e5a0`` for the SZ index alias gap.
-                if suffix_exchange in {"SH", "SS", "SZ"}:
-                    rebuilt_prefix = _EXCHANGE_NORMALIZER[suffix_exchange]
-                    # Two acceptable alias shapes:
-                    #   (a) Standard suffix form ``000300.SH`` — base_candidate
-                    #       is purely 6 digits and recognized by the registry.
-                    #   (b) Mixed prefix+suffix form ``sh000300.SH`` — the
-                    #       splitter leaves base_candidate as ``SH000300``
-                    #       (non-numeric). We ONLY accept (b) when raw is
-                    #       a clean ``<prefix><digits>.<suffix>`` shape, so
-                    #       malformed inputs like ``sh0x00300.SH`` (with
-                    #       hex-like garbage embedded between the prefix
-                    #       and the digits) don't get silently rebuilt into
-                    #       a recognized index alias (blocking
-                    #       OR-COR-d83a3580). The check is conservative —
-                    #       ``str(base_candidate)`` starts with the
-                    #       uppercase prefix and the remainder is a
-                    #       purely-6-digit string.
-                    base_after_prefix = (
-                        base_candidate[len(suffix_exchange):]
-                        if base_candidate.startswith(suffix_exchange)
-                        else base_candidate
-                    )
-                    base_digits = "".join(filter(str.isdigit, raw))
-                    clean_alias_shape = (
-                        base_candidate.startswith(suffix_exchange)
-                        and base_after_prefix.isdigit()
-                        and len(base_after_prefix) == 6
-                    )
-                    alias_ok = (
-                        base_candidate.isdigit()
-                        and len(base_candidate) == 6
-                        and registry.find_by_prefixed_code(
-                            rebuilt_prefix, base_candidate
-                        )
-                        is not None
-                    ) or (
-                        clean_alias_shape
-                        and base_digits == base_after_prefix
-                        and len(base_digits) == 6
-                        and registry.find_by_prefixed_code(
-                            rebuilt_prefix, base_digits
-                        )
-                        is not None
-                    )
-                    if alias_ok:
-                        raw = f"{rebuilt_prefix}{base_digits or base_candidate}"
-                    else:
-                        return AnalysisTarget(
-                            raw_input=raw_input,
-                            asset_type=ParseStatus.UNSUPPORTED,
-                            canonical_id=raw,
-                            display_code=raw,
-                            exchange=suffix_exchange,
-                            unsupported_reason=(
-                                f"explicit exchange suffix {suffix_exchange!r} "
-                                f"does not accept base {base_candidate!r}"
-                            ),
-                        )
-                else:
-                    # ``.BJ`` / ``.HK`` reject (base/exchange mismatch,
-                    # base too long, base non-numeric, …) — surface as
-                    # ``unsupported`` rather than silently rewriting into
-                    # ``sh<digits>`` (blocking review OR-COR-607f1395 etc.).
-                    return AnalysisTarget(
-                        raw_input=raw_input,
-                        asset_type=ParseStatus.UNSUPPORTED,
-                        canonical_id=raw,
-                        display_code=raw,
-                        exchange=suffix_exchange,
-                        unsupported_reason=(
-                            f"explicit exchange suffix {suffix_exchange!r} "
-                            f"rejects base {base_candidate!r}"
-                        ),
-                    )
+                return AnalysisTarget(
+                    raw_input=raw_input,
+                    asset_type=ParseStatus.UNSUPPORTED,
+                    canonical_id=raw,
+                    display_code=raw,
+                    exchange=suffix_exchange,
+                    unsupported_reason=(
+                        f"explicit exchange suffix {suffix_exchange!r} "
+                        f"rejects base {base_candidate!r}"
+                    ),
+                )
         else:
             raw = f"{_EXCHANGE_NORMALIZER[norm_exchange]}{norm_code}"
     elif norm_exchange:
@@ -1056,41 +570,8 @@ def parse_analysis_target(
 
     prefix, bare = _split_prefix(raw)
 
-    # Contract #1: prefixed index white-list.
-    if prefix in ("sh", "sz") and bare:
-        entry = registry.find_by_prefixed_code(prefix, bare)
-        if entry is not None:
-            canonical, display, exchange = _canonicalize_for_index(entry, raw)
-            return AnalysisTarget(
-                raw_input=raw_input,
-                asset_type=ParseStatus.INDEX,
-                canonical_id=canonical,
-                display_code=display,
-                exchange=exchange,
-                normalized_prefix=prefix,
-                normalized_code=bare,
-                matched_index=entry,
-            )
-        # Contract #3: prefix supplied but registry didn't claim it →
-        # degrade to stock and remember the prefix.
-        exchange_for_stock, _ = _classify_bare_code(bare)
-        # Override exchange with the user's explicit prefix when possible.
-        if prefix in _EXCHANGE_PREFIX_TO_CODE:
-            exchange_for_stock = _EXCHANGE_PREFIX_TO_CODE[prefix]
-        canonical, display = _canonicalize_for_stock(prefix, bare, exchange_for_stock)
-        return AnalysisTarget(
-            raw_input=raw_input,
-            asset_type=ParseStatus.STOCK,
-            canonical_id=canonical,
-            display_code=display,
-            exchange=exchange_for_stock,
-            normalized_prefix=prefix,
-            normalized_code=bare,
-        )
-
-    # Contract #2: bare code (no prefix) — always stock, regardless of whether
-    # the registry has a matching index entry. We surface the conflict via
-    # ``matched_index`` so callers can warn, but we don't flip asset_type.
+    # Bare codes are classified by shape; prefixed codes keep the exchange the
+    # user supplied.
     exchange, asset_type = _classify_bare_code(bare) if prefix is None else (
         _EXCHANGE_PREFIX_TO_CODE.get(prefix, "UNKNOWN"),
         ParseStatus.STOCK,
@@ -1109,20 +590,6 @@ def parse_analysis_target(
 
     canonical, display = _canonicalize_for_stock(prefix, bare, exchange)
 
-    # Surface potential index conflict (e.g. user typed ``000300`` expecting
-    # the index but got a stock because the contract defaults bare codes to
-    # stock). Don't change asset_type — just expose the match.
-    matched_index = None
-    if prefix is None and bare:
-        candidate = registry.find_by_bare_code(bare)
-        if candidate is None:
-            # Also surface conflicts via the bare-conflict map so a bare code
-            # that is the numeric base of an explicit index alias (e.g.
-            # ``930955`` for ``csi930955``) is advertised as ambiguous.
-            candidate = registry.find_by_bare_conflict(bare)
-        if candidate is not None:
-            matched_index = candidate
-
     return AnalysisTarget(
         raw_input=raw_input,
         asset_type=ParseStatus.STOCK,
@@ -1131,20 +598,19 @@ def parse_analysis_target(
         exchange=exchange,
         normalized_prefix=prefix,
         normalized_code=bare,
-        matched_index=matched_index,
     )
 
 
 # ---------------------------------------------------------------------------
 # Convenience helpers for batch parsing.
 # ---------------------------------------------------------------------------
-def parse_stock_list(value: str, registry: Optional[IndexRegistry] = None) -> List[AnalysisTarget]:
+def parse_stock_list(value: str) -> List[AnalysisTarget]:
     """Parse every token in a STOCK_LIST-style string at once.
 
     Useful for callers that want to drive the UI directly off a parsed list
     rather than chaining :func:`split_stock_list` + :func:`parse_analysis_target`.
     """
     return [
-        parse_analysis_target(token, registry=registry)
+        parse_analysis_target(token)
         for token in split_stock_list(value)
     ]

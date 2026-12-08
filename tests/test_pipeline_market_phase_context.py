@@ -821,8 +821,8 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
         self.assertEqual(kwargs["query_source"], "api")
         self.assertEqual(kwargs["report_type"], ReportType.SIMPLE.value)
         self.assertEqual(kwargs["profile_source"], "auto_default")
-        # No index target -> no market override.
-        self.assertIsNone(kwargs["market_override"])
+        # Market is derived from the code; no target-derived override exists.
+        self.assertNotIn("market_override", kwargs)
 
 
     def test_legacy_pipeline_passes_market_override_none_for_stock_target(self):
@@ -852,7 +852,7 @@ class PipelineMarketPhaseContextTestCase(unittest.TestCase):
 
         self.assertIsNotNone(result)
         mock_extract.assert_called_once()
-        self.assertIsNone(mock_extract.call_args.kwargs["market_override"])
+        self.assertNotIn("market_override", mock_extract.call_args.kwargs)
 
     def test_legacy_pipeline_does_not_extract_when_history_save_fails(self):
         pipeline = _make_pipeline(agent_mode=False, save_context_snapshot=True)

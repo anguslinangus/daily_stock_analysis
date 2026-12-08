@@ -49,32 +49,21 @@ def _dedupe_stock_code_key(stock_code: str) -> str:
     return resolve_index_stock_code_for_analysis(normalize_stock_code(stock_code))
 
 
-def _dedupe_task_key(
-    stock_code: str,
-    analysis_target: Optional[Any] = None,
-) -> str:
+def _dedupe_task_key(stock_code: str) -> str:
     """
     Build the duplicate-detection key for a submitted task.
 
-    Index targets dedupe by their canonical id (``sh000016`` / ``csi930955``),
-    so an index never collapses with a same-digit stock (``000016``) and
-    registered CSI aliases converge to one key. Stock targets keep the legacy
-    code-based key, preserving existing dedup semantics for
-    ``600519``/``600519.SH`` and friends.
+    Keeps the legacy code-based key, preserving existing dedup semantics for
+    ``00700``/``HK00700`` and friends.
     """
-    from src.services.stock_list_parser import ParseStatus
-
-    if analysis_target is not None and analysis_target.asset_type == ParseStatus.INDEX:
-        return analysis_target.canonical_id
     return _dedupe_stock_code_key(stock_code)
 
 
 def asset_type_from_analysis_target(analysis_target: Optional[Any]) -> Optional[str]:
     """Derive the optional ``asset_type`` from a submitted analysis target.
 
-    Uses the parser target only (never re-guesses from the code). Registered
-    index targets (``ParseStatus.INDEX``) yield ``"index"``, explicit stock
-    targets yield ``"stock"``, and targets that were not carried downstream
+    Uses the parser target only (never re-guesses from the code). Explicit
+    stock targets yield ``"stock"``, and targets that were not carried downstream
     (plain stock submissions, market review) yield ``None`` so the field is
     simply omitted from task payloads — keeping legacy clients compatible.
     """
@@ -83,8 +72,6 @@ def asset_type_from_analysis_target(analysis_target: Optional[Any]) -> Optional[
     if analysis_target is None:
         return None
     asset_type = getattr(analysis_target, "asset_type", None)
-    if asset_type == ParseStatus.INDEX:
-        return "index"
     if asset_type == ParseStatus.STOCK:
         return "stock"
     return None
@@ -403,8 +390,8 @@ class AnalysisTaskQueue:
             report_type: Report type
             analysis_phase: Requested analysis phase override
             force_refresh: Whether to bypass cache
-            analysis_target: Optional structured analysis target (index targets
-                dedupe by canonical id and flow through to the pipeline)
+            analysis_target: Optional structured analysis target that flows
+                through to the pipeline
 
         Returns:
             TaskInfo: Accepted task information
@@ -492,7 +479,7 @@ class AnalysisTaskQueue:
         with self._data_lock:
             for idx, stock_code in enumerate(canonical_codes):
                 analysis_target = targets_by_index.get(idx)
-                dedupe_key = _dedupe_task_key(stock_code, analysis_target)
+                dedupe_key = _dedupe_task_key(stock_code)
                 if dedupe_key in self._analyzing_stocks:
                     existing_task_id = self._analyzing_stocks[dedupe_key]
                     duplicates.append(DuplicateTaskError(stock_code, existing_task_id))
@@ -608,10 +595,7 @@ class AnalysisTaskQueue:
             if task:
                 # 使用 submit 时固化的 dedupe_key（若存在），避免按 code 重算
                 # 与提交路径不一致导致 _analyzing_stocks 残留。
-                dedupe_key = task.dedupe_key or _dedupe_task_key(
-                    task.stock_code,
-                    getattr(task, "analysis_target", None),
-                )
+                dedupe_key = task.dedupe_key or _dedupe_task_key(task.stock_code)
                 if self._analyzing_stocks.get(dedupe_key) == task_id:
                     del self._analyzing_stocks[dedupe_key]
     
@@ -774,7 +758,7 @@ class AnalysisTaskQueue:
             stock_code: 股票代码
             report_type: 报告类型
             force_refresh: 是否强制刷新
-            analysis_target: 可选的结构化分析目标（指数目标透传到 pipeline）
+            analysis_target: 可选的结构化分析目标（透传到 pipeline）
             
         Returns:
             分析结果字典
@@ -846,10 +830,7 @@ class AnalysisTaskQueue:
                         task.stock_name = result.get("stock_name", task.stock_name)
                         
                         # 从分析中集合移除（使用 submit 时固化的 key，避免不一致残留）
-                        dedupe_key = task.dedupe_key or _dedupe_task_key(
-                            task.stock_code,
-                            getattr(task, "analysis_target", None),
-                        )
+                        dedupe_key = task.dedupe_key or _dedupe_task_key(task.stock_code)
                         if dedupe_key in self._analyzing_stocks:
                             del self._analyzing_stocks[dedupe_key]
                 
@@ -879,10 +860,7 @@ class AnalysisTaskQueue:
                     task.message = f"分析失败: {error_msg[:50]}"
                     
                     # 从分析中集合移除（使用 submit 时固化的 key，避免不一致残留）
-                    dedupe_key = task.dedupe_key or _dedupe_task_key(
-                        task.stock_code,
-                        getattr(task, "analysis_target", None),
-                    )
+                    dedupe_key = task.dedupe_key or _dedupe_task_key(task.stock_code)
                     if dedupe_key in self._analyzing_stocks:
                         del self._analyzing_stocks[dedupe_key]
             

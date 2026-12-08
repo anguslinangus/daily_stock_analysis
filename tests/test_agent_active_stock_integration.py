@@ -11,7 +11,6 @@ from sqlalchemy import event, inspect, text
 
 from src.agent.stock_scope import extract_stock_codes
 from src.config import Config
-from src.services.stock_list_parser import IndexRegistry
 from src.storage import ChatSessionStateConflict, DatabaseManager
 
 
@@ -32,7 +31,6 @@ def db(tmp_path):
 @pytest.fixture
 def chat_stock_index(tmp_path, monkeypatch):
     from src.data import stock_index_loader
-    from src.services import stock_index_remote_service
 
     def row(code, display, name, market="US", kind="stock", aliases=None):
         return [code, display, name, "fixture", "fx", aliases or [], market, kind, True, 1]
@@ -120,12 +118,12 @@ def test_convergence_operation_qualification_reaches_real_api(
 
 
 def test_convergence_complete_tokens_have_only_actual_occurrence_spans(chat_stock_index):
-    from src.services.agent_chat_session_service import _stock_lookup
+    from src.data.stock_index_loader import get_chat_stock_lookup
     from src.agent.chat_object_decision import object_mentions
 
-    registry, lookup = _stock_lookup()
+    lookup = get_chat_stock_lookup()
     message = "从MSFT改看HK00700"
-    mentions = object_mentions(message, registry, lookup)
+    mentions = object_mentions(message, lookup)
     assert [(item.start, item.end, item.identity.canonical_id) for item in mentions] == [
         (1, 5, "MSFT"), (7, 14, "hk00700"),
     ]
@@ -136,12 +134,12 @@ def test_convergence_builtin_asset_contracts_match_actual_factory():
     from src.agent.factory import get_tool_registry
 
     expected = {
-        "get_realtime_quote": ("stock", "index"), "get_daily_history": ("stock", "index"),
-        "get_analysis_context": ("stock", "index"),
+        "get_realtime_quote": ("stock",), "get_daily_history": ("stock",),
+        "get_analysis_context": ("stock",),
         "get_stock_info": ("stock",),
-        "analyze_trend": ("stock", "index"), "calculate_ma": ("stock", "index"),
-        "get_volume_analysis": ("stock", "index"), "analyze_pattern": ("stock", "index"),
-        "search_stock_news": ("stock", "index"), "search_comprehensive_intel": ("stock", "index"),
+        "analyze_trend": ("stock",), "calculate_ma": ("stock",),
+        "get_volume_analysis": ("stock",), "analyze_pattern": ("stock",),
+        "search_stock_news": ("stock",), "search_comprehensive_intel": ("stock",),
         "get_stock_backtest_summary": ("stock",),
     }
     registry = get_tool_registry()
@@ -161,9 +159,8 @@ def test_convergence_unknown_custom_applicability_rejects_only_that_call(chat_st
     from src.agent.tool_surface import ToolSurface
     from src.agent.tools import execution
     from src.agent.tools.registry import ToolDefinition, ToolParameter, ToolPolicy, ToolRegistry
-    from src.services.stock_list_parser import default_index_registry
 
-    identity = StockIdentity.from_code("AAPL", default_index_registry())
+    identity = StockIdentity.from_code("AAPL")
     scope = StockScope(expected_stock_code=identity.stock_code, allowed_stock_codes={identity.stock_code},
                        strict=True, identities=(identity,))
     calls = []
@@ -222,11 +219,11 @@ def test_convergence_real_news_handler_ignores_model_subject_name(db, chat_stock
 def test_convergence_occurrences_share_normalized_view_and_complete_identity(chat_stock_index, message, expected):
     import unicodedata
     from src.agent.chat_object_decision import object_mentions
-    from src.services.agent_chat_session_service import _stock_lookup
+    from src.data.stock_index_loader import get_chat_stock_lookup
 
-    registry, lookup = _stock_lookup()
+    lookup = get_chat_stock_lookup()
     text = unicodedata.normalize("NFKC", message)
-    mentions = [item for item in object_mentions(text, registry, lookup) if item.kind == "code"]
+    mentions = [item for item in object_mentions(text, lookup) if item.kind == "code"]
     assert [item.identity.canonical_id for item in mentions] == expected
     assert all(text[item.start:item.end] == item.raw for item in mentions)
     assert len({(item.start, item.end) for item in mentions}) == len(expected)
@@ -235,14 +232,14 @@ def test_convergence_occurrences_share_normalized_view_and_complete_identity(cha
 def test_convergence_casefold_name_expansion_maps_back_to_nfkc_coordinates(chat_stock_index):
     import unicodedata
     from src.agent.chat_object_decision import object_mentions, decide_chat_object
-    from src.services.agent_chat_session_service import _stock_lookup
+    from src.data.stock_index_loader import get_chat_stock_lookup
 
-    registry, lookup = _stock_lookup()
+    lookup = get_chat_stock_lookup()
     lookup = dict(lookup, names={"strasse": (("AAPL", "Straße", "stock"),)})
     text = unicodedata.normalize("NFKC", "请帮我分析Ｓｔｒａße")
-    name = next(item for item in object_mentions(text, registry, lookup) if item.kind == "name")
+    name = next(item for item in object_mentions(text, lookup) if item.kind == "name")
     assert text[name.start:name.end] == "Straße" and name.end - name.start == 6
-    result = decide_chat_object(text, None, registry, lookup)
+    result = decide_chat_object(text, None, lookup)
     assert result.kind == "confirm" and result.target.identity.canonical_id == "AAPL"
 
 
@@ -265,7 +262,6 @@ def test_convergence_targets_do_not_mix_across_real_tool_threads(chat_stock_inde
     from src.agent.tool_surface import ToolSurface
     from src.agent.tools import execution
     from src.agent.tools.registry import ToolRegistry, ToolPolicy, ToolDefinition, ToolParameter
-    from src.services.stock_list_parser import default_index_registry
 
     barrier = Barrier(2)
 
@@ -279,11 +275,11 @@ def test_convergence_targets_do_not_mix_across_real_tool_threads(chat_stock_inde
     registry.register(ToolDefinition(
         name="probe", description="Controlled downstream observation",
         parameters=[ToolParameter("stock_code", "string", "Stock")], handler=external_probe,
-        policy=ToolPolicy.declared(read_only=True, scope_dimensions=["stock"], supported_asset_types=("stock", "index")),
+        policy=ToolPolicy.declared(read_only=True, scope_dimensions=["stock"], supported_asset_types=("stock",)),
     ))
 
     def call(code):
-        identity = StockIdentity.from_code(code, default_index_registry())
+        identity = StockIdentity.from_code(code)
         scope = StockScope(expected_stock_code=identity.stock_code, allowed_stock_codes={identity.stock_code},
                            strict=True, identities=(identity,))
         result = ToolSurface(registry).execute_tool("probe", {"stock_code": code}, execution.ToolAccessContext(stock_scope=scope))
@@ -715,7 +711,7 @@ def test_real_prepare_rejects_aba_before_acceptance_and_drops_deleted_late_termi
 @pytest.mark.parametrize("token", ["005930.KS"])
 def test_existing_code_tokens_are_not_lost_before_parser(token):
     # Existing defect reproduction, unlike tests for not-yet-implemented schema.
-    assert extract_stock_codes(f"分析{token}", IndexRegistry([])) == [token]
+    assert extract_stock_codes(f"分析{token}", typed_identities=True) == [token]
 
 
 @pytest.mark.parametrize("prior, message, main, allowed", [

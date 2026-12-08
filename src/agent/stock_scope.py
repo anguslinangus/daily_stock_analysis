@@ -58,6 +58,9 @@ class StockIdentity:
     stock_name: Optional[str] = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
+        # ``index`` is accepted only so legacy persisted Chat state (written
+        # while the mainland index registry existed) stays readable; the
+        # parser no longer produces index identities.
         if (not isinstance(self.stock_code, str) or not self.stock_code.strip()
                 or not isinstance(self.canonical_id, str) or not self.canonical_id.strip()
                 or self.asset_type not in {"stock", "index"}
@@ -65,39 +68,36 @@ class StockIdentity:
             raise ValueError("Chat stock identity requires code, canonical_id and asset_type")
 
     @classmethod
-    def from_code(cls, token: str, registry: Any) -> "StockIdentity":
-        from src.services.stock_list_parser import ParseStatus, parse_analysis_target
+    def from_code(cls, token: str) -> "StockIdentity":
+        from src.services.stock_list_parser import parse_analysis_target
 
-        if registry is None:
-            raise ValueError("Chat stock identity registry is unavailable")
         if not isinstance(token, str) or not token.strip():
             raise ValueError("Chat stock token must be a nonempty string")
         try:
-            target = parse_analysis_target(token, registry)
+            target = parse_analysis_target(token)
         except Exception as exc:
-            raise ValueError("Chat stock identity registry could not validate the token") from exc
-        return cls.from_target(target, registry)
+            raise ValueError("Chat stock identity could not be validated") from exc
+        return cls.from_target(target)
 
     @classmethod
-    def from_target(cls, target: Any, registry: Any) -> "StockIdentity":
-        """Adapt a target already parsed against this call's registry snapshot."""
+    def from_target(cls, target: Any) -> "StockIdentity":
+        """Adapt an already parsed analysis target."""
         from src.services.stock_list_parser import ParseStatus, parse_analysis_target
 
-        if target.asset_type not in {ParseStatus.STOCK, ParseStatus.INDEX} or not target.canonical_id:
+        if target.asset_type != ParseStatus.STOCK or not target.canonical_id:
             raise ValueError(target.unsupported_reason or "Unsupported Chat stock code")
-        if target.asset_type == ParseStatus.INDEX:
-            code = target.canonical_id
-        elif target.exchange == "HK":
+        if target.exchange == "HK":
             code = f"HK{target.normalized_code}"
         elif target.exchange in {"SH", "SZ", "BJ"}:
+            # Legacy mainland stock identities stay readable (e.g. stored
+            # backtest rows keyed by a bare six-digit code).
             code = target.normalized_code
-            bare = parse_analysis_target(code, registry)
+            bare = parse_analysis_target(code)
             if bare.canonical_id != target.canonical_id:
                 code = target.canonical_id
         else:
             code = target.canonical_id
-        return cls(stock_code=code, canonical_id=target.canonical_id, asset_type=target.asset_type,
-                   stock_name=target.matched_index.display_name if target.asset_type == ParseStatus.INDEX else None)
+        return cls(stock_code=code, canonical_id=target.canonical_id, asset_type=target.asset_type)
 
     def as_payload(self) -> Dict[str, str]:
         return {"stock_code": self.stock_code, "canonical_id": self.canonical_id,
@@ -146,8 +146,8 @@ class StockScopeResolution:
     stock_scope: Optional[StockScope]
 
 
-def _normalize_stock_code(value: Any, registry: Optional[Any] = None) -> str:
-    """Normalize a code, preserving exact registered index canonicals."""
+def _normalize_stock_code(value: Any) -> str:
+    """Normalize a code through the shared tool stock-code normalizer."""
     if not isinstance(value, str):
         return ""
     text = value.strip()
@@ -156,7 +156,7 @@ def _normalize_stock_code(value: Any, registry: Optional[Any] = None) -> str:
     try:
         from src.agent.tools.execution import _normalize_tool_stock_code
 
-        normalized = _normalize_tool_stock_code(text, registry)
+        normalized = _normalize_tool_stock_code(text)
     except Exception:
         normalized = text.strip().upper()
     return normalized if isinstance(normalized, str) else str(normalized)
@@ -180,27 +180,31 @@ def _append_candidate(
     candidates: List[str],
     candidate: str,
     text: str = "",
-    registry: Optional[Any] = None,
 ) -> None:
-    normalized = _normalize_stock_code(candidate, registry)
+    normalized = _normalize_stock_code(candidate)
     if not normalized or _is_denied_candidate(normalized, text):
         return
     if normalized not in candidates:
         candidates.append(normalized)
 
 
-def extract_stock_codes(text: str, registry: Optional[Any] = None) -> List[str]:
-    """Extract candidates; no registry preserves the legacy stock-only path."""
+def extract_stock_codes(text: str, *, typed_identities: bool = False) -> List[str]:
+    """Extract stock-code candidates from free text.
+
+    ``typed_identities`` (strict Chat) keeps complete tokens and validates each
+    through :class:`StockIdentity`; the default keeps the legacy stock-only
+    normalization path.
+    """
     if not text:
         return []
 
-    if registry is not None:
+    if typed_identities:
         # Preserve complete tokens BEFORE parsing, including ETFs and foreign
         # market suffixes. Never turn 005930.KS into an A-share candidate.
         candidates = []
         for token in extract_stock_code_tokens(text):
             try:
-                identity = StockIdentity.from_code(token, registry)
+                identity = StockIdentity.from_code(token)
             except ValueError:
                 continue
             if identity.stock_code not in candidates:
@@ -219,7 +223,7 @@ def extract_stock_codes(text: str, registry: Optional[Any] = None) -> List[str]:
     ):
         for match in re.finditer(pattern, text, flags):
             raw = match.group(1) if match.lastindex else match.group(0)
-            _append_candidate(candidates, raw, text, registry)
+            _append_candidate(candidates, raw, text)
 
     if (
         _SWITCH_PATTERN.search(text)
@@ -228,7 +232,7 @@ def extract_stock_codes(text: str, registry: Optional[Any] = None) -> List[str]:
         or _CHOICE_COMPARE_PATTERN.search(text)
     ):
         for match in _LOWERCASE_TICKER_PATTERN.finditer(text):
-            _append_candidate(candidates, match.group(1), text, registry)
+            _append_candidate(candidates, match.group(1), text)
 
     return candidates
 
@@ -265,7 +269,8 @@ def _is_compare_message(
     message: str,
     candidates: List[str],
     current_code: str,
-    registry: Optional[Any] = None,
+    *,
+    typed_identities: bool = False,
 ) -> bool:
     if _STRONG_COMPARE_PATTERN.search(message):
         return True
@@ -283,7 +288,7 @@ def _is_compare_message(
         return False
 
     for match in _LINKED_COMPARE_PATTERN.finditer(message):
-        body_candidates = set(extract_stock_codes(f"比较 {match.group('body')}", registry))
+        body_candidates = set(extract_stock_codes(f"比较 {match.group('body')}", typed_identities=typed_identities))
         if body_candidates & new_candidates:
             return True
     return False
@@ -314,22 +319,11 @@ def resolve_stock_scope(
     *,
     skills: Optional[Iterable[str]] = None,
     strict_initial_scope: bool = False,
-    registry: Optional[Any] = None,
 ) -> StockScopeResolution:
-    """Resolve one turn with a shared registry, failing open to stock semantics."""
-    if registry is None:
-        try:
-            from src.services.stock_list_parser import default_index_registry
-
-            registry = default_index_registry()
-        except Exception:
-            registry = None
-    if registry is not None and not getattr(registry, "_entries", ()):
-        registry = None
-
+    """Resolve one turn's stock scope from the message and prior context."""
     original_context = dict(context or {})
     message_text = message or ""
-    current_code = _normalize_stock_code(original_context.get("stock_code"), registry)
+    current_code = _normalize_stock_code(original_context.get("stock_code"))
     invalid_context_code = bool(current_code and _is_denied_candidate(current_code, message_text))
     original_context.pop("allowed_stock_codes", None)
     if invalid_context_code:
@@ -339,7 +333,7 @@ def resolve_stock_scope(
 
     if not current_code:
         if invalid_context_code or strict_initial_scope:
-            candidates = extract_stock_codes(message_text, registry)
+            candidates = extract_stock_codes(message_text)
             if strict_initial_scope and not invalid_context_code and not candidates:
                 return StockScopeResolution(
                     effective_context=_with_skills(original_context, skills),
@@ -365,14 +359,14 @@ def resolve_stock_scope(
             stock_scope=None,
         )
 
-    candidates = extract_stock_codes(message_text, registry)
+    candidates = extract_stock_codes(message_text)
     new_candidates = [code for code in candidates if code != current_code]
     mode = "maintain"
     effective_context = dict(original_context)
     expected = current_code
     allowed = {current_code}
 
-    if _is_compare_message(message_text, candidates, current_code, registry):
+    if _is_compare_message(message_text, candidates, current_code):
         mode = "compare"
         allowed.update(candidates)
     elif _SWITCH_PATTERN.search(message_text) and len(new_candidates) == 1:

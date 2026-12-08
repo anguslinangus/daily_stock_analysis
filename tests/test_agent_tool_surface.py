@@ -7,7 +7,6 @@ import json
 import threading
 import time
 from pathlib import Path
-from unittest.mock import patch
 
 from src.agent.stock_scope import StockScope
 from src.agent.tool_surface import ToolSurface
@@ -433,90 +432,21 @@ def _register_quote_tool(registry: ToolRegistry) -> None:
 
 
 
-def test_normalize_tool_stock_code_registry_seam() -> None:
-    from src.agent.tools.execution import _normalize_tool_stock_code
-    from src.services.stock_list_parser import IndexEntry, IndexRegistry
-
-    registry = IndexRegistry(
-        [
-            IndexEntry(
-                bare_code="000016",
-                exchange="SH",
-                canonical_id="sh000016",
-                display_name="上证50",
-                aliases=("000016.SH",),
-            )
-        ]
-    )
-    assert _normalize_tool_stock_code("000016.SH", registry) == "sh000016"
-    assert _normalize_tool_stock_code("sh000016", registry) == "sh000016"
-    assert _normalize_tool_stock_code("SH000016", registry) == "sh000016"
-    # Explicit index token with an EMPTY registry falls open to stock semantics.
-    assert _normalize_tool_stock_code("sh000016", IndexRegistry([])) == "000016"
-    # Direct call without a registry keeps the legacy stock identity byte-for-byte.
-    assert _normalize_tool_stock_code("000016.SH") == "000016"
-
-
-def test_guard_tool_stock_scope_registry_injection_seam() -> None:
-    from src.agent.tools.execution import _guard_tool_stock_scope
-    from src.services.stock_list_parser import IndexEntry, IndexRegistry
-
-    index_registry = IndexRegistry(
-        [
-            IndexEntry(
-                bare_code="000016",
-                exchange="SH",
-                canonical_id="sh000016",
-                display_name="上证50",
-                aliases=("000016.SH",),
-            )
-        ]
-    )
-    tool_registry = ToolRegistry()
-    _register_quote_tool(tool_registry)
-    scope = StockScope(expected_stock_code="sh000016", allowed_stock_codes={"sh000016"})
-
-    assert (
-        _guard_tool_stock_scope(
-            tool_registry,
-            "quote",
-            {"stock_code": "sh000016"},
-            scope,
-            index_registry=index_registry,
-        )
-        is None
-    )
-    violation = _guard_tool_stock_scope(
-        tool_registry,
-        "quote",
-        {"stock_code": "000016"},
-        scope,
-        index_registry=index_registry,
-    )
-    assert violation is not None
-    assert violation["error"] == "stock_scope_violation"
-    assert violation["requested_stock_code"] == "000016"
-
-
-def test_tool_guard_and_cache_registry_failure_use_legacy_stock_semantics() -> None:
+def test_tool_guard_and_cache_use_legacy_stock_semantics() -> None:
     from src.agent.tools.execution import _build_tool_cache_key
 
     tool_registry = ToolRegistry()
     _register_quote_tool(tool_registry)
     surface = ToolSurface(tool_registry)
-    scope = StockScope(expected_stock_code="sh000016", allowed_stock_codes={"sh000016"})
+    scope = StockScope(expected_stock_code="HK00700", allowed_stock_codes={"HK00700"})
 
-    with patch(
-        "src.services.stock_list_parser.default_index_registry",
-        side_effect=RuntimeError("registry unavailable"),
-    ):
-        result = surface.execute_tool(
-            "quote",
-            {"stock_code": "000016.SH"},
-            ToolAccessContext(stock_scope=scope),
-        )
-        alias_key = _build_tool_cache_key("quote", {"stock_code": "000016.SH"})
-        bare_key = _build_tool_cache_key("quote", {"stock_code": "000016"})
+    result = surface.execute_tool(
+        "quote",
+        {"stock_code": "00700.HK"},
+        ToolAccessContext(stock_scope=scope),
+    )
+    alias_key = _build_tool_cache_key("quote", {"stock_code": "00700.HK"})
+    bare_key = _build_tool_cache_key("quote", {"stock_code": "HK00700"})
 
     assert result["ok"] is True
     assert alias_key == bare_key

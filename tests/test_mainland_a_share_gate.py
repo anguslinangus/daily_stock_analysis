@@ -160,6 +160,18 @@ class TestApiGate:
         batch.assert_not_called()
         sync.assert_not_called()
 
+    @pytest.mark.parametrize("code", ["sh000016", "SH000016", "csi000300", "000300.CSI", "sz399001"])
+    def test_analyze_rejects_retired_mainland_index_codes(self, api_client, code):
+        """Without the index registry, mainland index forms hit the same
+        ``unsupported_market_cn`` gate as A-share stocks; nothing is queued."""
+        with patch("api.v1.endpoints.analysis._handle_async_analysis_batch") as batch, patch(
+            "api.v1.endpoints.analysis._handle_sync_analysis"
+        ) as sync:
+            response = api_client.post("/api/v1/analysis/analyze", json={"stock_code": code, "async_mode": True})
+        _assert_rejected(response, code)
+        batch.assert_not_called()
+        sync.assert_not_called()
+
     def test_analyze_rejects_mixed_batch(self, api_client):
         with patch("api.v1.endpoints.analysis._handle_async_analysis_batch") as batch:
             response = api_client.post(

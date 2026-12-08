@@ -212,7 +212,7 @@ TAG_SUBJECT_RESEARCH = "subject_research"       # 研究主题（走势/趋势/�
 TAG_SUBJECT_PORTFOLIO = "subject_portfolio"     # 持仓主题（持仓/仓位/自选股/盈亏）
 TAG_SUBJECT_MARKET = "subject_market"           # 市场标识（港股/美股…）
 TAG_SUBJECT_MARKET_BROAD = "subject_market_broad"  # 泛市场概念（大盘/行情/指数/两市）
-TAG_SUBJECT_INDEX = "subject_index"             # 具体指数（上证/恒生/纳斯达克/沪深300…）
+TAG_SUBJECT_INDEX = "subject_index"             # 具体指数（恒生/纳斯达克/标普/道琼斯…）
 
 # --- 动作 ---
 TAG_REQUEST = "request"                       # 泛分析动作（分析/看看/研究/诊断/评估）：深度上弱于数据词（T2）
@@ -374,15 +374,9 @@ _TAG_KEYWORD_LISTS_CLEAN: Dict[str, List[str]] = {
         "SaaS", "IoT",
     ],
     TAG_SUBJECT_INDEX: [
-        "上证", "深证", "创业板",
         "恒指", "纳斯达克", "纳指",
         "标普", "道琼斯", "道指",
-        "沪指", "深成指", "深证成指",
-        "科创", "科创板", "index", "indices",
-        # 含数字指数词（CJK+数字复合词）：数字段与裸数字共形，Step 3 由
-        # _DIGIT_KEYWORDS_RE 保护区放行，否则整词永远无法在 Step 4/5 命中
-        "中证A500", "中证1000", "中证2000", "中证500", "中证800", "中证100",
-        "上证50", "北证50", "深证100", "创业板50", "沪深300", "科创50",
+        "index", "indices",
     ],
     TAG_FOLLOWUP: [
         "继续", "接着", "刚才", "上面", "上次", "这只", "该股",
@@ -538,19 +532,20 @@ _KEYWORD_TAG_MAP: Dict[str, str] = {
 _KEYWORD_TAG_MAP.update(_MARKET_KW_TAG_MAP)
 
 # 小写归一映射：关键词大小写不敏感分类的回退查询点。词池存储形态混合
-# （多数 ASCII 词小写、"AI"/"中证A500" 大写），只做输入 lower 回退会让
-# 大写存储词的小写形态（"ai赛道"/"中证a500"）整体失效，故关键词侧也
+# （多数 ASCII 词小写、"AI" 大写），只做输入 lower 回退会让
+# 大写存储词的小写形态（"ai赛道"）整体失效，故关键词侧也
 # 统一归一到小写。当前词池无小写同形词；若将来出现会在本表静默合并，
 # 需保持词池互斥。
 _KEYWORD_TAG_MAP_LOWER: Dict[str, str] = {
     kw.lower(): tag for kw, tag in _KEYWORD_TAG_MAP.items()
 }
 
-# 含数字的枚举关键词（CJK+数字复合词，如 "沪深300"/"中证1000"）：其数字段
+# 含数字的枚举关键词（CJK+数字复合词，当前词池为空；陆股指数词如
+# "沪深300" 已随陆股移除）：其数字段
 # 与裸数字在文本中共形，若 Step 3 按裸数字提取，整词将被拆成"前缀+数字"
 # 永远无法在 Step 4/5 命中。_split_by_codes 用本正则把关键词 span 标记为
-# 保护区，完全落在保护区内的数字候选 span 放行（部分重叠如 "沪深3000"
-# 不适用，维持裸数字行为），整词交 Step 4/5 关键词分词。
+# 保护区，完全落在保护区内的数字候选 span 放行（部分重叠不适用，维持
+# 裸数字行为），整词交 Step 4/5 关键词分词。
 _DIGIT_KEYWORDS: Tuple[str, ...] = tuple(sorted(
     (
         kw
@@ -561,8 +556,8 @@ _DIGIT_KEYWORDS: Tuple[str, ...] = tuple(sorted(
     key=len,
     reverse=True,
 ))
-# 大小写不敏感编译："中证a500" 与 "中证A500" 同受数字段保护（tag 分类侧
-# 的大小写归一见 _KEYWORD_TAG_MAP_LOWER）。
+# 大小写不敏感编译：大小写形态同受数字段保护（tag 分类侧的大小写归一见
+# _KEYWORD_TAG_MAP_LOWER）。
 _DIGIT_KEYWORDS_RE = (
     re.compile("|".join(re.escape(kw) for kw in _DIGIT_KEYWORDS), re.IGNORECASE)
     if _DIGIT_KEYWORDS
@@ -596,7 +591,7 @@ def _compile_kw_fragment(kw: str) -> str:
 
 
 def _compile_words(kws: Iterable[str], extra: str = "") -> re.Pattern:
-    """关键词集合 → 单个正则：长词优先（"沪深300" 不被 "沪深" 截断），
+    """关键词集合 → 单个正则：长词优先（"纳斯达克" 不被短词截断），
     extra 可追加原生 regex 片段（如 vs 词边界、多 token 跨词模式）。"""
     fragments = {_compile_kw_fragment(k) for k in kws}
     if extra:
@@ -910,7 +905,7 @@ class WebIntentResolution:
       的股票列表（已去重），每项为 Stock(code, name, market)
     - ``sectors``: 板块槽位——执行端统一消费的板块/市场对象（去重保序）：
       具名板块用板块名（"分析白酒板块" → ["白酒"]）；泛市场/指数场景
-      用指数名原文（"研究上证指数" → ["上证"]）或市场名（"分析港股行情"
+      用指数名原文（"研究纳斯达克指数" → ["纳斯达克"]）或市场名（"分析港股行情"
       → ["港股"]，无限定 → ["大盘"]）；个股路径为空列表
     - ``candidates``: 已解析出的带有歧义的股票实体——能解析名字，但
       股票名称有歧义时的候选列表，每项为 Stock(code, name, market)

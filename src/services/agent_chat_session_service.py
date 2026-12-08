@@ -12,29 +12,22 @@ from src.agent.stock_scope import (
 )
 from src.agent.chat_object_decision import decide_chat_object, validate_chat_identity as _code_identity
 from src.data.stock_index_loader import get_chat_stock_lookup
-from src.services.stock_list_parser import IndexRegistry, _index_entry_from_row
 from src.storage import ChatSessionStateConflict, DatabaseManager
 
 
-def _stock_lookup() -> tuple[IndexRegistry, dict]:
-    lookup = get_chat_stock_lookup()
-    entries = [_index_entry_from_row(row) for row in lookup["index_rows"]]
-    return IndexRegistry(entry for entry in entries if entry is not None), lookup
-
-
-def _stock_record(identity: StockIdentity, lookup: dict, registry: IndexRegistry) -> Dict[str, Any]:
+def _stock_record(identity: StockIdentity, lookup: dict) -> Dict[str, Any]:
     name = identity.stock_name
     for code, label, kind in lookup["codes"].get(identity.stock_code.upper(), ()):
-        candidate = StockIdentity.from_code(code, registry)
+        candidate = StockIdentity.from_code(code)
         if kind == candidate.asset_type and candidate == identity:
             name = label
             break
     return dict(identity.as_payload(), stock_name=name)
 
 
-def _hint_identity(context: Dict[str, Any], registry: IndexRegistry, lookup: dict) -> Optional[StockIdentity]:
+def _hint_identity(context: Dict[str, Any], lookup: dict) -> Optional[StockIdentity]:
     try:
-        identity = _code_identity(context.get("stock_code"), registry, lookup)
+        identity = _code_identity(context.get("stock_code"), lookup)
     except (TypeError, ValueError):
         return None
     if (context.get("canonical_id", identity.canonical_id) != identity.canonical_id
@@ -47,7 +40,7 @@ def _identity(stock: Dict[str, Any]) -> StockIdentity:
     return StockIdentity(stock["stock_code"], stock["canonical_id"], stock["asset_type"], stock.get("stock_name"))
 
 
-def _active_from_snapshot(snapshot: Dict[str, Any], registry: IndexRegistry, lookup: dict) -> Optional[Dict[str, Any]]:
+def _active_from_snapshot(snapshot: Dict[str, Any], lookup: dict) -> Optional[Dict[str, Any]]:
     if not snapshot["session_generation"]:
         return None
     if snapshot["session_state_version"] > 0:
@@ -67,9 +60,9 @@ def _active_from_snapshot(snapshot: Dict[str, Any], registry: IndexRegistry, loo
         if message["role"] != "user":
             continue
         current = _identity(active) if active else None
-        decision = decide_chat_object(message["content"], current, registry, lookup)
+        decision = decide_chat_object(message["content"], current, lookup)
         if decision.kind == "confirm" and decision.target.kind == "code":
-            active = dict(_stock_record(decision.target.identity, lookup, registry),
+            active = dict(_stock_record(decision.target.identity, lookup),
                           source_message_id=message["id"], updated_at=message["created_at"])
         elif decision.changes_target and (
             decision.target is None or decision.target.identity != current
@@ -171,13 +164,13 @@ class AgentChatSessionService:
         limit: int,
     ) -> ChatSessionDetail:
         snapshot = self.db.read_chat_session_snapshot(session_id)
-        registry, lookup = _stock_lookup()
+        lookup = get_chat_stock_lookup()
 
         return ChatSessionDetail(
             messages=[dict(message, id=str(message["id"])) for message in
                       (snapshot["messages"][:limit] if limit >= 0 else snapshot["messages"])],
             selected_skill_ids=snapshot["selected_skill_ids"],
-            active_stock_context=_active_from_snapshot(snapshot, registry, lookup),
+            active_stock_context=_active_from_snapshot(snapshot, lookup),
             session_state_version=snapshot["session_state_version"],
             session_generation=snapshot["session_generation"],
         )
@@ -198,10 +191,10 @@ class AgentChatSessionService:
         requested_skill_ids: Optional[List[str]], *, context: Optional[Dict[str, Any]],
     ) -> ResolvedChatTurn:
         skills = self.resolve_skill_selection(config, snapshot["session_id"], requested_skill_ids, snapshot=snapshot)
-        registry, lookup = _stock_lookup()
-        active = _active_from_snapshot(snapshot, registry, lookup)
+        lookup = get_chat_stock_lookup()
+        active = _active_from_snapshot(snapshot, lookup)
         baseline = dict(active) if active else None
-        decision = decide_chat_object(message, _identity(active) if active else None, registry, lookup)
+        decision = decide_chat_object(message, _identity(active) if active else None, lookup)
         compare = decision.kind == "compare"
         confirm = False
         clarification = None
@@ -210,11 +203,11 @@ class AgentChatSessionService:
         elif decision.kind == "confirm":
             selected = decision.target.identity
             if decision.target.kind != "code" and (context or {}).get("stock_code"):
-                hint = _hint_identity(context, registry, lookup)
+                hint = _hint_identity(context, lookup)
                 if hint != selected:
                     clarification = "名称与报告对象不一致，请明确提供完整股票或指数代码。"
             if clarification is None:
-                active = _stock_record(selected, lookup, registry)
+                active = _stock_record(selected, lookup)
                 confirm = True
 
         if clarification is not None:
@@ -223,7 +216,7 @@ class AgentChatSessionService:
             from src.report_language import normalize_report_language
 
             if normalize_report_language((context or {}).get("report_language") or getattr(config, "report_language", "zh")) == "en":
-                clarification = "The discussion target is not confirmed. Please provide the complete stock or index code."
+                clarification = "The discussion target is not confirmed. Please provide the complete stock code."
         allowed = []
         if active is not None:
             allowed.append(_identity(active))
@@ -239,7 +232,7 @@ class AgentChatSessionService:
         effective_context.pop("strategies", None)
         hint_matches = False
         if active and effective_context.get("stock_code"):
-            hint_matches = _hint_identity(effective_context, registry, lookup) == _identity(active)
+            hint_matches = _hint_identity(effective_context, lookup) == _identity(active)
         if not hint_matches:
             for key in SWITCH_CLEANUP_KEYS:
                 effective_context.pop(key, None)

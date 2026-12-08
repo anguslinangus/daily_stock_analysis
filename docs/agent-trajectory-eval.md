@@ -108,7 +108,7 @@ golden 样例可选增加 `expected_stages` 字段:
 
 `run_eval.py` 仍调用 `executor.run()`，不会为了评估建立 Chat 运行时 guard。因此诊断直接检查工具参数，不依赖 `guarded` 是否存在。原有 `metrics`、`violations`、工具名命中率和退出码保持原语义；越界先作为独立报告项，不升级为 gate，也不改变线上分析/拦截逻辑。
 
-入口通过真实工具定义和 `_is_stock_scoped_tool` 注入受限工具集合，并通过 `_normalize_guard_stock_code` 与同一指数注册表注入归一化函数。`metrics.py` 仍不 import `src/`。例如 `HK00700` / `0700.HK` 视为同一标的；`get_market_indices` 等没有 `stock_code` 参数的大盘工具不参与范围判定。
+入口通过真实工具定义和 `_is_stock_scoped_tool` 注入受限工具集合，并通过 `_normalize_guard_stock_code` 注入归一化函数。`metrics.py` 仍不 import `src/`。例如 `HK00700` / `0700.HK` 视为同一标的；`get_market_indices` 等没有 `stock_code` 参数的大盘工具不参与范围判定。
 
 单样例 JSON 顶层追加 `stock_scope_metrics`，多 Agent 的每个 `stage_metrics.stage_metrics[]` 也追加同名局部诊断：
 

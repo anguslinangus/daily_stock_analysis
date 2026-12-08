@@ -31,7 +31,7 @@ from typing import List, Dict, Any, Optional
 # Add the project root to sys.path.
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.services.stock_index_remote_service import (
+from src.data.stock_index_loader import (
     SUPPORTED_STOCK_INDEX_MARKETS,
     validate_stock_index_payload,
 )

@@ -53,9 +53,9 @@ import src.auth as auth
 
 
 class TestHistoryCsiCandidateConvergence(unittest.TestCase):
-    """PR #2267 review remediation: registered CSI explicit identities must
-    converge in history filter candidates so a record saved under any
-    equivalent form is reachable from every equivalent query input."""
+    """Legacy CSI history records stay readable by their stored code without
+    the retired index registry: every explicit CSI spelling converges to the
+    same candidate set, and the bare base never reaches them."""
 
 
     def test_bare_csi_base_remains_stock_candidates(self):
@@ -63,9 +63,12 @@ class TestHistoryCsiCandidateConvergence(unittest.TestCase):
         self.assertIn("930955", candidates)
         self.assertNotIn("csi930955", candidates)
 
-    def test_unregistered_csi_form_is_not_converged(self):
-        candidates = HistoryService._history_code_filter_candidates("csi930956")
-        self.assertNotIn("csi930956", candidates)
+    def test_stored_csi_forms_converge_without_registry(self):
+        for query in ("csi930956", "CSI930956", "930956.CSI"):
+            with self.subTest(query=query):
+                candidates = HistoryService._history_code_filter_candidates(query)
+                self.assertEqual(candidates, ["csi930956", "CSI930956", "930956.CSI"])
+                self.assertNotIn("930956", candidates)
 
     def test_market_aware_offshore_lookup_keeps_same_market_bare_numeric_alias(self):
         db = MagicMock()
@@ -129,11 +132,9 @@ class TestHistoryCsiCandidateConvergence(unittest.TestCase):
 
 
 class TestHistoryIndexCanonicalCandidates(unittest.TestCase):
-    """PR #2312 review remediation: registered SH/SZ indices (not just CSI)
-    must use parser-aware persisted-read candidates — lowercase canonical +
-    uppercase legacy canonical + explicit aliases — and must never include the
-    bare same-code stock, so an index record is never reachable through a
-    stock query and vice versa."""
+    """Legacy SH/SZ index history records (retired index registry) stay
+    readable by their stored lowercase canonical; a bare stock query never
+    reaches the prefixed index spellings."""
 
 
     def test_bare_stock_does_not_include_index_identity(self):
@@ -144,16 +145,18 @@ class TestHistoryIndexCanonicalCandidates(unittest.TestCase):
         self.assertNotIn("sh000016", candidates)
         self.assertNotIn("000016.SH", candidates)
 
-    def test_unregistered_prefixed_index_form_stays_stock(self):
-        """An unregistered ``sh``-prefixed token parses as a stock and must
-        keep the legacy stock candidate path untouched — no lowercase index
-        canonical (``sh900999``) and no registry alias are invented."""
-        candidates = HistoryService._history_code_filter_candidates("sh900999")
-        self.assertEqual(
-            set(candidates),
-            {"SH900999", "900999", "900999.SH", "900999.SS", "SS900999"},
-        )
-        self.assertNotIn("sh900999", candidates)
+    def test_prefixed_mainland_form_adds_stored_lowercase_canonical(self):
+        """Without the registry an ``sh``/``sz`` token cannot be told apart
+        from an index, so the stored lowercase canonical (``sh900999``, how
+        index rows were persisted) joins the legacy stock candidates; the
+        ``.SH`` / ``.SS`` history aliases stay reachable."""
+        for query in ("sh900999", "SH900999", "900999.SH", "900999.SS"):
+            with self.subTest(query=query):
+                candidates = HistoryService._history_code_filter_candidates(query)
+                self.assertEqual(
+                    set(candidates),
+                    {"sh900999", "SH900999", "900999", "900999.SH", "900999.SS", "SS900999"},
+                )
 
 
 def _analysis_context_pack_overview() -> dict:

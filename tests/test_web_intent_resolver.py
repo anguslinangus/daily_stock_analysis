@@ -315,14 +315,8 @@ class TestRuleQuoteLookup:
         assert r.sectors == ["港股"]
 
     def test_index_keyword(self):
-        r = _resolver().resolve_first("上证指数怎么样")
+        r = _resolver().resolve_first("纳斯达克指数怎么样")
         assert r.intent == WebIntent.QUOTE_LOOKUP
-
-    def test_digit_index_keyword(self):
-        # 含数字指数词（沪深300）：数字段受 Step 3 保护区放行
-        r = _resolver().resolve_first("沪深300怎么样")
-        assert r.intent == WebIntent.QUOTE_LOOKUP
-        assert r.confidence == 0.85
 
     def test_entity_with_quote_word(self):
         # 个股路径 T2：数据词（多少钱）+ 无强分析词 → 行情查询
@@ -396,7 +390,7 @@ class TestNumericCodePromotion:
         assert r.stocks == []
 
     def test_index_point_not_promoted(self):
-        r = _resolver().resolve_first("上证3300点怎么样")
+        r = _resolver().resolve_first("纳斯达克16000点怎么样")
         assert r.intent == WebIntent.QUOTE_LOOKUP
         assert r.stocks == []
 
@@ -1832,19 +1826,19 @@ class TestSectorSlotFilling:
         # combo 白名单含指数主题：指数 + ETF 泛称组合（指数 ETF 是
         # 最大品类）高置信直达，指数文本入 sectors 槽位；裸指数（无
         # 泛称）仍走分支 4 的 index_subjects 路径，两者不冲突
-        r = _resolver().resolve_first("沪深300ETF")
+        r = _resolver().resolve_first("纳斯达克ETF")
         assert r.source == "rule"
         assert r.intent == WebIntent.SECTOR_ANALYSIS
         assert r.confidence == 0.85
-        assert r.sectors == ["沪深300"]
+        assert r.sectors == ["纳斯达克"]
         # 双指数 ETF 组合比较：主题保序直达
-        r2 = _resolver().resolve_first("中证500ETF和沪深300ETF对比")
-        assert r2.sectors == ["中证500", "沪深300"]
+        r2 = _resolver().resolve_first("标普ETF和纳斯达克ETF对比")
+        assert r2.sectors == ["标普", "纳斯达克"]
         assert r2.confidence == 0.85
         # 裸指数：仍走报数路径，槽位为指数原文
-        r3 = _resolver().resolve_first("沪深300怎么样")
+        r3 = _resolver().resolve_first("纳斯达克怎么样")
         assert r3.intent == WebIntent.QUOTE_LOOKUP
-        assert r3.sectors == ["沪深300"]
+        assert r3.sectors == ["纳斯达克"]
 
     def test_product_suffix_forms_combo(self):
         # ETF/LOF/REITs 是产品类泛称后缀（"银行ETF"与"银行板块"结构
@@ -1888,8 +1882,8 @@ class TestSectorSlotFilling:
         assert r.sectors == ["港股"]
         assert _resolver().resolve_first("今天大盘怎么样").sectors == ["大盘"]
         assert _resolver().resolve_first("港股行情怎么样").sectors == ["港股"]
-        assert _resolver().resolve_first("研究下上证指数").sectors == ["上证"]
-        assert _resolver().resolve_first("沪深300怎么样").sectors == ["沪深300"]
+        assert _resolver().resolve_first("研究下纳斯达克指数").sectors == ["纳斯达克"]
+        assert _resolver().resolve_first("标普怎么样").sectors == ["标普"]
 
     def test_action_intent_upgrades_broad_market_to_sector(self):
         # 泛市场语境的明确动作意图（分析/看看等 request）升级板块分析
@@ -1900,7 +1894,7 @@ class TestSectorSlotFilling:
         assert r.confidence == 0.85
         assert _resolver().resolve_first("看看大盘行情").intent == WebIntent.SECTOR_ANALYSIS
         assert _resolver().resolve_first("今天大盘怎么样").intent == WebIntent.QUOTE_LOOKUP
-        assert _resolver().resolve_first("研究下上证指数").intent == WebIntent.SECTOR_ANALYSIS
+        assert _resolver().resolve_first("研究下纳斯达克指数").intent == WebIntent.SECTOR_ANALYSIS
 
     def test_deep_verb_keeps_stock_default(self):
         # 个股语境动作词：裸个股默认分析不变
@@ -4078,15 +4072,15 @@ class TestReviewRound7BlockingDefects:
         assert not t.needs_confirmation, "继承主体后不得回无选项确认"
 
     def test_probe_cross_round_index_followup_inherits_subject(self):
-        # "查一下上证指数" → "继续"：继续查上证指数
+        # "查一下纳斯达克指数" → "继续"：继续查纳斯达克指数
         session: Dict[str, Any] = {}
-        rs1 = _resolver().resolve("查一下上证指数", session)
+        rs1 = _resolver().resolve("查一下纳斯达克指数", session)
         apply_resolution_to_session(session, rs1)
         rs2 = _resolver().resolve("继续", session)
         t = _flat(rs2)[0]
         assert t.source == "context"
         assert t.intent == WebIntent.QUOTE_LOOKUP
-        assert t.sectors == ["上证"], "跨轮追问须继承上轮指数槽位"
+        assert t.sectors == ["纳斯达克"], "跨轮追问须继承上轮指数槽位"
         assert not t.needs_confirmation
 
     def test_probe_cross_round_comparison_followup_inherits_stock_set(self):
@@ -4676,11 +4670,11 @@ class TestMultiIntentSplitRegressions:
         # 0.85 高置信规则直达，零 LLM 调用（指数槽位与具名板块同证据
         # 权重，sibling 深度裁决同享 exact 判据，不落低置信确认）
         stub = _StubLLMAdapter(content="{}")
-        flat_ = _flat(_resolver(stub).resolve("苹果和上证指数哪个好", {}))
+        flat_ = _flat(_resolver(stub).resolve("苹果和纳斯达克指数哪个好", {}))
         assert len(stub.calls) == 0, "高置信规则直达，不触发 LLM 复核"
         assert [(t.intent, _codes(t), t.sectors) for t in flat_] == [
             (WebIntent.STOCK_ANALYSIS, ["AAPL"], []),
-            (WebIntent.SECTOR_ANALYSIS, [], ["上证"]),
+            (WebIntent.SECTOR_ANALYSIS, [], ["纳斯达克"]),
         ], "指数对象不得被个股主体静默丢弃"
         assert all(t.confidence == 0.85 and not t.needs_confirmation
                    for t in flat_)
@@ -4689,10 +4683,10 @@ class TestMultiIntentSplitRegressions:
         # 限定词形态（与"医药板块的海底捞"同口径）：指数作个股定语时
         # 同样生成指数上下文任务——板块/指数共有的平权分解，宁多一个
         # 上下文任务不静默丢对象
-        flat_ = _flat(_resolver().resolve("创业板的海底捞怎么样"))
+        flat_ = _flat(_resolver().resolve("纳斯达克的苹果怎么样"))
         assert [(t.intent, _codes(t), t.sectors) for t in flat_] == [
-            (WebIntent.STOCK_ANALYSIS, ["HK06862"], []),
-            (WebIntent.SECTOR_ANALYSIS, [], ["创业板"]),
+            (WebIntent.STOCK_ANALYSIS, ["AAPL"], []),
+            (WebIntent.SECTOR_ANALYSIS, [], ["纳斯达克"]),
         ]
 
     def test_conjunction_depth_split_mirrors_comma_form(self):

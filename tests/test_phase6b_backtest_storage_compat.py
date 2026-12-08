@@ -19,7 +19,6 @@ def test_normal_backtest_writer_is_readable_by_strict_tool(db, chat_stock_index,
     from src.repositories import backtest_repo
     from src.services import backtest_service
     from src.services.agent_chat_session_service import AgentChatSessionService
-    from src.services.stock_list_parser import default_index_registry
     from src.storage import AnalysisHistory, BacktestResult, BacktestSummary, StockDaily
 
     class FixedDateTime(datetime):
@@ -72,7 +71,7 @@ def test_normal_backtest_writer_is_readable_by_strict_tool(db, chat_stock_index,
     try:
         read = ToolSurface(get_tool_registry()).execute_tool("get_stock_backtest_summary",
             {"stock_code": "HK00700", "eval_window_days": 3}, execution.ToolAccessContext(stock_scope=resolved.stock_scope))
-        target = execution._validated_chat_tool_target(resolved.stock_scope, "HK00700", default_index_registry()).target
+        target = execution._validated_chat_tool_target(resolved.stock_scope, "HK00700").target
         page2 = service.get_recent_evaluations(code="HK00700", eval_window_days=3, limit=1, page=2, analysis_target=target)
     finally:
         event.remove(db._engine, "before_cursor_execute", observe)
@@ -104,7 +103,6 @@ def test_numeric_storage_key_requires_matching_existing_source(db, chat_stock_in
     from src.agent.tools import backtest_tools, execution
     from src.services.agent_chat_session_service import AgentChatSessionService
     from src.services.backtest_service import BacktestService
-    from src.services.stock_list_parser import default_index_registry
     from src.storage import AnalysisHistory, BacktestResult, BacktestSummary
 
     engine = Config.get_instance().backtest_engine_version
@@ -125,7 +123,7 @@ def test_numeric_storage_key_requires_matching_existing_source(db, chat_stock_in
     owner = AgentChatSessionService(db)
     resolved = owner.prepare_session_turn(Config.get_instance(), "numeric-owner", "分析005930", [])
     accepted = owner.commit_user_turn(resolved)
-    target = execution._validated_chat_tool_target(resolved.stock_scope, "005930", default_index_registry()).target
+    target = execution._validated_chat_tool_target(resolved.stock_scope, "005930").target
     selects = []
 
     def observe(_conn, _cursor, statement, parameters, _context, _many):

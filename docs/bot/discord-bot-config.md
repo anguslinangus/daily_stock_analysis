@@ -73,7 +73,7 @@ DISCORD_BOT_STATUS=A股智能分析 | /help
 
 Discord机器人支持以下Slash命令：
 
-1. `/analyze <target> [full_report]` - 分析指定股票、已登记指数或股票名称
+1. `/analyze <target> [full_report]` - 分析指定股票或股票名称
    - `target`: 分析标的，可为股票代码（如 `AAPL`、`HK00700`、`2330.TW`）或股票名称（如 `腾讯控股`）；陆股代码会返回 `unsupported_market_cn` 错误
    - `full_report`: 可选，是否生成完整报告（包含大盘）
 
@@ -81,7 +81,7 @@ Discord机器人支持以下Slash命令：
 
 3. `/help` - 查看帮助信息
 
-> 边界：`/analyze` 支持已登记指数入口与股票名称输入（股票名称复用既有名称解析器并提交 legacy code）；`/ask` 与 `/batch` 暂不支持指数输入。
+> 边界：`/analyze` 支持股票代码与股票名称输入（股票名称复用既有名称解析器并提交 legacy code）。
 
 ## 测试机器人
 

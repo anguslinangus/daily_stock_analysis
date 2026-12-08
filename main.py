@@ -301,8 +301,7 @@ def parse_arguments() -> argparse.Namespace:
   python main.py                    # 正常运行
   python main.py --debug            # 调试模式
   python main.py --dry-run          # 仅获取数据，不进行 AI 分析
-  python main.py --stocks 600519,000001  # 指定分析特定股票
-  python main.py --stocks sh000016,000300.CSI,930955.CSI  # 指定分析已登记指数（sh/sz 前缀或 .CSI alias）
+  python main.py --stocks AAPL,HK00700  # 指定分析特定股票
   python main.py --portfolio futu   # 使用 Futu 真实正股持仓（覆盖 --stocks）
   python main.py --portfolio ibkr   # 使用 IBKR Flex 查询中的真实正股持仓（覆盖 --stocks）
   python main.py --no-notify        # 不发送推送通知
@@ -328,7 +327,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         '--stocks',
         type=str,
-        help='指定要分析的股票代码，逗号分隔（覆盖配置文件）；支持已登记指数：sh/sz 前缀（如 sh000016）或 .CSI alias（如 000300.CSI、930955.CSI）'
+        help='指定要分析的股票代码，逗号分隔（覆盖配置文件）'
     )
 
     parser.add_argument(
@@ -515,15 +514,7 @@ def _compute_trading_day_filter(
     filtered_codes = []
     for code in stock_codes:
         mkt = get_market_for_stock(code)
-        if mkt is None:
-            # 指数 code（如 sh000016/csi930955/930955.CSI）的 get_market_for_stock
-            # 返回 None，若直接 fail-open 保留，A 股休市日指数不会被过滤，破坏
-            # per-stock 交易日契约。对市场未知的 code 用 parse_analysis_target
-            # 判型，已登记指数按 market=cn 参与 CN 交易日过滤；仍未知的非指数
-            # code 继续 fail-open 保留。
-            target = parse_analysis_target(code)
-            if target.asset_type == ParseStatus.INDEX:
-                mkt = "cn"
+        # 市场未知的 code 继续 fail-open 保留。
         if mkt in open_markets or mkt is None:
             filtered_codes.append(code)
 
@@ -569,10 +560,10 @@ def _classify_stock_list_tokens(
     """Classify stock-list tokens into aligned ``(stock_codes, analysis_targets)``.
 
     Shared by the one-shot ``--stocks`` entry and the GitHub Actions
-    ``STOCK_LIST`` entry: explicit index tokens resolve through
-    ``parse_analysis_target`` and keep their index canonical, while every
-    other token keeps the legacy ``resolve_index_stock_code_for_analysis``
-    path. ``unsupported`` tokens (e.g. an unregistered ``.CSI``) reject the
+    ``STOCK_LIST`` entry: every token is classified by
+    ``parse_analysis_target`` and resolved through the legacy
+    ``resolve_index_stock_code_for_analysis`` path. ``unsupported`` tokens
+    (e.g. a malformed ``600519.BJ``) reject the
     whole run up-front with an explicit error — provider calls are never
     reached for any token in the batch. Returns ``None`` after logging the
     rejection, so callers exit without running analysis.
@@ -592,12 +583,7 @@ def _classify_stock_list_tokens(
             reason,
         )
         return None
-    stock_codes = [
-        t.canonical_id
-        if t.asset_type == ParseStatus.INDEX
-        else resolve_index_stock_code_for_analysis(raw)
-        for t, raw in zip(targets, tokens)
-    ]
+    stock_codes = [resolve_index_stock_code_for_analysis(raw) for raw in tokens]
     return stock_codes, targets
 
 
@@ -938,8 +924,7 @@ def run_full_analysis(
 
     这是定时任务调用的主函数。券商（Futu / IBKR）持仓解析失败始终传播给调用方；
     ``raise_errors`` 只控制持仓解析成功后的分析流程异常语义。
-    ``analysis_targets`` 与 ``stock_codes`` 对齐，携带结构化分析目标
-    （指数目标用于推导 market=cn 与能力矩阵）。
+    ``analysis_targets`` 与 ``stock_codes`` 对齐，携带结构化分析目标。
     ``refresh_watchlist=False`` 仅用于已原子认领的定时快照，避免认领后再次热更新。
     """
     # Capture the entry-level stock list for the run-marker scope: the local
@@ -1768,8 +1753,7 @@ def main() -> int:
 
     # 解析股票列表（统一为大写 Issue #355）
     # Story 1.5: 一次性 --stocks 入口使用 parse_analysis_target 构造结构化
-    # AnalysisTarget 列表，指数目标（sh/sz/csi 前缀与 .CSI alias）在入口即保留
-    # 身份语义；unsupported 目标（如未登记 .CSI）在入口明确拒绝，不进入 provider。
+    # AnalysisTarget 列表；unsupported 目标在入口明确拒绝，不进入 provider。
     # 不消费个股列表的模式（回测/大盘复盘/仅服务/portfolio/定时）整体跳过
     # 分类与索引刷新（_skips_stock_entry），避免无关坏 token 拦截模式主体。
     _skip_stock_entry = _skips_stock_entry(args, config)
@@ -1792,7 +1776,7 @@ def main() -> int:
     ):
         # 每日工作流（GITHUB_ACTIONS=true）无参数运行 `python main.py`（full 或
         # stocks-only 模式）：把 STOCK_LIST token 分类为与一次性 --stocks 等价的
-        # 结构化 target，显式指数 token 进入指数路径、个股 token 保持既有路径。
+        # 结构化 target，个股 token 保持既有路径。
         # 不消费个股列表的模式由 _skips_stock_entry 整体跳过（不分类），
         # 本地默认路径不在本入口构造 target。
         raw_value = config.stock_list or []

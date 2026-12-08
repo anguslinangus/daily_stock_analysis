@@ -20,6 +20,9 @@ from src.config import get_config, resolve_news_window_days
 from src.formatters import markdown_to_plain_text
 from src.data.stock_index_loader import resolve_index_stock_code
 from src.services.stock_code_utils import resolve_daily_stock_identity
+
+# Explicit mainland index spellings that legacy history rows may carry.
+_LEGACY_MAINLAND_INDEX_RE = re.compile(r"(sh|sz|csi)(\d{6})|(\d{6})\.(sh|sz|ss|csi)")
 from src.report_language import (
     REPORT_SCRIPT_HANT_TW,
     get_report_script,
@@ -153,53 +156,30 @@ class HistoryService:
                 is_bse_code,
                 normalize_stock_code,
             )
-            from src.services.stock_list_parser import ParseStatus, parse_analysis_target
 
-            # PR #2312: parser-aware index branch. ``parse_analysis_target``
-            # (with the index registry) is the single asset-type authority. When
-            # the query token is a registered INDEX, the persisted-read candidate
-            # set must be exactly:
-            #   1. the lowercase parser canonical (``sh000016`` / ``csi930955`` —
-            #      the current storage form),
-            #   2. the legacy uppercase canonical (``SH000016`` / ``CSI930955`` —
-            #      how pre-fix records were saved), and
-            #   3. every explicit alias/display form (``000016.SH`` /
-            #      ``930955.CSI`` — ``IndexEntry.aliases``).
-            # The bare same-code stock (``000016`` / ``930955``) is deliberately
-            # excluded so an index record is never reachable through a stock
-            # query and vice versa. This unifies the previous CSI-only convergence
-            # (PR #2267) with the SH/SZ index identity so all three namespaces
-            # share one branch.
-            target = parse_analysis_target(raw_code)
-            if target.asset_type == ParseStatus.INDEX:
-                index_keys = [target.canonical_id]
-                legacy_upper = (
-                    canonical_stock_code(target.canonical_id)
-                    or target.canonical_id.upper()
-                )
-                if legacy_upper and legacy_upper not in index_keys:
-                    index_keys.append(legacy_upper)
-                entry = target.matched_index
-                if entry is not None:
-                    for alias in entry.aliases:
-                        alias = str(alias or "").strip()
-                        if not alias:
-                            continue
-                        if alias not in index_keys:
-                            index_keys.append(alias)
-                        # sqlite ``IN`` comparison is case-sensitive: a legacy
-                        # record may have been persisted under the uppercase
-                        # alias form (``SZ399300`` for registry alias
-                        # ``sz399300``), so the persisted-read candidate set must
-                        # carry both the raw alias and its uppercase form. The
-                        # bare same-code stock (``000300``) is still never added.
-                        alias_upper = alias.upper()
-                        if alias_upper and alias_upper not in index_keys:
-                            index_keys.append(alias_upper)
-                for key in index_keys:
-                    if key and key not in candidates:
-                        candidates.append(key)
-                return candidates
+            # Legacy mainland index records (retired index registry) were
+            # persisted under their lowercase canonical (``sh000016`` /
+            # ``csi930955``), a legacy uppercase canonical, or an explicit
+            # alias (``000016.SH`` / ``930955.CSI``). Keep them readable by
+            # their stored code without the registry: CSI forms resolve only to
+            # their own CSI spellings; SH/SZ forms add the case-sensitive
+            # lowercase canonical next to the legacy stock candidates below.
+            legacy_index = _LEGACY_MAINLAND_INDEX_RE.fullmatch(raw_code.casefold())
+            if legacy_index is not None:
+                prefix = legacy_index.group(1) or legacy_index.group(4)
+                digits = legacy_index.group(2) or legacy_index.group(3)
+                if prefix == "csi":
+                    for key in (f"csi{digits}", f"CSI{digits}", f"{digits}.CSI"):
+                        if key not in candidates:
+                            candidates.append(key)
+                    return candidates
+                exchange = "sh" if prefix == "ss" else prefix
+                if f"{exchange}{digits}" not in candidates:
+                    candidates.append(f"{exchange}{digits}")
+                add(f"{exchange}{digits}")
+                add(f"{digits}.{exchange}")
+                if exchange == "sh":
+                    add(f"{digits}.SS")
 
             raw_canonical = canonical_stock_code(raw_code)
             normalized = canonical_stock_code(normalize_stock_code(raw_canonical))
@@ -399,21 +379,6 @@ class HistoryService:
         code = str(raw_code or "").strip()
         if not code:
             return code
-        from src.services.stock_list_parser import ParseStatus, parse_analysis_target
-
-        try:
-            target = parse_analysis_target(code)
-        except Exception:
-            return resolve_index_stock_code(code) or code
-        if target.asset_type == ParseStatus.INDEX:
-            # PR #2312: registered index records always surface the parser
-            # canonical (lowercase ``sh000300`` / ``csi930955``), even when the
-            # persisted row was saved under a legacy uppercase canonical or an
-            # explicit alias (``SH000016`` / ``000016.SH`` / ``sz399300`` /
-            # ``000300.CSI``). Web identity keys therefore only need a simple
-            # case fold for API/task/report codes — they must never guess a
-            # canonical from prefixes/suffixes.
-            return target.canonical_id
         return resolve_index_stock_code(code) or code
 
     def _display_market_phase_summary(self, stock_code: str, context_snapshot: Any) -> Any:

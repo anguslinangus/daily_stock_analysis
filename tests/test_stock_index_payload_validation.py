@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from src.services import stock_index_remote_service as service
+from src.data import stock_index_loader as service
 
 
 def _stock_index_payload(size: int = 100, *, name: str = "腾讯控股") -> list[list[object]]:
@@ -52,6 +52,14 @@ def test_remote_stock_index_downloader_is_removed() -> None:
     assert "stock_index_remote_update_enabled" not in Config.__dataclass_fields__
 
 
+def test_stock_index_remote_service_module_is_removed() -> None:
+    """Payload validation lives in the loader; the remote service module is gone."""
+    import importlib
+
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("src.services.stock_index_remote_service")
+
+
 @pytest.mark.parametrize("market", ["CN", "BSE"])
 def test_validate_stock_index_payload_rejects_mainland_a_share_markets(market: str) -> None:
     payload = _a_share_stock_index_payload(market)
@@ -93,7 +101,7 @@ def test_validate_stock_index_payload_rejects_missing_popularity() -> None:
 def test_missing_remote_stock_index_cache_is_silent(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     cache_path = tmp_path / "missing" / "stocks.index.json"
 
-    with caplog.at_level(logging.WARNING, logger="src.services.stock_index_remote_service"):
+    with caplog.at_level(logging.WARNING, logger="src.data.stock_index_loader"):
         assert service.is_valid_remote_stock_index_file(cache_path) is False
 
     assert not any("cached remote index is invalid" in record.getMessage() for record in caplog.records)

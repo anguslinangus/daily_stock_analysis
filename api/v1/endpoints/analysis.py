@@ -21,7 +21,6 @@ import copy
 import json
 import logging
 import re
-import unicodedata
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -263,46 +262,17 @@ def _resolve_analysis_input(raw_value: str):
     Resolve one analysis request input into ``(code, analysis_target)``.
 
     Code-like tokens go through :func:`parse_analysis_target` (the single
-    asset-type authority): registered indices keep their structured
-    ``AnalysisTarget`` (canonical id + index semantics), unsupported targets
-    (e.g. unregistered ``930956.CSI``) are surfaced with their reason so the
-    caller can reject them explicitly, and stock tokens keep the legacy
-    resolution path. Non-code names (e.g. ``贵州茅台``) keep
-    :func:`resolve_name_to_code` and never enter index classification.
+    asset-type authority): unsupported targets (e.g. a retired ``930956.CSI``)
+    are surfaced with their reason so the caller can reject them explicitly,
+    and stock tokens keep the legacy resolution path. Non-code names (e.g.
+    ``腾讯控股``) keep :func:`resolve_name_to_code`.
     """
     text = (raw_value or "").strip()
     if not text:
         return None
 
-    # CSI explicit forms (``csi930955`` / ``930955.CSI`` / ``CSI930955``) are
-    # explicit code forms but ``is_code_like`` does not recognise the ``.CSI``
-    # suffix; route them through parse_analysis_target so registered CSI
-    # converges to its canonical index identity and unregistered CSI surfaces
-    # as an explicit unsupported error (never a name-resolution fallback).
-    normalized_csi = unicodedata.normalize("NFKC", text).strip().casefold()
-    if re.fullmatch(r"(?:csi\d{6}|\d{6}\.csi)", normalized_csi):
-        target = parse_analysis_target(text)
-        if target.asset_type == ParseStatus.INDEX:
-            return (target.canonical_id, target)
-        return (text, target)
-
-    # SH/SZ prefixed six-digit forms (``sh000016`` / ``SH000016``) are explicit
-    # index/stock code shapes, but ``is_code_like`` rejects them when the bare
-    # digits do not match the exchange's *stock* digit rules (``000016`` is an
-    # SH index yet classifies as an SZ stock digit shape). Route them through
-    # parse_analysis_target so registered SH/SZ indices keep their structured
-    # target; unknown prefixed forms degrade to the stock path as usual.
-    normalized_sh_sz = re.fullmatch(r"(sh|sz)(\d{6})", normalized_csi)
-    if normalized_sh_sz is not None:
-        target = parse_analysis_target(text)
-        if target.asset_type == ParseStatus.INDEX:
-            return (target.canonical_id, target)
-        return (resolve_index_stock_code_for_analysis(text), None)
-
     if is_code_like(text):
         target = parse_analysis_target(text)
-        if target.asset_type == ParseStatus.INDEX:
-            return (target.canonical_id, target)
         if target.asset_type == ParseStatus.UNSUPPORTED:
             return (text, target)
         # Stock target: keep the existing canonical resolution path and do not
@@ -392,8 +362,7 @@ def trigger_analysis(
 
     # Normalize and de-duplicate inputs while preserving compatibility.
     # Code-like tokens go through parse_analysis_target (the single asset-type
-    # authority) so registered indices keep their structured target; non-code
-    # names keep the legacy stock-name resolution path.
+    # authority); non-code names keep the legacy stock-name resolution path.
     # Mainland A-share codes are rejected before any task is queued, both as
     # typed and after name resolution (e.g. a Chinese name resolving to SH/SZ).
     reject_mainland_a_share(*stock_codes)
@@ -413,13 +382,8 @@ def trigger_analysis(
         if target is not None and target.asset_type == ParseStatus.UNSUPPORTED:
             rejected_entries.append((code, target))
             continue
-        # 去重键按 asset_type 分支：INDEX 用 canonical_id（指数与同码股票不折叠、
-        # CSI alias 收敛），STOCK 保持 normalize_stock_code 既有语义
-        # （'600519' 与 '600519.SH' 合并）。
-        if target is not None and target.asset_type == ParseStatus.INDEX:
-            norm = target.canonical_id
-        else:
-            norm = normalize_stock_code(code)
+        # 去重键保持 normalize_stock_code 既有语义（'00700' 与 'HK00700' 合并）。
+        norm = normalize_stock_code(code)
         if norm not in seen:
             seen.add(norm)
             unique_codes.append(code)
@@ -468,10 +432,10 @@ def _handle_async_analysis_batch(
     Args:
         stock_codes: canonical codes to submit
         request: the analysis request
-        analysis_targets: optional per-code structured targets (index targets
-            flow through to the pipeline)
+        analysis_targets: optional per-code structured targets that flow
+            through to the pipeline
         rejected_entries: optional list of ``(code, target)`` pairs that were
-            explicitly rejected (e.g. unregistered CSI); returned in the
+            explicitly rejected (e.g. a malformed ``600519.BJ``); returned in the
             ``rejected`` field for batch requests only.
     """
     task_queue = get_task_queue()

@@ -4058,8 +4058,7 @@ class SearchService:
             # 如果提供了关键词，直接使用关键词作为查询
             query = " ".join(focus_keywords)
         elif prefer_chinese:
-            # 指数 target 的 stock_code 可能为空（Agent 工具 _resolve_search_subject
-            # 有意只传显示名），空 code 直接省略，避免拼出 "上证50  股票" 双空格。
+            # 调用方只传显示名时 stock_code 为空，空 code 直接省略，避免拼出双空格。
             query = (
                 f"{stock_name} {stock_code} 股票 最新消息"
                 if stock_code

@@ -90,7 +90,6 @@ _KNOWN_TOOL_NAMES: Optional[set] = None
 def _stock_scope_policy() -> StockScopePolicy:
     """Reuse runner classification and normalization, without running tools."""
     from src.agent.tools.execution import (
-        _default_index_registry_or_none,
         _is_stock_scoped_tool,
         _normalize_guard_stock_code,
     )
@@ -100,13 +99,12 @@ def _stock_scope_policy() -> StockScopePolicy:
     definitions = _tool_definitions()
     for definition in definitions:
         registry.register(definition)
-    index_registry = _default_index_registry_or_none()
     return StockScopePolicy(
         stock_scoped_tools=frozenset(
             definition.name for definition in definitions
             if _is_stock_scoped_tool(registry, definition.name)
         ),
-        normalize_stock_code=lambda value: _normalize_guard_stock_code(value, index_registry),
+        normalize_stock_code=_normalize_guard_stock_code,
     )
 
 

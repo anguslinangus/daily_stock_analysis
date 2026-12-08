@@ -123,7 +123,7 @@ class ToolExecutionDeadlineExceeded(Exception):
 
 
 def get_tool_stock_identity(stock_code: str) -> Any:
-    """Return a strict handler's validated identity, never reparse its registry."""
+    """Return a strict handler's validated identity, never reparse it."""
     context = _ACTIVE_TOOL_CONTEXT.get()
     if context is None or not getattr(context.stock_scope, "strict", False):
         return None
@@ -199,29 +199,14 @@ def serialize_tool_result(result: Any) -> str:
     return str(result)
 
 
-def _normalize_tool_stock_code(value: Any, registry: Optional[Any] = None) -> Any:
-    """Canonicalize a stock argument for tool scope and cache keys.
-
-    An injected registry preserves exact parser INDEX canonicals. Direct calls
-    without one retain the legacy stock/HK normalization path.
-    """
+def _normalize_tool_stock_code(value: Any) -> Any:
+    """Canonicalize a stock argument for tool scope and cache keys."""
     if not isinstance(value, str):
         return value
 
     text = value.strip()
     if not text:
         return text
-
-    if registry is not None:
-        try:
-            from src.services.stock_list_parser import ParseStatus, parse_analysis_target
-
-            target = parse_analysis_target(text, registry)
-            if target.asset_type == ParseStatus.INDEX and target.canonical_id:
-                return target.canonical_id
-        except Exception:
-            # Registry malformed/unavailable — fall through to the stock path.
-            pass
 
     upper = text.upper()
     if upper.endswith(".HK"):
@@ -245,21 +230,11 @@ def _normalize_tool_stock_code(value: Any, registry: Optional[Any] = None) -> An
         return upper
 
 
-def _default_index_registry_or_none() -> Optional[Any]:
-    """Return the default IndexRegistry, failing open to stock semantics."""
-    try:
-        from src.services.stock_list_parser import default_index_registry
-
-        return default_index_registry()
-    except Exception:
-        return None
-
-
 def _build_tool_cache_key(
     tool_name: str, arguments: Dict[str, Any], *, stock_scope: Any = None,
     resolved_identity: Any = None,
 ) -> Optional[str]:
-    """Build a stable cache key without folding index and bare-stock identities."""
+    """Build a stable cache key over normalized stock identities."""
     if not isinstance(arguments, dict):
         return None
 
@@ -267,7 +242,7 @@ def _build_tool_cache_key(
         if resolved_identity is None:
             try:
                 resolved_identity = _validated_chat_tool_identity(
-                    stock_scope, arguments["stock_code"], _default_index_registry_or_none(),
+                    stock_scope, arguments["stock_code"],
                 )
             except (ValueError, LookupError):
                 return None
@@ -275,14 +250,10 @@ def _build_tool_cache_key(
                           _stock_identity=resolved_identity.as_payload())
         return f"{tool_name}:{json.dumps(normalized, ensure_ascii=False, sort_keys=True, default=str)}"
 
-    registry = None
-    if "stock_code" in arguments:
-        registry = _default_index_registry_or_none()
-
     normalized_args: Dict[str, Any] = {}
     for key, value in arguments.items():
         if key == "stock_code":
-            normalized_args[key] = _normalize_tool_stock_code(value, registry)
+            normalized_args[key] = _normalize_tool_stock_code(value)
         else:
             normalized_args[key] = value
 
@@ -309,13 +280,13 @@ def _is_stock_scoped_tool(tool_registry: ToolRegistry, tool_name: str) -> bool:
     return any(param.name == "stock_code" for param in tool_def.parameters)
 
 
-def _normalize_guard_stock_code(value: Any, registry: Optional[Any] = None) -> str:
+def _normalize_guard_stock_code(value: Any) -> str:
     if value is None:
         return ""
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     raw = value if isinstance(value, str) else str(value)
-    normalized = _normalize_tool_stock_code(raw, registry)
+    normalized = _normalize_tool_stock_code(raw)
     return normalized if isinstance(normalized, str) else str(normalized)
 
 
@@ -328,33 +299,26 @@ def _guard_tool_stock_scope(
     tool_name: str,
     arguments: Dict[str, Any],
     stock_scope: Any,
-    index_registry: Optional[Any] = None,
 ) -> Optional[Dict[str, Any]]:
     """Enforce one tool stock argument against the active canonical scope."""
     return _resolve_tool_stock_access(
-        tool_registry, tool_name, arguments, stock_scope, index_registry,
+        tool_registry, tool_name, arguments, stock_scope,
     )[0]
 
 
-def _validated_chat_tool_identity(stock_scope: Any, value: str, registry: Any) -> Any:
-    return _validated_chat_tool_target(stock_scope, value, registry).identity
+def _validated_chat_tool_identity(stock_scope: Any, value: str) -> Any:
+    return _validated_chat_tool_target(stock_scope, value).identity
 
 
-def _validated_chat_tool_target(stock_scope: Any, value: str, registry: Any) -> ToolStockAccess:
+def _validated_chat_tool_target(stock_scope: Any, value: str) -> ToolStockAccess:
     from src.agent.stock_scope import StockIdentity
-    from src.services.stock_list_parser import _normalize_index_key, parse_analysis_target
+    from src.services.stock_list_parser import parse_analysis_target
 
-    if registry is None or not isinstance(value, str) or not value.strip():
+    if not isinstance(value, str) or not value.strip():
         raise ValueError("Tool target cannot be validated")
-    target = parse_analysis_target(value, registry)
-    requested = StockIdentity.from_target(target, registry)
+    target = parse_analysis_target(value)
+    requested = StockIdentity.from_target(target)
     if requested not in stock_scope.identities:
-        # Detect a requested accepted index that has silently become a stock.
-        # Unrelated scope members are deliberately not revalidated here.
-        if any(_normalize_index_key(value) in {_normalize_index_key(item.stock_code),
-                                              _normalize_index_key(item.canonical_id)}
-               for item in stock_scope.identities):
-            raise ValueError("Accepted Chat identity changed in execution registry")
         raise LookupError("Tool call is outside the accepted Chat scope")
     accepted = next(item for item in stock_scope.identities if item == requested)
     identity = replace(accepted, stock_name=accepted.stock_name or requested.stock_name)
@@ -363,7 +327,7 @@ def _validated_chat_tool_target(stock_scope: Any, value: str, registry: Any) -> 
 
 def _resolve_tool_stock_access(
     tool_registry: ToolRegistry, tool_name: str, arguments: Dict[str, Any],
-    stock_scope: Any, index_registry: Optional[Any] = None,
+    stock_scope: Any,
 ) -> tuple[Optional[Dict[str, Any]], Any]:
     if stock_scope is None or not isinstance(arguments, dict):
         return None, None
@@ -374,15 +338,12 @@ def _resolve_tool_stock_access(
             return None, None
         return {"error": "stock_scope_violation", "retriable": False}, None
 
-    if index_registry is None:
-        index_registry = _default_index_registry_or_none()
-
     if getattr(stock_scope, "strict", False):
         details = {"expected_stock_code": stock_scope.expected_stock_code,
                    "requested_stock_code": arguments.get("stock_code"),
                    "allowed_stock_codes": sorted(stock_scope.allowed_stock_codes), "retriable": False}
         try:
-            access = _validated_chat_tool_target(stock_scope, arguments.get("stock_code"), index_registry)
+            access = _validated_chat_tool_target(stock_scope, arguments.get("stock_code"))
         except LookupError:
             return dict(details, error="stock_scope_violation"), None
         except ValueError:
@@ -394,14 +355,12 @@ def _resolve_tool_stock_access(
             return dict(details, error="stock_tool_unsupported"), None
         return None, access
 
-    requested = _normalize_guard_stock_code(arguments.get("stock_code"), index_registry)
-    expected = _normalize_guard_stock_code(
-        getattr(stock_scope, "expected_stock_code", ""), index_registry
-    )
+    requested = _normalize_guard_stock_code(arguments.get("stock_code"))
+    expected = _normalize_guard_stock_code(getattr(stock_scope, "expected_stock_code", ""))
     allowed = {
         normalized
         for code in _iter_allowed_stock_codes(stock_scope)
-        for normalized in [_normalize_guard_stock_code(code, index_registry)]
+        for normalized in [_normalize_guard_stock_code(code)]
         if normalized
     }
     if requested and (requested == expected or requested in allowed):
