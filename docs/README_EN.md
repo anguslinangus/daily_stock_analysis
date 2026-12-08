@@ -18,7 +18,7 @@
 
 Analyze your watchlist daily -> generate a decision dashboard -> push to Telegram / Discord / Slack / Email / WeChat Work / Feishu.
 
-[**Product Preview**](#product-preview) · [**Key Features**](#key-features) · [**Quick Start**](#quick-start) · [**Sample Output**](#sample-output) · [**Documentation Index**](./INDEX_EN.md) · [**Full Guide**](./full-guide_EN.md)
+[**Key Features**](#key-features) · [**Quick Start**](#quick-start) · [**Sample Output**](#sample-output) · [**Documentation Index**](./INDEX_EN.md) · [**Full Guide**](./full-guide_EN.md)
 
 English | [简体中文](../README.md) | [繁體中文](README_CHT.md)
 
@@ -32,13 +32,6 @@ English | [简体中文](../README.md) | [繁體中文](README_CHT.md)
   <tr><td align="center"><a href="https://serpapi.com/github-daily-stock-analysis" target="_blank"><img src="assets/serpapi_banner_en.png" alt="Easily scrape real-time financial news data from search engines - SerpApi" width="300" height="141" style="width: 300px; height: 141px; object-fit: contain;"></a></td></tr>
 </table>
 </details>
-
-## Product Preview
-
-<p align="center">
-  <a href="assets/readme_workspace_tour_20260510.gif"><img src="assets/readme_workspace_preview.gif" alt="DSA Web workspace demo" width="640"></a><br>
-  <sub>Click the GIF to view the full demo</sub>
-</p>
 
 ## Key Features
 
@@ -190,16 +183,16 @@ python main.py --serve-only
 Analyzed 3 stocks | Buy 0 · Watch 2 · Sell 1
 
 Summary
-000657: 【Watch】 | Score 65 | Bullish
-600105: 【Watch】 | Score 48 | Range-bound
-300260: 【Sell】 | Score 35 | Bearish
+NVIDIA (NVDA): 【Watch】 | Score 65 | Bullish
+Apple (AAPL): 【Watch】 | Score 48 | Range-bound
+Tencent (HK00700): 【Sell】 | Score 35 | Bearish
 
 Risk Alerts:
-Risk 1: Main-force funds showed notable outflow.
+Risk 1: Price is stretched well above MA20; watch for a short-term pullback.
 
 Positive Catalysts:
-Catalyst 1: AI-server supply-chain exposure remains a market focus.
-Catalyst 2: Recent earnings growth provides fundamental support.
+Catalyst 1: Major cloud providers raised capex; AI accelerator demand continues.
+Catalyst 2: Data-center growth provides fundamental support.
 ```
 
 ### Market Review
@@ -208,16 +201,9 @@ Catalyst 2: Recent earnings growth provides fundamental support.
 2026-01-10 Market Review
 
 Major Indices
-- SSE Composite: 3250.12 (+0.85%)
-- SZSE Component: 10521.36 (+1.02%)
-- ChiNext: 2156.78 (+1.35%)
-
-Market Breadth
-Up: 3920 | Down: 1349 | Limit up: 155 | Limit down: 3
-
-Sector Performance
-Leading: Internet Services, Media & Entertainment, Minor Metals
-Lagging: Insurance, Airlines & Airports, Solar Equipment
+- S&P 500: 5862.40 (+0.85%)
+- Nasdaq: 18710.25 (+1.02%)
+- Dow Jones: 42150.60 (+0.41%)
 ```
 
 ## Configuration
