@@ -21,7 +21,7 @@ import { RowChangeFigure, RowFacts, RowScoreFigure, type RowFact } from '../hist
 import type { StockBarItem, TaskInfo } from '../../types/analysis';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../../utils/decisionAction';
 import { formatDateTime } from '../../utils/format';
-import { areAssetAwareCodesEquivalent, toAssetAwareCodeKey, type AssetAwareAssetType } from '../../utils/stockCode';
+import { areAssetAwareCodesEquivalent, type AssetAwareAssetType } from '../../utils/stockCode';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { useTextOverflow } from '../../hooks/useTextOverflow';
 import type { UiTextKey, UiTextParams } from '../../i18n/uiText';
@@ -34,14 +34,6 @@ export type WatchlistAnalyzeMode = 'all' | 'pending';
 export interface HomeWatchlistRow {
   code: string;
   assetType?: AssetAwareAssetType;
-  /**
-   * Asset-aware identity key already resolved by HomePage from the stock index
-   * registry (canonical for registered indices, e.g. `sh000016` for a raw
-   * watchlist string `000016.SH`). Row-selection compares against this key
-   * FIRST instead of re-parsing the raw alias, so a canonical selected report
-   * always selects its own alias-form row and never a same-code stock row.
-   */
-  identityKey?: string;
   latestItem?: StockBarRowItem;
   analyzedToday: boolean;
   isTodayStatusLoading?: boolean;
@@ -185,13 +177,6 @@ function rowHasSelectedIdentity(
   selectedStockCode: string | null | undefined,
   selectedAssetType: AssetAwareAssetType | null | undefined,
 ): boolean {
-  // The registry-derived canonical identity (HomePage) wins: an alias-form raw
-  // watchlist code (e.g. `000016.SH`) whose identityKey is `sh000016` must
-  // match the canonical selected report without re-parsing the raw alias, and
-  // must never fold with the bare `000016` stock row.
-  if (row.identityKey) {
-    return toAssetAwareCodeKey(selectedStockCode, selectedAssetType) === row.identityKey;
-  }
   return areAssetAwareCodesEquivalent(selectedStockCode, selectedAssetType, row.code, row.assetType);
 }
 

@@ -1,8 +1,7 @@
 import type { AnalysisReport } from '../types/analysis';
 import { historyApi } from '../api/history';
 import { looksLikeStockCode, validateStockCode } from './validation';
-import { normalizeStockCode, resolveRegisteredIndexCanonical } from './stockCode';
-import type { RegisteredIndexIdentity } from './stockCode';
+import { normalizeStockCode } from './stockCode';
 import { formatUiText, UI_TEXT, type UiLanguage } from '../i18n/uiText';
 
 export interface ChatFollowUpContext {
@@ -19,8 +18,16 @@ type ResolveChatFollowUpContextParams = {
   stockCode: string;
   stockName: string | null;
   recordId?: number;
-  index?: ReadonlyArray<RegisteredIndexIdentity>;
+  index?: ReadonlyArray<StockIdentityRow>;
 };
+
+/** Minimal stock-index row used to prove code-form equivalence. */
+export interface StockIdentityRow {
+  canonicalCode: string;
+  displayCode: string;
+  aliases?: string[];
+  assetType?: string;
+}
 
 const MAX_FOLLOW_UP_NAME_LENGTH = 80;
 
@@ -111,11 +118,11 @@ export function buildFollowUpPrompt(stockCode: string, stockName: string | null,
   return formatUiText(UI_TEXT[language]['chat.followUp.prompt'], { name: displayName });
 }
 
-function reportIdentityKey(code: string, index: ReadonlyArray<RegisteredIndexIdentity>, type?: 'stock' | 'index'): string | null {
+function reportIdentityKey(code: string, index: ReadonlyArray<StockIdentityRow>, type?: 'stock' | 'index'): string | null {
   const trimmed = code.trim();
   if (!trimmed) return null;
-  const registeredIndex = type !== 'stock' ? resolveRegisteredIndexCanonical(index, trimmed) : null;
-  if (type === 'index' || registeredIndex) return `index:${registeredIndex ?? trimmed.toLowerCase()}`;
+  // Stored legacy reports tagged as an index keep their own bucket.
+  if (type === 'index') return `index:${trimmed.toLowerCase()}`;
   const folded = trimmed.toUpperCase();
   const matches = new Set(index.filter((item) => item.assetType !== 'index'
     && reportCodeForms(item).includes(folded))
@@ -123,12 +130,12 @@ function reportIdentityKey(code: string, index: ReadonlyArray<RegisteredIndexIde
   if (matches.size > 1) return null;
   if (matches.size === 1) return `stock:${[...matches][0]}`;
   // Only HK format aliases can be folded without losing a market. Keep full
-  // JP/KR/TW suffixes (and legacy CN forms) when no registry proves equivalence.
+  // JP/KR/TW suffixes (and legacy CN forms) when no stock-index row proves equivalence.
   return `stock:${/^(?:HK\d{1,5}|\d{1,5}\.HK|\d{5})$/i.test(trimmed)
     ? normalizeStockCode(trimmed).toUpperCase() : folded}`;
 }
 
-function reportCodeForms(item: RegisteredIndexIdentity): string[] {
+function reportCodeForms(item: StockIdentityRow): string[] {
   const forms = [item.canonicalCode, item.displayCode, ...(item.aliases ?? [])]
     .filter(looksLikeStockCode).map((code) => code.trim().toUpperCase());
   // These equivalent spellings use the row's explicit market, never a market
@@ -145,7 +152,7 @@ export function buildChatFollowUpContext(
   stockCode: string,
   stockName: string | null,
   report?: AnalysisReport | null,
-  index: ReadonlyArray<RegisteredIndexIdentity> = [],
+  index: ReadonlyArray<StockIdentityRow> = [],
   assetType?: 'stock' | 'index',
 ): ChatFollowUpContext {
   const context: ChatFollowUpContext = {

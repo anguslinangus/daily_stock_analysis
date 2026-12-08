@@ -33,7 +33,6 @@ import { getReportText, resolveReportTextLanguage } from '../utils/reportLanguag
 import {
   findMatchingStockCode,
   includesStockCode,
-  resolveRegisteredIndexCanonical,
 } from '../utils/stockCode';
 import { useStockIndex } from '../hooks/useStockIndex';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
@@ -133,7 +132,7 @@ const ChatPage: React.FC = () => {
   const [agentStatus, setAgentStatus] = useState<AgentStatusResponse | null>(null);
   const [agentStatusError, setAgentStatusError] = useState<ParsedApiError | null>(null);
   const [agentStatusChecking, setAgentStatusChecking] = useState(true);
-  // The registry is used only to validate report hints, never to confirm Chat state.
+  // The stock index is used only to validate report hints, never to confirm Chat state.
   const { index: stockIndex, loading: stockIndexLoading } = useStockIndex();
 
   const watchlistMessageTimerRef = useRef<number | null>(null);
@@ -511,7 +510,7 @@ const ChatPage: React.FC = () => {
       // Nothing to follow up — only clear when there actually ARE stale query
       // params. Skipping the empty case avoids redundant `replace: true`
       // navigations on every effect re-run (the gate below legitimately re-runs
-      // as status/registry state settles), which would otherwise clobber
+      // as status/stock-index state settles), which would otherwise clobber
       // subsequent RouterProvider navigation state asserted by other tests.
       if (searchParams.size === 0) {
         return;
@@ -527,12 +526,7 @@ const ChatPage: React.FC = () => {
       return;
     }
 
-    // Registry canonical first for explicit index follow-ups (sh000016 /
-    // 000016.SH / 930955.CSI / csi930955) so the report-follow-up canonical is
-    // preserved end-to-end; the sanitize contract is untouched and remains the
-    // stock fail-open when the registry is unavailable or the code unregistered.
-    const registryCanonical = resolveRegisteredIndexCanonical(stockIndex, rawStockCode);
-    const stock = registryCanonical ?? sanitizeFollowUpStockCode(rawStockCode);
+    const stock = sanitizeFollowUpStockCode(rawStockCode);
     const name = sanitizeFollowUpStockName(searchParams.get('name'));
     const recordId = parseFollowUpRecordId(searchParams.get('recordId'));
 

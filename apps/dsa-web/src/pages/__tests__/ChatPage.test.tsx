@@ -7,7 +7,6 @@ import { UiLanguageProvider } from '../../contexts/UiLanguageContext';
 import { historyApi } from '../../api/history';
 import type { ActiveStockContext } from '../../api/agent';
 import type { Message, ProgressStep } from '../../stores/agentChatStore';
-import type { StockIndexItem } from '../../types/stockIndex';
 import { UI_LANGUAGE_STORAGE_KEY } from '../../utils/uiLanguage';
 import ChatPageComponent from '../ChatPage';
 import { ShellSlotProvider, useShellSlotContent } from '../../components/layout/ShellSlotContext';
@@ -44,10 +43,6 @@ const {
     { canonicalCode: 'GOOGL', displayCode: 'GOOGL', nameZh: '谷歌A', aliases: [], market: 'US', assetType: 'stock', active: true },
     { canonicalCode: 'BABA', displayCode: 'BABA', nameZh: '阿里巴巴', aliases: [], market: 'US', assetType: 'stock', active: true },
     { canonicalCode: '09988.HK', displayCode: '09988', nameZh: '阿里巴巴', aliases: [], market: 'HK', assetType: 'stock', active: true },
-    { canonicalCode: 'sh000016', displayCode: 'sh000016', nameZh: '上证50', aliases: ['000016.SH'], market: 'CN', assetType: 'index', active: true },
-    { canonicalCode: 'sz399001', displayCode: 'sz399001', nameZh: '深证成指', aliases: ['399001.SZ'], market: 'CN', assetType: 'index', active: true },
-    { canonicalCode: 'sh000300', displayCode: 'sh000300', nameZh: '沪深300', aliases: ['sz399300', '399300.SZ', '000300.SH', '000300.CSI'], market: 'CN', assetType: 'index', active: true },
-    { canonicalCode: 'csi930955', displayCode: '930955.CSI', nameZh: '红利低波100', aliases: [], market: 'CN', assetType: 'index', active: true },
   ];
   return {
     mockGetSkills: vi.fn(),
@@ -62,7 +57,7 @@ const {
     mockDownloadSession: vi.fn(),
     mockFormatSessionAsMarkdown: vi.fn(),
     mockStockIndex,
-    // Mutable registry-load state for the async window shared by every backend.
+    // Mutable stock-index load state for the async window shared by every backend.
     mockStockIndexState: {
       index: mockStockIndex,
       loading: false,
@@ -1988,47 +1983,13 @@ describe('ChatPage', () => {
     });
   });
 
-  it.each([
-    ['sh000016', 'sh000016'],
-    ['csi930955', 'csi930955'],
-    ['000016.SH', 'sh000016'],
-  ] as const)('restores the %s follow-up URL to the registry canonical and hides the stock-only watchlist action', async (stockParam, expectedCanonical) => {
-    render(
-      <MemoryRouter initialEntries={[`/chat?stock=${stockParam}`]}>
-        <ChatPage />
-      </MemoryRouter>,
-    );
-
-    const expectedPrompt = `请深入分析 ${expectedCanonical}`;
-    expect(await screen.findByDisplayValue(expectedPrompt)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: '送出' }));
-
-    await waitFor(() => {
-      expect(mockStartStream).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          message: expectedPrompt,
-          context: {
-            stock_code: expectedCanonical,
-            stock_name: null,
-          },
-        }),
-        expect.any(Object),
-      );
-    });
-
-    // The index canonical hides the stock-only watchlist action immediately.
-    expect(screen.queryByText('加入自选')).not.toBeInTheDocument();
-    expect(screen.queryByText('从自选删除')).not.toBeInTheDocument();
-  });
-
-  it('defers a default-backend index follow-up until the registry settles', async () => {
+  it('defers a default-backend follow-up until the stock index settles', async () => {
     mockStockIndexState.index = [];
     mockStockIndexState.loading = true;
     mockStockIndexState.loaded = false;
 
     const { rerender } = render(
-      <MemoryRouter initialEntries={['/chat?stock=sh000016']}>
+      <MemoryRouter initialEntries={['/chat?stock=HK00700']}>
         <ChatPage />
       </MemoryRouter>,
     );
@@ -2038,61 +1999,13 @@ describe('ChatPage', () => {
     mockStockIndexState.loading = false;
     mockStockIndexState.loaded = true;
     rerender(
-      <MemoryRouter initialEntries={['/chat?stock=sh000016']}>
+      <MemoryRouter initialEntries={['/chat?stock=HK00700']}>
         <ChatPage />
       </MemoryRouter>,
     );
 
-    expect(await screen.findByDisplayValue('请深入分析 sh000016')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('请深入分析 HK00700')).toBeInTheDocument();
   });
-
-  type RegistrySettleRow = [
-    string,
-    { index: typeof mockStockIndexState.index; error: Error | null; fallback: boolean },
-    string,
-  ];
-
-  it.each<RegistrySettleRow>([
-    [
-      'success settle with index data',
-      { index: mockStockIndex, error: null, fallback: false },
-      '请深入分析 sh000016',
-    ],
-  ])(
-    'releases the default-backend index follow-up after the shared registry settles: %s',
-    async (_scenario, finalRegistry, expectedPrompt) => {
-      mockStockIndexState.index = [];
-      mockStockIndexState.loading = true;
-      mockStockIndexState.error = null;
-      mockStockIndexState.fallback = false;
-      mockStockIndexState.loaded = false;
-
-      const { rerender } = render(
-        <MemoryRouter initialEntries={['/chat?stock=sh000016']}>
-          <ChatPage />
-        </MemoryRouter>,
-      );
-
-      await waitFor(() => {
-        expect(screen.queryByDisplayValue(/请深入分析 (SH000016|sh000016)/)).not.toBeInTheDocument();
-      });
-
-      // Settle regardless of outcome: success consumes the registry canonical;
-      // failure and an empty registry fail open to the stock path.
-      mockStockIndexState.index = finalRegistry.index;
-      mockStockIndexState.loading = false;
-      mockStockIndexState.error = finalRegistry.error;
-      mockStockIndexState.fallback = finalRegistry.fallback;
-      mockStockIndexState.loaded = true;
-      rerender(
-        <MemoryRouter initialEntries={['/chat?stock=sh000016']}>
-          <ChatPage />
-        </MemoryRouter>,
-      );
-
-      expect(await screen.findByDisplayValue(expectedPrompt)).toBeInTheDocument();
-    },
-  );
 
   it.each(['authoritative', 'legacy'] as const)(
     'does not restore a guessed stock from %s history when the store explicitly has no object', async (contract) => {
@@ -2260,25 +2173,20 @@ describe('extractStockCodeFromMessage', () => {
   });
 });
 
-describe('extractStockCodesFromMessage with a legacy index registry', () => {
-  // The hoisted mock still carries legacy SH/SZ/CSI index rows; mainland index
-  // forms are no longer extracted even when such rows are present.
-  const legacyIndex = mockStockIndex as unknown as StockIndexItem[];
-
-  it('ignores mainland SH/SZ/CSI index forms with or without a registry', () => {
+describe('extractStockCodesFromMessage with mainland index forms', () => {
+  it('ignores mainland SH/SZ/CSI index forms', () => {
     for (const message of ['分析 sh000016', '分析 000016.SH', '分析 930955.CSI', '分析 csi930955', '分析 sz399001']) {
-      expect(extractStockCodesFromMessage(message, legacyIndex)).toEqual([]);
       expect(extractStockCodesFromMessage(message)).toEqual([]);
     }
   });
 
-  it('keeps the legacy baseline for csi-prefixed forms without a registry (no output)', () => {
+  it('ignores csi-prefixed forms', () => {
     expect(extractStockCodesFromMessage('CSI930955')).toEqual([]);
     expect(extractStockCodesFromMessage('csi930955')).toEqual([]);
   });
 
-  it('still extracts HK/US codes alongside a legacy registry', () => {
-    expect(extractStockCodesFromMessage('比较 hk00700 和 AAPL', legacyIndex)).toEqual(['HK00700', 'AAPL']);
+  it('still extracts HK/US codes', () => {
+    expect(extractStockCodesFromMessage('比较 hk00700 和 AAPL')).toEqual(['HK00700', 'AAPL']);
   });
 });
 

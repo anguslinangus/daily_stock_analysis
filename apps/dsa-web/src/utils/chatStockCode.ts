@@ -1,6 +1,5 @@
 import { validateStockCode } from './validation';
-import { normalizeStockCode, resolveRegisteredIndexCanonical } from './stockCode';
-import type { StockIndexItem } from '../types/stockIndex';
+import { normalizeStockCode } from './stockCode';
 
 const EXCHANGE_PREFIXES = new Set(['SH', 'SZ', 'BJ', 'HK', 'US', 'SS']);
 const LOWERCASE_TICKER_CONTEXT_RE = /换成|改看|分析|看看|研究|诊断|比较|对比|\bvs\b|和[^，。,.!?！？]{0,40}比|差异(?!化)|区别|不同|相比|对照|比一比|哪个|哪只|哪一个|谁更|更值得|更适合|怎么选|选哪|二选一/i;
@@ -47,17 +46,11 @@ function isDeniedTickerCandidate(value: string, message: string): boolean {
   );
 }
 
-export function extractStockCodeFromMessage(
-  message: string,
-  index?: ReadonlyArray<StockIndexItem>,
-): string | null {
-  return extractStockCodesFromMessage(message, index)[0] ?? null;
+export function extractStockCodeFromMessage(message: string): string | null {
+  return extractStockCodesFromMessage(message)[0] ?? null;
 }
 
-export function extractStockCodesFromMessage(
-  message: string,
-  index?: ReadonlyArray<StockIndexItem>,
-): string[] {
+export function extractStockCodesFromMessage(message: string): string[] {
   // Mainland A-share forms (SH/SZ/BJ prefixes, .SH/.SZ suffixes, CSI indices,
   // bare six digits) are no longer extracted: the backend rejects them.
   const patterns = [
@@ -96,7 +89,7 @@ export function extractStockCodesFromMessage(
   const stockCodes: string[] = [];
   const seen = new Set<string>();
   // Spans of already-accepted tokens suppress strictly-inner matches so a
-  // dotted index alias never leaks its inner bare digits as a separate stock.
+  // dotted code never leaks its inner digits as a separate stock.
   const acceptedSpans: Array<{ start: number; end: number }> = [];
   for (const match of matches) {
     if (acceptedSpans.some((span) => match.index >= span.start && match.end <= span.end)) {
@@ -106,19 +99,6 @@ export function extractStockCodesFromMessage(
       continue;
     }
     if (isDeniedTickerCandidate(match.value, message)) {
-      continue;
-    }
-    // Registered index exact hit (canonical / display / explicit alias) — use
-    // the registry canonical verbatim; never stock-normalize it.
-    const registeredCanonical = index && index.length > 0
-      ? resolveRegisteredIndexCanonical(index, match.value)
-      : null;
-    if (registeredCanonical) {
-      acceptedSpans.push({ start: match.index, end: match.end });
-      if (!seen.has(registeredCanonical)) {
-        seen.add(registeredCanonical);
-        stockCodes.push(registeredCanonical);
-      }
       continue;
     }
     const { valid, normalized } = validateStockCode(match.value);

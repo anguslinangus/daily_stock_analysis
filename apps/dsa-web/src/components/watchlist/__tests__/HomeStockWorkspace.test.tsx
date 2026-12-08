@@ -215,7 +215,7 @@ describe('HomeStockWorkspace', () => {
       selectedAssetType: 'stock',
       watchlistRows: [
         { code: '000016', assetType: 'stock', analyzedToday: false },
-        { code: '000016.SH', assetType: 'index', identityKey: 'sh000016', analyzedToday: false,
+        { code: '000016.SH', assetType: 'index', analyzedToday: false,
           activeTask: { taskId: 'index-task', stockCode: 'sh000016', status: 'processing', progress: 25,
             reportType: 'simple', createdAt: '2026-10-01T09:20:00+08:00' } },
       ],
@@ -559,35 +559,6 @@ describe('HomeStockWorkspace', () => {
     const indexRowButton = screen.getByTestId('watchlist-row-sh000016').querySelector('button[aria-describedby]');
     const stockRowButton = screen.getByTestId('watchlist-row-000016').querySelector('button[aria-describedby]');
     expect(indexRowButton).toHaveAttribute('aria-current', 'true');
-    expect(stockRowButton).not.toHaveAttribute('aria-current');
-  });
-
-  it('selects an alias-form index row via its registry identity even without a latest detail (PR #2312)', () => {
-    renderWorkspace({
-      watchlistRows: [
-        {
-          code: '000016.SH',
-          assetType: 'index',
-          identityKey: 'sh000016',
-          analyzedToday: true,
-        },
-        {
-          code: '000016',
-          assetType: 'stock',
-          analyzedToday: true,
-        },
-      ],
-      selectedStockCode: 'sh000016',
-      selectedAssetType: 'index',
-    });
-
-    // No `selectedRecordId` and no latest detail on either row, so selection
-    // must come from the identity comparison: the canonical report pairs with
-    // the alias row through `identityKey` (HomePage's registry resolution) and
-    // never with the bare `000016` stock row.
-    const aliasRowButton = screen.getByTestId('watchlist-row-000016.SH').querySelector('button[aria-describedby]');
-    const stockRowButton = screen.getByTestId('watchlist-row-000016').querySelector('button[aria-describedby]');
-    expect(aliasRowButton).toHaveAttribute('aria-current', 'true');
     expect(stockRowButton).not.toHaveAttribute('aria-current');
   });
 

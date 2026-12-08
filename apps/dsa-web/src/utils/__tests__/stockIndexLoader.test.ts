@@ -244,7 +244,7 @@ describe('stockIndexLoader', () => {
 
       expect(result.loaded).toBe(true);
       expect(result.fallback).toBe(false);
-      // Registered index rows flow to autocomplete/search/group consumers.
+      // Index rows flow to autocomplete/search/group consumers.
       expect(result.data.some(item => item.assetType === 'index')).toBe(true);
       const indexRow = result.data.find(item => item.assetType === 'index');
       expect(indexRow?.canonicalCode).toBe('SPX');

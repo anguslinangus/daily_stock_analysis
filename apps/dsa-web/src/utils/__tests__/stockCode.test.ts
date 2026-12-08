@@ -5,7 +5,6 @@ import {
   findMatchingStockCode,
   includesStockCode,
   normalizeStockCode,
-  resolveRegisteredIndexCanonical,
   toAssetAwareCodeKey,
 } from '../stockCode';
 
@@ -122,24 +121,16 @@ describe('normalizeStockCode', () => {
 });
 
 describe('asset-aware identity keys (PR #2312)', () => {
-  const indexRows = [
-    { canonicalCode: 'sh000016', displayCode: 'sh000016', aliases: ['000016.SH'], assetType: 'index' },
-    { canonicalCode: 'csi930955', displayCode: '930955.CSI', aliases: ['930955.CSI'], assetType: 'index' },
-    { canonicalCode: 'sh000300', displayCode: 'sh000300', aliases: ['sz399300', '000300.SH', '000300.CSI'], assetType: 'index' },
-    { canonicalCode: '600519.SH', displayCode: '600519', aliases: [], assetType: 'stock' },
-  ];
-
-  it('buckets registered indices by lowercase canonical without stock folding', () => {
+  it('buckets stored index-tagged codes by lowercase code without stock folding', () => {
     expect(toAssetAwareCodeKey('sh000016', 'index')).toBe('sh000016');
     expect(toAssetAwareCodeKey('000016', 'stock')).toBe('000016');
     expect(toAssetAwareCodeKey('sh000016', 'index')).not.toBe(toAssetAwareCodeKey('000016', 'stock'));
   });
 
-  it('case-folds legacy uppercase index codes only and never regex-derives a canonical from aliases', () => {
-    // Backend guarantees API/task/report codes tagged assetType=index are
-    // already the parser canonical. The frontend only case-folds; it must not
-    // fabricate a canonical from prefixes/suffixes (000300.CSI -> csi000300 or
-    // sz399300 -> sz399300 would violate the registry single source of truth).
+  it('case-folds stored index-tagged codes only and never regex-derives another form', () => {
+    // Stored legacy reports tagged assetType=index keep their stored code. The
+    // frontend only case-folds; it must not fabricate another form from
+    // prefixes/suffixes.
     expect(toAssetAwareCodeKey('SH000016', 'index')).toBe('sh000016');
     expect(toAssetAwareCodeKey('CSI930955', 'index')).toBe('csi930955');
     expect(toAssetAwareCodeKey('000016.SH', 'index')).toBe('000016.sh');
@@ -160,26 +151,12 @@ describe('asset-aware identity keys (PR #2312)', () => {
     expect(toAssetAwareCodeKey('sh600519', undefined)).toBe('SH600519');
   });
 
-  it('resolves raw codes only through exact registry hits', () => {
-    expect(resolveRegisteredIndexCanonical(indexRows, 'sh000016')).toBe('sh000016');
-    expect(resolveRegisteredIndexCanonical(indexRows, 'SH000016')).toBe('sh000016');
-    expect(resolveRegisteredIndexCanonical(indexRows, '000016.SH')).toBe('sh000016');
-    expect(resolveRegisteredIndexCanonical(indexRows, 'sz399300')).toBe('sh000300');
-    expect(resolveRegisteredIndexCanonical(indexRows, '000300.CSI')).toBe('sh000300');
-    expect(resolveRegisteredIndexCanonical(indexRows, '000300.SH')).toBe('sh000300');
-    expect(resolveRegisteredIndexCanonical(indexRows, 'csi000300')).toBeNull();
-    expect(resolveRegisteredIndexCanonical(indexRows, '000016')).toBeNull();
-    expect(resolveRegisteredIndexCanonical(indexRows, '600519')).toBeNull();
-    expect(resolveRegisteredIndexCanonical(indexRows, 'sh600519')).toBeNull();
-    expect(resolveRegisteredIndexCanonical([], 'sh000016')).toBeNull();
-  });
-
   it('never folds an index with the same-code stock in equivalence', () => {
     expect(areAssetAwareCodesEquivalent('sh000016', 'index', 'sh000016', 'index')).toBe(true);
     expect(areAssetAwareCodesEquivalent('SH000016', 'index', 'sh000016', 'index')).toBe(true);
-    // Alias-form index codes are not canonicalized by the frontend — the backend
-    // guarantees canonical output — so an alias form never self-equates to the
-    // canonical and never folds with the bare stock either.
+    // Alias-form index codes are not canonicalized by the frontend, so an alias
+    // form never self-equates to another form and never folds with the bare
+    // stock either.
     expect(areAssetAwareCodesEquivalent('000016.SH', 'index', 'sh000016', 'index')).toBe(false);
     expect(areAssetAwareCodesEquivalent('000016.SH', 'index', '000016', 'stock')).toBe(false);
     expect(areAssetAwareCodesEquivalent('sh000016', 'index', '000016', 'stock')).toBe(false);
@@ -190,8 +167,8 @@ describe('asset-aware identity keys (PR #2312)', () => {
 
   it('folds case independently of the host locale (Turkish dotless-i safe)', () => {
     // Simulate the Turkish locale where `toLocaleLowerCase()` maps `I` to
-    // dotless `ı` — `CSI930955` would become `csı930955` and never match the
-    // registry canonical. The asset-aware helpers must use locale-independent
+    // dotless `ı` — `CSI930955` would become `csı930955` and never match its
+    // stored bucket. The asset-aware helpers must use locale-independent
     // `toLowerCase()` (plain ASCII namespace), so they keep working even when
     // `toLocaleLowerCase` is poisoned.
     const original = String.prototype.toLocaleLowerCase;
@@ -201,8 +178,6 @@ describe('asset-aware identity keys (PR #2312)', () => {
     try {
       expect(toAssetAwareCodeKey('CSI930955', 'index')).toBe('csi930955');
       expect(toAssetAwareCodeKey('SH000016', 'index')).toBe('sh000016');
-      expect(resolveRegisteredIndexCanonical(indexRows, 'CSI930955')).toBe('csi930955');
-      expect(resolveRegisteredIndexCanonical(indexRows, '000300.CSI')).toBe('sh000300');
     } finally {
       String.prototype.toLocaleLowerCase = original;
     }

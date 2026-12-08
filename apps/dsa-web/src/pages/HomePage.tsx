@@ -55,8 +55,7 @@ import type { RunFlowSnapshotSource } from '../types/runFlow';
 import { getTodayInShanghai } from '../utils/format';
 import { pushToast } from '../stores/toastStore';
 import { MARKET_REVIEW_REGION_ORDER } from '../utils/marketReviewRegion';
-import { useStockIndex } from '../hooks/useStockIndex';
-import { resolveRegisteredIndexCanonical, toAssetAwareCodeKey, type AssetAwareAssetType } from '../utils/stockCode';
+import { toAssetAwareCodeKey, type AssetAwareAssetType } from '../utils/stockCode';
 
 // Success is announced with a toast (role="status"); the in-place notice is only for progress and failures.
 type MarketReviewNotice = {
@@ -292,33 +291,17 @@ const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { t, language: uiLanguage } = useUiLanguage();
-  const {
-    index: stockIndexItems,
-    fallback: isStockIndexFallback,
-    loaded: isStockIndexLoaded,
-  } = useStockIndex();
-  // Registry is "ready" once loaded — or once an explicit fallback happened
-  // (load failure), which keeps the existing fail-open stock semantics.
-  const isStockIndexReady = isStockIndexLoaded || isStockIndexFallback;
-
-  // PR #2312: raw watchlist strings carry no asset type — only an exact
-  // canonical/display/alias hit on a loaded ``assetType=index`` registry row
-  // buckets the code as an index; anything else keeps the legacy stock
-  // normalization (fail-open). Backend-tagged items/tasks/reports never touch
-  // the registry — they use their explicit asset type directly.
+  // Raw watchlist strings carry no asset type and always use the stock
+  // normalization; backend-tagged items/tasks/reports use their explicit type.
   const getWatchlistCodeIdentity = useCallback(
     (code: string | null | undefined): { key: string; assetType: AssetAwareAssetType } => {
       const trimmed = (code ?? '').trim();
       if (!trimmed) {
         return { key: '', assetType: 'stock' };
       }
-      const indexCanonical = resolveRegisteredIndexCanonical(stockIndexItems, trimmed);
-      if (indexCanonical) {
-        return { key: indexCanonical, assetType: 'index' };
-      }
       return { key: getStockCodeKey(trimmed, 'stock'), assetType: 'stock' };
     },
-    [stockIndexItems],
+    [],
   );
 
   const getWatchlistCodeKey = useCallback(
@@ -684,12 +667,7 @@ const HomePage: React.FC = () => {
     return itemsByCode;
   }, [stockBarItems]);
 
-  // Watchlist identity resolution must never run while the stock index registry
-  // is still loading: a raw index string (`sh000016`) would transiently fall
-  // into the stock bucket and cross-link with the same-code stock. The lookup
-  // stays off until the registry is loaded (or an explicit fallback happened),
-  // at which point the existing fail-open semantics apply.
-  const canLookupWatchlistHistory = isStockIndexReady && !isLoadingStockBar && isStockBarInitialLoadSettled;
+  const canLookupWatchlistHistory = !isLoadingStockBar && isStockBarInitialLoadSettled;
 
   const watchlistMissingHistoryEntries = useMemo(
     () => (
@@ -1140,10 +1118,6 @@ const HomePage: React.FC = () => {
       return {
         code,
         assetType: identity.assetType,
-        // Registry-derived canonical identity: lets the workspace match a
-        // canonical selected report against an alias-form raw watchlist row
-        // (e.g. `000016.SH` -> identityKey `sh000016`) without re-parsing.
-        identityKey: identity.key,
         latestItem,
         analyzedToday: !isTodayStatusLoading && !isTodayStatusUnknown && getShanghaiDateKey(latestItem?.lastAnalysisTime) === todayDateKey,
         isTodayStatusLoading,
@@ -1213,12 +1187,6 @@ const HomePage: React.FC = () => {
   }, [todayDateKey, todayHistoryItems]);
 
   const handleAnalyzeWatchlist = useCallback(async (mode: WatchlistAnalyzeMode) => {
-    // The workspace button is disabled while the registry loads, but keep this
-    // guard at the action boundary so no alternate caller can dedupe an index
-    // alias with a same-code stock using the temporary fail-open key.
-    if (!isStockIndexReady) {
-      return;
-    }
     if (mode === 'pending' && watchlistTodayStatusBlocked) {
       setBatchAnalyzeStatus({
         variant: 'warning',
@@ -1356,7 +1324,6 @@ const HomePage: React.FC = () => {
     }
   }, [
     getWatchlistCodeKey,
-    isStockIndexReady,
     notify,
     pendingWatchlistCodes,
     refreshActiveTasks,
@@ -1408,7 +1375,7 @@ const HomePage: React.FC = () => {
           activeTab={sidebarWorkspaceTab}
           onTabChange={setSidebarWorkspaceTab}
           watchlistRows={watchlistRows}
-          watchlistLoading={watchlistState.isLoading || !isStockIndexReady}
+          watchlistLoading={watchlistState.isLoading}
           watchlistActioning={watchlistState.isActioning}
           watchlistMessage={watchlistState.actionMessage}
           onAddToWatchlist={watchlistState.addToWatchlist}
@@ -1445,7 +1412,6 @@ const HomePage: React.FC = () => {
       isDeletingStock,
       isLoadingStockBar,
       isLoadingTodayAnalysisItems,
-      isStockIndexReady,
       isTaskPanelCollapsed,
       todayAnalysisLoadFailed,
       mergedStockBarItems,

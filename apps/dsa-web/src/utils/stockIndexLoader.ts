@@ -49,7 +49,7 @@ export async function loadStockIndex(): Promise<IndexLoadResult> {
       ? unpackTuples(data as StockIndexTuple[])
       : data as StockIndexItem[];
 
-    // Registered index rows flow to autocomplete/search/group consumers. The
+    // Index rows flow to autocomplete/search/group consumers. The
     // per-consumer gates (popular keeps stock-only) are enforced by each
     // consumer, not by a global filter here.
     const visibleItems = items;
