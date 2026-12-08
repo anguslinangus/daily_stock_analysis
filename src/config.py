@@ -2429,6 +2429,17 @@ class Config:
                 if isinstance(val, str) and val.startswith('os.environ/'):
                     env_name = val.split('/', 1)[1]
                     params[key] = os.getenv(env_name, '')
+            # LiteLLM Router merges deployment litellm_params into every call, so a
+            # YAML temperature would bypass request-level omission for models that
+            # reject it (e.g. Claude 5+, GPT-5); drop it at load time.
+            wire_model = str(params.get('model') or '')
+            if 'temperature' in params and llm_generation_params.should_omit_litellm_temperature(wire_model):
+                params.pop('temperature', None)
+                _logger.warning(
+                    "LITELLM_CONFIG: ignoring litellm_params.temperature for %s "
+                    "(model rejects temperature; provider default is used)",
+                    wire_model,
+                )
 
         _logger.info(f"LITELLM_CONFIG: loaded {len(model_list)} model deployment(s) from {path}")
         return model_list

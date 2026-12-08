@@ -185,14 +185,60 @@ def _matches_model_family(model: str, family: str) -> bool:
     return any(part == family or part.startswith(f"{family}-") for part in _model_parts(model))
 
 
+# Anthropic Claude model ids, with or without provider prefixes such as
+# ``anthropic/``, ``vertex_ai/``, ``openrouter/anthropic/`` or Bedrock's
+# ``us.anthropic.`` / ``global.anthropic.`` dotted prefixes. Both naming orders
+# are accepted: ``claude-sonnet-5-5`` and ``claude-5-sonnet``.
+_ANTHROPIC_TIERS = r"(?P<tier>opus|sonnet|haiku|fable|mythos)"
+_ANTHROPIC_VERSION = r"(?P<major>\d+)(?:[.\-](?P<minor>\d{1,2}))?"
+_ANTHROPIC_TIER_VERSION_PATTERN = re.compile(
+    rf"(?:^|\.)claude-{_ANTHROPIC_TIERS}-{_ANTHROPIC_VERSION}(?=$|[.\-@])"
+)
+_ANTHROPIC_VERSION_TIER_PATTERN = re.compile(
+    rf"(?:^|\.)claude-{_ANTHROPIC_VERSION}-{_ANTHROPIC_TIERS}(?=$|[.\-@])"
+)
+
+
+def _is_anthropic_sampling_removed_part(part: str) -> bool:
+    """Return whether a model token names a Claude model that rejects ``temperature``.
+
+    Claude 5+ models (Opus / Sonnet / Haiku / Fable / Mythos) and Claude Opus
+    4.7+ reject ``temperature`` / ``top_p`` / ``top_k`` (or any non-default
+    value), so the request must rely on the provider default. Date-only ids
+    such as ``claude-sonnet-20250514`` are not treated as versions.
+    """
+    for pattern in (_ANTHROPIC_TIER_VERSION_PATTERN, _ANTHROPIC_VERSION_TIER_PATTERN):
+        match = pattern.search(part)
+        if match is None:
+            continue
+        tier = match.group("tier")
+        if tier in {"fable", "mythos"}:
+            return True
+        major = int(match.group("major"))
+        if major >= 100:
+            continue
+        if major >= 5:
+            return True
+        minor = match.group("minor")
+        if tier == "opus" and major == 4 and minor is not None and int(minor) >= 7:
+            return True
+    return False
+
+
 def _should_omit_litellm_temperature(model: str) -> bool:
     """Return whether a model family should rely on the provider default temperature."""
     return any(
         part.startswith(("gpt-5", "gpt5", "gpt-6", "gpt6"))
         or part in {"o1", "o3", "o4"}
         or part.startswith(("o1-", "o3-", "o4-"))
+        or _is_anthropic_sampling_removed_part(part)
         for part in _model_parts(model)
     )
+
+
+def should_omit_litellm_temperature(model: str) -> bool:
+    """Public wrapper: whether ``model`` must be called without ``temperature``."""
+    return _should_omit_litellm_temperature(model)
 
 
 def get_fixed_litellm_temperature(

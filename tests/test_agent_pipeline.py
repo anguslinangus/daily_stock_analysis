@@ -2878,6 +2878,73 @@ class TestAgentConstructionChain(unittest.TestCase):
         self.assertEqual(mock_completion.call_args_list[0].kwargs["temperature"], 0.2)
         self.assertNotIn("temperature", mock_completion.call_args_list[1].kwargs)
 
+    def _claude_adapter(self, model):
+        mock_cfg = SimpleNamespace(
+            agent_litellm_model="",
+            litellm_model=model,
+            litellm_fallback_models=[],
+            llm_model_list=[],
+            llm_temperature=0.2,
+            gemini_api_keys=[],
+            anthropic_api_keys=[],
+            openai_api_keys=[],
+            deepseek_api_keys=[],
+            openai_base_url=None,
+        )
+        from src.agent.llm_adapter import LLMToolAdapter
+        adapter = LLMToolAdapter(config=mock_cfg)
+        adapter._router = None
+        response = SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content="agent ok", tool_calls=[]))],
+            usage=SimpleNamespace(prompt_tokens=1, completion_tokens=2, total_tokens=3),
+        )
+        return adapter, response
+
+    @patch("src.agent.llm_adapter.Router")
+    def test_llm_adapter_omits_temperature_for_claude_5_family(self, _mock_router):
+        """Claude 5+ models reject temperature, so agent calls must not send it."""
+        from src.llm.generation_params import clear_litellm_generation_param_recovery_cache
+
+        clear_litellm_generation_param_recovery_cache()
+        for model in ("anthropic/claude-haiku-5-5", "bedrock/us.anthropic.claude-opus-5-5-v1:0"):
+            adapter, response = self._claude_adapter(model)
+            with patch("src.agent.llm_adapter.litellm.completion", return_value=response) as mock_completion:
+                result = adapter._call_litellm_model(
+                    [{"role": "user", "content": "hi"}],
+                    [],
+                    model,
+                    temperature=0.2,
+                )
+            self.assertEqual(result.content, "agent ok")
+            self.assertEqual(mock_completion.call_count, 1)
+            self.assertNotIn("temperature", mock_completion.call_args.kwargs, model)
+
+    @patch("src.agent.llm_adapter.Router")
+    def test_llm_adapter_retries_once_on_deprecated_temperature(self, _mock_router):
+        """A provider 'temperature is deprecated' error retries once without temperature."""
+        from src.llm.generation_params import clear_litellm_generation_param_recovery_cache
+
+        clear_litellm_generation_param_recovery_cache()
+        model = "anthropic/claude-sonnet-4-6"
+        adapter, response = self._claude_adapter(model)
+        with patch("src.agent.llm_adapter.litellm.completion") as mock_completion:
+            mock_completion.side_effect = [
+                RuntimeError("invalid_request_error: `temperature` is deprecated for this model."),
+                response,
+            ]
+            result = adapter._call_litellm_model(
+                [{"role": "user", "content": "hi"}],
+                [],
+                model,
+                temperature=0.2,
+            )
+
+        self.assertEqual(result.content, "agent ok")
+        self.assertEqual(mock_completion.call_count, 2)
+        self.assertEqual(mock_completion.call_args_list[0].kwargs["temperature"], 0.2)
+        self.assertNotIn("temperature", mock_completion.call_args_list[1].kwargs)
+        clear_litellm_generation_param_recovery_cache()
+
     @patch("src.agent.llm_adapter.Router")
     def test_llm_adapter_legacy_router_recovery_cache_is_scoped_to_endpoint(self, mock_router):
         """Legacy multi-key Router recoveries should not leak across base URLs."""
