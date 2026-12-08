@@ -110,10 +110,8 @@ def determine_market_and_type(code: str) -> tuple:
     """
     if code.isdigit():
         if len(code) == 5:
-            # Five digits: likely HK stock or legacy B-share.
-            if code.startswith('0') or code.startswith('2'):
-                return 'HK', 'stock'
-            return 'CN', 'stock'
+            # Five digits: always a Hong Kong stock (never mainland).
+            return 'HK', 'stock'
         elif len(code) == 6:
             # Six digits: A-share universe.
             if code.startswith('6'):

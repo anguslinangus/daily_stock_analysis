@@ -21,6 +21,12 @@ from src.services.stock_list_parser import (
     serialize_stock_list,
     split_stock_list,
 )
+from src.market_context import detect_market
+from src.services.market_symbol_utils import (
+    UnsupportedMarketError,
+    ensure_not_mainland_a_share,
+    is_mainland_a_share_code,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -89,6 +95,33 @@ class TestContract2BareCodeDefaultsToStock:
         assert target.asset_type == ParseStatus.STOCK
         assert target.exchange == "HK"
         assert target.canonical_id == "hk00700"
+
+    @pytest.mark.parametrize(
+        "raw, canonical",
+        [
+            ("12345", "hk12345"),
+            ("80737", "hk80737"),
+            ("09988", "hk09988"),
+            ("00700", "hk00700"),
+        ],
+    )
+    def test_every_bare_5_digit_code_is_hk_never_cn(
+        self, raw: str, canonical: str
+    ) -> None:
+        # Five-digit bare codes are Hong Kong regardless of the leading digit;
+        # the retired mainland market must never surface as ``CN``/``cn…``.
+        target = parse_analysis_target(raw)
+        assert target.asset_type == ParseStatus.STOCK
+        assert target.exchange == "HK"
+        assert target.canonical_id == canonical
+        assert detect_market(raw) == "hk"
+        assert not is_mainland_a_share_code(raw)
+
+    def test_bare_6_digit_code_is_still_rejected_as_mainland(self) -> None:
+        assert is_mainland_a_share_code("600519")
+        with pytest.raises(UnsupportedMarketError) as excinfo:
+            ensure_not_mainland_a_share("600519")
+        assert excinfo.value.error_code == "unsupported_market_cn"
 
     def test_bare_hk_4_digit_is_stock(self) -> None:
         target = parse_analysis_target("0941")
@@ -663,3 +696,29 @@ class TestIndexAliasMatrix:
         target = parse_analysis_target("CSIQ")
         assert target.asset_type == ParseStatus.STOCK
         assert target.canonical_id == "CSIQ"
+
+
+# ---------------------------------------------------------------------------
+# The stock-index generator script shares the bare-code market rule.
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "code, canonical",
+    [
+        ("12345", "12345.HK"),
+        ("80737", "80737.HK"),
+        ("09988", "09988.HK"),
+        ("00700", "00700.HK"),
+    ],
+)
+def test_generate_stock_index_maps_every_5_digit_code_to_hk(
+    code: str, canonical: str
+) -> None:
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+    from generate_stock_index import build_canonical_code, determine_market_and_type
+
+    market, asset_type = determine_market_and_type(code)
+    assert (market, asset_type) == ("HK", "stock")
+    assert build_canonical_code(code, market) == canonical

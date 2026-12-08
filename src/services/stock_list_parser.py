@@ -250,10 +250,11 @@ def _classify_bare_code(bare: str) -> Tuple[str, str]:
                 return "SZ", ParseStatus.STOCK
             return "CN", ParseStatus.STOCK
         if len(bare) == 5:
-            # Five-digit numeric — HK stock or legacy B-share.
-            if bare.startswith("0") or bare.startswith("2"):
-                return "HK", ParseStatus.STOCK
-            return "CN", ParseStatus.STOCK
+            # Five-digit numeric codes are Hong Kong whatever the leading
+            # digit (``00700`` / ``09988`` / ``80737``), matching
+            # ``market_context.detect_market`` and ``is_hk_stock_code``; the
+            # retired mainland market is never inferred from five digits.
+            return "HK", ParseStatus.STOCK
         if len(bare) == 4:
             # E.g. HK short codes like 0001, 0941.
             return "HK", ParseStatus.STOCK

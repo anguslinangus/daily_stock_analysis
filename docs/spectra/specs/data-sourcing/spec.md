@@ -174,6 +174,7 @@ The system SHALL recognise mainland China A-share codes with one shared function
 | `AAPL` | accepted, market `us` |
 | `HK00700` | accepted, market `hk` |
 | `00700.HK` | accepted, market `hk` |
+| `12345` | accepted, market `hk` (every bare five-digit code is Hong Kong, never `cn`) |
 | `2330.TW` | accepted, market `tw` |
 | `7203.T` | accepted, market `jp` |
 | `005930.KS` | accepted, market `kr` |
