@@ -411,7 +411,6 @@ tests:
   - apps/dsa-web/src/utils/__tests__/remarkReportMarks.test.ts
   - tests/test_formatters.py
   - tests/test_ask_command.py
-  - tests/test_smoke_bot_index_entry.py
   - tests/test_analyzer_prompt_plain_text.py
   - apps/dsa-web/src/components/report/__tests__/ReportPlanPanel.test.tsx
   - tests/test_market_review.py
@@ -577,7 +576,6 @@ tests:
   - apps/dsa-web/src/utils/__tests__/remarkReportMarks.test.ts
   - tests/test_formatters.py
   - tests/test_ask_command.py
-  - tests/test_smoke_bot_index_entry.py
   - tests/test_analyzer_prompt_plain_text.py
   - apps/dsa-web/src/components/report/__tests__/ReportPlanPanel.test.tsx
   - tests/test_market_review.py

@@ -168,6 +168,9 @@ The system SHALL recognise mainland China A-share codes with one shared function
 | `830799.BJ` | rejected |
 | `920001` | rejected |
 | `006208` | rejected, message suggests `006208.TW` |
+| `sh000016` | rejected |
+| `csi000300` | rejected |
+| `000300.CSI` | rejected |
 | `AAPL` | accepted, market `us` |
 | `HK00700` | accepted, market `hk` |
 | `00700.HK` | accepted, market `hk` |
