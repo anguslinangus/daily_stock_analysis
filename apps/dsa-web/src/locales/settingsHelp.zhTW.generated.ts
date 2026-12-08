@@ -830,6 +830,7 @@ export const SETTINGS_HELP_ZH_TW: { help: Record<string, SettingsHelpContent>; f
         "影響 schedule 模式下自動分析頻率、啟動行為和通知推播時間。"
       ],
       "notes": [
+        "SCHEDULE_TIME / SCHEDULE_TIMES 按執行機器或容器的本地時區（TZ）計算；預設 06:30 以 UTC+8 為準，對應美股收盤之後，其他時區請自行換算。",
         "注意執行環境時區，容器和伺服器時區可能與本地不同。",
         "SCHEDULE_RUN_IMMEDIATELY 仍是啟動期行為；儲存後不會立即觸發一次分析。"
       ]

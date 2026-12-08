@@ -152,7 +152,7 @@ function formatEnvBackupFilename(isDesktopRuntime: boolean) {
 }
 
 const SCHEDULE_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-const SCHEDULER_DEFAULT_TIME = '18:00';
+const SCHEDULER_DEFAULT_TIME = '06:30';
 const SCHEDULER_SETTING_KEYS = new Set([
   'SCHEDULE_ENABLED',
   'SCHEDULE_TIME',

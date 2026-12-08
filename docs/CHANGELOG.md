@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [改进] 每日排程改为美股收盘后：GitHub Actions `00-daily-analysis.yml` cron 由 `0 10 * * 1-5`（北京时间 18:00）改为 `30 22 * * 1-5`（UTC 22:30，美东 EST/EDT 收盘后，台北时间次日 06:30）；本地排程 `SCHEDULE_TIME` 默认值由 `18:00` 改为 `06:30`（按运行机器/容器本地时区计算，默认值以 UTC+8 为准），Web 设置页新增时间点默认值同步，文档补充时区说明
 - [修复] 陆股移除收尾：既有 `market=cn` 持股账户不论请求带何种 `market` 都不再接受新增交易、资金流水、公司行动或账户编辑（HTTP 400 `unsupported_market_cn`，讯息指明账户而非误称代码为陆股），删除仍可用；`StockAnalysisPipeline.run` 与机器人 `/batch` 跳过 `STOCK_LIST` 中的旧陆股代码（单股流程遇到陆股直接失败、不调用 LLM）；`PUT /api/v1/system/config` 与 `.env` 导入写入含陆股代码的 `STOCK_LIST` 回 400（`issues[].code` 与 `error_code` 均为 `unsupported_market_cn`），自选股增删时自动剔除旧陆股代码；`GET /api/v1/stocks/{code}/profile` 对陆股代码回 400 `unsupported_market_cn`；情报去重、选股记录与排程去重键缺省市场改为 `us`
 - [改进] 移除陆股（沪深京）市场支持（BREAKING）：仅支持港股、美股、日股、韩股、台股；分析、自选股、警示、持股交易、决策信号、Agent 问股与机器人遇到陆股代码（如 600519、000001.SZ、SH600519、830799.BJ）回 HTTP 400 / 错误码 `unsupported_market_cn`，`--stocks` 含陆股时结束码 1，`STOCK_LIST` 与 Futu 持仓导入略过陆股并记录一次日志；既有 `market=cn` 的历史、持仓账户、决策信号仍可读取与删除，但不可新增写入，Web 显示「陆股（已停用）」
 - [改进] 移除陆股数据源与依赖：删除 akshare、tushare、efinance、baostock、pytdx、tickflow、mini-racer 与 TickPlus、妙想、腾讯直连、东财补丁等 fetcher；港股改由 Futu、Longbridge、YFinance 提供（`FUTU_HK_REALTIME_SOURCE_PRIORITY` 默认 `futu,longbridge,yfinance`，旧值中的 `akshare` 忽略并警告一次）；Docker 与桌面打包不再收集 AkShare 资料与 MiniRacer

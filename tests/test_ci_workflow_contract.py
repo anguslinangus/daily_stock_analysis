@@ -234,3 +234,16 @@ def test_browser_fixture_and_default_smoke_entrypoints_stay_separate() -> None:
     default = next(step for step in steps if step.get("run") == "npm run test:smoke")
     assert default["env"]["DSA_WEB_SMOKE_PASSWORD"] == ""
     assert any(step.get("run") == "npx playwright test --config playwright.fixture.config.ts" for step in steps)
+
+
+def test_daily_analysis_schedule_runs_after_us_close() -> None:
+    """The daily workflow must fire after the 16:00 ET US close in EST and EDT."""
+    workflow = _workflow(".github/workflows/00-daily-analysis.yml")
+    crons = [entry["cron"] for entry in workflow["on"]["schedule"]]
+    assert crons == ["30 22 * * 1-5"]
+
+    minute, hour, _dom, _month, weekdays = crons[0].split()
+    utc_minutes = int(hour) * 60 + int(minute)
+    # US close is 16:00 ET = 21:00 UTC (EST, UTC-5) / 20:00 UTC (EDT, UTC-4).
+    assert utc_minutes > 21 * 60
+    assert weekdays == "1-5"

@@ -635,6 +635,7 @@ const settingsHelpZhCN: SettingsHelpMap = {
     ],
     impact: ['影响 schedule 模式下自动分析频率、启动行为和通知推送时间。'],
     notes: [
+      'SCHEDULE_TIME / SCHEDULE_TIMES 按运行机器或容器的本地时区（TZ）计算；默认 06:30 以 UTC+8 为准，对应美股收盘之后，其他时区请自行换算。',
       '注意运行环境时区，容器和服务器时区可能与本地不同。',
       'SCHEDULE_RUN_IMMEDIATELY 仍是启动期行为；保存后不会立即触发一次分析。',
     ],
@@ -1764,6 +1765,7 @@ const settingsHelpEnUS: SettingsHelpMap = {
     ],
     impact: ['Affects automatic analysis frequency, startup behavior, and notification timing in schedule mode.'],
     notes: [
+      'SCHEDULE_TIME / SCHEDULE_TIMES use the local timezone (TZ) of the machine or container; the 06:30 default assumes UTC+8, after the US close. Convert for other timezones.',
       'Check the runtime timezone, especially in containers and servers.',
       'SCHEDULE_RUN_IMMEDIATELY remains a startup-time setting; saving it does not trigger an immediate analysis run.',
     ],

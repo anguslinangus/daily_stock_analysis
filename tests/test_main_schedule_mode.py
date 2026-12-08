@@ -1584,7 +1584,7 @@ class MainScheduleModeTestCase(unittest.TestCase):
             self.assertEqual(provider(), "18:00")
 
     def test_schedule_time_provider_falls_back_to_system_default_on_clear(self) -> None:
-        """When SCHEDULE_TIME is cleared/removed from config, provider returns '18:00'."""
+        """When SCHEDULE_TIME is cleared/removed from config, provider returns '06:30'."""
         with patch.dict(
             os.environ,
             {"SCHEDULE_TIME": "09:30"},
@@ -1598,10 +1598,10 @@ class MainScheduleModeTestCase(unittest.TestCase):
             return_value={},
         ):
             provider = main._build_schedule_time_provider("09:30")
-            self.assertEqual(provider(), "18:00")
+            self.assertEqual(provider(), "06:30")
 
     def test_schedule_time_provider_falls_back_to_system_default_on_empty(self) -> None:
-        """When SCHEDULE_TIME is empty string in config, provider returns '18:00'."""
+        """When SCHEDULE_TIME is empty string in config, provider returns '06:30'."""
         with patch.dict(
             os.environ,
             {"SCHEDULE_TIME": "09:30"},
@@ -1615,7 +1615,7 @@ class MainScheduleModeTestCase(unittest.TestCase):
             return_value={"SCHEDULE_TIME": "  "},
         ):
             provider = main._build_schedule_time_provider("09:30")
-            self.assertEqual(provider(), "18:00")
+            self.assertEqual(provider(), "06:30")
 
     def test_single_run_keeps_cli_stock_override(self) -> None:
         args = self._make_args(stocks="AAPL,MSFT")

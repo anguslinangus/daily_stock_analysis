@@ -219,7 +219,7 @@ daily_stock_analysis/
 
 ### 5. 完成！
 
-默认每个工作日 **18:00（北京时间）** 自动执行。
+默认在美股收盘后执行：每周一到周五 **UTC 22:30**（美东 17:30 EST / 18:30 EDT，台北时间次日 06:30）。
 
 ---
 
@@ -492,7 +492,7 @@ Flex Web Service token 只能下载预先配置的 Flex 报表，不能下单、
 | `MARKET_REVIEW_COLOR_SCHEME` | 大盘复盘指数涨跌颜色：`green_up`=绿涨红跌（默认），`red_up`=红涨绿跌。仅影响有颜色的出口（Web、分享图片），对推送文字没有可见效果（推送以正负号表示涨跌） | `green_up` |
 | `TRADING_DAY_CHECK_ENABLED` | 交易日检查：默认 `true`，非交易日跳过执行；设为 `false` 或使用 `--force-run` 可强制执行（Issue #373） | `true` |
 | `SCHEDULE_ENABLED` | 启用定时任务 | `false` |
-| `SCHEDULE_TIME` | 定时执行时间 | `18:00` |
+| `SCHEDULE_TIME` | 定时执行时间（运行机器/容器本地时区；默认值以 UTC+8 美股收盘后为准） | `06:30` |
 | `SCHEDULE_TIMES` | 多个定时执行时间，逗号分隔；为空时使用 `SCHEDULE_TIME` | 空 |
 | `DSA_RUNTIME_SCHEDULER_TIMEOUT_SECONDS` | Web/API runtime scheduler 单次分析硬超时（秒，最小 60 秒）；超时后终止独立分析进程，不阻塞后续任务 | `2700` |
 | `DSA_TIMEOUT_PARTIAL_NOTIFY` | **默认开启（行为变化）**：硬超时后对已落库个股发送「部分完成」通知；此前超时不推送。`false` 时仍写入结构化 `last_error`，但不推送 | `true` |
@@ -791,19 +791,18 @@ python main.py --portfolio ibkr
 
 ```yaml
 schedule:
-  # UTC 时间，北京时间 = UTC + 8
-  - cron: '0 10 * * 1-5'   # 周一到周五 18:00（北京时间）
+  # GitHub Actions cron 一律使用 UTC
+  - cron: '30 22 * * 1-5'  # 周一到周五 UTC 22:30，美股 16:00 ET 收盘后（冬令时/夏令时均适用）
 ```
 
-常用时间对照：
+常用时间对照（台北/香港时间 = UTC + 8）：
 
-| 北京时间 | UTC cron 表达式 |
-|---------|----------------|
-| 09:30 | `'30 1 * * 1-5'` |
-| 12:00 | `'0 4 * * 1-5'` |
-| 15:00 | `'0 7 * * 1-5'` |
-| 18:00 | `'0 10 * * 1-5'` |
-| 21:00 | `'0 13 * * 1-5'` |
+| 目标时点 | 台北时间 | UTC cron 表达式 |
+|---------|---------|----------------|
+| 美股收盘后（默认） | 次日 06:30 | `'30 22 * * 1-5'` |
+| 台股收盘后 | 14:00 | `'0 6 * * 1-5'` |
+| 日股/韩股收盘后 | 15:00 | `'0 7 * * 1-5'` |
+| 港股收盘后 | 16:30 | `'30 8 * * 1-5'` |
 
 #### GitHub Actions 非交易日手动运行（Issue #461 / #466）
 
@@ -830,12 +829,14 @@ schedule:
 
 ### 本地定时任务
 
-内建的定时任务调度器支持每天在指定时间（默认 18:00）运行分析。
+内建的定时任务调度器支持每天在指定时间（默认 06:30）运行分析。
+
+> 时区说明：`SCHEDULE_TIME` / `SCHEDULE_TIMES` 按运行机器或容器的**本地时区**（`TZ`）计算，不会自动换算成美东时间。默认 06:30 以 UTC+8（台北/香港）为准，对应前一个美股交易日收盘之后；若机器位于其他时区，请自行换算，或为 Docker 容器设置 `TZ`。交易日检查仍按各市场本地日期判断，不受此设置影响。
 
 #### 命令行方式
 
 ```bash
-# 启动定时模式（启动时立即执行一次，随后每天 18:00 执行）
+# 启动定时模式（启动时立即执行一次，随后每天 06:30 执行）
 python main.py --schedule
 
 # 启动定时模式（启动时不执行，仅等待下次定时触发）
@@ -855,8 +856,8 @@ python main.py --schedule --no-run-immediately
 | 变量名 | 说明 | 默认值 | 示例 |
 |--------|------|:-------:|:-----:|
 | `SCHEDULE_ENABLED` | 是否启用定时任务 | `false` | `true` |
-| `SCHEDULE_TIME` | 每日执行时间 (HH:MM) | `18:00` | `09:30` |
-| `SCHEDULE_TIMES` | 多个每日执行时间，逗号分隔；为空时使用 `SCHEDULE_TIME` | 空 | `09:20,12:30,15:10,18:00` |
+| `SCHEDULE_TIME` | 每日执行时间 (HH:MM，本地时区) | `06:30` | `07:00` |
+| `SCHEDULE_TIMES` | 多个每日执行时间，逗号分隔；为空时使用 `SCHEDULE_TIME` | 空 | `06:30,14:00` |
 | `DSA_RUNTIME_SCHEDULER_TIMEOUT_SECONDS` | Web/API runtime scheduler 单次分析硬超时（秒，最小 60 秒） | `2700` | `3600` |
 | `DSA_TIMEOUT_PARTIAL_NOTIFY` | **默认开启（行为变化）**：硬超时后是否推送已落库个股的部分完成通知；此前超时不推送 | `true` | `false` |
 | `SCHEDULE_RUN_IMMEDIATELY` | 定时模式启动时是否立即运行一次；未显式设置时沿用 `RUN_IMMEDIATELY` 的运行时覆盖语义 | `true` | `false` |

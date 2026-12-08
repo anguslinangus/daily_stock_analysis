@@ -219,7 +219,7 @@ journalctl -u stock-analyzer -f
 | Config Item | Default | Description |
 |--------|--------|------|
 | `SCHEDULE_ENABLED` | `false` | Enable scheduled tasks |
-| `SCHEDULE_TIME` | `18:00` | Daily execution time |
+| `SCHEDULE_TIME` | `06:30` | Daily execution time (machine/container local timezone) |
 | `MARKET_REVIEW_ENABLED` | `true` | Enable market review |
 | `AIHUBMIX_KEY` | - | AIHubMix one-key multi-model access |
 | `SERPAPI_API_KEYS` | - | SerpAPI realtime financial news search (recommended) |
@@ -446,22 +446,22 @@ git push
 
 ### Schedule Details
 
-Default configuration: **Monday to Friday, 18:00 Beijing Time** auto-execution
+Default configuration: **Monday to Friday, 22:30 UTC** (after the US close; 17:30 EST / 18:30 EDT, 06:30 next morning in Taipei)
 
 Modify time: Edit cron expression in `.github/workflows/00-daily-analysis.yml`:
 
 ```yaml
 schedule:
-  - cron: '0 10 * * 1-5'  # UTC time, +8 = Beijing time
+  - cron: '30 22 * * 1-5'  # UTC time; Taipei/Hong Kong = UTC + 8
 ```
 
 Common cron examples:
 | Expression | Description |
 |--------|------|
-| `'0 10 * * 1-5'` | Mon-Fri 18:00 (Beijing) |
-| `'30 7 * * 1-5'` | Mon-Fri 15:30 (Beijing) |
-| `'0 10 * * *'` | Daily 18:00 (Beijing) |
-| `'0 2 * * 1-5'` | Mon-Fri 10:00 (Beijing) |
+| `'30 22 * * 1-5'` | Mon-Fri 22:30 UTC, after the US close (default) |
+| `'0 6 * * 1-5'` | Mon-Fri 14:00 Taipei, after the TW close |
+| `'30 8 * * 1-5'` | Mon-Fri 16:30 Taipei, after the HK close |
+| `'30 22 * * *'` | Daily 22:30 UTC |
 
 ### Modify Watchlist
 

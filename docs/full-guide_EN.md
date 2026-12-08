@@ -196,7 +196,7 @@ To get started quickly, you need at minimum:
 
 ### 5. Done!
 
-Default schedule: Every weekday at **18:00 (Beijing Time)** automatic execution.
+Default schedule: after the US close, Monday to Friday at **22:30 UTC** (17:30 EST / 18:30 EDT, 06:30 next morning in Taipei).
 
 ---
 
@@ -428,7 +428,7 @@ A Flex Web Service token can only download pre-configured Flex reports; it canno
 | `MARKET_REVIEW_REGION` | Market review region: hk (HK stocks), us (US stocks), jp (JP stocks), kr (KR stocks), tw (Taiwan), both (all five markets: hk,us,jp,kr,tw); comma subsets such as `us,hk` are supported. A legacy `cn` value is skipped with one warning | `us` |
 | `MARKET_REVIEW_COLOR_SCHEME` | Index change color style in market reviews: `green_up` = green gains/red losses (default), `red_up` = red gains/green losses. It only affects colored outputs (Web, share images) and has no visible effect on push text, which shows changes as signed numbers | `green_up` |
 | `SCHEDULE_ENABLED` | Enable scheduled tasks | `false` |
-| `SCHEDULE_TIME` | Scheduled execution time | `18:00` |
+| `SCHEDULE_TIME` | Scheduled execution time (machine/container local timezone; the default assumes UTC+8 after the US close) | `06:30` |
 | `SCHEDULE_TIMES` | Multiple scheduled execution times, comma-separated; falls back to `SCHEDULE_TIME` when empty | empty |
 | `DSA_RUNTIME_SCHEDULER_TIMEOUT_SECONDS` | Hard timeout in seconds for each Web/API runtime scheduler analysis (minimum 60); the isolated analysis process is terminated on timeout so later runs can continue | `2700` |
 | `DSA_TIMEOUT_PARTIAL_NOTIFY` | **Default on (behavior change):** after a hard timeout, send a partial notification for analyses already saved to history; previously timeout sent no per-stock push. When `false`, structured `last_error` is still recorded but no push is sent | `true` |
@@ -737,30 +737,31 @@ Edit `.github/workflows/00-daily-analysis.yml`:
 
 ```yaml
 schedule:
-  # UTC time, Beijing time = UTC + 8
-  - cron: '0 10 * * 1-5'   # Monday to Friday 18:00 (Beijing Time)
+  # GitHub Actions cron always uses UTC
+  - cron: '30 22 * * 1-5'  # Mon-Fri 22:30 UTC, after the 16:00 ET US close (EST and EDT)
 ```
 
-Common time reference:
+Common time reference (Taipei/Hong Kong time = UTC + 8):
 
-| Beijing Time | UTC cron expression |
-|---------|----------------|
-| 09:30 | `'30 1 * * 1-5'` |
-| 12:00 | `'0 4 * * 1-5'` |
-| 15:00 | `'0 7 * * 1-5'` |
-| 18:00 | `'0 10 * * 1-5'` |
-| 21:00 | `'0 13 * * 1-5'` |
+| Target | Taipei time | UTC cron expression |
+|---------|---------|----------------|
+| After US close (default) | 06:30 next day | `'30 22 * * 1-5'` |
+| After TW close | 14:00 | `'0 6 * * 1-5'` |
+| After JP/KR close | 15:00 | `'0 7 * * 1-5'` |
+| After HK close | 16:30 | `'30 8 * * 1-5'` |
 
 ### Local Scheduled Tasks
 
 ```bash
-# Start scheduled mode (default 18:00 execution)
+# Start scheduled mode (default 06:30 execution, machine local time)
 python main.py --schedule
 
 # Or use crontab
 crontab -e
-# Add: 0 18 * * 1-5 cd /path/to/project && python main.py
+# Add: 30 6 * * 2-6 cd /path/to/project && python main.py
 ```
+
+> Timezone: `SCHEDULE_TIME` / `SCHEDULE_TIMES` are evaluated in the **local timezone** (`TZ`) of the machine or container; they are not converted to US Eastern time. The 06:30 default assumes UTC+8 (Taipei/Hong Kong), which is after the previous US session closes. Convert it if your machine runs in another timezone, or set `TZ` for Docker containers. Trading-day checks still use each market's local date and are not affected.
 
 > Note: Scheduled mode reloads the saved `STOCK_LIST` before each run. If you also pass `--stocks`, it will not pin future scheduled executions to the startup snapshot; use a normal one-off run when you want to analyze a temporary stock list.
 >

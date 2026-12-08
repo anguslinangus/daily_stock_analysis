@@ -1318,8 +1318,8 @@ class Config:
     
     # === 定时任务配置 ===
     schedule_enabled: bool = False            # 是否启用定时任务
-    schedule_time: str = "18:00"              # 每日推送时间（HH:MM 格式）
-    schedule_times: List[str] = field(default_factory=lambda: ["18:00"])
+    schedule_time: str = "06:30"              # 每日推送时间（HH:MM，运行机器本地时区；默认对应 UTC+8 美股收盘后）
+    schedule_times: List[str] = field(default_factory=lambda: ["06:30"])
     schedule_run_immediately: bool = True     # 启动时是否立即执行一次
     # 定时模式启动立即执行的当日去重开关：当天已有成功全量分析记录时跳过启动补跑；
     # 设为 false 可完全旁路该行为（回到上游"每次启动都立即执行"的现状）
@@ -1879,7 +1879,7 @@ class Config:
         )
         schedule_time_value = cls._resolve_env_value(
             'SCHEDULE_TIME',
-            default='18:00',
+            default='06:30',
             prefer_env_file=True,
         )
         schedule_times_value = cls._resolve_env_value(
@@ -2277,10 +2277,10 @@ class Config:
                 default='false',
                 prefer_env_file=True,
             ).lower() == 'true',
-            schedule_time=(schedule_time_value or '18:00').strip() or '18:00',
+            schedule_time=(schedule_time_value or '06:30').strip() or '06:30',
             schedule_times=normalize_schedule_times(
                 schedule_times_value,
-                fallback_time=(schedule_time_value or '18:00').strip() or '18:00',
+                fallback_time=(schedule_time_value or '06:30').strip() or '06:30',
             ),
             schedule_run_immediately=schedule_run_immediately,
             schedule_startup_dedup=schedule_startup_dedup,
