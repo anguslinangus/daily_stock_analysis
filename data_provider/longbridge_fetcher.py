@@ -41,6 +41,8 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_STATIC_INFO_TTL = 86400  # 24h
 _DEFAULT_CONNECTION_COOLDOWN_SECONDS = 15
+# history_candlesticks_by_date returns at most 1000 candles per request.
+_DAILY_WINDOW_DAYS = 900
 
 
 def _static_info_ttl_seconds() -> int:
@@ -885,18 +887,25 @@ class LongbridgeFetcher(BaseFetcher):
         start_dt = datetime.strptime(start_date, "%Y-%m-%d").date()
         end_dt = datetime.strptime(end_date, "%Y-%m-%d").date()
 
-        try:
-            candles = ctx.history_candlesticks_by_date(
-                symbol,
-                Period.Day,
-                AdjustType.ForwardAdjust,
-                start_dt,
-                end_dt,
-            )
-        except Exception as e:
-            if self._is_connection_error(e):
-                self._mark_connection_cooldown(e)
-            raise
+        # A single by-date request returns at most 1000 candles, so a multi-year range
+        # (K-line 3Y/5Y) is read in windows of under 1000 calendar days (~700 bars each).
+        candles = []
+        window_start = start_dt
+        while window_start <= end_dt:
+            window_end = min(end_dt, window_start + timedelta(days=_DAILY_WINDOW_DAYS - 1))
+            try:
+                candles.extend(ctx.history_candlesticks_by_date(
+                    symbol,
+                    Period.Day,
+                    AdjustType.ForwardAdjust,
+                    window_start,
+                    window_end,
+                ) or [])
+            except Exception as e:
+                if self._is_connection_error(e):
+                    self._mark_connection_cooldown(e)
+                raise
+            window_start = window_end + timedelta(days=1)
 
         if not candles:
             return pd.DataFrame()
@@ -921,7 +930,15 @@ class LongbridgeFetcher(BaseFetcher):
                 "turnover": safe_float(getattr(c, "turnover", None)),
             })
 
-        return pd.DataFrame(rows)
+        if not rows:
+            return pd.DataFrame()
+        # Windows never overlap, but keep one ascending bar per day regardless.
+        return (
+            pd.DataFrame(rows)
+            .drop_duplicates(subset="date", keep="last")
+            .sort_values("date")
+            .reset_index(drop=True)
+        )
 
     def _normalize_data(self, df: pd.DataFrame, stock_code: str) -> pd.DataFrame:
         """Normalize column names to standard format."""

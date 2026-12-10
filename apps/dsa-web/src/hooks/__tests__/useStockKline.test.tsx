@@ -1,7 +1,14 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KLineBar } from '../../api/stocks';
-import { clearStockKlineCache, getKlineRequestDays, useStockKline, type KLineRange } from '../useStockKline';
+import {
+  clearStockKlineCache,
+  getKlineRequestDays,
+  KLINE_RANGE_BARS,
+  KLINE_RANGES,
+  useStockKline,
+  type KLineRange,
+} from '../useStockKline';
 
 const { mockGetHistory } = vi.hoisted(() => ({ mockGetHistory: vi.fn() }));
 
@@ -30,6 +37,8 @@ describe('useStockKline', () => {
     ['2M', 72],
     ['6M', 156],
     ['1Y', 282],
+    ['3Y', 786],
+    ['5Y', 1290],
   ] as const)('requests %s with days=%s', async (range, days) => {
     expect(getKlineRequestDays(range)).toBe(days);
     mockGetHistory.mockResolvedValue(makeBars(10));
@@ -102,7 +111,29 @@ describe('useStockKline', () => {
 
   it('asks for the days elapsed since the report day on top of the range', () => {
     expect(getKlineRequestDays('2M', '2026-11-08', new Date('2026-11-18T12:00:00Z'))).toBe(72 + 11);
-    expect(getKlineRequestDays('1Y', '2026-01-01', new Date('2026-11-18T12:00:00Z'))).toBe(365);
+    expect(getKlineRequestDays('1Y', '2026-01-01', new Date('2026-11-18T12:00:00Z'))).toBe(282 + 322);
+  });
+
+  it('caps the request at the API limit of 2000 bars', () => {
+    expect(getKlineRequestDays('5Y', '2025-01-01', new Date('2026-11-18T12:00:00Z'))).toBe(1290 + 687);
+    expect(getKlineRequestDays('5Y', '2024-01-01', new Date('2026-11-18T12:00:00Z'))).toBe(2000);
+  });
+
+  it('offers the ranges in ascending order with 3Y and 5Y last', () => {
+    expect(KLINE_RANGES).toEqual(['1M', '2M', '6M', '1Y', '3Y', '5Y']);
+    expect(KLINE_RANGE_BARS['3Y']).toBe(756);
+    expect(KLINE_RANGE_BARS['5Y']).toBe(1260);
+  });
+
+  it('shows every bar of a short listing at 5Y', async () => {
+    mockGetHistory.mockResolvedValue(makeBars(125));
+    const { result } = renderHook(() => useStockKline('SPCX', '5Y'));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(mockGetHistory).toHaveBeenCalledWith('SPCX', 1290);
+    expect(result.current.bars).toHaveLength(125);
+    expect(result.current.ma20).toHaveLength(125);
+    expect(result.current.ma20[18]).toBeNull();
+    expect(result.current.ma20[19]).not.toBeNull();
   });
 
   it('reports errors without caching them and retries on demand', async () => {

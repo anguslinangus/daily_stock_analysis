@@ -58,6 +58,8 @@ const RANGE_LABEL_KEYS: Record<KLineRange, UiTextKey> = {
   '2M': 'report.kline.range.2M',
   '6M': 'report.kline.range.6M',
   '1Y': 'report.kline.range.1Y',
+  '3Y': 'report.kline.range.3Y',
+  '5Y': 'report.kline.range.5Y',
 };
 
 const useContainerWidth = (): [React.RefCallback<HTMLDivElement>, number] => {

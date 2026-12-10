@@ -25,6 +25,9 @@ logger = logging.getLogger(__name__)
 # market-local offset here to keep provider_timestamp / stale_seconds correct.
 _HK_UPDATE_TIME_OFFSET = timezone(timedelta(hours=8))
 
+# request_history_kline pages of 1000 bars; 5 pages cover the API's 2000-bar cap with room.
+_MAX_KLINE_PAGES = 5
+
 # futu-api's synchronous OpenQuoteContext constructor retries forever while
 # OpenD is unreachable, so connect asynchronously and wait a bounded time for
 # the protocol handshake (status READY), then skip Futu for a cooldown window.
@@ -356,16 +359,27 @@ class FutuFetcher(BaseFetcher):
             return pd.DataFrame()
         try:
             import futu as ft
-            ret, data, _ = ctx.request_history_kline(
-                symbol,
-                start=start_date,
-                end=end_date,
-                ktype=ft.KLType.K_DAY,
-                autype=ft.AuType.NONE,
-                max_count=1000,
-            )
-            if ret != ft.RET_OK or data is None or data.empty:
-                return pd.DataFrame()
+            # A page holds at most 1000 bars from the start date onward; a multi-year range
+            # (K-line 5Y) needs the following pages or the newest bars would be missing.
+            pages = []
+            page_req_key = None
+            for _ in range(_MAX_KLINE_PAGES):
+                ret, data, page_req_key = ctx.request_history_kline(
+                    symbol,
+                    start=start_date,
+                    end=end_date,
+                    ktype=ft.KLType.K_DAY,
+                    autype=ft.AuType.NONE,
+                    max_count=1000,
+                    page_req_key=page_req_key,
+                )
+                if ret != ft.RET_OK or data is None or data.empty:
+                    # A failed later page would leave only old bars: let the next source answer.
+                    return pd.DataFrame()
+                pages.append(data)
+                if page_req_key is None:
+                    break
+            data = pd.concat(pages, ignore_index=True)
             return data.rename(columns={"time_key": "date", "turnover": "amount"})
         except Exception as exc:
             logger.warning("[Futu] daily data failed(%s): %s", symbol, exc)

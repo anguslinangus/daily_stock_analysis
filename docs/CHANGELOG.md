@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [新功能] 报告 K 线范围新增 3Y（756 根）与 5Y（1260 根）；`GET /api/v1/stocks/{code}/history?days=` 的 `days` 明确为「最多返回最近 days 根日 K」（原先按 2 倍日历日抓取且不裁剪，`days=365` 实际回约 500 根），上限由 365 提高到 2000（5Y + 均线预热 30 根 + 旧报告距今天数）；上市较短的股票照常显示现有全部 K 线；Futu 日线改为分页读完（单页 1000 根），Longbridge 长区间按 900 日历日分段请求，避免多年区间缺最新 K 线；AlphaVantage 仍为 compact（约 100 根）
 - [新功能] Web 股票搜索实时补充：内置索引命中少于 3 条且输入至少 2 个字符时，前端在约 300ms 防抖后调用新增的 `GET /api/v1/stocks/search?q=&limit=`（yfinance Search，3 秒超时、失败返回空列表、按查询缓存 10 分钟），把索引未收录的新上市港/美/日/韩/台股票与 ETF 接在本地结果之后（按规范代码去重、标「实时」，选取行为与索引候选一致）；陆股代码一律过滤；搜索候选新增台股市场标签
 - [修复] 5 位纯数字代码一律判为港股：`12345`、`80737` 等非 0/2 开头的 5 位代码不再被 `parse_analysis_target` 与 `scripts/generate_stock_index.py` 归为陆股（`cn12345` / `12345.SH`），改为 `hk12345` / `12345.HK`，与 `detect_market`、`is_hk_stock_code` 及 Web `normalizeStockCode` 一致
 - [改进] 移除陆股指数注册表（`IndexRegistry`）与 `sh`/`sz`/`csi` 指数入口：`sh000016`、`csi000300`、`000300.CSI` 等陆股指数代码在 API、CLI、Bot、Agent 问股统一以 `unsupported_market_cn` 拒绝；`stock_index_remote_service` 并入 `src/data/stock_index_loader.py`，删除 `scripts/smoke_bot_index_entry.py` 与启动时依赖注册表的 `canonical_id` 修复；Web 首页/问股不再按注册表解析指数；旧历史中的陆股指数报告仍可按原代码（含 `.SH`/`.SS`/`.CSI` 写法）查看与删除

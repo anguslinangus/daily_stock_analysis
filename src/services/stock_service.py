@@ -97,7 +97,7 @@ class StockService:
         Args:
             stock_code: 股票代码
             period: K 线周期 (daily/weekly/monthly)
-            days: 获取天数
+            days: 最多返回的日 K 根数（交易日，取最近 days 根）
             
         Returns:
             历史行情数据字典
@@ -122,7 +122,13 @@ class StockService:
             if df is None or df.empty:
                 logger.warning(f"获取 {stock_code} 历史数据失败")
                 return {"stock_code": stock_code, "period": period, "data": []}
-            
+
+            # `days` 是日 K 根数：数据源按约 2 倍日历日抓取（含假日余量），这里只保留
+            # 最近的 days 根；上市不足 days 根时原样返回全部现有资料。
+            if "date" in df.columns:
+                df = df.sort_values("date")
+            df = df.tail(max(1, int(days)))
+
             # 获取股票名称
             stock_name = manager.get_stock_name(stock_code)
             

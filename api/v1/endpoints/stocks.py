@@ -56,6 +56,10 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+# `/history?days=` 上限（日 K 根数）：Web K 线 5Y 1260 根 + 均线预热 30 根，
+# 再留约 700 根给较旧报告（窗口需结束在报告当日）。
+HISTORY_MAX_DAYS = 2000
+
 # 须在 /{stock_code} 路由之前定义
 ALLOWED_MIME_STR = ", ".join(ALLOWED_MIME)
 
@@ -577,7 +581,15 @@ def get_stock_quote(stock_code: str) -> StockQuote:
 def get_stock_history(
     stock_code: str,
     period: str = Query("daily", description="K 线周期", pattern="^(daily|weekly|monthly)$"),
-    days: int = Query(30, ge=1, le=365, description="获取天数")
+    days: int = Query(
+        30,
+        ge=1,
+        le=HISTORY_MAX_DAYS,
+        description=(
+            "最多返回的日 K 根数（交易日），返回最近的 days 根；上市较短时返回全部现有资料。"
+            f"上限 {HISTORY_MAX_DAYS}：Web 5Y（1260 根）+ 均线预热 30 根 + 旧报告距今天数"
+        ),
+    )
 ) -> StockHistoryResponse:
     """
     获取股票历史行情
@@ -587,8 +599,8 @@ def get_stock_history(
     Args:
         stock_code: 股票代码
         period: K 线周期 (daily/weekly/monthly)
-        days: 获取天数
-        
+        days: 最多返回的日 K 根数（最近 days 根）
+
     Returns:
         StockHistoryResponse: 历史行情数据
     """

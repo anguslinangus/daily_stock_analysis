@@ -124,6 +124,28 @@ describe('KLineChart', () => {
     expect(mockGetHistory).toHaveBeenLastCalledWith('PLTR', 156);
   });
 
+  it('offers 3Y and 5Y and draws 1260 candles at 5Y', async () => {
+    mockGetHistory.mockResolvedValue(makeBars(1400));
+    renderChart();
+    await screen.findByRole('img');
+    expect(screen.getByRole('button', { name: '3Y' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '5Y' }));
+    await waitFor(() => expect(screen.getByRole('img').querySelectorAll('[data-candle-body]').length).toBe(1260));
+    expect(screen.getByRole('img').querySelectorAll('[data-volume-bar]').length).toBe(1260);
+    expect(screen.getByRole('button', { name: '5Y' })).toHaveAttribute('aria-pressed', 'true');
+    expect(mockGetHistory).toHaveBeenLastCalledWith('PLTR', 1290);
+  });
+
+  it('draws every bar of a short listing at 5Y without an error', async () => {
+    mockGetHistory.mockResolvedValue(makeBars(125));
+    renderChart(<Harness initialRange="5Y" />);
+    const chart = await screen.findByRole('img');
+    expect(chart.querySelectorAll('[data-candle-body]')).toHaveLength(125);
+    expect(screen.queryByRole('button', { name: '重試' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '5Y' })).not.toBeDisabled();
+  });
+
   it('shows an error sentence and retries the request', async () => {
     mockGetHistory.mockRejectedValueOnce(new Error('500'));
     renderChart();

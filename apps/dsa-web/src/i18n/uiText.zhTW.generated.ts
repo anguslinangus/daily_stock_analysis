@@ -1343,6 +1343,8 @@ export const UI_TEXT_ZH_TW: Record<UiTextKey, string> = {
   "report.kline.range.2M": "2M",
   "report.kline.range.6M": "6M",
   "report.kline.range.1Y": "1Y",
+  "report.kline.range.3Y": "3Y",
+  "report.kline.range.5Y": "5Y",
   "report.kline.loading": "正在載入日 K 線",
   "report.kline.empty": "沒有日線資料",
   "report.kline.error": "無法載入 K 線資料",

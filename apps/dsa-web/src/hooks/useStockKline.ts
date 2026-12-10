@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { stocksApi, type KLineBar } from '../api/stocks';
 import { computeSma } from '../utils/kline';
 
-export type KLineRange = '1M' | '2M' | '6M' | '1Y';
+export type KLineRange = '1M' | '2M' | '6M' | '1Y' | '3Y' | '5Y';
 export type StockKlineStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
 
 /** Bars displayed per range (about 21 trading days a month). */
@@ -11,13 +11,16 @@ export const KLINE_RANGE_BARS: Record<KLineRange, number> = {
   '2M': 42,
   '6M': 126,
   '1Y': 252,
+  '3Y': 756,
+  '5Y': 1260,
 };
 
-export const KLINE_RANGES: KLineRange[] = ['1M', '2M', '6M', '1Y'];
+export const KLINE_RANGES: KLineRange[] = ['1M', '2M', '6M', '1Y', '3Y', '5Y'];
 
 /** Extra bars requested so MA20 is defined from the first displayed bar. */
 const MA_WARMUP_BARS = 30;
-const MAX_HISTORY_DAYS = 365;
+/** The API's `days` limit (bars): 5Y + warm-up with room for an older report's window. */
+const MAX_HISTORY_DAYS = 2000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Calendar days from `endDate` (YYYY-MM-DD) to today, 0 when absent or in the future. */
@@ -34,7 +37,9 @@ const daysSince = (endDate: string | null | undefined, today: Date): number => {
 
 /**
  * The `days` query for a range: displayed bars plus MA warm-up, plus the days elapsed since the
- * chart's end date so an older report still gets its own window. Capped by the API (365).
+ * chart's end date so an older report still gets its own window. The API returns at most the
+ * latest `days` daily bars; calendar days elapsed over-cover the trading bars since the end date.
+ * Capped by the API (2000).
  */
 export const getKlineRequestDays = (range: KLineRange, endDate?: string | null, today: Date = new Date()): number => (
   Math.min(MAX_HISTORY_DAYS, KLINE_RANGE_BARS[range] + MA_WARMUP_BARS + daysSince(endDate, today))
@@ -110,8 +115,8 @@ const EMPTY: Omit<StockKlineResult, 'status' | 'retry'> = {
 /**
  * Daily bars for the K-line chart. With `endDate` (the report's effective daily bar date) the
  * window ends at that day so the chart matches the report; without it, at the latest bar. Moving
- * averages use every close up to the window's last bar. The backend's `days` unit is not
- * documented, so the number of returned bars is never assumed.
+ * averages use every close up to the window's last bar. The backend returns at most `days` bars
+ * (fewer for a short listing), so the number of returned bars is never assumed.
  */
 export function useStockKline(code: string | null, range: KLineRange, endDate?: string | null): StockKlineResult {
   const days = getKlineRequestDays(range, endDate);
