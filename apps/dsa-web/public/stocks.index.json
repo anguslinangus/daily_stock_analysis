@@ -26153,5 +26153,7 @@
 ["018260.KS","018260.KS","三星SDS","sanxingSDS","sxSDS",["Samsung SDS","삼성에스디에스"],"KR","stock",true,100],
 ["011200.KS","011200.KS","HMM","HMM","HMM",["现代商船"],"KR","stock",true,100],
 ["090430.KS","090430.KS","爱茉莉太平洋","aimolitaipingyang","amltpy",["Amorepacific","아모레퍼시픽"],"KR","stock",true,100],
-["086520.KQ","086520.KQ","Ecopro","Ecopro","Ecopro",["에코프로"],"KR","stock",true,100]
+["086520.KQ","086520.KQ","Ecopro","Ecopro","Ecopro",["에코프로"],"KR","stock",true,100],
+["SPCX","SPCX","SPACE EXPLORATION TECHNOLOGIES","SPACE EXPLORATION TECHNOLOGIES","SPACE EXPLORATION TECHNOLOGIES",["SPACEX"],"US","stock",true,100],
+["ANT","ANT","ANTHROPIC","ANTHROPIC","ANTHROPIC",[],"US","stock",true,100]
 ]
