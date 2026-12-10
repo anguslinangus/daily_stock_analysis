@@ -891,6 +891,7 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "US": "美股",
     "JP": "日股",
     "KR": "韓股",
+    "TW": "台股",
     "INDEX": "指數",
     "ETF": "ETF"
   },
@@ -899,6 +900,9 @@ export const FEATURE_TEXT_ZH_TW: Record<string, unknown> = {
     "prefix": "前綴",
     "contains": "包含",
     "fuzzy": "模糊"
+  },
+  "STOCK_SUGGESTION_SOURCE_LABELS": {
+    "live": "即時"
   },
   "REPORT_TYPE_LABELS": {
     "simple": "普通",

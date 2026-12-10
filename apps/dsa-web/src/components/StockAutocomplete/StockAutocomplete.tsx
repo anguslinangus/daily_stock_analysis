@@ -16,6 +16,14 @@ import { suggestionOptionId } from './suggestionIds';
 import { cn } from '../../utils/cn';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { Market } from '../../types/stockIndex';
+import { stocksApi } from '../../api/stocks';
+import { liveItemToSuggestion, type LiveStockSearchFn } from '../../utils/liveStockSearch';
+
+/** Live listing search for tickers the frozen index does not carry yet. */
+const searchLiveSuggestions: LiveStockSearchFn = async (query, signal) =>
+  (await stocksApi.searchLive(query, { signal })).map(liveItemToSuggestion);
+
+const AUTOCOMPLETE_OPTIONS = { liveSearch: searchLiveSuggestions };
 
 const AUTOCOMPLETE_INPUT_CLASS =
   'input-surface input-focus h-11 w-full rounded-[var(--radius)] border bg-transparent px-4 text-sm transition-all disabled:cursor-not-allowed disabled:opacity-60';
@@ -134,7 +142,7 @@ function StockAutocompleteInner({
     setIsComposing,
     runtimeFallback,
     error: autocompleteError,
-  } = useAutocomplete(index);
+  } = useAutocomplete(index, AUTOCOMPLETE_OPTIONS);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const prevValueRef = useRef(value);

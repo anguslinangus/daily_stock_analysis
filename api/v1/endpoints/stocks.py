@@ -9,6 +9,7 @@
 2. POST /api/v1/stocks/parse-import 解析 CSV/Excel/剪贴板
 3. GET /api/v1/stocks/{code}/quote 实时行情接口
 4. GET /api/v1/stocks/{code}/history 历史行情接口
+5. GET /api/v1/stocks/search 实时股票搜索（静态索引未收录的新上市标的）
 """
 
 import logging
@@ -26,6 +27,8 @@ from api.v1.schemas.stocks import (
     StockHistoryResponse,
     StockProfileResponse,
     StockQuote,
+    StockSearchItem,
+    StockSearchResponse,
 )
 from api.v1.schemas.history import WatchlistRequest, WatchlistResponse
 from api.v1.errors import reject_mainland_a_share
@@ -45,6 +48,7 @@ from src.services.stock_profile_service import InvalidStockProfileCode, StockPro
 from src.services.run_diagnostics import sanitize_diagnostic_text
 from src.services.market_symbol_utils import drop_mainland_a_share_codes
 from src.services.stock_list_parser import split_stock_list
+from src.services import stock_live_search
 from src.services.system_config_service import SystemConfigService
 from data_provider.base import normalize_stock_code
 
@@ -326,6 +330,31 @@ async def parse_import(request: Request) -> ExtractFromImageResponse:
     ]
     codes = list(dict.fromkeys(i.code for i in extract_items if i.code))
     return ExtractFromImageResponse(codes=codes, items=extract_items, raw_text=None)
+
+
+@router.get(
+    "/search",
+    response_model=StockSearchResponse,
+    summary="实时股票搜索",
+    description=(
+        "通过 yfinance Search 实时检索港/美/日/韩/台上市股票与 ETF，补充静态索引未收录的新上市标的。"
+        "陆股代码会被过滤；数据源超时或失败时返回空列表（不返回 5xx）。结果按查询缓存 10 分钟。"
+    ),
+)
+def search_stocks_live(
+    q: str = Query(..., min_length=1, max_length=stock_live_search.LIVE_SEARCH_MAX_QUERY_LENGTH, description="代码或名称关键词"),
+    limit: int = Query(
+        stock_live_search.LIVE_SEARCH_DEFAULT_LIMIT,
+        ge=1,
+        le=stock_live_search.LIVE_SEARCH_MAX_LIMIT,
+        description="最多返回条数",
+    ),
+) -> StockSearchResponse:
+    items = stock_live_search.search_live_stocks(q, limit=limit)
+    return StockSearchResponse(
+        query=q.strip(),
+        items=[StockSearchItem(**item) for item in items],
+    )
 
 
 @router.get(

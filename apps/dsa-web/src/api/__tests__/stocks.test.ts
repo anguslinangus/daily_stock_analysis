@@ -27,3 +27,36 @@ describe('stocksApi.getHistory', () => {
     expect(bars[1].volume).toBeNull();
   });
 });
+
+describe('stocksApi.searchLive', () => {
+  beforeEach(() => mockGet.mockReset());
+
+  it('calls the live search endpoint with the abort signal and maps valid rows to camelCase', async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        query: 'spacex',
+        source: 'yfinance',
+        items: [
+          { canonical_code: 'SPCX', display_code: 'SPCX', name: 'Space Exploration Technologies Corp.', market: 'US', asset_type: 'stock', exchange: 'NMS' },
+          { canonical_code: '2330.TW', display_code: '2330.TW', name: '', market: 'TW', asset_type: 'etf' },
+          { canonical_code: '600519.SS', display_code: '600519', name: 'Moutai', market: 'CN', asset_type: 'stock' },
+          { display_code: 'X', market: 'US' },
+        ],
+      },
+    });
+    const controller = new AbortController();
+
+    const items = await stocksApi.searchLive('spacex', { signal: controller.signal });
+
+    expect(mockGet).toHaveBeenCalledWith('/api/v1/stocks/search', { params: { q: 'spacex', limit: 8 }, signal: controller.signal });
+    expect(items).toEqual([
+      { canonicalCode: 'SPCX', displayCode: 'SPCX', name: 'Space Exploration Technologies Corp.', market: 'US', assetType: 'stock', exchange: 'NMS' },
+      { canonicalCode: '2330.TW', displayCode: '2330.TW', name: '2330.TW', market: 'TW', assetType: 'etf', exchange: '' },
+    ]);
+  });
+
+  it('returns an empty list when the payload has no items', async () => {
+    mockGet.mockResolvedValue({ data: {} });
+    await expect(stocksApi.searchLive('zz')).resolves.toEqual([]);
+  });
+});

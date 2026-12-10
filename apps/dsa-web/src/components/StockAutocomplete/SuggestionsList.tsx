@@ -8,7 +8,11 @@ import { Badge } from '../common';
 import { cn } from '../../utils/cn';
 import { suggestionOptionId } from './suggestionIds';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
-import { STOCK_SUGGESTION_MARKET_LABELS, STOCK_SUGGESTION_MATCH_LABELS } from '../../locales/featureText';
+import {
+  STOCK_SUGGESTION_MARKET_LABELS,
+  STOCK_SUGGESTION_MATCH_LABELS,
+  STOCK_SUGGESTION_SOURCE_LABELS,
+} from '../../locales/featureText';
 
 export interface SuggestionsListProps {
   /** Suggestion list */
@@ -77,7 +81,7 @@ export function SuggestionsList({
             </div>
           </div>
 
-          <MatchTypeBadge matchType={suggestion.matchType} />
+          {suggestion.source === 'live' ? <LiveSourceBadge /> : <MatchTypeBadge matchType={suggestion.matchType} />}
         </li>
       ))}
     </ul>
@@ -89,6 +93,7 @@ const MARKET_BADGE_CONFIG = {
   US: { className: 'border-border bg-hover text-secondary-text' },
   JP: { className: 'border-border bg-hover text-secondary-text' },
   KR: { className: 'border-border bg-hover text-secondary-text' },
+  TW: { className: 'border-border bg-hover text-secondary-text' },
   INDEX: { className: 'border-border bg-hover text-secondary-text' },
   ETF: { className: 'border-border bg-hover text-secondary-text' },
 } as const;
@@ -124,6 +129,16 @@ function MatchTypeBadge({ matchType }: { matchType: string }) {
   return (
     <Badge variant="default" size="sm" className={cn('shrink-0 shadow-none', config.className)}>
       {STOCK_SUGGESTION_MATCH_LABELS[language][matchKey]}
+    </Badge>
+  );
+}
+
+/** Same neutral badge as an exact match: the row came from the live listing search, not the index. */
+function LiveSourceBadge() {
+  const { language } = useUiLanguage();
+  return (
+    <Badge variant="default" size="sm" className="shrink-0 border-border bg-hover text-secondary-text shadow-none">
+      {STOCK_SUGGESTION_SOURCE_LABELS[language].live}
     </Badge>
   );
 }

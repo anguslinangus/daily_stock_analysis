@@ -96,6 +96,25 @@ class ExtractFromImageResponse(BaseModel):
     raw_text: Optional[str] = Field(None, description="原始 LLM 响应（调试用）")
 
 
+class StockSearchItem(BaseModel):
+    """实时搜索命中的一条上市标的（形状对齐前端 stocks.index.json 行）"""
+
+    canonical_code: str = Field(..., description="规范代码，如 SPCX / 00700.HK / 7203.T / 2330.TW")
+    display_code: str = Field(..., description="展示代码，如 SPCX / 00700 / 7203.T")
+    name: str = Field(..., description="上市名称（Yahoo longname/shortname）")
+    market: Literal["US", "HK", "JP", "KR", "TW"] = Field(..., description="市场")
+    asset_type: Literal["stock", "etf"] = Field(..., description="资产类型")
+    exchange: str = Field("", description="Yahoo 交易所代码，如 NMS / HKG")
+
+
+class StockSearchResponse(BaseModel):
+    """实时股票搜索结果（失败时 items 为空，不返回 5xx）"""
+
+    query: str = Field(..., description="原始查询（已去除首尾空白）")
+    source: Literal["yfinance"] = Field("yfinance", description="数据来源")
+    items: List[StockSearchItem] = Field(default_factory=list, description="命中结果")
+
+
 class StockHistoryResponse(BaseModel):
     """股票历史行情响应"""
     

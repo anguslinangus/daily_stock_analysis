@@ -552,17 +552,23 @@ export function screeningExplanationQualityLabel(language: UiLanguage, quality: 
   return SCREENING_EXPLANATION_QUALITY_LABELS[language][value] ?? value;
 }
 
-export type StockSuggestionMarket = 'HK' | 'US' | 'JP' | 'KR' | 'INDEX' | 'ETF';
+export type StockSuggestionMarket = 'HK' | 'US' | 'JP' | 'KR' | 'TW' | 'INDEX' | 'ETF';
 export type StockSuggestionMatchType = 'exact' | 'prefix' | 'contains' | 'fuzzy';
 
 export const STOCK_SUGGESTION_MARKET_LABELS: Record<UiLanguage, Record<StockSuggestionMarket, string>> = withZhTw('STOCK_SUGGESTION_MARKET_LABELS', {
-  zh: { HK: '港股', US: '美股', JP: '日股', KR: '韩股', INDEX: '指数', ETF: 'ETF' },
-  en: { HK: 'HK', US: 'US', JP: 'JP', KR: 'KR', INDEX: 'Index', ETF: 'ETF' },
+  zh: { HK: '港股', US: '美股', JP: '日股', KR: '韩股', TW: '台股', INDEX: '指数', ETF: 'ETF' },
+  en: { HK: 'HK', US: 'US', JP: 'JP', KR: 'KR', TW: 'TW', INDEX: 'Index', ETF: 'ETF' },
 });
 
 export const STOCK_SUGGESTION_MATCH_LABELS: Record<UiLanguage, Record<StockSuggestionMatchType, string>> = withZhTw('STOCK_SUGGESTION_MATCH_LABELS', {
   zh: { exact: '精确', prefix: '前缀', contains: '包含', fuzzy: '模糊' },
   en: { exact: 'Exact', prefix: 'Prefix', contains: 'Contains', fuzzy: 'Fuzzy' },
+});
+
+/** Badge for suggestions that came from the live listing search instead of the static index. */
+export const STOCK_SUGGESTION_SOURCE_LABELS: Record<UiLanguage, { live: string }> = withZhTw('STOCK_SUGGESTION_SOURCE_LABELS', {
+  zh: { live: '实时' },
+  en: { live: 'Live' },
 });
 
 export const REPORT_TYPE_LABELS: Record<UiLanguage, Record<'simple' | 'detailed' | 'full' | 'brief' | 'market_review', string>> = withZhTw('REPORT_TYPE_LABELS', {

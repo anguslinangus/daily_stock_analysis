@@ -4,8 +4,11 @@
  * Stock data index for autocomplete functionality
  */
 
-/** Mainland A-share (CN) and Beijing (BSE) rows were removed from the frozen index. */
-export type Market = 'HK' | 'US' | 'JP' | 'KR' | 'INDEX' | 'ETF';
+/**
+ * Mainland A-share (CN) and Beijing (BSE) rows were removed from the frozen index.
+ * The frozen index carries no TW rows; TW suggestions come from the live search fallback.
+ */
+export type Market = 'HK' | 'US' | 'JP' | 'KR' | 'TW' | 'INDEX' | 'ETF';
 export type AssetType = 'stock' | 'index' | 'etf';
 
 /**
@@ -54,6 +57,8 @@ export interface StockSuggestion {
   matchField: 'code' | 'name' | 'pinyin' | 'alias';
   /** Sort score */
   score: number;
+  /** Where the suggestion came from; absent means the static index */
+  source?: 'index' | 'live';
 }
 
 /**
